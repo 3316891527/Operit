@@ -14,6 +14,28 @@ Tools.Net
 
 声明中还存在 `startBrowser()`、`stopBrowser()` 以及 userscript 管理方法，但当前 `JsTools` 没有这些 facade 属性，`ToolRegistration` 也没有对应工具注册。当前可用的浏览器会话创建入口是 `browserTabs({ action: 'create' })`；这些声明方法不能按已实现 API 使用。
 
+## ToolPkg API 2.0.0 浏览器与 WebSocket 边界
+
+本节核对 Operit2 固定版本 [70439c78e782232ca217c8275f695026a9622d18](https://github.com/AAswordman/Operit2/tree/70439c78e782232ca217c8275f695026a9622d18)。Kong 的 v2 facade 由 JsOperit2Tools.kt 单独构造；本节涉及的九个方法均未在其中暴露。v1 的既有浏览器接口和 v2 的 HTTP 适配继续按原契约运行。
+
+### 持久会话和 userscript
+
+固定版本的 [network.rs](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/core/crates/plugin/sdk/src/js_sdk/network.rs#L714) 将 `startBrowser`、`stopBrowser` 以及 `browserUserscriptList/Install/Start/Stop/Uninstall` 放在 `NetFutureHost` 中，标记为未来运行能力。[代码生成器](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/core/crates/plugin/codegen/src/runtime_bindings.rs#L7) 的 `HOST_TRAITS` 只读取网络模块的 `NetHost` 和 `NetCookieManager`，不读取 `NetFutureHost`；生成时还校验活动 trait 方法与 [工具绑定](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/core/crates/plugin/sdk/src/js_sdk/runtime_bindings.rs) 集合一致。这七个未来方法没有进入可调用的工具命名空间，SDK 中的签名不能证明已有可复用的宿主执行契约。
+
+startBrowser 声明接收 URL、headers、user_agent 和 session_name；stopBrowser 接收 session_id 或 close_all。userscript 安装声明支持 URL、本地路径或内联源码，管理声明可按 script_id、name、namespace、source_url 选择脚本。Kong 的 UserscriptRepository 和 WebSessionUserscriptManager 已服务浏览器 UI，但没有对应工具路由。直接接入这些类还需自行确定选择规则、返回文本、安装交互和会话行为，因此本批保持待定。
+
+### browserRunCode
+
+固定版本的 [RuntimeBrowserAutomationController.dart](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/apps/flutter/app/lib/core/host/browser/RuntimeBrowserAutomationController.dart#L253) 实际将 code 作为页面 async function 的函数体执行，允许 return 和 await，以页面结果槽轮询 Promise，超时 30 秒；[RuntimeBrowserOwnerHost.dart](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/apps/flutter/app/lib/core/host/browser/RuntimeBrowserOwnerHost.dart#L362) 将求值结果转为字符串返回。SDK 对该方法的 Playwright 风格描述不足以代表这一实际执行模型。
+
+Kong 的 StandardBrowserSessionTools.browserRunCode 调用 runPlaywrightLikeCode，并在操作后等待页面稳定，再通过 buildSettledBrowserResponse 返回结果和页面状态。两者的代码环境和返回文本均有差异，因此 v2 保持待定。v1 已有的 browserRunCode 保留原实现。
+
+### webSocket
+
+固定版本的 [StandardWebSocketTools.rs](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/core/crates/tool/services/src/tools/defaultTool/standard/StandardWebSocketTools.rs) 维护每个已认证 JavaScript 引擎独立的连接句柄，支持 open/open_binary/read/send/send_binary/close。读取返回有序事件，发送和关闭返回对应 op 的回执；显式关闭或引擎销毁会释放宿主连接，未知引擎句柄会报错。接收队列还有事件数和字节数上限。
+
+Kong 的 HTTP 工具和 OkHttp 桥没有这套面向 ToolPkg 引擎的句柄、事件读取与销毁路径；语音服务中专用的 WebSocket 连接也不具备该契约。适配需要新增会话管理，本批不暴露 Tools.Net.webSocket，也不改变既有网络行为。
+
 ## HTTP 请求
 
 ### `httpGet(url, ignore_ssl?)`

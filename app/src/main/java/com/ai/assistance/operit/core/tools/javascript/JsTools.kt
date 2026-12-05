@@ -227,11 +227,9 @@ fun getJsToolsDefinition(): String {
                 }
             };
         }
-        var Tools = {
-            // 文件系统操作
-            Files: __operitCreateFileTools(toolCall),
-            // 网络操作
-            Net: {
+        // 网络方法捕获本次脚本的 toolCall，与文件工具共用调用上下文。
+        function __operitCreateHttpTools(toolCall) {
+            return {
                 httpGet: (url, ignoreSsl) => {
                     const params = { url, method: "GET" };
                     if (ignoreSsl !== undefined) params.ignore_ssl = ignoreSsl ? "true" : "false";
@@ -256,6 +254,25 @@ fun getJsToolsDefinition(): String {
                     }
                     return toolCall("visit_web", params);
                 },
+                http: (options) => {
+                    const params = { ...options };
+                    if (params.body !== undefined && typeof params.body === 'object') {
+                        params.body = JSON.stringify(params.body);
+                    }
+                    if (params.headers !== undefined && typeof params.headers === 'object') {
+                        params.headers = JSON.stringify(params.headers);
+                    }
+                    if (params.ignore_ssl !== undefined && typeof params.ignore_ssl === 'boolean') {
+                        params.ignore_ssl = params.ignore_ssl ? "true" : "false";
+                    }
+                    return toolCall("http_request", params);
+                },
+            };
+        }
+        // 共用方法由同一个工厂创建，v2 可用本次执行的 toolCall 复用它们。
+        function __operitCreateNetTools(toolCall) {
+            return {
+                ...__operitCreateHttpTools(toolCall),
                 browserNavigate: (urlOrOptions) => {
                     const params = typeof urlOrOptions === 'string' ? { url: urlOrOptions } : { ...(urlOrOptions || {}) };
                     if (!params.url) {
@@ -615,20 +632,6 @@ fun getJsToolsDefinition(): String {
                     }
                     return toolCall("browser_wait_for", params);
                 },
-                // 新增增强版HTTP请求
-                http: (options) => {
-                    const params = { ...options };
-                    if (params.body !== undefined && typeof params.body === 'object') {
-                        params.body = JSON.stringify(params.body);
-                    }
-                    if (params.headers !== undefined && typeof params.headers === 'object') {
-                        params.headers = JSON.stringify(params.headers);
-                    }
-                    if (params.ignore_ssl !== undefined && typeof params.ignore_ssl === 'boolean') {
-                        params.ignore_ssl = params.ignore_ssl ? "true" : "false";
-                    }
-                    return toolCall("http_request", params);
-                },
                 // 新增文件上传
                 uploadFile: (options) => {
                     const params = {
@@ -650,9 +653,11 @@ fun getJsToolsDefinition(): String {
                     set: (domain, cookies) => toolCall("manage_cookies", { action: "set", domain, cookies }),
                     clear: (domain) => toolCall("manage_cookies", { action: "clear", domain })
                 }
-            },
-            // 系统操作
-            System: {
+            };
+        }
+
+        function __operitCreateSystemTools(toolCall) {
+            return {
                 sleep: (milliseconds) => toolCall("sleep", { duration_ms: parseInt(milliseconds) }),
                 getSetting: (setting, namespace) => toolCall("get_system_setting", { setting, namespace }),
                 setSetting: (setting, value, namespace) => toolCall("modify_system_setting", { setting, value, namespace }),
@@ -980,7 +985,221 @@ fun getJsToolsDefinition(): String {
                 sendBroadcast: (options = {}) => {
                     return toolCall("send_broadcast", options);
                 }
-            },
+            };
+        }
+
+        function __operitCreateUiTools(toolCall) {
+            return {
+                getPageInfo: () => toolCall("get_page_info"),
+                captureScreenshot: () => toolCall("capture_screenshot"),
+                tap: (x, y) => toolCall("tap", { x, y }),
+                longPress: (x, y) => toolCall("long_press", { x, y }),
+                // 增强的clickElement方法，支持多种参数类型
+                clickElement: function(param1, param2, param3) {
+                    // 根据参数类型和数量判断调用方式
+                    if (typeof param1 === 'object') {
+                        // 如果第一个参数是对象，直接传递参数对象
+                        return toolCall("click_element", param1);
+                    } else if (arguments.length === 1) {
+                        // 单参数，假定为resourceId
+                        if (param1.startsWith('[') && param1.includes('][')) {
+                            // 参数看起来像bounds格式 [x,y][x,y]
+                            return toolCall("click_element", { bounds: param1 });
+                        }
+                        return toolCall("click_element", { resourceId: param1 });
+                    } else if (arguments.length === 2) {
+                        // 两个参数，假定为(resourceId, index)或(className, index)
+                        if (param1 === 'resourceId') {
+                            return toolCall("click_element", { resourceId: param2 });
+                        } else if (param1 === 'className') {
+                            return toolCall("click_element", { className: param2 });
+                        } else if (param1 === 'bounds') {
+                            return toolCall("click_element", { bounds: param2 });
+                        } else {
+                            return toolCall("click_element", { resourceId: param1, index: param2 });
+                        }
+                    } else if (arguments.length === 3) {
+                        // 三个参数，假定为(type, value, index)
+                        if (param1 === 'resourceId') {
+                            return toolCall("click_element", { resourceId: param2, index: param3 });
+                        } else if (param1 === 'className') {
+                            return toolCall("click_element", { className: param2, index: param3 });
+                        } else {
+                            return toolCall("click_element", { resourceId: param1, className: param2, index: param3 });
+                        }
+                    }
+                    // 默认情况
+                    return toolCall("click_element", { resourceId: param1 });
+                },
+
+                setText: (text, resourceId) => {
+                    const params = { text };
+                    if (resourceId) params.resourceId = resourceId;
+                    return toolCall("set_input_text", params);
+                },
+                swipe: (startX, startY, endX, endY, duration) => {
+                    const params = {
+                        start_x: startX,
+                        start_y: startY,
+                        end_x: endX,
+                        end_y: endY
+                    };
+                    if (duration) params.duration = duration;
+                    return toolCall("swipe", params);
+                },
+                pressKey: (keyCode) => toolCall("press_key", { key_code: keyCode }),
+                /**
+                 * Run the built-in UI automation subagent.
+                 * @param intent High-level task description for the subagent.
+                 * @param maxSteps Optional maximum number of steps (default 20).
+                 * @param agentId Optional agent id to reuse the same virtual screen session.
+                 * @param targetApp Optional target app package name.
+                 */
+                runSubAgent: (intent, maxSteps, agentId, targetApp) => {
+                    const params = { intent: String(intent || "") };
+                    if (maxSteps !== undefined) params.max_steps = String(maxSteps);
+                    if (agentId !== undefined && agentId !== null && String(agentId).length > 0) params.agent_id = String(agentId);
+                    if (targetApp !== undefined && targetApp !== null && String(targetApp).length > 0) params.target_app = String(targetApp);
+                    return toolCall("run_ui_subagent", params);
+                },
+            };
+        }
+
+        function __operitCreateChatTools(toolCall) {
+            return __operitToolPkgApi.namespace("Tools.Chat", {
+                // 启动对话服务
+                startService: (options = {}) => {
+                    const params = {};
+                    if (options.initial_mode !== undefined && options.initial_mode !== null && String(options.initial_mode).trim() !== "") {
+                        params.initial_mode = String(options.initial_mode);
+                    }
+                    if (options.auto_enter_voice_chat !== undefined && options.auto_enter_voice_chat !== null) {
+                        params.auto_enter_voice_chat = options.auto_enter_voice_chat;
+                    }
+                    if (options.wake_launched !== undefined && options.wake_launched !== null) {
+                        params.wake_launched = options.wake_launched;
+                    }
+                    if (options.timeout_ms !== undefined && options.timeout_ms !== null && !isNaN(Number(options.timeout_ms))) {
+                        params.timeout_ms = String(options.timeout_ms);
+                    }
+                    if (options.keep_if_exists !== undefined && options.keep_if_exists !== null) {
+                        params.keep_if_exists = options.keep_if_exists;
+                    }
+                    return toolCall("start_chat_service", params);
+                },
+                // 创建新对话
+                createNew: (group, setAsCurrentChat, characterCardId) => {
+                    const params = {};
+                    if (group !== undefined && group !== null && String(group).trim() !== "") {
+                        params.group = String(group);
+                    }
+                    if (setAsCurrentChat !== undefined && setAsCurrentChat !== null) {
+                        params.set_as_current_chat = String(setAsCurrentChat);
+                    }
+                    if (characterCardId !== undefined && characterCardId !== null && String(characterCardId).trim() !== "") {
+                        params.character_card_id = String(characterCardId);
+                    }
+                    return toolCall("create_new_chat", params);
+                },
+                // 列出所有对话
+                listAll: () => toolCall("list_chats", {}),
+                listChats: (params = {}) => toolCall("list_chats", params),
+                findChat: (params = {}) => toolCall("find_chat", params),
+                agentStatus: (chatId) => toolCall("agent_status", { chat_id: chatId }),
+                // 切换对话
+                switchTo: (chatId) => toolCall("switch_chat", { chat_id: chatId }),
+                updateTitle: (chatId, title) => {
+                    const params = { chat_id: String(chatId ?? ""), title: String(title ?? "") };
+                    return toolCall("update_chat_title", params);
+                },
+                deleteChat: (chatId) => {
+                    return toolCall("delete_chat", { chat_id: String(chatId ?? "") });
+                },
+                getMessages: (chatId, options = {}) => {
+                    const params = { chat_id: String(chatId ?? "") };
+                    if (options.order !== undefined && options.order !== null && String(options.order).trim() !== "") params.order = String(options.order);
+                    if (options.limit !== undefined && options.limit !== null && !isNaN(Number(options.limit))) params.limit = String(options.limit);
+                    return toolCall("get_chat_messages", params);
+                },
+                getMessagesRange: (chatId, options = {}) => {
+                    const params = { chat_id: String(chatId ?? "") };
+                    if (options.order !== undefined && options.order !== null && String(options.order).trim() !== "") params.order = String(options.order);
+                    if (options.start !== undefined && options.start !== null && !isNaN(Number(options.start))) params.start = String(options.start);
+                    if (options.end !== undefined && options.end !== null && !isNaN(Number(options.end))) params.end = String(options.end);
+                    return toolCall("get_chat_messages_range", params);
+                },
+                call: __operitToolPkgApi.method().since("1.0.1", function(options) {
+                        if (!options || typeof options !== 'object' || Array.isArray(options)) {
+                            throw new Error("Tools.Chat.call options is required");
+                        }
+                        if (typeof options.functionType !== 'string' || options.functionType.trim() === "") {
+                            throw new Error("Tools.Chat.call functionType must be a non-empty string");
+                        }
+                        if (!Array.isArray(options.turns)) {
+                            throw new Error("Tools.Chat.call turns must be a PromptTurn array");
+                        }
+                        const params = {
+                            function_type: options.functionType,
+                            turns: JSON.stringify(options.turns)
+                        };
+                        if (options.recordTokenUsage !== undefined) {
+                            if (typeof options.recordTokenUsage !== 'boolean') {
+                                throw new Error("Tools.Chat.call recordTokenUsage must be boolean");
+                            }
+                            params.record_token_usage = options.recordTokenUsage ? "true" : "false";
+                        }
+                        if (options.enableThinking !== undefined) {
+                            if (typeof options.enableThinking !== 'boolean') {
+                                throw new Error("Tools.Chat.call enableThinking must be boolean");
+                            }
+                            params.enable_thinking = options.enableThinking ? "true" : "false";
+                        }
+                        return toolCall("call_chat_model", params);
+                }),
+                // 发送消息给AI
+                sendMessage: (message, chatId, roleCardId, senderName, options = {}) => {
+                    const params = { message };
+                    if (chatId) params.chat_id = chatId;
+                    if (roleCardId) params.role_card_id = roleCardId;
+                    if (senderName) params.sender_name = senderName;
+                    if (options.runtime) params.runtime = String(options.runtime);
+                    if (options.persist_turn !== undefined) params.persist_turn = options.persist_turn;
+                    if (options.notify_reply !== undefined) params.notify_reply = options.notify_reply;
+                    if (options.hide_user_message !== undefined) params.hide_user_message = options.hide_user_message;
+                    if (options.disable_warning !== undefined) params.disable_warning = options.disable_warning;
+                    if (options.timeout_ms !== undefined && options.timeout_ms !== null) params.timeout_ms = String(options.timeout_ms);
+                    return toolCall("send_message_to_ai", params);
+                },
+                sendMessageStreaming: (message, chatId, roleCardId, senderName, options = {}) => {
+                    const params = { message };
+                    const toolOptions = {};
+                    if (chatId) params.chat_id = chatId;
+                    if (roleCardId) params.role_card_id = roleCardId;
+                    if (senderName) params.sender_name = senderName;
+                    if (options.runtime) params.runtime = String(options.runtime);
+                    if (options.persist_turn !== undefined) params.persist_turn = options.persist_turn;
+                    if (options.notify_reply !== undefined) params.notify_reply = options.notify_reply;
+                    if (options.hide_user_message !== undefined) params.hide_user_message = options.hide_user_message;
+                    if (options.disable_warning !== undefined) params.disable_warning = options.disable_warning;
+                    if (options.timeout_ms !== undefined && options.timeout_ms !== null) params.timeout_ms = String(options.timeout_ms);
+                    if (options.waifu !== undefined) params.waifu = options.waifu;
+                    if (typeof options.onIntermediateResult === "function") {
+                        toolOptions.onIntermediateResult = options.onIntermediateResult;
+                    }
+                    return toolCall("send_message_to_ai_streaming", params, toolOptions);
+                },
+                // 列出所有角色卡
+                listCharacterCards: () => toolCall("list_character_cards", {})
+            });
+        }
+
+        var Tools = {
+            // 文件系统操作
+            Files: __operitCreateFileTools(toolCall),
+            // 网络操作
+            Net: __operitCreateNetTools(toolCall),
+            // 系统操作
+            System: __operitCreateSystemTools(toolCall),
             // 软件设置
             SoftwareSettings: {
                 // 结构化参数逐项传递，禁止拼接和重新分词。
@@ -1159,80 +1378,7 @@ fun getJsToolsDefinition(): String {
                 }
             },
             // UI操作
-            UI: {
-                getPageInfo: () => toolCall("get_page_info"),
-                captureScreenshot: () => toolCall("capture_screenshot"),
-                tap: (x, y) => toolCall("tap", { x, y }),
-                longPress: (x, y) => toolCall("long_press", { x, y }),
-                // 增强的clickElement方法，支持多种参数类型
-                clickElement: function(param1, param2, param3) {
-                    // 根据参数类型和数量判断调用方式
-                    if (typeof param1 === 'object') {
-                        // 如果第一个参数是对象，直接传递参数对象
-                        return toolCall("click_element", param1);
-                    } else if (arguments.length === 1) {
-                        // 单参数，假定为resourceId
-                        if (param1.startsWith('[') && param1.includes('][')) {
-                            // 参数看起来像bounds格式 [x,y][x,y]
-                            return toolCall("click_element", { bounds: param1 });
-                        }
-                        return toolCall("click_element", { resourceId: param1 });
-                    } else if (arguments.length === 2) {
-                        // 两个参数，假定为(resourceId, index)或(className, index)
-                        if (param1 === 'resourceId') {
-                            return toolCall("click_element", { resourceId: param2 });
-                        } else if (param1 === 'className') {
-                            return toolCall("click_element", { className: param2 });
-                        } else if (param1 === 'bounds') {
-                            return toolCall("click_element", { bounds: param2 });
-                        } else {
-                            return toolCall("click_element", { resourceId: param1, index: param2 });
-                        }
-                    } else if (arguments.length === 3) {
-                        // 三个参数，假定为(type, value, index)
-                        if (param1 === 'resourceId') {
-                            return toolCall("click_element", { resourceId: param2, index: param3 });
-                        } else if (param1 === 'className') {
-                            return toolCall("click_element", { className: param2, index: param3 });
-                        } else {
-                            return toolCall("click_element", { resourceId: param1, className: param2, index: param3 });
-                        }
-                    }
-                    // 默认情况
-                    return toolCall("click_element", { resourceId: param1 });
-                },
-
-                setText: (text, resourceId) => {
-                    const params = { text };
-                    if (resourceId) params.resourceId = resourceId;
-                    return toolCall("set_input_text", params);
-                },
-                swipe: (startX, startY, endX, endY, duration) => {
-                    const params = { 
-                        start_x: startX, 
-                        start_y: startY, 
-                        end_x: endX, 
-                        end_y: endY 
-                    };
-                    if (duration) params.duration = duration;
-                    return toolCall("swipe", params);
-                },
-                pressKey: (keyCode) => toolCall("press_key", { key_code: keyCode }),
-                /**
-                 * Run the built-in UI automation subagent.
-                 * @param intent High-level task description for the subagent.
-                 * @param maxSteps Optional maximum number of steps (default 20).
-                 * @param agentId Optional agent id to reuse the same virtual screen session.
-                 * @param targetApp Optional target app package name.
-                 */
-                runSubAgent: (intent, maxSteps, agentId, targetApp) => {
-                    const params = { intent: String(intent || "") };
-                    if (maxSteps !== undefined) params.max_steps = String(maxSteps);
-                    if (agentId !== undefined && agentId !== null && String(agentId).length > 0) params.agent_id = String(agentId);
-                    if (targetApp !== undefined && targetApp !== null && String(targetApp).length > 0) params.target_app = String(targetApp);
-                    return toolCall("run_ui_subagent", params);
-                },
-            },
+            UI: __operitCreateUiTools(toolCall),
             // 记忆管理
             Memory: {
                 _normalizeCallerCardId: (callerCardId) => {
@@ -1515,131 +1661,7 @@ fun getJsToolsDefinition(): String {
                 }
             },
             // 对话管理工具
-            Chat: __operitToolPkgApi.namespace("Tools.Chat", {
-                // 启动对话服务
-                startService: (options = {}) => {
-                    const params = {};
-                    if (options.initial_mode !== undefined && options.initial_mode !== null && String(options.initial_mode).trim() !== "") {
-                        params.initial_mode = String(options.initial_mode);
-                    }
-                    if (options.auto_enter_voice_chat !== undefined && options.auto_enter_voice_chat !== null) {
-                        params.auto_enter_voice_chat = options.auto_enter_voice_chat;
-                    }
-                    if (options.wake_launched !== undefined && options.wake_launched !== null) {
-                        params.wake_launched = options.wake_launched;
-                    }
-                    if (options.timeout_ms !== undefined && options.timeout_ms !== null && !isNaN(Number(options.timeout_ms))) {
-                        params.timeout_ms = String(options.timeout_ms);
-                    }
-                    if (options.keep_if_exists !== undefined && options.keep_if_exists !== null) {
-                        params.keep_if_exists = options.keep_if_exists;
-                    }
-                    return toolCall("start_chat_service", params);
-                },
-                // 创建新对话
-                createNew: (group, setAsCurrentChat, characterCardId) => {
-                    const params = {};
-                    if (group !== undefined && group !== null && String(group).trim() !== "") {
-                        params.group = String(group);
-                    }
-                    if (setAsCurrentChat !== undefined && setAsCurrentChat !== null) {
-                        params.set_as_current_chat = String(setAsCurrentChat);
-                    }
-                    if (characterCardId !== undefined && characterCardId !== null && String(characterCardId).trim() !== "") {
-                        params.character_card_id = String(characterCardId);
-                    }
-                    return toolCall("create_new_chat", params);
-                },
-                // 列出所有对话
-                listAll: () => toolCall("list_chats", {}),
-                listChats: (params = {}) => toolCall("list_chats", params),
-                findChat: (params = {}) => toolCall("find_chat", params),
-                agentStatus: (chatId) => toolCall("agent_status", { chat_id: chatId }),
-                // 切换对话
-                switchTo: (chatId) => toolCall("switch_chat", { chat_id: chatId }),
-                updateTitle: (chatId, title) => {
-                    const params = { chat_id: String(chatId ?? ""), title: String(title ?? "") };
-                    return toolCall("update_chat_title", params);
-                },
-                deleteChat: (chatId) => {
-                    return toolCall("delete_chat", { chat_id: String(chatId ?? "") });
-                },
-                getMessages: (chatId, options = {}) => {
-                    const params = { chat_id: String(chatId ?? "") };
-                    if (options.order !== undefined && options.order !== null && String(options.order).trim() !== "") params.order = String(options.order);
-                    if (options.limit !== undefined && options.limit !== null && !isNaN(Number(options.limit))) params.limit = String(options.limit);
-                    return toolCall("get_chat_messages", params);
-                },
-                getMessagesRange: (chatId, options = {}) => {
-                    const params = { chat_id: String(chatId ?? "") };
-                    if (options.order !== undefined && options.order !== null && String(options.order).trim() !== "") params.order = String(options.order);
-                    if (options.start !== undefined && options.start !== null && !isNaN(Number(options.start))) params.start = String(options.start);
-                    if (options.end !== undefined && options.end !== null && !isNaN(Number(options.end))) params.end = String(options.end);
-                    return toolCall("get_chat_messages_range", params);
-                },
-                call: __operitToolPkgApi.method().since("1.0.1", function(options) {
-                        if (!options || typeof options !== 'object' || Array.isArray(options)) {
-                            throw new Error("Tools.Chat.call options is required");
-                        }
-                        if (typeof options.functionType !== 'string' || options.functionType.trim() === "") {
-                            throw new Error("Tools.Chat.call functionType must be a non-empty string");
-                        }
-                        if (!Array.isArray(options.turns)) {
-                            throw new Error("Tools.Chat.call turns must be a PromptTurn array");
-                        }
-                        const params = {
-                            function_type: options.functionType,
-                            turns: JSON.stringify(options.turns)
-                        };
-                        if (options.recordTokenUsage !== undefined) {
-                            if (typeof options.recordTokenUsage !== 'boolean') {
-                                throw new Error("Tools.Chat.call recordTokenUsage must be boolean");
-                            }
-                            params.record_token_usage = options.recordTokenUsage ? "true" : "false";
-                        }
-                        if (options.enableThinking !== undefined) {
-                            if (typeof options.enableThinking !== 'boolean') {
-                                throw new Error("Tools.Chat.call enableThinking must be boolean");
-                            }
-                            params.enable_thinking = options.enableThinking ? "true" : "false";
-                        }
-                        return toolCall("call_chat_model", params);
-                }),
-                // 发送消息给AI
-                sendMessage: (message, chatId, roleCardId, senderName, options = {}) => {
-                    const params = { message };
-                    if (chatId) params.chat_id = chatId;
-                    if (roleCardId) params.role_card_id = roleCardId;
-                    if (senderName) params.sender_name = senderName;
-                    if (options.runtime) params.runtime = String(options.runtime);
-                    if (options.persist_turn !== undefined) params.persist_turn = options.persist_turn;
-                    if (options.notify_reply !== undefined) params.notify_reply = options.notify_reply;
-                    if (options.hide_user_message !== undefined) params.hide_user_message = options.hide_user_message;
-                    if (options.disable_warning !== undefined) params.disable_warning = options.disable_warning;
-                    if (options.timeout_ms !== undefined && options.timeout_ms !== null) params.timeout_ms = String(options.timeout_ms);
-                    return toolCall("send_message_to_ai", params);
-                },
-                sendMessageStreaming: (message, chatId, roleCardId, senderName, options = {}) => {
-                    const params = { message };
-                    const toolOptions = {};
-                    if (chatId) params.chat_id = chatId;
-                    if (roleCardId) params.role_card_id = roleCardId;
-                    if (senderName) params.sender_name = senderName;
-                    if (options.runtime) params.runtime = String(options.runtime);
-                    if (options.persist_turn !== undefined) params.persist_turn = options.persist_turn;
-                    if (options.notify_reply !== undefined) params.notify_reply = options.notify_reply;
-                    if (options.hide_user_message !== undefined) params.hide_user_message = options.hide_user_message;
-                    if (options.disable_warning !== undefined) params.disable_warning = options.disable_warning;
-                    if (options.timeout_ms !== undefined && options.timeout_ms !== null) params.timeout_ms = String(options.timeout_ms);
-                    if (options.waifu !== undefined) params.waifu = options.waifu;
-                    if (typeof options.onIntermediateResult === "function") {
-                        toolOptions.onIntermediateResult = options.onIntermediateResult;
-                    }
-                    return toolCall("send_message_to_ai_streaming", params, toolOptions);
-                },
-                // 列出所有角色卡
-                listCharacterCards: () => toolCall("list_character_cards", {})
-            }),
+            Chat: __operitCreateChatTools(toolCall)
         };
     """.trimIndent()
 }

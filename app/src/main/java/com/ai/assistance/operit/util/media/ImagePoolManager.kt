@@ -180,6 +180,31 @@ object ImagePoolManager {
     }
 
     @Synchronized
+    internal fun addToolPkgImageBytes(bytes: ByteArray, mimeType: String?): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid or unsupported image" }
+        val longEdge = maxOf(bounds.outWidth, bounds.outHeight)
+        // 解码时先下采样，限制位图分配，同时为图片池的最终缩放保留足够像素。
+        val options = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inSampleSize = 1
+            while (longEdge / inSampleSize > DEFAULT_MAX_LONG_EDGE * 2) {
+                inSampleSize *= 2
+            }
+        }
+        val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) {
+            "Image decoding failed"
+        }
+        return registerBitmap(
+            sourceBitmap = bitmap,
+            sourceMimeType = mimeType ?: bounds.outMimeType.orEmpty(),
+            options = null,
+            recycleSource = true
+        )
+    }
+
+    @Synchronized
     fun addImageFromBitmap(
         bitmap: Bitmap,
         mimeType: String,

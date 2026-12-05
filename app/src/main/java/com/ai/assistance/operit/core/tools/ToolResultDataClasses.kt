@@ -2481,6 +2481,12 @@ data class SpeechServicesConfigResultData(
     }
 }
 
+/** 当前 TTS 配置身份。 */
+@Serializable
+data class TtsGetCurrentConfigIdResultData(val configId: String) : ToolResultData() {
+    override fun toString(): String = configId
+}
+
 /** 更新语音服务配置结果 */
 @Serializable
 data class SpeechServicesUpdateResultData(

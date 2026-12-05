@@ -180,9 +180,10 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
 
     /** Returns the active TTS profile. */
     suspend fun getCurrentTtsProfile(): TtsProfile {
-        val profiles = ttsProfilesFlow.first()
-        val id = currentTtsProfileIdFlow.first()
-        return profiles.find { it.id == id }
+        // 用同一次读取校验配置列表和当前选择，避免并发切换时读到不同版本。
+        val preferences = dataStore.data.first()
+        val id = preferences[CURRENT_TTS_PROFILE_ID].orEmpty()
+        return decodeTtsProfiles(preferences[TTS_PROFILES]).find { it.id == id }
             ?: error("Current TTS profile is missing: $id")
     }
 

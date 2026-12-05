@@ -81,6 +81,10 @@ internal object ToolPkgApiCompatibility {
     private val apiVersion101IntroducedIn =
         OperitVersion.parse(API_VERSION_1_0_1_INTRODUCED_IN_OPERIT)
 
+    const val OPERIT2_API_VERSION = "2.0.0"
+    private val operit2ApiVersion = ToolPkgApiVersion.parse(OPERIT2_API_VERSION)
+    private val operit2ApiIntroducedIn = OperitVersion.parse("2.0.0+3")
+
     fun parseDeclaredApiVersion(apiVersion: String): ToolPkgApiVersion {
         return ToolPkgApiVersion.parse(apiVersion.trim().ifBlank { LEGACY_API_VERSION })
     }
@@ -91,6 +95,9 @@ internal object ToolPkgApiCompatibility {
             add(legacyApiVersion)
             if (currentVersion >= apiVersion101IntroducedIn) {
                 add(apiVersion101)
+            }
+            if (currentVersion >= operit2ApiIntroducedIn) {
+                add(operit2ApiVersion)
             }
         }
     }

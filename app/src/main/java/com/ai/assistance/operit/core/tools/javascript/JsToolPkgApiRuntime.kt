@@ -133,7 +133,9 @@ internal fun buildToolPkgApiRuntimeScript(): String {
                 var selected = null;
                 for (var index = 0; index < normalizedVariants.length; index += 1) {
                     var variant = normalizedVariants[index];
-                    if (compareVersions(current, variant.since) >= 0) {
+                    // 相同名称的跨大版本接口需要各自显式绑定。
+                    if (current.parts[0] === variant.since.parts[0] &&
+                        compareVersions(current, variant.since) >= 0) {
                         selected = variant;
                     }
                 }
