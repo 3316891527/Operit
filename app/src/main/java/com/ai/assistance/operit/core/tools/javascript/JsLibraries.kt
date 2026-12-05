@@ -32,6 +32,11 @@ internal fun buildRuntimeBootstrapModules(
             globals = listOf("Tools", "__operitCreateFileTools", "__operitCreateTerminalTools")
         ),
         module(
+            fileName = "quickjs/init/operit2-tools.js",
+            source = getJsOperit2ToolsDefinition(),
+            globals = listOf("__operitCreateOperit2Tools")
+        ),
+        module(
             fileName = "quickjs/init/compose-dsl-bridge.js",
             source = buildComposeDslContextBridgeDefinition(),
             globals = listOf("OperitComposeDslRuntime")

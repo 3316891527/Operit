@@ -1409,7 +1409,11 @@ class StandardBrowserSessionTools(internal val context: Context) : ToolExecutor 
 
     private fun browserHandleDialog(tool: AITool): ToolResult {
         val acceptRaw = param(tool, "accept")
-            ?: return error(tool.name, "accept is required")
+        if (acceptRaw == null && param(tool, "action") == "get") {
+            val session = getSession(null) ?: return error(tool.name, "No active browser tab")
+            return ok(tool.name, renderModalState(session) ?: "No modal dialog is currently open.")
+        }
+        if (acceptRaw == null) return error(tool.name, "accept is required")
         val accept =
             acceptRaw.equals("true", ignoreCase = true) ||
                 acceptRaw == "1" ||

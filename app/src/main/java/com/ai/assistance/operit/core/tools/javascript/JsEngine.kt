@@ -2513,22 +2513,26 @@ class JsEngine(private val context: Context) {
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */
         @JavascriptInterface
         fun callToolAsyncForCall(callId: String, callbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            val session = resolveExecutionSession(callId)
             JsNativeInterfaceDelegates.callToolAsync(
                 toolHandler = toolHandler, callbackId = callbackId, toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = session?.toolRuntimeContext,
                 executionCallId = callId,
+                toolPkgApiVersion = session?.toolPkgApiVersion,
                 sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
             )
         }
 
         @JavascriptInterface
         fun callToolAsyncStreamingForCall(callId: String, callbackId: String, intermediateCallbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            val session = resolveExecutionSession(callId)
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
                 toolHandler = toolHandler, callbackId = callbackId, intermediateCallbackId = intermediateCallbackId,
                 toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = session?.toolRuntimeContext,
+                toolPkgApiVersion = session?.toolPkgApiVersion,
                 sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
                 sendIntermediateResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
             )

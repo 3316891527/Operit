@@ -59,13 +59,18 @@ private fun buildExecutionPreludeSource(): String {
         var reportDetailedError = function() { return __operitInvokeCallRuntime('reportDetailedError', arguments); };
         var ToolPkg = globalThis.ToolPkg;
         var toolCall = __operit_call_runtime.toolCall;
-        var systemTools = Object.assign({}, globalThis.Tools.System, {
-            terminal: globalThis.__operitCreateTerminalTools(toolCall)
-        });
-        var Tools = Object.assign({}, globalThis.Tools, {
-            Files: globalThis.__operitCreateFileTools(toolCall),
-            System: systemTools
-        });
+        var Tools;
+        if (__operit_call_runtime.apiVersion === "2.0.0") {
+            Tools = globalThis.__operitCreateOperit2Tools(toolCall);
+        } else {
+            var systemTools = Object.assign({}, globalThis.Tools.System, {
+                terminal: globalThis.__operitCreateTerminalTools(toolCall)
+            });
+            Tools = Object.assign({}, globalThis.Tools, {
+                Files: globalThis.__operitCreateFileTools(toolCall),
+                System: systemTools
+            });
+        }
         var Java = globalThis.Java;
         var Android = globalThis.Android;
         var Intent = globalThis.Intent;
@@ -300,23 +305,29 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 return ['instance', text(kind), text(identity), text(source).length, hashText(source)].join(':');
             }
 
-            function createFactory(source) {
+            function createFactory(source, apiVersion) {
+                var body = runtimePrelude + '\n' + source;
+                if (apiVersion === "2.0.0") {
+                    // v2 别名由外层提供，包内仍可声明自己的同名变量。
+                    body = runtimePrelude + "\nvar tools = Tools;\nreturn (function() {\n" +
+                        source + "\n}).apply(this, arguments);";
+                }
                 return new Function(
                     'module',
                     'exports',
                     'require',
                     '__operit_call_runtime',
-                    runtimePrelude + '\n' + source
+                    body
                 );
             }
 
-            function getFactory(kind, identity, source) {
-                var key = buildFactoryKey(kind, identity, source);
+            function getFactory(kind, identity, source, apiVersion) {
+                var key = buildFactoryKey(kind + ':' + (apiVersion || ''), identity, source);
                 var cache = ensureFactoryCache();
                 if (typeof cache[key] === 'function') {
                     return cache[key];
                 }
-                var factory = createFactory(source);
+                var factory = createFactory(source, apiVersion);
                 cache[key] = factory;
                 return factory;
             }
@@ -614,6 +625,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
 
                 function createRuntime() {
                     return {
+                        apiVersion: callState.toolPkgApi && callState.toolPkgApi.apiVersion,
                         toolCall: root.toolCall.bind({
                             __operitCallId: callId,
                             __operitAsyncToolMethod: 'callToolAsyncForCall',
@@ -679,8 +691,9 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             : ''
                     )
                 );
-                // 对话脚本独占模块实例，使异步闭包始终持有本次调用的对话上下文。
-                var moduleCache = (registrationMode || readCallValue('__operit_package_chat_id', ''))
+                // v2 工具和对话脚本的异步闭包始终持有本次调用的上下文。
+                var moduleCache = (registrationMode || callRuntime.apiVersion === "2.0.0" ||
+                    readCallValue('__operit_package_chat_id', ''))
                     ? Object.create(null)
                     : ensureModuleInstanceCache();
 
@@ -1270,7 +1283,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     var localRequire = function(nextName) {
                         return requireInternal(nextName, modulePath);
                     };
-                    var factory = getFactory('module', packageTarget + ':' + modulePath, moduleText);
+                    var factory = getFactory('module', packageTarget + ':' + modulePath, moduleText, callRuntime.apiVersion);
                     var previousActiveModule = root.__operitActiveModule;
                     var previousActiveExports = root.__operitActiveModuleExports;
                     root.__operitActiveModule = module;
@@ -1353,7 +1366,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         moduleCache[mainModuleKey] = module;
                         exports = module.exports;
                         markStage('compile_main_script');
-                        var mainFactory = getFactory('main', packageTarget + ':' + screenPath, scriptText);
+                        var mainFactory = getFactory('main', packageTarget + ':' + screenPath, scriptText, callRuntime.apiVersion);
                         markStage('execute_main_script');
                         var previousActiveModule = root.__operitActiveModule;
                         var previousActiveExports = root.__operitActiveModuleExports;

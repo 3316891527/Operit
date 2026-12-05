@@ -24,6 +24,29 @@ class ToolPkgApiCompatibilityTest {
         }
     }
 
+    @Test
+    fun `Operit2 API is admitted at the current Android host version`() {
+        assertEquals(
+            ToolPkgApiVersion.parse("2.0.0"),
+            ToolPkgApiCompatibility.requireSupported("2.0.0", "2.0.0+3")
+        )
+        expectIllegalArgument("not supported") {
+            ToolPkgApiCompatibility.requireSupported("2.0.0", "2.0.0+2")
+        }
+    }
+
+    @Test
+    fun `later or malformed API versions are not admitted implicitly`() {
+        for (version in listOf("1.0.2", "2.0.1", "3.0.0")) {
+            expectIllegalArgument("not supported") {
+                ToolPkgApiCompatibility.requireSupported(version, "2.0.0+3")
+            }
+        }
+        expectIllegalArgument("major.minor.patch") {
+            ToolPkgApiCompatibility.requireSupported("2", "2.0.0+3")
+        }
+    }
+
     private fun expectIllegalArgument(
         messageFragment: String,
         block: () -> Unit

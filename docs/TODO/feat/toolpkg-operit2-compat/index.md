@@ -1,0 +1,29 @@
+---
+title: Kong 适配 Operit2 插件 API
+fork: https://github.com/3316891527/Operit
+status: in-progress
+---
+
+# Kong 适配 Operit2 插件 API
+
+Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg 归档和 JS 执行方式相近，公开接口在参数、返回值、权限和生命周期上存在差异。目标是在 Android 上使用按上游 SDK 构建的插件原包，并保留既有 Kong 插件的 API 契约。
+
+契约以 [Operit2 `70439c78` 的生成声明](https://github.com/AAswordman/Operit2/tree/70439c78e782232ca217c8275f695026a9622d18/plugins/types) 及对应宿主实现为基准。后续同步以该快照为起点记录接口变化。
+
+## 首批适配
+
+- [版本分派和共有服务](01_runtime_and_shared_services.md)覆盖归档入口、执行上下文、文件参数和结果，并用同一宿主的网络能力验证 v2 调用。
+- 逐项记录已实现的方法和平台边界。验收以实际参数、结果和错误为准，结合原格式插件导入检查和 v1/v2 同机执行回归。
+
+## 后续清单
+
+- [ ] 核对 `ToolPkg` 注册、资源与依赖，包括 `registerApi`、`callDependency`、公开方法授权和调用方身份。
+- [ ] 核对 `RuntimeContext`、`PluginConfig`、`SoftwareSettings` 与宿主环境，明确插件及子包配置归属。
+- [ ] 扩充 `Files`、`Net`、`System`、`UI`、`toolCall`，涵盖 VFS 挂载、WebSocket、终端会话、流、取消和错误契约。
+- [ ] 对齐 `Chat` 的调用请求、记录与续跑、附件、定时任务、取消和消息事件，对接 `Models`、`Tts`、`Stt`、`Media`、`Catalog`。
+- [ ] 核对聊天与提示词 Hook、AI Provider 和 Compose DSL 的事件类型和生命周期，验证页面、导航、小部件和悬浮窗。
+- [ ] 设计 `Storage` 的插件隔离、事务和监听，明确本机数据与 Space 同步数据的边界。
+- [ ] 分别核对 Wasm、Edge 设备接口和外部语言 SDK 的 Android 宿主条件。
+- [ ] 用工具型、会话型、界面型及声明依赖的上游原包验证加载和运行，并记录各版插件的实测覆盖。
+
+`Theme` 位于兼容范围之外。Kong 自定义主题由应用自身的主题功能管理。
