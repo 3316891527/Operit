@@ -1125,6 +1125,28 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    /** 只修改顺序；先校验全部目标，避免分组变化或无效目标导致部分写入。 */
+    suspend fun updateChatOrder(chatIds: List<String>) {
+        require(chatIds.isNotEmpty() && chatIds.all { it.isNotBlank() }) {
+            "chat_ids must be a nonempty array of chat IDs"
+        }
+        val seen = mutableSetOf<String>()
+        chatIds.forEach { id ->
+            require(seen.add(id)) { "Duplicate chat id in order: $id" }
+        }
+        globalMutex.withLock {
+            database.withTransaction {
+                val chats = chatIds.map { id ->
+                    val chat = requireNotNull(chatDao.getChatById(id)) { "Chat does not exist: $id" }
+                    require(chat.chatKind == ChatKind.NORMAL) { "Subagent conversations cannot be reordered" }
+                    chat
+                }
+                chats.forEachIndexed { index, chat ->
+                    chatDao.moveChatFolder(chat.id, chat.folderId, chat.group, index.toLong())
+                }
+            }
+        }
+    }
     /**
      * 批量更新聊天记录的顺序和分组
      * @param updatedHistories 包含更新信息的ChatHistory列表

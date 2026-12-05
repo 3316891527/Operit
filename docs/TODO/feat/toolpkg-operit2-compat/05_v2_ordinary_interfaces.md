@@ -12,6 +12,8 @@
 
 ## 剩余接口
 
+以下为第五批交付时的候选。最新实现范围和宿主差异见[第六批宿主核对](07_v2_tts_and_host_boundaries.md#后续接口)。
+
 - **插件、依赖与目录。** `requires`、`optional_requires`、`public_api`、`registerApi`、`callDependency`、跨包资源、工作流和角色卡提供者，以及 `Catalog` 和 `getToolCatalog` 的可见范围。
 - **聊天执行与记录。** `sendMessage`、流式发送、`call`、`cancel`、定时消息、续跑、附件、扩展数据和参与者身份涉及执行队列与持久状态。`createNew`、`agentStatus`、`reorder`、`promoteToRoot`、`stopService` 涉及分支、运行状态、排序或服务生命周期。
 - **浏览器、网络与终端。** `startBrowser`、`stopBrowser`、userscript、`browserRunCode` 涉及 WebView 会话与运行能力。`webSocket` 涉及连接句柄和清理。终端创建、会话查询和执行涉及类型、配置、回执及流的取消。

@@ -170,6 +170,16 @@ internal fun getJsOperit2ToolsDefinition(): String {
             }
 
             return {
+                Tts: {
+                    getCurrentConfigId: async () => {
+                        const { configId } = await toolCall('get_speech_services_config', {
+                            current_tts_config_id_only: 'true'
+                        });
+                        const result = { configId };
+                        Object.defineProperty(result, 'toString', { value: () => result.configId });
+                        return result;
+                    }
+                },
                 Media: {
                     register: async (options) => {
                         var kind = mediaKind(options);
@@ -246,7 +256,14 @@ internal fun getJsOperit2ToolsDefinition(): String {
                     ]),
                     updatePinned: (chatId, pinned) => updateChatFlag(chatId, 'pinned', pinned),
                     updateLocked: (chatId, locked) => updateChatFlag(chatId, 'locked', locked),
-                    updateGroup: updateChatGroup
+                    updateGroup: updateChatGroup,
+                    reorder: async (chatIds) => {
+                        if (!Array.isArray(chatIds) || !chatIds.length ||
+                            chatIds.some((id) => typeof id !== 'string' || !id.trim())) {
+                            throw new TypeError('chat_ids must be a nonempty array of chat IDs');
+                        }
+                        return runtime.updateChatMetadata('order', chatIds, null);
+                    }
                 },
                 Net: {
                     ...pickTools(net, [

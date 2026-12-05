@@ -581,3 +581,107 @@ test('CryptoJS.binary 仅绑定 v2 的当前执行，上游已有的 CryptoJS �
     /between 1 and 64/);
   assert.equal(nativeCalls.length, 4);
 });
+
+test('v2 聊天排序通过当前调用的宿主回执完成，旧版接口不变', async () => {
+  const writes = [];
+  const env = runtime({
+    updateToolPkgChatMetadataForCall(callId, callback, field, ids, value) {
+      writes.push({ callId, callback, field, ids: JSON.parse(ids), value: JSON.parse(value) });
+    },
+  });
+  const first = env.execute('order-first', '2.0.0', `
+    exports.main = () => Tools.Chat.reorder(['second', 'first']);
+  `);
+  const second = env.execute('order-second', '2.0.0', `
+    exports.main = () => tools.Chat.reorder(['third']);
+  `);
+  assert.deepEqual(writes.map(({ callId, field, ids, value }) => [callId, field, ids, value]), [
+    ['order-first', 'order', ['second', 'first'], null],
+    ['order-second', 'order', ['third'], null],
+  ]);
+  // 按相反顺序送回回执，确认并行调用不会借用另一调用的结果。
+  env.sandbox[writes[1].callback]('', false);
+  assert.equal(await second, '');
+  env.sandbox[writes[0].callback]('', false);
+  assert.equal(await first, '');
+  for (const version of ['1.0.0', '1.0.1', '1.1.0']) {
+    assert.deepEqual(await env.execute('order-legacy-' + version, version, `
+      exports.main = () => [typeof Tools.Chat.reorder, typeof tools];
+    `), ['undefined', 'undefined']);
+    const pending = env.execute('create-legacy-' + version, version, `
+      exports.main = () => Tools.Chat.createNew('分组', false, 'card-id');
+    `);
+    const call = env.calls.at(-1);
+    assert.equal(call.name, 'create_new_chat');
+    assert.deepEqual(call.params, { group: '分组', set_as_current_chat: 'false', character_card_id: 'card-id' });
+    env.complete(call, { chatId: 'created', createdAt: 123 });
+    assert.deepEqual(await pending, { chatId: 'created', createdAt: 123 });
+  }
+});
+
+test('v2 聊天排序拒绝无效 ID 数组，并传播宿主的重复与缺失 ID 错误', async () => {
+  const writes = [];
+  const env = runtime({
+    updateToolPkgChatMetadataForCall(callId, callback, field, ids, value) {
+      writes.push({ callId, callback, field, ids: JSON.parse(ids), value: JSON.parse(value) });
+    },
+  });
+  const invalid = ['undefined', 'null', "'one'", '[]', "['']", "['   ']", "['one', 1]"];
+  for (const [index, value] of invalid.entries()) {
+    await assert.rejects(env.execute('order-invalid-' + index, '2.0.0', `
+      exports.main = () => Tools.Chat.reorder(${value});
+    `), /nonempty array of chat IDs/);
+  }
+  assert.equal(writes.length, 0);
+  for (const [index, ids, error] of [
+    [0, ['one', 'one'], 'Duplicate chat id in order: one'],
+    [1, ['one', 'missing'], 'Chat does not exist: missing'],
+    [2, ['child'], 'Subagent conversations cannot be reordered'],
+  ]) {
+    const pending = env.execute('order-rejected-' + index, '2.0.0', `
+      exports.main = () => Tools.Chat.reorder(${JSON.stringify(ids)});
+    `);
+    env.sandbox[writes[index].callback](error, true);
+    await assert.rejects(pending, (failure) => failure.message.includes(error));
+  }
+});
+
+test('v1 browserRunCode 仍按既有工具契约传递并返回宿主文本', async () => {
+  const env = runtime();
+  const code = 'async (page) => await page.title()';
+  const pending = env.execute('legacy-browser-code', '1.0.1', `
+    exports.main = () => Tools.Net.browserRunCode({ code: ${JSON.stringify(code)} });
+  `);
+  assert.equal(env.calls[0].name, 'browser_run_code');
+  assert.deepEqual(env.calls[0].params, { code });
+  const text = 'Result: "Example"\nPage: Example';
+  env.complete(env.calls[0], text);
+  assert.equal(await pending, text);
+});
+
+test('v2 查询当前 TTS 配置 ID 使用语音设置工具的只读投影', async () => {
+  const env = runtime();
+  const current = env.execute('tts-current', '2.0.0', `
+    exports.main = async () => {
+      const result = await tools.Tts.getCurrentConfigId();
+      return { result, text: String(result), alias: tools.Tts === Tools.Tts };
+    };
+  `);
+  const legacy = env.execute('tts-legacy', '1.0.1', `
+    exports.main = () => Tools.SoftwareSettings.getSpeechServicesConfig();
+  `);
+  assert.deepEqual(env.calls.map(({ callId, name, params }) => [callId, name, params]), [
+    ['tts-current', 'get_speech_services_config', { current_tts_config_id_only: 'true' }],
+    ['tts-legacy', 'get_speech_services_config', {}],
+  ]);
+  env.complete(env.calls[1], { ttsServiceType: 'ANDROID', sttServiceType: 'ANDROID' });
+  assert.deepEqual(await legacy, { ttsServiceType: 'ANDROID', sttServiceType: 'ANDROID' });
+  env.complete(env.calls[0], { configId: 'speech-profile-1' });
+  assert.deepEqual(await current, {
+    result: { configId: 'speech-profile-1' }, text: 'speech-profile-1', alias: true,
+  });
+
+  const missing = env.execute('tts-missing', '2.0.0', 'exports.main = () => Tools.Tts.getCurrentConfigId();');
+  env.complete(env.calls.at(-1), 'Failed to read current TTS configuration ID', true);
+  await assert.rejects(missing, /Failed to read current TTS configuration ID/);
+});

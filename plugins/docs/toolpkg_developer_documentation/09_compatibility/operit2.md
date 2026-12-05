@@ -35,6 +35,11 @@ Kong `2.0.0+3` 起接受声明 ToolPkg API `2.0.0` 的插件包。接口以 [Ope
 - `Tools.UI` 支持 `tap`、`longPress`、`pressKey`、`swipe`、`setText` 和 `clickElement`。
 - `Tools.Chat` 支持 `startService`、`listAll`、`listChats`、`findChat`、`switchTo`、`updateTitle`、`deleteChat`、`getMessages` 和 `getMessagesRange`。`updatePinned`、`updateLocked` 和 `updateGroup` 更新已经存在的普通对话。分组可以传 `null` 移到根目录，成功时返回空字符串。
 
+- `Tools.Chat.reorder(chatIds)` 按数组位置更新普通对话的显示顺序，从 0 开始，保留原文件夹、分组及其他元数据。重复、不存在或属于子代理的 ID 会使整个批次失败。成功返回空字符串。
+- `Tools.Tts.getCurrentConfigId()` 返回 `{ configId }`，即应用当前使用的 TTS 配置 ID。当前选择的配置缺失或无法读取时，调用返回错误。
+
+浏览器会话和 WebSocket 的平台差异见[浏览器契约](../04_modules/network.md#toolpkg-api-200-浏览器与-websocket-边界)。
+
 ## 二进制加密
 
 `CryptoJS.binary` 提供 `randomHex(length)`、`md5(base64)`、`encryptAesEcb(base64, keyHex)` 和 `decryptAesEcb(base64, keyHex)`。哈希和 AES 使用标准 Base64 表示的字节数据。随机长度为 1 到 64 字节，AES 接受 32 个十六进制字符组成的 AES-128 密钥，按上游协议处理 PKCS#7 填充。

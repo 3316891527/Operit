@@ -2606,10 +2606,13 @@ class JsEngine(private val context: Context) {
                     }
                     val value = JSONTokener(valueJson).nextValue()
                     val manager = ChatHistoryManager.getInstance(context)
-                    chatIds.forEach { id ->
-                        require(manager.chatExistsOrThrow(id)) { "Chat does not exist: $id" }
+                    if (field != "order") {
+                        chatIds.forEach { id ->
+                            require(manager.chatExistsOrThrow(id)) { "Chat does not exist: $id" }
+                        }
                     }
                     when (field) {
+                        "order" -> manager.updateChatOrder(chatIds)
                         "group" -> {
                             require(value is String || value == JSONObject.NULL) { "Expected a group name or null" }
                             manager.assignGroupToChats(chatIds, value as? String)
