@@ -227,11 +227,9 @@ fun getJsToolsDefinition(): String {
                 }
             };
         }
-        var Tools = {
-            // 文件系统操作
-            Files: __operitCreateFileTools(toolCall),
-            // 网络操作
-            Net: {
+        // 网络方法捕获本次脚本的 toolCall，与文件工具共用调用上下文。
+        function __operitCreateHttpTools(toolCall) {
+            return {
                 httpGet: (url, ignoreSsl) => {
                     const params = { url, method: "GET" };
                     if (ignoreSsl !== undefined) params.ignore_ssl = ignoreSsl ? "true" : "false";
@@ -256,6 +254,27 @@ fun getJsToolsDefinition(): String {
                     }
                     return toolCall("visit_web", params);
                 },
+                http: (options) => {
+                    const params = { ...options };
+                    if (params.body !== undefined && typeof params.body === 'object') {
+                        params.body = JSON.stringify(params.body);
+                    }
+                    if (params.headers !== undefined && typeof params.headers === 'object') {
+                        params.headers = JSON.stringify(params.headers);
+                    }
+                    if (params.ignore_ssl !== undefined && typeof params.ignore_ssl === 'boolean') {
+                        params.ignore_ssl = params.ignore_ssl ? "true" : "false";
+                    }
+                    return toolCall("http_request", params);
+                },
+            };
+        }
+        var Tools = {
+            // 文件系统操作
+            Files: __operitCreateFileTools(toolCall),
+            // 网络操作
+            Net: {
+                ...__operitCreateHttpTools(toolCall),
                 browserNavigate: (urlOrOptions) => {
                     const params = typeof urlOrOptions === 'string' ? { url: urlOrOptions } : { ...(urlOrOptions || {}) };
                     if (!params.url) {
@@ -614,20 +633,6 @@ fun getJsToolsDefinition(): String {
                         params.textGone = String(params.textGone);
                     }
                     return toolCall("browser_wait_for", params);
-                },
-                // 新增增强版HTTP请求
-                http: (options) => {
-                    const params = { ...options };
-                    if (params.body !== undefined && typeof params.body === 'object') {
-                        params.body = JSON.stringify(params.body);
-                    }
-                    if (params.headers !== undefined && typeof params.headers === 'object') {
-                        params.headers = JSON.stringify(params.headers);
-                    }
-                    if (params.ignore_ssl !== undefined && typeof params.ignore_ssl === 'boolean') {
-                        params.ignore_ssl = params.ignore_ssl ? "true" : "false";
-                    }
-                    return toolCall("http_request", params);
                 },
                 // 新增文件上传
                 uploadFile: (options) => {

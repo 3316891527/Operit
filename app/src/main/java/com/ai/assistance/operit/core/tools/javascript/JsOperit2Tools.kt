@@ -4,6 +4,7 @@ internal fun getJsOperit2ToolsDefinition(): String {
     return """
         function __operitCreateOperit2Tools(toolCall) {
             var files = globalThis.__operitCreateFileTools(toolCall);
+            var net = globalThis.__operitCreateHttpTools(toolCall);
 
             // 只将 Android 已有的文件根交给当前宿主；其他 VFS 挂载尚无对应实现。
             function androidPath(path) {
@@ -44,6 +45,47 @@ internal fun getJsOperit2ToolsDefinition(): String {
                     headers: urlOrOptions.headers
                 };
                 return files.download(options);
+            }
+
+            // 文件查询选项只携带宿主支持的字段，路径和匹配模式由位置参数决定。
+            function fileSearchOptions(options, supported) {
+                var params = {};
+                for (var field of Object.keys(options ?? {})) {
+                    var key = field.replace(/[A-Z]/g, (character) => "_" + character.toLowerCase());
+                    if (supported.includes(key)) {
+                        params[key] = options[field];
+                    }
+                }
+                return params;
+            }
+
+            function http(options) {
+                // 上游普通 HTTP 请求统一返回状态、文本和 Base64，两个选择字段共用该回执。
+                return net.http({
+                    url: options.url,
+                    method: options.method,
+                    headers: options.headers,
+                    body: options.body,
+                    connect_timeout: options.connect_timeout,
+                    read_timeout: options.read_timeout,
+                    follow_redirects: options.follow_redirects,
+                    ignore_ssl: options.ignore_ssl
+                });
+            }
+
+            function visit(urlOrParams) {
+                if (typeof urlOrParams === 'string') {
+                    return net.visit(urlOrParams);
+                }
+                return net.visit({
+                    url: urlOrParams.url,
+                    visit_key: urlOrParams.visit_key,
+                    link_number: urlOrParams.link_number,
+                    include_image_links: urlOrParams.include_image_links,
+                    headers: urlOrParams.headers,
+                    user_agent_preset: urlOrParams.user_agent_preset,
+                    user_agent: urlOrParams.user_agent
+                });
             }
 
             function browserNavigate(request) {
@@ -88,9 +130,23 @@ internal fun getJsOperit2ToolsDefinition(): String {
                         files.copy(androidPath(source), androidPath(destination), recursive),
                     move: (source, destination) => files.move(androidPath(source), androidPath(destination)),
                     unzip: (source, destination) => files.unzip(androidPath(source), androidPath(destination)),
-                    download: download
+                    download: download,
+                    apply: (path, type, oldContent, newContent) =>
+                        files.apply(androidPath(path), type, oldContent, newContent),
+                    create: (path, newContent) => files.create(androidPath(path), newContent),
+                    edit: (path, oldContent, newContent) => files.edit(androidPath(path), oldContent, newContent),
+                    find: (path, pattern, options) => files.find(androidPath(path), pattern,
+                        fileSearchOptions(options, ['max_depth', 'use_path_pattern', 'case_insensitive'])),
+                    grep: (path, pattern, options) => files.grep(androidPath(path), pattern,
+                        fileSearchOptions(options, ['file_pattern', 'case_insensitive', 'context_lines', 'max_results'])),
+                    open: (path) => files.open(androidPath(path)),
+                    share: (path, title) => files.share(androidPath(path), title)
                 },
                 Net: {
+                    http: http,
+                    httpGet: net.httpGet,
+                    httpPost: net.httpPost,
+                    visit: visit,
                     browserNavigate: browserNavigate,
                     browserNavigateBack: () => toolCall("browser_navigate_back", {}),
                     browserClose: () => toolCall("browser_close", {}),

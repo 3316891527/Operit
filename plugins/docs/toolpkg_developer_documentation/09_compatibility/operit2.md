@@ -8,11 +8,16 @@ Kong `2.0.0+3` 起接受声明 ToolPkg API `2.0.0` 的插件包。接口以 [Ope
 
 `manifest.json` 的 `api_version` 填写 `2.0.0`，`main` 指向包内的编译产物，例如 `dist/main.js`。包内模块可以通过 `Tools` 或 `tools` 使用下列接口。
 
-## Android 上首批可用的工具
+## Android 上可用的工具
 
 - `Tools.Files` 可读取文本、分段和二进制内容，列出目录、判断存在和查询文件信息。写入接口支持 `write`、`writeBinary`、`mkdir`、`deleteFile`、`copy`、`move`。另有 `zip`、`unzip`、`download`。
-- 上述文件接口接收 `/sdcard`、`/storage/emulated/0` 和 `/data` 下的绝对路径，由现有 Android 文件工具检查访问权限。未适配的虚拟挂载会报错。
-- `Files.write` 的操作回执位于 `result.operation`。直接写入不生成差异，`aiDiffInstructions` 为空字符串。压缩时第三个参数为 `include_root_directory`，下载时第三个参数可传 HTTP 请求头。
+- `Files.apply`、`create` 和 `edit` 复用宿主文件修改工具，返回 `FileApplyResultData`。`open` 和 `share` 将文件交给 Android 处理。
+- `Files.find` 接受 `max_depth`、`use_path_pattern` 和 `case_insensitive`。`Files.grep` 接受 `file_pattern`、`case_insensitive`、`context_lines` 和 `max_results`。两者通过前两个参数指定搜索路径和模式。
+- 文件接口接收 `/sdcard`、`/storage/emulated/0` 和 `/data` 下的绝对路径，由现有 Android 文件工具检查访问权限。
+- `Files.write` 的操作回执位于 `result.operation`，直接写入时 `aiDiffInstructions` 为空字符串。压缩时第三个参数为 `include_root_directory`，下载时第三个参数可传 HTTP 请求头。
+- `Tools.Net.http`、`httpGet` 和 `httpPost` 通过宿主发送普通 HTTP 请求。对象正文按 JSON 序列化，字符串正文按 UTF-8 原样发送，并使用调用方指定的 `Content-Type`。默认正文类型为 `application/json; charset=utf-8`。
+- 普通 HTTP 返回 `statusCode`、文本 `content` 和原始字节的 `contentBase64`。`responseType` 和 `validateStatus` 遵循所对照的 Operit2 快照，均返回同一结果结构，业务代码可按 `statusCode` 判断结果。Kong 的 `url` 字段对应请求地址。
+- `Tools.Net.visit` 提取页面内容。可传 URL，也可传 `visit_key` 与从 1 开始的 `link_number` 访问已提取的链接。
 - `Tools.Net` 可调用 `browserNavigate`、`browserNavigateBack`、`browserClose`、`browserCloseAll`。`browserDialog` 的 `get` 查询当前对话框，`accept` 可提交提示框文本，`dismiss` 取消当前对话框。
 
-这是 v2 SDK 的首批覆盖范围。依赖其他接口的插件可参照源码中的兼容计划判断进度。`Theme` 位于适配范围之外，自定义主题使用 Kong 的主题功能。
+其他接口和原包验证进度记录在仓库中的兼容计划。主题配置使用 Kong 的自定义主题功能。

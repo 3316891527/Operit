@@ -29,7 +29,12 @@ internal fun buildRuntimeBootstrapModules(
         module(
             fileName = "quickjs/init/tools.js",
             source = getJsToolsDefinition(),
-            globals = listOf("Tools", "__operitCreateFileTools", "__operitCreateTerminalTools")
+            globals = listOf(
+                "Tools",
+                "__operitCreateFileTools",
+                "__operitCreateTerminalTools",
+                "__operitCreateHttpTools"
+            )
         ),
         module(
             fileName = "quickjs/init/operit2-tools.js",

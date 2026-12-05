@@ -20,13 +20,15 @@ function script(file, name) {
   return source.slice(open + 'return """'.length, close);
 }
 
-function runtime() {
+function runtime(nativeOverrides = {}) {
   const calls = [];
   const finish = new Map();
   const modules = new Map();
   const sandbox = vm.createContext({
-    Tools: { System: {} },
     NativeInterface: {
+      callToolAsync(callback, type, name, params) {
+        this.callToolAsyncForCall(sandbox.__operitCurrentCallId, callback, type, name, params);
+      },
       callToolAsyncForCall(callId, callback, _type, name, params) {
         calls.push({ callId, callback, name, params: JSON.parse(params) });
       },
@@ -39,6 +41,7 @@ function runtime() {
       setCallError(callId, error) {
         finish.get(callId).reject(new Error(error));
       },
+      ...nativeOverrides,
     },
   });
   const evaluate = (source) => vm.runInContext(source, sandbox);
@@ -48,20 +51,24 @@ function runtime() {
   evaluate(script(init, 'buildRuntimeToolCallScript'));
   evaluate(script('JsToolPkgApiRuntime.kt', 'buildToolPkgApiRuntimeScript'));
   const tools = script('JsTools.kt', 'getJsToolsDefinition');
-  evaluate(tools.slice(0, tools.indexOf('var Tools = {')));
+  evaluate(tools);
+  evaluate(script('JsToolPkgRegistration.kt', 'buildToolPkgRegistrationBridgeScript'));
   evaluate(script('JsOperit2Tools.kt', 'getJsOperit2ToolsDefinition'));
   const bridge = 'JsExecutionScriptBuilder.kt';
   evaluate(script(bridge, 'buildExecutionRuntimeBridgeScript')
     .replaceAll('$TOOLPKG_EXECUTION_ENTRY_FUNCTION', entry)
     .replace('$preludeSource', () => JSON.stringify(script(bridge, 'buildExecutionPreludeSource'))));
 
-  function execute(callId, apiVersion, source) {
+  function execute(callId, apiVersion, source, {
+    functionName = 'main', packageId = 'example.operit2', modulePath = 'dist/main.js', params = {},
+  } = {}) {
     return new Promise((resolve, reject) => {
       finish.set(callId, { resolve, reject });
       sandbox[entry](callId, {
-        __operit_ui_package_name: 'example.operit2',
-        __operit_script_screen: 'dist/main.js',
-      }, source, 'main', null, null, { apiVersion });
+        ...params,
+        __operit_ui_package_name: packageId,
+        __operit_script_screen: modulePath,
+      }, source, functionName, null, null, { apiVersion });
     });
   }
 
@@ -189,4 +196,120 @@ test('逐方法版本分派只选择同一个 API 大版本内的实现', () => 
     assert.equal(env.sandbox.methods.shared(), expected);
   }
   assert.throws(() => env.sandbox.methods.legacy(), /no implementation for ToolPkg API 2\.0\.0/);
+});
+test('文件搜索保留位置参数，并按 v2 的字段命名规则筛选选项', async () => {
+  const env = runtime();
+  const pendingFind = env.execute('find', '2.0.0', `exports.main = () => tools.Files.find('/sdcard/Download', '*.txt', {
+    path: '/home/other', pattern: '*', environment: 'linux', maxDepth: 2, use_path_pattern: true, caseInsensitive: false,
+  });`);
+  const pendingGrep = env.execute('grep', '2.0.0', `exports.main = () => Tools.Files.grep('/data/user/0/app/files', '内容', {
+    path: '/etc', pattern: '改写', environment: 'linux', file_pattern: '*.txt',
+    context_lines: 0, max_results: 3, case_insensitive: true,
+  });`);
+  assert.deepEqual(env.calls.map(({ callId, name, params }) => [callId, name, params]), [
+    ['find', 'find_files', { path: '/sdcard/Download', pattern: '*.txt', max_depth: 2,
+      use_path_pattern: true, case_insensitive: false }],
+    ['grep', 'grep_code', { path: '/data/user/0/app/files', pattern: '内容', file_pattern: '*.txt',
+      context_lines: 0, max_results: 3, case_insensitive: true }],
+  ]);
+  const grep = { matches: [{ filePath: '/data/user/0/app/files/a.txt', lineMatches: [{ lineNumber: 1, lineContent: '内容' }] }] };
+  env.complete(env.calls[1], grep);
+  assert.deepEqual(await pendingGrep, grep);
+  const find = { path: '/sdcard/Download', pattern: '*.txt', files: ['/sdcard/Download/a.txt'] };
+  env.complete(env.calls[0], find);
+  assert.deepEqual(await pendingFind, find);
+  await assert.rejects(env.execute('invalid-find', '2.0.0', `exports.main = () =>
+    Tools.Files.find('/virtual/mount', '*.txt', { path: '/sdcard/Download' });`), /Unsupported Operit2 file-system path/);
+  assert.equal(env.calls.length, 2);
+});
+
+test('文件修改、打开与分享复用现有路由和回执', async () => {
+  const env = runtime();
+  const path = '/sdcard/Download/a.txt';
+  const applied = { operation: { path, successful: true }, aiDiffInstructions: '差异说明', diffContent: '+新内容' };
+  const handled = { path, successful: true };
+  const cases = [
+    [`apply('${path}', 'delete', '旧内容')`, 'apply_file', { path, type: 'delete', old: '旧内容' }, applied],
+    [`create('${path}', '')`, 'create_file', { path, new: '' }, applied],
+    [`edit('${path}', '旧内容', '新内容')`, 'edit_file', { path, old: '旧内容', new: '新内容' }, applied],
+    [`open('${path}')`, 'open_file', { path }, handled],
+    [`share('${path}', '分享标题')`, 'share_file', { path, title: '分享标题' }, handled],
+  ];
+  for (const [expression, name, params, result] of cases) {
+    const pending = env.execute(name, '2.0.0', `exports.main = () => Tools.Files.${expression};`);
+    const call = env.calls.at(-1);
+    assert.equal(call.name, name);
+    assert.deepEqual(call.params, params);
+    env.complete(call, result);
+    assert.deepEqual(await pending, result);
+  }
+});
+
+test('HTTP 转发 JSON 或字符串正文，并以原调用 ID 接收回执', async () => {
+  const env = runtime();
+  const original = '签名原文\n带空格  ';
+  const first = env.execute('http-first', '2.0.0', `exports.main = () => Tools.Net.http({
+    url: 'https://example.test/data', method: 'POST', body: { key: '中文', enabled: false },
+    headers: { 'X-Request-Id': 'first' }, read_timeout: 12, connect_timeout: 5,
+    follow_redirects: false, ignore_ssl: false, responseType: 'json', validateStatus: true,
+  });`);
+  const second = env.execute('http-second', '2.0.0', `exports.main = () =>
+    tools.Net.httpPost('https://example.test/raw', ${JSON.stringify(original)}, false);`);
+  assert.deepEqual(env.calls.map(({ callId, name, params }) => [callId, name, params]), [
+    ['http-first', 'http_request', { url: 'https://example.test/data', method: 'POST', body: '{"key":"中文","enabled":false}',
+      headers: '{"X-Request-Id":"first"}', read_timeout: 12, connect_timeout: 5, follow_redirects: false, ignore_ssl: 'false' }],
+    ['http-second', 'http_request', { url: 'https://example.test/raw', method: 'POST', body: original, ignore_ssl: 'false' }],
+  ]);
+  const notFound = { statusCode: 404, content: '{"error":"missing"}', contentBase64: 'eyJlcnJvciI6Im1pc3NpbmcifQ==' };
+  env.complete(env.calls[1], { statusCode: 201, content: '创建成功' });
+  env.complete(env.calls[0], notFound);
+  assert.deepEqual(await second, { statusCode: 201, content: '创建成功' });
+  assert.deepEqual(await first, notFound);
+});
+
+test('普通 HTTP 的各响应选项均返回状态、正文和 Base64', async () => {
+  const env = runtime();
+  const body = { statusCode: 403, content: '二进制预览', contentBase64: 'AP8=', size: 2 };
+  for (const responseType of ['text', 'json', 'arraybuffer', 'blob']) {
+    const pending = env.execute(responseType, '2.0.0', `exports.main = () =>
+      Tools.Net.http({ url: 'https://example.test/binary', responseType: '${responseType}', validateStatus: false });`);
+    const call = env.calls.at(-1);
+    assert.equal(call.name, 'http_request');
+    assert.deepEqual(call.params, { url: 'https://example.test/binary' });
+    env.complete(call, body);
+    assert.deepEqual(await pending, body);
+  }
+  const pending = env.execute('get', '2.0.0', `exports.main = () => Tools.Net.httpGet('https://example.test/missing');`);
+  assert.deepEqual(env.calls.at(-1).params, { url: 'https://example.test/missing', method: 'GET' });
+  env.complete(env.calls.at(-1), 'Connection refused', true);
+  await assert.rejects(pending, /Connection refused/);
+});
+
+test('网页读取支持直接地址及按访问记录的 1 基编号选取链接', async () => {
+  const env = runtime();
+  const direct = env.execute('visit-url', '2.0.0', `exports.main = () => Tools.Net.visit('https://example.test/');`);
+  assert.deepEqual(env.calls[0].params, { url: 'https://example.test/' });
+  env.complete(env.calls[0], { visitKey: 'visit-1' });
+  const { visitKey } = await direct;
+  const linked = env.execute('visit-link', '2.0.0', `exports.main = (params) => Tools.Net.visit({
+    visit_key: params.visitKey, link_number: 1, include_image_links: true,
+    user_agent_preset: 'android', headers: { Accept: 'text/html' },
+  });`, { params: { visitKey } });
+  assert.equal(env.calls[1].name, 'visit_web');
+  assert.deepEqual(env.calls[1].params, { visit_key: 'visit-1', link_number: 1, include_image_links: true,
+    user_agent_preset: 'android', headers: '{"Accept":"text/html"}' });
+  env.complete(env.calls[1], { content: '链接页' });
+  assert.deepEqual(await linked, { content: '链接页' });
+});
+
+test('旧版网络调用继续接受宿主选项和原有请求体编码', async () => {
+  const env = runtime();
+  const pending = env.execute('legacy-http', '1.0.1', `exports.main = () => Tools.Net.http({
+    url: 'https://example.test/text', method: 'POST', body: '原正文', body_type: 'text', use_cookies: false,
+  });`);
+  const call = env.calls[0];
+  assert.equal(call.name, 'http_request');
+  assert.deepEqual(call.params, { url: 'https://example.test/text', method: 'POST', body: '原正文', body_type: 'text', use_cookies: false });
+  env.complete(call, { statusCode: 200 });
+  assert.deepEqual(await pending, { statusCode: 200 });
 });
