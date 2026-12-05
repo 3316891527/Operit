@@ -3,6 +3,8 @@ package com.ai.assistance.operit.core.tools.javascript
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Looper
@@ -2508,6 +2510,21 @@ class JsEngine(private val context: Context) {
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error processing call intermediate result: callId=$callId, reason=${e.message}", e)
             }
+        }
+
+        /** 仅为声明 v2 的插件调用写入 Android 剪贴板。 */
+        @JavascriptInterface
+        fun setToolPkgClipboardTextForCall(callId: String, text: String): String {
+            val session = resolveExecutionSession(callId)
+            check(session?.toolPkgApiVersion?.toString() == ToolPkgApiCompatibility.OPERIT2_API_VERSION) {
+                "Clipboard writing requires an active ToolPkg API 2.0.0 call"
+            }
+            require(text.isNotEmpty()) { "Must provide text parameter" }
+            val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java)) {
+                "Clipboard service is unavailable"
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("Operit", text))
+            return "Clipboard text set"
         }
 
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */

@@ -19,5 +19,6 @@ Kong `2.0.0+3` 起接受声明 ToolPkg API `2.0.0` 的插件包。接口以 [Ope
 - 普通 HTTP 返回 `statusCode`、文本 `content` 和原始字节的 `contentBase64`。`responseType` 和 `validateStatus` 遵循所对照的 Operit2 快照，均返回同一结果结构，业务代码可按 `statusCode` 判断结果。Kong 的 `url` 字段对应请求地址。
 - `Tools.Net.visit` 提取页面内容。可传 URL，也可传 `visit_key` 与从 1 开始的 `link_number` 访问已提取的链接。
 - `Tools.Net` 可调用 `browserNavigate`、`browserNavigateBack`、`browserClose`、`browserCloseAll`。`browserDialog` 的 `get` 查询当前对话框，`accept` 可提交提示框文本，`dismiss` 取消当前对话框。
+- `Tools.System.setClipboardText(text)` 将非空字符串写入 Android 系统剪贴板，返回宿主确认文本。
 
 其他接口和原包验证进度记录在仓库中的兼容计划。主题配置使用 Kong 的自定义主题功能。

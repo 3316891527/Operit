@@ -313,3 +313,46 @@ test('旧版网络调用继续接受宿主选项和原有请求体编码', async
   env.complete(call, { statusCode: 200 });
   assert.deepEqual(await pending, { statusCode: 200 });
 });
+
+test('剪贴板入口只在 v2 提供，异步恢复后带着发起调用的 ID', async () => {
+  const writes = [];
+  const env = runtime({
+    setToolPkgClipboardTextForCall(callId, text) {
+      writes.push({ callId, text });
+      return 'Clipboard text set';
+    },
+  });
+  const text = '路径 /sdcard/Download/a\n  ';
+  const pending = env.execute('clipboard-v2', '2.0.0', `exports.main = async () => {
+    await Tools.Files.exists('/sdcard/Download');
+    return tools.System.setClipboardText(${JSON.stringify(text)});
+  };`);
+  for (const version of ['1.0.0', '1.0.1', '1.1.0']) {
+    const value = await env.execute(`clipboard-${version}`, version,
+      'exports.main = () => typeof Tools.System.setClipboardText;');
+    assert.equal(value, 'undefined');
+  }
+  assert.deepEqual(writes, []);
+  env.complete(env.calls[0], { exists: true });
+  assert.equal(await pending, 'Clipboard text set');
+  assert.deepEqual(writes, [{ callId: 'clipboard-v2', text }]);
+});
+
+test('剪贴板在写入前校验文本，宿主失败通过 Promise 返回', async () => {
+  const writes = [];
+  const env = runtime({
+    setToolPkgClipboardTextForCall(callId, text) {
+      writes.push({ callId, text });
+      throw new Error('Clipboard service is unavailable');
+    },
+  });
+  for (const value of ['', null, 1]) {
+    const result = env.execute('invalid-clipboard', '2.0.0',
+      `exports.main = () => Tools.System.setClipboardText(${JSON.stringify(value)});`);
+    await assert.rejects(result, /Must provide text parameter/);
+  }
+  assert.deepEqual(writes, []);
+  await assert.rejects(env.execute('clipboard-host-error', '2.0.0',
+    'exports.main = () => Tools.System.setClipboardText("可复制文本");'), /Clipboard service is unavailable/);
+  assert.deepEqual(writes, [{ callId: 'clipboard-host-error', text: '可复制文本' }]);
+});

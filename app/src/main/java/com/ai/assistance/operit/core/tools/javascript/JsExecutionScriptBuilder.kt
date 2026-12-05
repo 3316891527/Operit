@@ -61,7 +61,7 @@ private fun buildExecutionPreludeSource(): String {
         var toolCall = __operit_call_runtime.toolCall;
         var Tools;
         if (__operit_call_runtime.apiVersion === "2.0.0") {
-            Tools = globalThis.__operitCreateOperit2Tools(toolCall);
+            Tools = globalThis.__operitCreateOperit2Tools(__operit_call_runtime);
         } else {
             var systemTools = Object.assign({}, globalThis.Tools.System, {
                 terminal: globalThis.__operitCreateTerminalTools(toolCall)
@@ -631,6 +631,9 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             __operitAsyncToolMethod: 'callToolAsyncForCall',
                             __operitStreamingToolMethod: 'callToolAsyncStreamingForCall'
                         }),
+                        setClipboardText: function(text) {
+                            return NativeInterface.setToolPkgClipboardTextForCall(callId, text);
+                        },
                         emit: emitIntermediate,
                         delta: emitIntermediate,
                         log: emitIntermediate,

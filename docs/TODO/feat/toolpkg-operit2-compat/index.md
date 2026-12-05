@@ -10,10 +10,16 @@ Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg �
 
 契约以 [Operit2 `70439c78` 的生成声明](https://github.com/AAswordman/Operit2/tree/70439c78e782232ca217c8275f695026a9622d18/plugins/types) 及对应宿主实现为基准。后续同步以该快照为起点记录接口变化。
 
+## 接入原则
+
+- 按 ToolPkg API 版本开放 v2 独有接口。签名和主要行为相近的共用入口沿用 Kong 宿主实现。
+- 依赖加载、跨包 API、工作流、聊天及其他运行模型差异记录在[待定宿主设计](host_design_decisions.md)，经确认后进入实现。
+
 ## 已实现的适配
 
 - [版本分派和共有服务](01_runtime_and_shared_services.md)覆盖归档入口、执行上下文、文件参数和结果，并用同一宿主的网络能力验证 v2 调用。
 - [文件与网络接口](02_shared_files_and_network.md)扩充文件修改、搜索、打开、分享及普通 HTTP 和网页读取，覆盖消息调试转储的 Hook 与文件调用链路。
+- [v2 剪贴板写入](03_v2_clipboard.md)接入 `Tools.System.setClipboardText`。
 - 逐项记录已实现的方法和平台边界。验收以实际参数、结果和错误为准，结合原格式插件导入检查和 v1/v2 同机执行回归。
 
 ## 后续清单

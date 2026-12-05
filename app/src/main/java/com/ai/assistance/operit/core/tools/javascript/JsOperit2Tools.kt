@@ -2,7 +2,8 @@ package com.ai.assistance.operit.core.tools.javascript
 
 internal fun getJsOperit2ToolsDefinition(): String {
     return """
-        function __operitCreateOperit2Tools(toolCall) {
+        function __operitCreateOperit2Tools(runtime) {
+            var toolCall = runtime.toolCall;
             var files = globalThis.__operitCreateFileTools(toolCall);
             var net = globalThis.__operitCreateHttpTools(toolCall);
 
@@ -113,6 +114,14 @@ internal fun getJsOperit2ToolsDefinition(): String {
             }
 
             return {
+                System: {
+                    setClipboardText: async (text) => {
+                        if (typeof text !== 'string' || text.length === 0) {
+                            throw new TypeError('Must provide text parameter');
+                        }
+                        return runtime.setClipboardText(text);
+                    }
+                },
                 Files: {
                     read: read,
                     readPart: (path, startLine, endLine) => files.readPart(androidPath(path), startLine, endLine),
