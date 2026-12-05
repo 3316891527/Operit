@@ -20,6 +20,7 @@ Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg �
 - [版本分派和共有服务](01_runtime_and_shared_services.md)覆盖归档入口、执行上下文、文件参数和结果，并用同一宿主的网络能力验证 v2 调用。
 - [文件与网络接口](02_shared_files_and_network.md)扩充文件修改、搜索、打开、分享及普通 HTTP 和网页读取，覆盖消息调试转储的 Hook 与文件调用链路。
 - [v2 剪贴板写入](03_v2_clipboard.md)接入 `Tools.System.setClipboardText`。
+- [v2 媒体注册](04_v2_media.md)接入 `Tools.Media.register` 和 `Tools.Media.registerFromPath`。
 - 逐项记录已实现的方法和平台边界。验收以实际参数、结果和错误为准，结合原格式插件导入检查和 v1/v2 同机执行回归。
 
 ## 后续清单
@@ -27,7 +28,7 @@ Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg �
 - [ ] 核对 `ToolPkg` 注册、资源与依赖，包括 `registerApi`、`callDependency`、公开方法授权和调用方身份。
 - [ ] 核对 `RuntimeContext`、`PluginConfig`、`SoftwareSettings` 与宿主环境，明确插件及子包配置归属。
 - [ ] 扩充 `Files`、`Net`、`System`、`UI`、`toolCall`，涵盖 VFS 挂载、WebSocket、终端会话、流、取消和错误契约。
-- [ ] 对齐 `Chat` 的调用请求、记录与续跑、附件、定时任务、取消和消息事件，对接 `Models`、`Tts`、`Stt`、`Media`、`Catalog`。
+- [ ] 对齐 `Chat` 的调用请求、记录与续跑、附件、定时任务、取消和消息事件，对接 `Models`、`Tts`、`Stt`、`Catalog`。
 - [ ] 核对聊天与提示词 Hook、AI Provider 和 Compose DSL 的事件类型和生命周期，验证页面、导航、小部件和悬浮窗。
 - [ ] 设计 `Storage` 的插件隔离、事务和监听，明确本机数据与 Space 同步数据的边界。
 - [ ] 分别核对 Wasm、Edge 设备接口和外部语言 SDK 的 Android 宿主条件。

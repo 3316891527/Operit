@@ -6,6 +6,7 @@
 
 - Operit2 用 `requires` 声明必需依赖和版本范围。A 依赖 B 时，B 排在 A 前。缺失、禁用、版本不匹配或循环依赖会影响 A 的可执行性，目录保留对应诊断。`optional_requires` 允许在提供者可用时调用其公开接口，必需依赖决定这条加载顺序。[依赖解析](https://github.com/AAswordman/Operit2/blob/70439c78e782232ca217c8275f695026a9622d18/core/crates/plugin/sdk/src/toolpkg/ToolPkgManager.rs#L541)
 - 待定。Kong 的插件管理是否接入依赖图，以及缺依赖时采用安装引导、启用提示或自动处理。还需确定依赖升级、停用和卸载时的联动规则。
+- 上游的 `com.operit.character_cards` 和 `com.operit.workflow` 随应用提供，`com.operit.waifu` 位于外部包目录。缺少必需依赖时静默忽略 `requires` 会把错误推迟到插件注册或公开 API 调用，固定包名跳过也需要核对提供者的版本和方法。
 
 ## 2. 跨包公开 API 与能力目录
 

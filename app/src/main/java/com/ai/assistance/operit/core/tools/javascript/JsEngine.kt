@@ -41,6 +41,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -82,6 +83,7 @@ class JsEngine(private val context: Context) {
     }
     private val quickJsDispatcher = quickJsExecutor.asCoroutineDispatcher()
     private val engineScope = CoroutineScope(SupervisorJob() + quickJsDispatcher)
+    private val toolPkgMediaDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val quickJsInitLock = Any()
     // A disposed Compose host can otherwise close QuickJS between setup and task dispatch.
     private val executionStartLock = Any()
@@ -2525,6 +2527,43 @@ class JsEngine(private val context: Context) {
             }
             clipboard.setPrimaryClip(ClipData.newPlainText("Operit", text))
             return "Clipboard text set"
+        }
+
+        /** 将媒体读入和注册移出 QuickJS 线程，并把回执送回发起调用。 */
+        @JavascriptInterface
+        fun registerToolPkgMediaForCall(
+            callId: String,
+            callbackId: String,
+            source: String,
+            type: String,
+            input: String,
+            mimeType: String,
+        ) {
+            val session = resolveExecutionSession(callId)
+            if (session == null || session.future.isDone ||
+                session.toolPkgApiVersion?.toString() != ToolPkgApiCompatibility.OPERIT2_API_VERSION
+            ) {
+                sendToolResult(callbackId, "Media registration requires an active ToolPkg API 2.0.0 call", true)
+                return
+            }
+            fun isCallActive(): Boolean = canScheduleQuickJsWork() &&
+                resolveExecutionSession(callId) === session && !session.future.isDone
+
+            engineScope.launch(toolPkgMediaDispatcher) {
+                if (!isCallActive()) return@launch
+                val result = try {
+                    registerToolPkgMedia(context, source, type, input, mimeType)
+                } catch (error: Exception) {
+                    if (isCallActive()) {
+                        val detail = error.message ?: error.javaClass.simpleName
+                        sendToolResult(callbackId, "Media registration failed: $detail", true)
+                    }
+                    return@launch
+                }
+                if (isCallActive()) {
+                    sendToolResult(callbackId, result, false)
+                }
+            }
         }
 
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */

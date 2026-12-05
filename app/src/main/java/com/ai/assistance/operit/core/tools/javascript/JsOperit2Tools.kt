@@ -113,7 +113,29 @@ internal fun getJsOperit2ToolsDefinition(): String {
                 }
             }
 
+            function mediaKind(options) {
+                var kind = options && options.type;
+                if (kind !== 'image' && kind !== 'audio' && kind !== 'video') {
+                    throw new TypeError('Media type must be image, audio, or video');
+                }
+                return kind;
+            }
+
             return {
+                Media: {
+                    register: async (options) => {
+                        var kind = mediaKind(options);
+                        if (typeof options.base64 !== 'string' || options.base64.length === 0) {
+                            throw new TypeError('Must provide media Base64');
+                        }
+                        if (options.mimeType != null && typeof options.mimeType !== 'string') {
+                            throw new TypeError('Media MIME type must be a string');
+                        }
+                        return runtime.registerMedia('base64', kind, options.base64, options.mimeType ?? '');
+                    },
+                    registerFromPath: async (options) =>
+                        runtime.registerMedia('path', mediaKind(options), androidPath(options.path), ''),
+                },
                 System: {
                     setClipboardText: async (text) => {
                         if (typeof text !== 'string' || text.length === 0) {

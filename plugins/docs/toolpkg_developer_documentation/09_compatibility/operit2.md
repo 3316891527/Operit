@@ -21,4 +21,10 @@ Kong `2.0.0+3` 起接受声明 ToolPkg API `2.0.0` 的插件包。接口以 [Ope
 - `Tools.Net` 可调用 `browserNavigate`、`browserNavigateBack`、`browserClose`、`browserCloseAll`。`browserDialog` 的 `get` 查询当前对话框，`accept` 可提交提示框文本，`dismiss` 取消当前对话框。
 - `Tools.System.setClipboardText(text)` 将非空字符串写入 Android 系统剪贴板，返回宿主确认文本。
 
+## 媒体注册
+
+- `Tools.Media.register({ type, base64, mimeType? })` 支持 `image`、`audio` 和 `video`，接收裸 Base64 或 data URL。音频和视频的 MIME 分别以 `audio/` 和 `video/` 开头，非空显式 MIME 优先于 data URL 中的 MIME。
+- `Tools.Media.registerFromPath({ type, path })` 使用 `/sdcard`、`/storage/emulated/0` 或 `/data` 下当前应用可读的普通文件。支持的音频扩展名为 `mp3`、`wav`、`m4a`、`aac`、`flac`、`ogg`、`opus`，视频为 `mp4`、`mkv`、`mov`、`webm`、`avi`、`m4v`。
+- 两个方法返回 `id`、`mimeType` 和可放入插件结果的 `link`。图片另有 `width` 和 `height`，取入池后实际使用的尺寸。Kong 媒体输入上限为 20 MiB。
+
 其他接口和原包验证进度记录在仓库中的兼容计划。主题配置使用 Kong 的自定义主题功能。

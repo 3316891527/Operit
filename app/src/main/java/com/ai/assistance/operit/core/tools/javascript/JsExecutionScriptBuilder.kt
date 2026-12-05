@@ -623,6 +623,38 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     return true;
                 }
 
+                var mediaCallbackIndex = 0;
+                function registerMedia(source, kind, input, mimeType) {
+                    return new Promise(function(resolve, reject) {
+                        if (!isActive()) {
+                            reject(new Error('Media registration requires an active ToolPkg call'));
+                            return;
+                        }
+                        var windowRef = typeof window !== 'undefined' ? window : root;
+                        var callbackId = '__operit_media_' + callId + '_' + (++mediaCallbackIndex);
+                        var callbacks = callState.mediaCallbacks || (callState.mediaCallbacks = new Set());
+                        function removeCallback() {
+                            delete windowRef[callbackId];
+                            callbacks.delete(callbackId);
+                        }
+                        callbacks.add(callbackId);
+                        windowRef[callbackId] = function(result, isError) {
+                            removeCallback();
+                            if (isError) {
+                                reject(new Error(result));
+                            } else {
+                                resolve(result);
+                            }
+                        };
+                        try {
+                            NativeInterface.registerToolPkgMediaForCall(callId, callbackId, source, kind, input, mimeType);
+                        } catch (error) {
+                            removeCallback();
+                            reject(error);
+                        }
+                    });
+                }
+
                 function createRuntime() {
                     return {
                         apiVersion: callState.toolPkgApi && callState.toolPkgApi.apiVersion,
@@ -631,6 +663,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             __operitAsyncToolMethod: 'callToolAsyncForCall',
                             __operitStreamingToolMethod: 'callToolAsyncStreamingForCall'
                         }),
+                        registerMedia: registerMedia,
                         setClipboardText: function(text) {
                             return NativeInterface.setToolPkgClipboardTextForCall(callId, text);
                         },

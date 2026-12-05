@@ -356,3 +356,98 @@ test('剪贴板在写入前校验文本，宿主失败通过 Promise 返回', as
     'exports.main = () => Tools.System.setClipboardText("可复制文本");'), /Clipboard service is unavailable/);
   assert.deepEqual(writes, [{ callId: 'clipboard-host-error', text: '可复制文本' }]);
 });
+
+function mediaRuntime() {
+  const mediaCalls = [];
+  const env = runtime({
+    registerToolPkgMediaForCall(callId, callback, source, type, input, mimeType) {
+      mediaCalls.push({ callId, callback, source, type, input, mimeType });
+    },
+  });
+  const deliver = (call, result, isError = false) => env.sandbox[call.callback](result, isError);
+  return { ...env, mediaCalls, deliver };
+}
+
+test('仅 ToolPkg API 2.0.0 暴露媒体注册', async () => {
+  const env = mediaRuntime();
+  for (const version of ['1.0.0', '1.0.1', '1.1.0']) {
+    assert.equal(await env.execute(version, version, 'exports.main = () => typeof Tools.Media;'), 'undefined');
+  }
+  assert.deepEqual(await env.execute('v2-media', '2.0.0', `
+    exports.main = () => [typeof Tools.Media.register, typeof tools.Media.registerFromPath];
+  `), ['function', 'function']);
+  assert.equal(env.mediaCalls.length, 0);
+});
+
+test('媒体回执按发起调用交付，异步恢复后仍使用该调用的入口', async () => {
+  const env = mediaRuntime();
+  const a = env.execute('v2-media-a', '2.0.0', `
+    exports.main = async () => {
+      const image = await tools.Media.registerFromPath({ type: 'image', path: '/sdcard/Download/capture.png' });
+      const audio = await Tools.Media.register({ type: 'audio', base64: 'YQ==', mimeType: 'audio/mpeg' });
+      return { image, audio };
+    };
+  `);
+  const b = env.execute('v2-media-b', '2.0.0', `
+    exports.main = () => Tools.Media.register({ type: 'video', base64: 'data:video/mp4;base64,dg==' });
+  `);
+  const [imageCall, videoCall] = env.mediaCalls;
+  assert.deepEqual([imageCall, videoCall].map(({ callId, source, type, input, mimeType }) =>
+    [callId, source, type, input, mimeType]), [
+    ['v2-media-a', 'path', 'image', '/sdcard/Download/capture.png', ''],
+    ['v2-media-b', 'base64', 'video', 'data:video/mp4;base64,dg==', ''],
+  ]);
+  const video = { id: 'video-id', mimeType: 'video/mp4', link: '<link type="video" id="video-id"></link>' };
+  env.deliver(videoCall, video);
+  assert.deepEqual(await b, video);
+  const image = { id: 'image-id', mimeType: 'image/png', link: '<link type="image" id="image-id"></link>', width: 2, height: 3 };
+  env.deliver(imageCall, image);
+  await new Promise(setImmediate);
+  const { callback, ...audioCall } = env.mediaCalls[2];
+  assert.deepEqual(audioCall, {
+    callId: 'v2-media-a', source: 'base64', type: 'audio', input: 'YQ==', mimeType: 'audio/mpeg',
+  });
+  const audio = { id: 'audio-id', mimeType: 'audio/mpeg', link: '<link type="audio" id="audio-id"></link>' };
+  env.deliver({ callback }, audio);
+  assert.deepEqual(await a, { image, audio });
+  for (const call of env.mediaCalls) assert.equal(env.sandbox[call.callback], undefined);
+});
+
+test('媒体入口拒绝无效参数和异地路径并保留宿主错误', async () => {
+  const env = mediaRuntime();
+  const invalid = [
+    ["Tools.Media.register({ type: 'file', base64: 'YQ==' })", /Media type must be image/],
+    ["Tools.Media.register({ type: 'image', base64: 1 })", /Must provide media Base64/],
+    ["Tools.Media.register({ type: 'image', base64: 'YQ==', mimeType: 1 })", /MIME type must be a string/],
+    ["Tools.Media.registerFromPath({ type: 'image', path: 'node://phone/sdcard/image.png' })", /Unsupported Operit2 file-system path/],
+  ];
+  for (const [i, [expression, error]] of invalid.entries()) {
+    await assert.rejects(env.execute('bad-media-' + i, '2.0.0', 'exports.main = () => ' + expression), error);
+  }
+  assert.equal(env.mediaCalls.length, 0);
+  const pending = env.execute('media-denied', '2.0.0', `
+    exports.main = () => Tools.Media.registerFromPath({ type: 'image', path: '/data/user/0/example/private.png' });
+  `);
+  env.deliver(env.mediaCalls[0], 'Permission denied', true);
+  await assert.rejects(pending, /Permission denied/);
+  assert.equal(env.sandbox[env.mediaCalls[0].callback], undefined);
+});
+
+test('结束或取消调用时移除尚未完成的媒体回调', async () => {
+  const env = mediaRuntime();
+  const done = env.execute('media-done', '2.0.0', `
+    exports.main = () => {
+      Tools.Media.register({ type: 'image', base64: 'YQ==' });
+      return 'done';
+    };
+  `);
+  assert.equal(await done, 'done');
+  assert.equal(env.sandbox[env.mediaCalls[0].callback], undefined);
+  void env.execute('media-cancelled', '2.0.0', `
+    exports.main = () => Tools.Media.register({ type: 'image', base64: 'YQ==' });
+  `);
+  const callback = env.mediaCalls[1].callback;
+  assert.equal(typeof env.sandbox[callback], 'function');
+  assert.equal(env.sandbox.__operitCancelCallSession('media-cancelled'), true);
+  assert.equal(env.sandbox[callback], undefined);
+});
