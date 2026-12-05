@@ -33,7 +33,11 @@ internal fun buildRuntimeBootstrapModules(
                 "Tools",
                 "__operitCreateFileTools",
                 "__operitCreateTerminalTools",
-                "__operitCreateHttpTools"
+                "__operitCreateHttpTools",
+                "__operitCreateNetTools",
+                "__operitCreateSystemTools",
+                "__operitCreateUiTools",
+                "__operitCreateChatTools"
             )
         ),
         module(

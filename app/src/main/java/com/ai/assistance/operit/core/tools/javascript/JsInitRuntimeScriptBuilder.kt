@@ -128,12 +128,12 @@ private fun buildRuntimeCallRegistryScript(): String {
                 callState.safetyTimeoutFinal = null;
             }
 
-            function clearMediaCallbacks(callState) {
-                if (callState && callState.mediaCallbacks) {
-                    for (var callbackId of callState.mediaCallbacks) {
+            function clearV2Callbacks(callState) {
+                if (callState && callState.v2Callbacks) {
+                    for (var callbackId of callState.v2Callbacks) {
                         delete windowRef[callbackId];
                     }
-                    callState.mediaCallbacks.clear();
+                    callState.v2Callbacks.clear();
                 }
             }
 
@@ -174,7 +174,7 @@ private fun buildRuntimeCallRegistryScript(): String {
                 var registry = ensureCallRegistry();
                 var callState = registry[resolvedCallId];
                 clearCallTimers(callState);
-                clearMediaCallbacks(callState);
+                clearV2Callbacks(callState);
                 delete registry[resolvedCallId];
             }
 
@@ -185,7 +185,7 @@ private fun buildRuntimeCallRegistryScript(): String {
                 }
                 callState.completed = true;
                 clearCallTimers(callState);
-                clearMediaCallbacks(callState);
+                clearV2Callbacks(callState);
                 return true;
             }
 

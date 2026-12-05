@@ -5,7 +5,19 @@ internal fun getJsOperit2ToolsDefinition(): String {
         function __operitCreateOperit2Tools(runtime) {
             var toolCall = runtime.toolCall;
             var files = globalThis.__operitCreateFileTools(toolCall);
-            var net = globalThis.__operitCreateHttpTools(toolCall);
+            var net = globalThis.__operitCreateNetTools(toolCall);
+            var system = globalThis.__operitCreateSystemTools(toolCall);
+            var ui = globalThis.__operitCreateUiTools(toolCall);
+            var chat = globalThis.__operitCreateChatTools(toolCall);
+            var terminal = globalThis.__operitCreateTerminalTools(toolCall);
+
+            function pickTools(namespace, names) {
+                var result = {};
+                for (var name of names) {
+                    result[name] = namespace[name];
+                }
+                return result;
+            }
 
             // 只将 Android 已有的文件根交给当前宿主；其他 VFS 挂载尚无对应实现。
             function androidPath(path) {
@@ -89,6 +101,26 @@ internal fun getJsOperit2ToolsDefinition(): String {
                 });
             }
 
+            function uploadFile(options) {
+                return net.uploadFile({
+                    url: options.url,
+                    method: options.method,
+                    headers: options.headers,
+                    form_data: options.form_data,
+                    ignore_ssl: options.ignore_ssl,
+                    files: options.files.map((file) => ({
+                        field_name: file.field_name,
+                        file_path: androidPath(file.file_path),
+                        content_type: file.content_type,
+                        file_name: file.file_name
+                    }))
+                });
+            }
+
+            function browserFileUpload(options) {
+                return net.browserFileUpload({ paths: options?.paths?.map(androidPath) });
+            }
+
             function browserNavigate(request) {
                 if (typeof request === "string") {
                     return toolCall("browser_navigate", { url: request });
@@ -111,6 +143,22 @@ internal fun getJsOperit2ToolsDefinition(): String {
                     default:
                         throw new TypeError('Tools.Net.browserDialog action must be get, accept, or dismiss');
                 }
+            }
+
+            async function updateChatFlag(chatId, flag, value) {
+                if (typeof chatId !== 'string' || !chatId.trim() || typeof value !== 'boolean') {
+                    throw new TypeError('Expected a chat ID and a boolean ' + flag + ' value');
+                }
+                return runtime.updateChatMetadata(flag, [chatId], value);
+            }
+
+            async function updateChatGroup(chatIds, groupName) {
+                if (!Array.isArray(chatIds) || !chatIds.length ||
+                    chatIds.some((id) => typeof id !== 'string' || !id.trim()) ||
+                    (groupName !== null && typeof groupName !== 'string')) {
+                    throw new TypeError('Expected chat IDs and a group name or null');
+                }
+                return runtime.updateChatMetadata('group', chatIds, groupName);
             }
 
             function mediaKind(options) {
@@ -137,6 +185,15 @@ internal fun getJsOperit2ToolsDefinition(): String {
                         runtime.registerMedia('path', mediaKind(options), androidPath(options.path), ''),
                 },
                 System: {
+                    ...pickTools(system, [
+                        'getAppUsageTime', 'getDeviceInfo', 'getLocation', 'getNotifications',
+                        'getSetting', 'listApps', 'sendNotification', 'setSetting', 'sleep',
+                        'startApp', 'stopApp', 'toast', 'uninstallApp', 'usePackage'
+                    ]),
+                    installApp: (path) => system.installApp(androidPath(path)),
+                    bluetooth: system.bluetooth,
+                    music: pickTools(system.music, ['play', 'pause', 'resume', 'stop', 'seek', 'setVolume', 'status']),
+                    terminal: pickTools(terminal, ['close', 'input']),
                     setClipboardText: async (text) => {
                         if (typeof text !== 'string' || text.length === 0) {
                             throw new TypeError('Must provide text parameter');
@@ -173,7 +230,40 @@ internal fun getJsOperit2ToolsDefinition(): String {
                     open: (path) => files.open(androidPath(path)),
                     share: (path, title) => files.share(androidPath(path), title)
                 },
+                UI: {
+                    ...pickTools(ui, ['longPress', 'pressKey', 'setText', 'swipe', 'tap']),
+                    clickElement: function(param1, param2, param3) {
+                        if (param1 === 'bounds' && arguments.length === 3) {
+                            return ui.clickElement({ bounds: param2, index: param3 });
+                        }
+                        return ui.clickElement.apply(null, arguments);
+                    }
+                },
+                Chat: {
+                    ...pickTools(chat, [
+                        'startService', 'listAll', 'listChats', 'findChat', 'switchTo',
+                        'updateTitle', 'deleteChat', 'getMessages', 'getMessagesRange'
+                    ]),
+                    updatePinned: (chatId, pinned) => updateChatFlag(chatId, 'pinned', pinned),
+                    updateLocked: (chatId, locked) => updateChatFlag(chatId, 'locked', locked),
+                    updateGroup: updateChatGroup
+                },
                 Net: {
+                    ...pickTools(net, [
+                        'browserClick', 'browserConsoleMessages', 'browserDrag', 'browserEvaluate',
+                        'browserFillForm', 'browserHover', 'browserNetworkRequests', 'browserPressKey',
+                        'browserResize', 'browserSelectOption', 'browserSnapshot', 'browserTabs',
+                        'browserType', 'browserWaitFor'
+                    ]),
+                    browserFileUpload: browserFileUpload,
+                    browserTakeScreenshot: (options) => toolCall('browser_take_screenshot', {
+                        type: options.type,
+                        filename: options.filename,
+                        element: options.element,
+                        ref: options.ref,
+                        fullPage: options.fullPage
+                    }),
+                    uploadFile: uploadFile,
                     http: http,
                     httpGet: net.httpGet,
                     httpPost: net.httpPost,

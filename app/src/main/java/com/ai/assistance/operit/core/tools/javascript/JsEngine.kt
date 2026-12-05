@@ -21,6 +21,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibi
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeMonitor
+import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.ui.main.navigation.AppRouteDiscoveryGateway
 import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
 import com.ai.assistance.operit.ui.main.navigation.RouteEntrySource
@@ -2539,15 +2540,12 @@ class JsEngine(private val context: Context) {
             input: String,
             mimeType: String,
         ) {
-            val session = resolveExecutionSession(callId)
-            if (session == null || session.future.isDone ||
-                session.toolPkgApiVersion?.toString() != ToolPkgApiCompatibility.OPERIT2_API_VERSION
-            ) {
+            val session = activeV2Execution(callId)
+            if (session == null) {
                 sendToolResult(callbackId, "Media registration requires an active ToolPkg API 2.0.0 call", true)
                 return
             }
-            fun isCallActive(): Boolean = canScheduleQuickJsWork() &&
-                resolveExecutionSession(callId) === session && !session.future.isDone
+            fun isCallActive(): Boolean = activeV2Execution(callId) === session
 
             engineScope.launch(toolPkgMediaDispatcher) {
                 if (!isCallActive()) return@launch
@@ -2562,6 +2560,73 @@ class JsEngine(private val context: Context) {
                 }
                 if (isCallActive()) {
                     sendToolResult(callbackId, result, false)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun toolPkgBinaryCryptoForCall(callId: String, operation: String, input: String, keyHex: String): String {
+            check(activeV2Execution(callId) != null) {
+                "Binary crypto requires an active ToolPkg API 2.0.0 call"
+            }
+            return ToolPkgBinaryCrypto.execute(operation, input, keyHex)
+        }
+
+        private fun activeV2Execution(callId: String): ExecutionSession? {
+            val session = resolveExecutionSession(callId) ?: return null
+            return session.takeIf {
+                canScheduleQuickJsWork() && !it.future.isDone &&
+                    it.toolPkgApiVersion?.toString() == ToolPkgApiCompatibility.OPERIT2_API_VERSION
+            }
+        }
+
+        /** 按调用绑定的插件版本校验后，在 IO 线程更新宿主的聊天元数据。 */
+        @JavascriptInterface
+        fun updateToolPkgChatMetadataForCall(
+            callId: String,
+            callbackId: String,
+            field: String,
+            idsJson: String,
+            valueJson: String,
+        ) {
+            val session = activeV2Execution(callId)
+            if (session == null) {
+                sendToolResult(callbackId, "Chat metadata requires an active ToolPkg API 2.0.0 call", true)
+                return
+            }
+            engineScope.launch(Dispatchers.IO) {
+                if (activeV2Execution(callId) !== session) return@launch
+                try {
+                    val ids = JSONArray(idsJson)
+                    require(ids.length() > 0) { "At least one chat ID is required" }
+                    val chatIds = List(ids.length()) { index ->
+                        val id = ids.get(index)
+                        require(id is String && id.isNotBlank()) { "Chat ID must be a nonempty string" }
+                        id
+                    }
+                    val value = JSONTokener(valueJson).nextValue()
+                    val manager = ChatHistoryManager.getInstance(context)
+                    chatIds.forEach { id ->
+                        require(manager.chatExistsOrThrow(id)) { "Chat does not exist: $id" }
+                    }
+                    when (field) {
+                        "group" -> {
+                            require(value is String || value == JSONObject.NULL) { "Expected a group name or null" }
+                            manager.assignGroupToChats(chatIds, value as? String)
+                        }
+                        "pinned", "locked" -> {
+                            val chatId = chatIds.single()
+                            require(value is Boolean) { "Expected a boolean chat flag" }
+                            if (field == "pinned") manager.updateChatPinned(chatId, value)
+                            else manager.updateChatLocked(chatId, value)
+                        }
+                        else -> throw IllegalArgumentException("Unsupported chat metadata field: $field")
+                    }
+                    if (activeV2Execution(callId) === session) sendToolResult(callbackId, "", false)
+                } catch (error: Exception) {
+                    if (activeV2Execution(callId) === session) {
+                        sendToolResult(callbackId, error.message ?: error.javaClass.simpleName, true)
+                    }
                 }
             }
         }

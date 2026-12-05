@@ -451,3 +451,133 @@ test('结束或取消调用时移除尚未完成的媒体回调', async () => {
   assert.equal(env.sandbox.__operitCancelCallSession('media-cancelled'), true);
   assert.equal(env.sandbox[callback], undefined);
 });
+
+test('普通工具复用宿主参数，v2 回调恢复后仍绑定发起调用', async () => {
+  const env = runtime();
+  const newer = env.execute('ordinary-v2', '2.0.0', `
+    exports.main = async () => {
+      const device = await Tools.System.getDeviceInfo();
+      const page = await tools.Net.browserTakeScreenshot({ ref: 'e1', type: 'jpeg' });
+      const action = await Tools.UI.clickElement('bounds', '[0,0][2,2]', 1);
+      return { device, page, action };
+    };
+  `);
+  const older = env.execute('ordinary-v1', '1.0.1', `
+    exports.main = () => Tools.UI.clickElement('bounds', '[0,0][2,2]', 1);
+  `);
+  assert.deepEqual(env.calls.map(({ name, params }) => [name, params]), [
+    ['device_info', {}],
+    ['click_element', { resourceId: 'bounds', className: '[0,0][2,2]', index: 1 }],
+  ]);
+  env.complete(env.calls[1], { actionType: 'old' });
+  assert.deepEqual(await older, { actionType: 'old' });
+  env.complete(env.calls[0], { model: 'fixture' });
+  await new Promise(setImmediate);
+  assert.equal(env.calls[2].callId, 'ordinary-v2');
+  assert.equal(env.calls[2].name, 'browser_take_screenshot');
+  assert.deepEqual(env.calls[2].params, { type: 'jpeg', ref: 'e1' });
+  env.complete(env.calls[2], 'captured');
+  await new Promise(setImmediate);
+  assert.equal(env.calls[3].callId, 'ordinary-v2');
+  assert.deepEqual(env.calls[3].params, { bounds: '[0,0][2,2]', index: 1 });
+  env.complete(env.calls[3], { actionType: 'click' });
+  assert.deepEqual(await newer, { device: { model: 'fixture' }, page: 'captured', action: { actionType: 'click' } });
+});
+
+test('v2 上传只接受 Android 文件路径，保留 multipart 和浏览器的宿主格式', async () => {
+  const env = runtime();
+  const pending = env.execute('ordinary-upload', '2.0.0', `
+    exports.main = () => Promise.all([
+      Tools.Net.uploadFile({ url: 'https://example.test/upload', method: 'PUT', headers: { Accept: 'text/plain' },
+        form_data: { label: '媒体' }, files: [{ field_name: 'file', file_path: '/sdcard/Download/a.jpg',
+          content_type: 'image/jpeg', file_name: 'photo.jpg' }] }),
+      tools.Net.browserFileUpload({ paths: ['/storage/emulated/0/Download/a.jpg'] }),
+      tools.Net.browserFileUpload(),
+    ]);
+  `);
+  const [multipart, browser, cancel] = env.calls;
+  assert.equal(multipart.name, 'multipart_request');
+  assert.equal(multipart.params.method, 'PUT');
+  assert.deepEqual(JSON.parse(multipart.params.headers), { Accept: 'text/plain' });
+  assert.deepEqual(JSON.parse(multipart.params.form_data), { label: '媒体' });
+  assert.deepEqual(JSON.parse(multipart.params.files), [{ field_name: 'file', file_path: '/sdcard/Download/a.jpg',
+    content_type: 'image/jpeg', file_name: 'photo.jpg' }]);
+  assert.equal(browser.name, 'browser_file_upload');
+  assert.deepEqual(browser.params, { paths: ['/storage/emulated/0/Download/a.jpg'] });
+  assert.deepEqual(cancel.params, {});
+  env.complete(multipart, { statusCode: 201 });
+  env.complete(browser, 'uploaded');
+  env.complete(cancel, 'cancelled');
+  assert.deepEqual(await pending, [{ statusCode: 201 }, 'uploaded', 'cancelled']);
+  await assert.rejects(env.execute('bad-multipart-path', '2.0.0', `
+    exports.main = () => Tools.Net.uploadFile({ url: 'https://example.test', files: [{ field_name: 'a', file_path: 'node://remote/a' }] });
+  `), /Unsupported Operit2 file-system path/);
+  assert.equal(env.calls.length, 3);
+});
+
+test('v2 聊天元数据接受布尔值和空分组，按发起调用返回宿主结果', async () => {
+  const writes = [];
+  const env = runtime({
+    updateToolPkgChatMetadataForCall(callId, callback, field, ids, value) {
+      writes.push({ callId, callback, field, ids: JSON.parse(ids), value: JSON.parse(value) });
+    },
+  });
+  const pending = env.execute('metadata-v2', '2.0.0', `
+    exports.main = () => Promise.all([
+      Tools.Chat.updatePinned('one', false), tools.Chat.updateLocked('two', true),
+      tools.Chat.updateGroup(['one', 'two'], null),
+    ]);
+  `);
+  assert.deepEqual(writes.map(({ callId, field, ids, value }) => [callId, field, ids, value]), [
+    ['metadata-v2', 'pinned', ['one'], false],
+    ['metadata-v2', 'locked', ['two'], true],
+    ['metadata-v2', 'group', ['one', 'two'], null],
+  ]);
+  for (const { callback } of writes) env.sandbox[callback]('', false);
+  assert.deepEqual(await pending, ['', '', '']);
+  const denied = env.execute('metadata-error', '2.0.0', `
+    exports.main = () => Tools.Chat.updateLocked('unknown', true);
+  `);
+  env.sandbox[writes[3].callback]('Chat does not exist: unknown', true);
+  await assert.rejects(denied, /Chat does not exist/);
+  await assert.rejects(env.execute('metadata-invalid', '2.0.0', `
+    exports.main = () => Tools.Chat.updateGroup(['one']);
+  `), /group name or null/);
+  assert.equal(writes.length, 4);
+  for (const version of ['1.0.0', '1.0.1', '1.1.0']) {
+    assert.equal(await env.execute('metadata-' + version, version, `
+      exports.main = () => typeof Tools.Chat.updatePinned;
+    `), 'undefined');
+  }
+});
+
+test('CryptoJS.binary 仅绑定 v2 的当前执行，上游已有的 CryptoJS 方法仍可用', async () => {
+  const nativeCalls = [];
+  const env = runtime({
+    toolPkgBinaryCryptoForCall(callId, operation, input, keyHex) {
+      nativeCalls.push({ callId, operation, input, keyHex });
+      return operation;
+    },
+  });
+  env.evaluate(readFileSync(path.resolve(__dirname, '../../app/src/main/assets/js/CryptoJS.js'), 'utf8'));
+  const value = await env.execute('binary-v2', '2.0.0', `
+    exports.main = () => [typeof CryptoJS.MD5, CryptoJS.binary.randomHex(16),
+      CryptoJS.binary.md5('YQ=='), CryptoJS.binary.encryptAesEcb('Yg==', 'fixture'),
+      CryptoJS.binary.decryptAesEcb('Yw==', 'fixture')];
+  `);
+  assert.deepEqual(value, ['function', 'randomHex', 'md5', 'encryptAesEcb', 'decryptAesEcb']);
+  assert.deepEqual(nativeCalls.map(({ callId, operation, input, keyHex }) => [callId, operation, input, keyHex]), [
+    ['binary-v2', 'randomHex', '16', ''],
+    ['binary-v2', 'md5', 'YQ==', ''],
+    ['binary-v2', 'encryptAesEcb', 'Yg==', 'fixture'],
+    ['binary-v2', 'decryptAesEcb', 'Yw==', 'fixture'],
+  ]);
+  for (const version of ['1.0.0', '1.0.1', '1.1.0']) {
+    assert.deepEqual(await env.execute('crypto-' + version, version, `
+      exports.main = () => [typeof CryptoJS.MD5, typeof CryptoJS.binary];
+    `), ['function', 'undefined']);
+  }
+  await assert.rejects(env.execute('binary-bad-length', '2.0.0', 'exports.main = () => CryptoJS.binary.randomHex(65);'),
+    /between 1 and 64/);
+  assert.equal(nativeCalls.length, 4);
+});

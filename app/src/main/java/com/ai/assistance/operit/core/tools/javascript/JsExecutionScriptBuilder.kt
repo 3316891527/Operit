@@ -80,6 +80,9 @@ private fun buildExecutionPreludeSource(): String {
         var DeviceController = globalThis.DeviceController;
         var OperitComposeDslRuntime = globalThis.OperitComposeDslRuntime;
         var CryptoJS = globalThis.CryptoJS;
+        if (__operit_call_runtime.apiVersion === "2.0.0") {
+            CryptoJS = Object.assign({}, CryptoJS, { binary: __operit_call_runtime.binaryCrypto });
+        }
         var Jimp = globalThis.Jimp;
         var UINode = globalThis.UINode;
         var OkHttpClientBuilder = globalThis.OkHttpClientBuilder;
@@ -623,16 +626,16 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     return true;
                 }
 
-                var mediaCallbackIndex = 0;
-                function registerMedia(source, kind, input, mimeType) {
+                var v2CallbackIndex = 0;
+                function callV2Host(invoke) {
                     return new Promise(function(resolve, reject) {
                         if (!isActive()) {
-                            reject(new Error('Media registration requires an active ToolPkg call'));
+                            reject(new Error('This operation requires an active ToolPkg API 2.0.0 call'));
                             return;
                         }
                         var windowRef = typeof window !== 'undefined' ? window : root;
-                        var callbackId = '__operit_media_' + callId + '_' + (++mediaCallbackIndex);
-                        var callbacks = callState.mediaCallbacks || (callState.mediaCallbacks = new Set());
+                        var callbackId = '__operit_v2_' + callId + '_' + (++v2CallbackIndex);
+                        var callbacks = callState.v2Callbacks || (callState.v2Callbacks = new Set());
                         function removeCallback() {
                             delete windowRef[callbackId];
                             callbacks.delete(callbackId);
@@ -647,7 +650,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             }
                         };
                         try {
-                            NativeInterface.registerToolPkgMediaForCall(callId, callbackId, source, kind, input, mimeType);
+                            invoke(callbackId);
                         } catch (error) {
                             removeCallback();
                             reject(error);
@@ -663,7 +666,34 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             __operitAsyncToolMethod: 'callToolAsyncForCall',
                             __operitStreamingToolMethod: 'callToolAsyncStreamingForCall'
                         }),
-                        registerMedia: registerMedia,
+                        registerMedia: function(source, kind, input, mimeType) {
+                            return callV2Host(function(callbackId) {
+                                NativeInterface.registerToolPkgMediaForCall(callId, callbackId, source, kind, input, mimeType);
+                            });
+                        },
+                        updateChatMetadata: function(field, ids, value) {
+                            return callV2Host(function(callbackId) {
+                                NativeInterface.updateToolPkgChatMetadataForCall(callId, callbackId, field,
+                                    JSON.stringify(ids), JSON.stringify(value));
+                            });
+                        },
+                        binaryCrypto: {
+                            randomHex: function(length) {
+                                if (!Number.isInteger(length) || length < 1 || length > 64) {
+                                    throw new TypeError('Random byte count must be an integer between 1 and 64');
+                                }
+                                return NativeInterface.toolPkgBinaryCryptoForCall(callId, 'randomHex', String(length), '');
+                            },
+                            md5: function(base64) {
+                                return NativeInterface.toolPkgBinaryCryptoForCall(callId, 'md5', base64, '');
+                            },
+                            encryptAesEcb: function(base64, keyHex) {
+                                return NativeInterface.toolPkgBinaryCryptoForCall(callId, 'encryptAesEcb', base64, keyHex);
+                            },
+                            decryptAesEcb: function(base64, keyHex) {
+                                return NativeInterface.toolPkgBinaryCryptoForCall(callId, 'decryptAesEcb', base64, keyHex);
+                            }
+                        },
                         setClipboardText: function(text) {
                             return NativeInterface.setToolPkgClipboardTextForCall(callId, text);
                         },

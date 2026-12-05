@@ -27,4 +27,16 @@ Kong `2.0.0+3` 起接受声明 ToolPkg API `2.0.0` 的插件包。接口以 [Ope
 - `Tools.Media.registerFromPath({ type, path })` 使用 `/sdcard`、`/storage/emulated/0` 或 `/data` 下当前应用可读的普通文件。支持的音频扩展名为 `mp3`、`wav`、`m4a`、`aac`、`flac`、`ogg`、`opus`，视频为 `mp4`、`mkv`、`mov`、`webm`、`avi`、`m4v`。
 - 两个方法返回 `id`、`mimeType` 和可放入插件结果的 `link`。图片另有 `width` 和 `height`，取入池后实际使用的尺寸。Kong 媒体输入上限为 20 MiB。
 
+## 浏览器、系统与聊天
+
+- `Tools.Net` 支持浏览器点击、拖拽、悬停、表单填写、选择项、文本输入、键盘、等待、快照、截图、标签页、视口调整、控制台、网络请求和页面求值。由 Android WebView 执行。
+- `Tools.Net.uploadFile(options)` 发送 multipart 请求。`browserFileUpload({ paths })` 向浏览器文件选择器提交文件，省略 `paths` 取消选择。两个方法的文件路径遵循 Android 文件接口的本机路径约束。
+- `Tools.System` 支持设备和应用信息、系统设置、定位、通知、蓝牙和音乐播放。终端支持 `close` 和 `input`。各项操作使用 Kong 已有的 Android 权限和服务。
+- `Tools.UI` 支持 `tap`、`longPress`、`pressKey`、`swipe`、`setText` 和 `clickElement`。
+- `Tools.Chat` 支持 `startService`、`listAll`、`listChats`、`findChat`、`switchTo`、`updateTitle`、`deleteChat`、`getMessages` 和 `getMessagesRange`。`updatePinned`、`updateLocked` 和 `updateGroup` 更新已经存在的普通对话。分组可以传 `null` 移到根目录，成功时返回空字符串。
+
+## 二进制加密
+
+`CryptoJS.binary` 提供 `randomHex(length)`、`md5(base64)`、`encryptAesEcb(base64, keyHex)` 和 `decryptAesEcb(base64, keyHex)`。哈希和 AES 使用标准 Base64 表示的字节数据。随机长度为 1 到 64 字节，AES 接受 32 个十六进制字符组成的 AES-128 密钥，按上游协议处理 PKCS#7 填充。
+
 其他接口和原包验证进度记录在仓库中的兼容计划。主题配置使用 Kong 的自定义主题功能。
