@@ -6,7 +6,7 @@
 (cd ci/fixtures/toolpkg-operit2-selftest && zip -j /tmp/operit2-compat-selftest.toolpkg manifest.json main.js checks.js)
 ```
 
-在包含 Operit2 适配的 Kong 调试版导入归档，启用「Operit2 接口自检」和「Operit2 兼容检查」子包，调用 `run_checks`。可直接传入 `{}`，回执提供每项检查的 `id`、`status` 和失败说明。每次运行创建独立的插件临时目录，结束后删除该目录。图片注册使用合成的 1×1 像素。聊天检查读取列表，并通过无效参数验证写操作的拒绝路径。
+在包含 Operit2 适配的 Kong 调试版导入归档，启用「Operit2 接口自检」和「Operit2 兼容检查」子包，调用 `run_checks`。可直接传入 `{}`，回执提供 `allPassed`、`passed`、`failed`、`skipped` 和 `checks`。每项检查包含 `id`、`status` 及失败或跳过原因。每次运行创建独立的插件临时目录，结束后删除该目录。图片注册使用合成的 1×1 像素。聊天检查读取列表，并通过无效参数验证写操作的拒绝路径。
 
 默认执行 24 项检查，涵盖 `Tools` 和 `tools` 的公开方法、文件操作、图片注册、二进制加密、聊天及 TTS 查询。剪贴板正向检查需传入 `clipboard: true`，会把系统剪贴板改为固定的测试文本。
 
@@ -20,7 +20,7 @@ node ci/fixtures/toolpkg-operit2-selftest/fixture-server.cjs 18762
 adb reverse tcp:18762 tcp:18762
 ```
 
-传入 `{"fixture_port":18762}` 启用 HTTP、上传下载和网页链接检查。加上 `"browser":true` 会导航当前工具浏览器到测试页并读取快照和对话框状态。合成服务只监听 `127.0.0.1`。
+传入 `{"fixture_port":18762}` 启用 HTTP、上传下载和网页链接检查。加上 `"browser":true` 会导航当前工具浏览器到测试页并读取快照和对话框状态。网页访问和浏览器用例需要 Android 的悬浮窗权限。合成服务只监听 `127.0.0.1`。
 
 ## 仓库回归
 

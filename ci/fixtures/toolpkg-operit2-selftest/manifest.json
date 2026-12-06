@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.operit.toolpkg_operit2_selftest",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "api_version": "2.0.0",
   "enabled_by_default": false,
   "main": "main.js",

@@ -51,10 +51,12 @@ function createHost({ origin, corruptRead = false } = {}) {
       }
       case 'read_file_full':
         return reportFile(p.path, corruptRead && p.path.endsWith('/fixture.txt') ? Buffer.from('corrupt') : existing(p.path));
-      case 'read_file_part':
+      case 'read_file_part': {
         assert.equal(p.start_line, '2');
         assert.equal(p.end_line, '2');
-        return reportFile(p.path, Buffer.from(existing(p.path).toString('utf8').split('\n')[1]));
+        const lines = existing(p.path).toString('utf8').split('\n');
+        return { path: p.path, content: `2| ${lines[1]}`, partIndex: 0, totalParts: 1, startLine: 1, endLine: 2, totalLines: lines.length };
+      }
       case 'file_info':
         return { exists: true, size: existing(p.path).length };
       case 'file_exists':
@@ -209,7 +211,7 @@ test('自检包在真实脚本桥上执行默认检查，清理临时文件并�
   assert.deepEqual(report.checks.filter(item => item.status === 'fail'), []);
   assert.equal(report.passed, 24);
   assert.equal(report.skipped, 5);
-  assert.equal(report.success, true);
+  assert.equal(report.allPassed, true);
   assert.deepEqual([...host.files, ...host.dirs], []);
   assert.ok(!host.operations.includes('clipboard'));
 });
@@ -223,7 +225,7 @@ test('自检包用本机回环服务验证 HTTP、文件传输、页面链接和
   const report = await host.run({ fixture_port: port, browser: true, clipboard: true });
   assert.deepEqual(report.checks.filter(item => item.status !== 'pass'), []);
   assert.equal(report.passed, 29);
-  assert.equal(report.success, true);
+  assert.equal(report.allPassed, true);
   assert.deepEqual([...host.files, ...host.dirs], []);
   assert.ok(host.operations.includes('clipboard'));
 });
@@ -231,7 +233,8 @@ test('自检包用本机回环服务验证 HTTP、文件传输、页面链接和
 test('自检包会报告文件回读偏差，仍继续后续用例和资源清理', { timeout: 5000 }, async () => {
   const host = createHost({ corruptRead: true });
   const report = await host.run({});
-  assert.equal(report.success, false);
+  assert.equal(report.allPassed, false);
+  assert.equal(Object.hasOwn(report, 'success'), false);
   assert.deepEqual(report.checks.filter(item => item.status === 'fail').map(item => item.id), ['files.text']);
   assert.ok(report.checks.some(item => item.id === 'files.cleanup' && item.status === 'pass'));
   assert.deepEqual([...host.files, ...host.dirs], []);

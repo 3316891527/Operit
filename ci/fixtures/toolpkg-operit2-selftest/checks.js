@@ -134,7 +134,8 @@ async function runChecks(params = {}) {
         expect(result.operation?.successful === true && result.aiDiffInstructions === '', '写入回执结构不匹配');
         await Tools.Files.write(text, '\ncompat-second', true);
         expect((await tools.Files.read(text)).content === TEXT, '文本追加或回读不匹配');
-        expect((await Tools.Files.readPart(text, 2, 2)).content.trim() === 'compat-second', '分段行号不匹配');
+        const part = await Tools.Files.readPart(text, 2, 2);
+        expect(part.content.trim() === '2| compat-second' && part.totalLines === 2, '分段内容或行号不匹配');
         expect((await Tools.Files.info(text)).size === TEXT.length, '文件大小不匹配');
       });
       await check('files.mutation', async () => {
@@ -225,7 +226,8 @@ async function runChecks(params = {}) {
   const passed = checks.filter(item => item.status === 'pass').length;
   const failed = checks.filter(item => item.status === 'fail').length;
   const skipped = checks.length - passed - failed;
-  return { success: failed === 0, passed, failed, skipped, checks };
+  // success 是宿主的调用状态字段，检查失败也要返回完整报告。
+  return { allPassed: failed === 0, passed, failed, skipped, checks };
 }
 
 exports.run_checks = runChecks;
