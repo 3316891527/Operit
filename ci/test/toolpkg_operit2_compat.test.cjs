@@ -609,3 +609,21 @@ test('v2 查询当前 TTS 配置 ID 使用语音设置工具的只读投影', as
   env.complete(env.calls.at(-1), 'Failed to read current TTS configuration ID', true);
   await assert.rejects(missing, /Failed to read current TTS configuration ID/);
 });
+
+
+test('v2 登记阶段保留页面默认导出，v1 和普通页面加载保持原有语义', async () => {
+  const env = runtime();
+  const modulePath = 'dist/ui/settings.ui.js';
+  const source = `exports.main = () => {
+    const screen = require('./ui/settings.ui.js');
+    return [typeof screen, typeof screen.default,
+      screen.default?.__operit_toolpkg_module_path ?? screen.__operit_toolpkg_module_path];
+  };`;
+  const registration = { params: { __operit_registration_mode: true } };
+  env.modules.set(modulePath, `throw new Error('登记时不能执行 UI 模块');`);
+  assert.deepEqual(await env.execute('v2-registration', '2.0.0', source, registration),
+    ['function', 'function', modulePath]);
+  assert.deepEqual(await env.execute('v1-registration', '1.0.1', source, registration),
+    ['function', 'undefined', modulePath]);
+  await assert.rejects(env.execute('v2-runtime', '2.0.0', source), /登记时不能执行 UI 模块/);
+});

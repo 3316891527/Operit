@@ -1390,7 +1390,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     }
                 },
                 loadToolPkg = { onError ->
-                    loadToolPkgFromExternalFile(file, onError, ToolPkgSourceType.RESOURCE)?.let { result ->
+                    loadToolPkgFromExternalFile(file, onError, ToolPkgSourceType.RESOURCE).getOrNull()?.let { result ->
                         require((listOf(result.containerPackage.name) + result.subpackagePackages.map(ToolPackage::name)).toSet() == pack.extension!!.packageNames.toSet())
                         BuiltInPackageDefaults.plugin(result)
                     }
@@ -1431,7 +1431,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                         fileName = file.name,
                         sourcePath = file.absolutePath,
                         loadJs = { onError -> loadPackageFromJsFile(file, onError)?.copy(isBuiltIn = false) },
-                        loadToolPkg = { onError -> loadToolPkgFromExternalFile(file, onError) }
+                        loadToolPkg = { onError -> loadToolPkgFromExternalFile(file, onError).getOrNull() }
                     )
                 val signature = buildExternalPackageScanSignature(file)
                 val cachedResult =
@@ -2143,10 +2143,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             packageLoadErrors[key] = error
         },
         sourceType: ToolPkgSourceType = ToolPkgSourceType.EXTERNAL,
-    ): ToolPkgLoadResult? {
+    ): Result<ToolPkgLoadResult> {
         val startMs = System.currentTimeMillis()
         return try {
-            withToolPkgRegistrationEngine { registrationEngine ->
+            val result = withToolPkgRegistrationEngine { registrationEngine ->
                 ToolPkgLoader.loadToolPkgFromExternalFile(
                     file = file,
                     sourceType = sourceType,
@@ -2163,6 +2163,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     }
                 )
             }
+            Result.success(result)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error loading toolpkg from external file: ${file.absolutePath}", e)
             logToolPkgError(
@@ -2176,7 +2177,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     sourcePath = file.absolutePath
                 )
             )
-            null
+            Result.failure(e)
         }
     }
 
@@ -2674,8 +2675,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             }
 
             if (isToolPkg) {
-                val preview = loadToolPkgFromExternalFile(file)
-                    ?: return ExternalPackageImportResult("Failed to parse toolpkg file")
+                val preview = loadToolPkgFromExternalFile(file).getOrElse { error ->
+                    val detail = error.message ?: error.javaClass.simpleName
+                    return ExternalPackageImportResult("Failed to parse toolpkg file: $detail")
+                }
                 val containerName = preview.containerPackage.name
                 if (availablePackages.containsKey(containerName)) {
                     return ExternalPackageImportResult(
@@ -2700,8 +2703,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     }
                 }
 
-                val loadedFromDestination = loadToolPkgFromExternalFile(destinationFile)
-                    ?: return ExternalPackageImportResult("Failed to parse copied toolpkg file")
+                val loadedFromDestination = loadToolPkgFromExternalFile(destinationFile).getOrElse { error ->
+                    val detail = error.message ?: error.javaClass.simpleName
+                    return ExternalPackageImportResult("Failed to parse copied toolpkg file: $detail")
+                }
                 if (!registerToolPkg(loadedFromDestination)) {
                     return ExternalPackageImportResult(
                         "Failed to register toolpkg '$containerName' due to naming conflict"
@@ -2850,7 +2855,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             }
             .filter { candidate ->
                 val loadResult =
-                    loadToolPkgFromExternalFile(candidate, reportPackageLoadError = { _, _ -> })
+                    loadToolPkgFromExternalFile(candidate, reportPackageLoadError = { _, _ -> }).getOrNull()
                         ?: return@filter false
                 loadResult.containerPackage.name == normalizedPackageName
             }

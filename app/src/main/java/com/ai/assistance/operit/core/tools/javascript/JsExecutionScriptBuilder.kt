@@ -352,11 +352,14 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 });
             }
 
-            function createRegistrationScreenPlaceholder(modulePath) {
+            function createRegistrationScreenPlaceholder(modulePath, apiVersion) {
                 function ScreenPlaceholder() {
                     return null;
                 }
                 try { ScreenPlaceholder.__operit_toolpkg_module_path = modulePath; } catch (_e) {}
+                if (apiVersion === "2.0.0") {
+                    ScreenPlaceholder.default = ScreenPlaceholder;
+                }
                 return ScreenPlaceholder;
             }
 
@@ -1403,7 +1406,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     markModule(resolvedPath);
 
                     if (registrationMode && isLocalUiModulePath(resolvedPath)) {
-                        return createRegistrationScreenPlaceholder(resolvedPath);
+                        return createRegistrationScreenPlaceholder(resolvedPath, callRuntime.apiVersion);
                     }
 
                     var loaded = readToolPkgModule(resolvedPath);
