@@ -218,6 +218,14 @@ jobs:
         timeout-minutes: 5
         run: node --test ci/test/web_visit_blocking.test.cjs
 
+      - name: Check ToolPkg Operit2 compatibility
+        if: >-
+          steps.plan.outputs.android_jvm == 'true' ||
+          steps.plan.outputs.android_full == 'true' ||
+          steps.plan.outputs.toolpkg == 'true' ||
+          steps.plan.outputs.ci == 'true'
+        timeout-minutes: 5
+        run: node --test ci/test/toolpkg_operit2_compat.test.cjs ci/test/toolpkg_operit2_selftest.test.cjs
       - name: Check skill installer completeness
         if: >-
           steps.plan.outputs.android_jvm == 'true' ||

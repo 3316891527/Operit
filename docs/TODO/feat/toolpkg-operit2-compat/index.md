@@ -24,6 +24,7 @@ Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg �
 - [v2 常用接口](05_v2_ordinary_interfaces.md)接入共用浏览器、系统、UI、聊天工具及 v2 聊天元数据和二进制加密方法。
 - [v2 聊天排序](06_v2_chat_reorder.md)通过现有聊天仓库修改普通对话的显示顺序。
 - [v2 语音查询与宿主边界](07_v2_tts_and_host_boundaries.md)接入当前 TTS 配置 ID 查询，并记录剩余接口。
+- [市场抽样与接口自检](08_market_and_selftest.md)记录已验证的发行代码路径、市场需求和可安装自检包。
 - 逐项记录已实现的方法和平台边界。验收以实际参数、结果和错误为准，结合原格式插件导入检查和 v1/v2 同机执行回归。
 
 ## 后续清单
