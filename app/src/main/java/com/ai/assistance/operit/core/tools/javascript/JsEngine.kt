@@ -1145,11 +1145,15 @@ class JsEngine(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var hasComposeDslContext = false
+
     fun executeComposeDslScript(
             script: String,
             runtimeOptions: Map<String, Any?> = emptyMap(),
             envOverrides: Map<String, String> = emptyMap()
     ): Any? {
+        hasComposeDslContext = true
         return executeScriptFunction(
                 script = buildComposeDslRuntimeWrappedScript(script),
                 functionName = "__operit_render_compose_dsl",
@@ -2991,7 +2995,20 @@ class JsEngine(private val context: Context) {
             try {
                 if (engine != null) {
                     runOnQuickJsThreadBlocking(allowWhenDestroyed = true) {
-                        engine.close()
+                        engine.close(
+                            beforeCloseScript = if (hasComposeDslContext) {
+                                """
+                                    (function() {
+                                        var bundle = globalThis.__operit_compose_bundle;
+                                        delete globalThis.__operit_compose_bundle;
+                                        delete globalThis.__operit_compose_entry;
+                                        if (bundle) bundle.dispose();
+                                    })();
+                                """.trimIndent()
+                            } else {
+                                null
+                            }
+                        )
                     }
                 }
             } catch (e: Exception) {

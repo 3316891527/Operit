@@ -25,7 +25,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
             }
 
             function __operit_build_compose_response(__bundle, __entry, __actionResult) {
-                var __tree = __entry(__bundle.ctx);
+                var __tree = __bundle.render(__entry);
                 if (__operit_is_promise(__tree)) {
                     return __tree.then(function(__resolvedTree) {
                         return __operit_wrap_compose_response(
@@ -97,6 +97,8 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 if (__activeCallRuntime && typeof __bundle.setCallRuntime === 'function') {
                     __bundle.setCallRuntime(__activeCallRuntime);
                 }
+                var __previousBundle = __root.__operit_compose_bundle;
+                if (__previousBundle) __previousBundle.dispose();
                 __root.__operit_compose_bundle = __bundle;
                 __root.__operit_compose_entry = __entry;
                 return __operit_build_compose_response(__bundle, __entry);
@@ -127,9 +129,14 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 if (__activeCallRuntime && typeof __bundle.setCallRuntime === 'function') {
                     __bundle.setCallRuntime(__activeCallRuntime);
                 }
+                var __themeUpdate = __bundle.updateHostTheme(__options.__operit_compose_host_theme);
+                if (__operit_is_promise(__themeUpdate)) {
+                    return __themeUpdate.then(function() {
+                        return __operit_build_compose_response(__bundle, __entry);
+                    });
+                }
                 return __operit_build_compose_response(__bundle, __entry);
             }
-
             function __operit_dispatch_compose_dsl_action(__actionRequest) {
                 var __root = typeof globalThis !== 'undefined'
                     ? globalThis

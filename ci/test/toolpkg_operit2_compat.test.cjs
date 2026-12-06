@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const { runtime } = require('./helpers/toolpkg_operit2_runtime.cjs');
+const { runtime, script } = require('./helpers/toolpkg_operit2_runtime.cjs');
 
 test('交错执行 v1 和 v2，原有文件参数和每次调用的归属保持正确', async () => {
   const env = runtime();
@@ -626,4 +626,93 @@ test('v2 登记阶段保留页面默认导出，v1 和普通页面加载保持�
   assert.deepEqual(await env.execute('v1-registration', '1.0.1', source, registration),
     ['function', 'undefined', modulePath]);
   await assert.rejects(env.execute('v2-runtime', '2.0.0', source), /登记时不能执行 UI 模块/);
+});
+
+function composeRuntime() {
+  const env = runtime();
+  env.evaluate(script('JsComposeDslBridge.kt', 'buildComposeDslContextBridgeDefinition'));
+  const wrap = (source) => script('JsComposeDslRuntimeScript.kt', 'buildComposeDslRuntimeWrappedScript')
+    .replace('$script', () => source);
+  return { env, wrap };
+}
+
+test('二代页面按键记录 effect，依赖改变、分支退出和上下文销毁时清理', async () => {
+  const { env, wrap } = composeRuntime();
+  const source = wrap(`
+    const events = [];
+    let dependency = { value: 1 };
+    let enabled = true;
+    exports.default = (ctx) => {
+      if (enabled) ctx.useEffect('effect', () => {
+        events.push('安装');
+        return () => events.push('清理');
+      }, [dependency]);
+      return ctx.UI.Box({
+        onChange: () => { dependency = { value: 1 }; },
+        onClose: () => { enabled = false; },
+        onOpen: () => { enabled = true; },
+        events: events.slice(),
+      });
+    };
+  `);
+  const rendered = await env.execute('render', '2.0.0', source, { functionName: '__operit_render_compose_dsl' });
+  assert.deepEqual(rendered.tree.props.events, ['安装']);
+  const rerender = await env.execute('rerender', '2.0.0', '', { functionName: '__operit_rerender_compose_dsl' });
+  assert.deepEqual(rerender.tree.props.events, ['安装']);
+  function dispatch(callId, action) {
+    return env.execute(callId, '2.0.0', '', {
+      functionName: '__operit_dispatch_compose_dsl_action', params: { __action_id: action.__actionId },
+    });
+  }
+  const changed = await dispatch('change', rerender.tree.props.onChange);
+  assert.deepEqual(changed.tree.props.events, ['安装', '清理', '安装']);
+  await dispatch('hide', changed.tree.props.onClose);
+  const afterCleanup = await env.execute('after-hide', '2.0.0', '', {
+    functionName: '__operit_rerender_compose_dsl',
+  });
+  assert.deepEqual(afterCleanup.tree.props.events, ['安装', '清理', '安装', '清理']);
+  const shown = await dispatch('show', afterCleanup.tree.props.onOpen);
+  assert.deepEqual(shown.tree.props.events, ['安装', '清理', '安装', '清理', '安装']);
+  const events = env.evaluate(`JSON.stringify((function() {
+    const bundle = globalThis.__operit_compose_bundle;
+    const entry = globalThis.__operit_compose_entry;
+    bundle.dispose();
+    bundle.dispose();
+    return entry({ UI: { Box: (props) => props.events }, useEffect: () => {} });
+  })())`);
+  assert.deepEqual(JSON.parse(events), ['安装', '清理', '安装', '清理', '安装', '清理']);
+});
+
+test('二代设置页读取当前主题并接收变更，旧页面的修饰器链语义保持一致', async () => {
+  const { env, wrap } = composeRuntime();
+  const source = wrap(`
+    let deliveries = 0;
+    exports.default = (ctx) => {
+      ctx.useEffect('hostTheme', () => ctx.Modifier.subscribe(() => { deliveries++; }), []);
+      const snapshot = ctx.Modifier.getCurrent();
+      return ctx.UI.Box({ brightness: snapshot.brightness, isDark: snapshot.isDark,
+        immutable: Object.isFrozen(snapshot.colors), deliveries, modifier: ctx.Modifier.padding(6) });
+    };
+  `);
+  const theme = (brightness, color) => ({ __operit_compose_host_theme: { brightness, colors: { surface: color } } });
+  const light = await env.execute('light', '2.0.0', source, {
+    functionName: '__operit_render_compose_dsl', params: theme('light', '#ffffffff'),
+  });
+  assert.equal(light.tree.props.isDark, false);
+  assert.equal(light.tree.props.immutable, true);
+  assert.equal(light.tree.props.deliveries, 0);
+  function rerender(callId, params) {
+    return env.execute(callId, '2.0.0', '', { functionName: '__operit_rerender_compose_dsl', params });
+  }
+  const dark = await rerender('dark', theme('dark', '#000000ff'));
+  assert.equal(dark.tree.props.isDark, true);
+  assert.equal(dark.tree.props.brightness, 'dark');
+  assert.equal(dark.tree.props.deliveries, 1);
+  assert.equal((await rerender('dark-again', theme('dark', '#000000ff'))).tree.props.deliveries, 1);
+  assert.equal((await rerender('light-again', theme('light', '#ffffffff'))).tree.props.deliveries, 2);
+  const legacy = await env.execute('legacy', '1.0.1', wrap(`exports.default = (ctx) =>
+    ctx.UI.Box({ hook: typeof ctx.useEffect, modifier: ctx.Modifier.padding(6) });`),
+  { functionName: '__operit_render_compose_dsl' });
+  assert.equal(legacy.tree.props.hook, 'undefined');
+  assert.deepEqual(legacy.tree.props.modifier, light.tree.props.modifier);
 });
