@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Api
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
@@ -235,7 +236,7 @@ fun ModelApiSettingsSection(
     } else {
         null
     }
-    val hidesApiKey = pluginSettings?.usesAnonymousAccessOnly == true
+    val usesAnonymousAccessOnly = pluginSettings?.usesAnonymousAccessOnly == true
     val isCodexProvider = selectedApiProvider == ApiProviderType.OPENAI_CODEX
     val isAntigravityProvider = selectedApiProvider == ApiProviderType.ANTIGRAVITY
     val codexUsage = persistedCodexUsage
@@ -393,7 +394,7 @@ fun ModelApiSettingsSection(
     fun buildAutoSaveState(): ApiAutoSaveState {
         return ApiAutoSaveState(
             apiEndpoint = pluginSettings?.resolveEndpoint(apiEndpointInput) ?: apiEndpointInput,
-            apiKey = if (hidesApiKey) "" else apiKeyInput,
+            apiKey = if (usesAnonymousAccessOnly) "" else apiKeyInput,
             modelName = modelNameInput,
             providerTypeId = selectedProviderTypeId,
             provider = selectedApiProvider ?: ApiProviderType.OTHER,
@@ -639,7 +640,7 @@ fun ModelApiSettingsSection(
                     AIServiceFactory.createService(
                         config =
                             config.copy(
-                                apiKey = if (hidesApiKey) "" else apiKeyInput,
+                                apiKey = if (usesAnonymousAccessOnly) "" else apiKeyInput,
                                 apiEndpoint = pluginSettings?.resolveEndpoint(apiEndpointInput) ?: apiEndpointInput,
                                 modelName = modelNameInput,
                                 apiProviderType = ApiProviderType.OTHER,
@@ -972,7 +973,22 @@ fun ModelApiSettingsSection(
                     }
                 }
             }
-            if (!isEmbeddedLocalProvider && !isAntigravityProvider && !hidesApiKey) {
+            if (pluginSettings?.usesAnonymousAccessOnly == true) {
+                SettingsTextField(
+                    title = stringResource(R.string.api_key),
+                    value = pluginSettings.authMethods.first().label,
+                    onValueChange = {},
+                    enabled = false,
+                    singleLine = false,
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            } else if (!isEmbeddedLocalProvider && !isAntigravityProvider) {
                 SettingsTextField(
                     title = stringResource(R.string.api_key),
                     subtitle = when {
