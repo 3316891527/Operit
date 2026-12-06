@@ -21,7 +21,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
@@ -94,8 +99,13 @@ internal fun renderComposeDslScrollAreaNode(
     val thumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
     val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
     val content = node.slots["content"] ?: node.children
+    val viewportSize = Modifier.scrollAreaViewportSize(
+        width = props.floatOrNull("width")?.takeIf { it.isFinite() }?.dp,
+        height = props.floatOrNull("height")?.takeIf { it.isFinite() }?.dp,
+    )
+    val modifier = applyScopedCommonModifier(viewportSize, props - listOf("width", "height"), modifierResolver)
 
-    BoxWithConstraints(modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)) {
+    BoxWithConstraints(modifier = modifier) {
         // 滚动容器只在对应轴有可视窗口时消费滚动。无界父布局按内容测量。
         if (horizontal) {
             val modifier = if (constraints.hasBoundedWidth) {
@@ -118,6 +128,35 @@ internal fun renderComposeDslScrollAreaNode(
                 }
             }
         }
+    }
+}
+
+private fun Modifier.scrollAreaViewportSize(width: Dp?, height: Dp?): Modifier {
+    if (width == null && height == null) return this
+
+    return layout { measurable, constraints ->
+        // 先按父布局限制请求尺寸，再用 Compose 的位宽限制编码，保留另一轴的约束。
+        var viewport = constraints
+        if (width != null) {
+            val widthPx = viewport.constrainWidth(width.roundToPx().coerceAtMost(Constraints.Infinity - 1))
+            viewport = Constraints.fitPrioritizingHeight(
+                minWidth = widthPx,
+                maxWidth = widthPx,
+                minHeight = viewport.minHeight,
+                maxHeight = viewport.maxHeight,
+            )
+        }
+        if (height != null) {
+            val heightPx = viewport.constrainHeight(height.roundToPx().coerceAtMost(Constraints.Infinity - 1))
+            viewport = Constraints.fitPrioritizingWidth(
+                minWidth = viewport.minWidth,
+                maxWidth = viewport.maxWidth,
+                minHeight = heightPx,
+                maxHeight = heightPx,
+            )
+        }
+        val placeable = measurable.measure(viewport)
+        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
     }
 }
 
