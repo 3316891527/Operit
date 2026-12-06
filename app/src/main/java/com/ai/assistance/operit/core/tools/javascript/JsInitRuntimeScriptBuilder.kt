@@ -128,6 +128,15 @@ private fun buildRuntimeCallRegistryScript(): String {
                 callState.safetyTimeoutFinal = null;
             }
 
+            function clearV2Callbacks(callState) {
+                if (callState && callState.v2Callbacks) {
+                    for (var callbackId of callState.v2Callbacks) {
+                        delete windowRef[callbackId];
+                    }
+                    callState.v2Callbacks.clear();
+                }
+            }
+
             function registerCallSession(callId, params, toolPkgApi) {
                 var resolvedCallId = normalizeCallId(callId);
                 if (!resolvedCallId) {
@@ -165,6 +174,7 @@ private fun buildRuntimeCallRegistryScript(): String {
                 var registry = ensureCallRegistry();
                 var callState = registry[resolvedCallId];
                 clearCallTimers(callState);
+                clearV2Callbacks(callState);
                 delete registry[resolvedCallId];
             }
 
@@ -175,6 +185,7 @@ private fun buildRuntimeCallRegistryScript(): String {
                 }
                 callState.completed = true;
                 clearCallTimers(callState);
+                clearV2Callbacks(callState);
                 return true;
             }
 

@@ -11,6 +11,8 @@ import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 
+internal val LocalOperitDarkTheme = compositionLocalOf { false }
+
 val LocalThemePreferenceSnapshot =
     compositionLocalOf<ThemePreferenceSnapshot> {
         error("LocalThemePreferenceSnapshot is not provided.")

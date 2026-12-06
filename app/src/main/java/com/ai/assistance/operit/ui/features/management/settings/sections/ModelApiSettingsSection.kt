@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Api
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
@@ -230,6 +231,12 @@ fun ModelApiSettingsSection(
     var hasInitializedProviderEndpointSync by remember(config.id) { mutableStateOf(false) }
     var previousProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
     val selectedApiProvider = ApiProviderType.fromProviderTypeId(selectedProviderTypeId)
+    val pluginSettings = if (selectedApiProvider == null) {
+        ToolPkgAiProviderRegistry.get(selectedProviderTypeId)?.settings
+    } else {
+        null
+    }
+    val usesAnonymousAccessOnly = pluginSettings?.usesAnonymousAccessOnly == true
     val isCodexProvider = selectedApiProvider == ApiProviderType.OPENAI_CODEX
     val isAntigravityProvider = selectedApiProvider == ApiProviderType.ANTIGRAVITY
     val codexUsage = persistedCodexUsage
@@ -386,8 +393,8 @@ fun ModelApiSettingsSection(
 
     fun buildAutoSaveState(): ApiAutoSaveState {
         return ApiAutoSaveState(
-            apiEndpoint = apiEndpointInput,
-            apiKey = apiKeyInput,
+            apiEndpoint = pluginSettings?.resolveEndpoint(apiEndpointInput) ?: apiEndpointInput,
+            apiKey = if (usesAnonymousAccessOnly) "" else apiKeyInput,
             modelName = modelNameInput,
             providerTypeId = selectedProviderTypeId,
             provider = selectedApiProvider ?: ApiProviderType.OTHER,
@@ -412,7 +419,7 @@ fun ModelApiSettingsSection(
         try {
             AppLogger.d(
                 TAG,
-                "保存API设置: apiKey=${state.apiKey.take(5)}..., endpoint=${state.apiEndpoint}, model=${state.modelName}, providerType=${state.provider.name}"
+                "保存API设置: endpoint=${state.apiEndpoint}, model=${state.modelName}, providerType=${state.providerTypeId}"
             )
             persist(state)
             AppLogger.d(TAG, "API设置保存完成并刷新服务")
@@ -494,7 +501,10 @@ fun ModelApiSettingsSection(
         val shouldSyncEndpointByProviderChange = hasInitializedProviderEndpointSync
         hasInitializedProviderEndpointSync = true
         if (!shouldSyncEndpointByProviderChange) {
-            // 首次进入页面时保留持久化配置，避免把用户已选择的端点覆盖成默认值。
+            // 首次进入页面时保留用户已保存的端点，仅为未填写的插件端点应用声明值。
+            pluginSettings?.let { settings ->
+                apiEndpointInput = settings.resolveEndpoint(apiEndpointInput)
+            }
             selectedApiProvider?.let { provider ->
                 if (provider == ApiProviderType.OPENAI_CODEX ||
                     provider == ApiProviderType.ANTIGRAVITY
@@ -581,7 +591,17 @@ fun ModelApiSettingsSection(
             apiEndpointInput.isNotBlank() &&
                 (!providerRequiresApiKey || (!isUsingDefaultApiKey && apiKeyInput.isNotBlank()))
     }
-    val endpointOptions = getEndpointOptions(selectedProviderTypeId)
+    val endpointOptions = if (pluginSettings != null) {
+        val presets = pluginSettings.endpointOptions.map { it.endpoint to it.label }
+        val default = pluginSettings.defaultEndpoint
+        if (default != null && presets.none { it.first == default }) {
+            listOf(default to default) + presets
+        } else {
+            presets
+        }
+    } else {
+        getEndpointOptions(selectedProviderTypeId)
+    }
     val selectableEndpointOptions =
         when {
             endpointOptions != null -> endpointOptions
@@ -620,8 +640,8 @@ fun ModelApiSettingsSection(
                     AIServiceFactory.createService(
                         config =
                             config.copy(
-                                apiKey = apiKeyInput,
-                                apiEndpoint = apiEndpointInput,
+                                apiKey = if (usesAnonymousAccessOnly) "" else apiKeyInput,
+                                apiEndpoint = pluginSettings?.resolveEndpoint(apiEndpointInput) ?: apiEndpointInput,
                                 modelName = modelNameInput,
                                 apiProviderType = ApiProviderType.OTHER,
                                 apiProviderTypeId = selectedProviderTypeId,
@@ -696,6 +716,23 @@ fun ModelApiSettingsSection(
                 ApiProviderDialog(
                         onDismissRequest = { showApiProviderDialog = false },
                         onProviderSelected = { provider ->
+                            if (provider.id != selectedProviderTypeId) {
+                                val builtIn = ApiProviderType.fromProviderTypeId(provider.id)
+                                val settings = if (builtIn == null) {
+                                    ToolPkgAiProviderRegistry.get(provider.id)?.settings
+                                } else {
+                                    null
+                                }
+                                if (settings?.declaresSettings == true || pluginSettings?.declaresSettings == true) {
+                                    // 切换使用独立端点的供应商时，端点和密钥随供应商一起更新。
+                                    apiEndpointInput = if (builtIn != null) {
+                                        getDefaultApiEndpoint(builtIn)
+                                    } else {
+                                        settings?.defaultEndpoint.orEmpty()
+                                    }
+                                    apiKeyInput = ""
+                                }
+                            }
                             selectedProviderTypeId = provider.id
 
                             // 对有默认模型名的供应商，视为“有强制内容”：切换时总是重置为该供应商默认模型名
@@ -724,7 +761,7 @@ fun ModelApiSettingsSection(
             val completedEndpoint =
                 selectedApiProvider?.let {
                     EndpointCompleter.completeEndpoint(apiEndpointInput, it)
-                } ?: apiEndpointInput
+                } ?: (pluginSettings?.resolveEndpoint(apiEndpointInput) ?: apiEndpointInput)
 
             if (isMnnProvider) {
                 MnnSettingsBlock(
@@ -936,7 +973,22 @@ fun ModelApiSettingsSection(
                     }
                 }
             }
-            if (!isEmbeddedLocalProvider && !isAntigravityProvider) {
+            if (pluginSettings?.usesAnonymousAccessOnly == true) {
+                SettingsTextField(
+                    title = stringResource(R.string.api_key),
+                    value = pluginSettings.authMethods.first().label,
+                    onValueChange = {},
+                    enabled = false,
+                    singleLine = false,
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            } else if (!isEmbeddedLocalProvider && !isAntigravityProvider) {
                 SettingsTextField(
                     title = stringResource(R.string.api_key),
                     subtitle = when {

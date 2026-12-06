@@ -14,9 +14,13 @@ import android.util.Base64
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.BinaryResultData
 import com.ai.assistance.operit.core.tools.BooleanResultData
+import com.ai.assistance.operit.core.tools.FileApplyResultData
+import com.ai.assistance.operit.core.tools.FileOperationData
 import com.ai.assistance.operit.core.tools.IntResultData
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.ToolResultData
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
@@ -117,11 +121,21 @@ internal object JsNativeInterfaceDelegates {
         result: ToolResult,
         binaryDataRegistry: ConcurrentHashMap<String, ByteArray>,
         binaryHandlePrefix: String,
-        binaryDataThreshold: Int
+        binaryDataThreshold: Int,
+        toolPkgApiVersion: ToolPkgApiVersion? = null
     ): String {
+        val data = result.result
+        // 直接写入只产生操作回执，v2 将它放入和 apply 接口相同的结果结构。
+        val apiResult = if (result.toolName == "write_file" && data is FileOperationData &&
+            toolPkgApiVersion?.toString() == ToolPkgApiCompatibility.OPERIT2_API_VERSION
+        ) {
+            FileApplyResultData(operation = data, aiDiffInstructions = "")
+        } else {
+            data
+        }
         val serializedData =
             serializeToolResultData(
-                resultData = result.result,
+                resultData = apiResult,
                 binaryDataRegistry = binaryDataRegistry,
                 binaryHandlePrefix = binaryHandlePrefix,
                 binaryDataThreshold = binaryDataThreshold
@@ -701,6 +715,7 @@ internal object JsNativeInterfaceDelegates {
         sendToolResult: (callbackId: String, result: String, isError: Boolean) -> Unit,
         runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null,
         executionCallId: String? = null,
+        toolPkgApiVersion: ToolPkgApiVersion? = null,
     ) {
         val parsed =
             try {
@@ -736,7 +751,8 @@ internal object JsNativeInterfaceDelegates {
                         result = result,
                         binaryDataRegistry = binaryDataRegistry,
                         binaryHandlePrefix = binaryHandlePrefix,
-                        binaryDataThreshold = binaryDataThreshold
+                        binaryDataThreshold = binaryDataThreshold,
+                        toolPkgApiVersion = toolPkgApiVersion
                     )
                 traceTerminal("bridge.result.begin")
                 sendToolResult(callbackId, resultJson, !result.success)
@@ -765,7 +781,8 @@ internal object JsNativeInterfaceDelegates {
         binaryDataThreshold: Int,
         sendToolResult: (callbackId: String, result: String, isError: Boolean) -> Unit,
         sendIntermediateResult: (callbackId: String, result: String, isError: Boolean) -> Unit,
-        runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null
+        runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null,
+        toolPkgApiVersion: ToolPkgApiVersion? = null
     ) {
         val parsed =
             try {
@@ -793,7 +810,8 @@ internal object JsNativeInterfaceDelegates {
                                     result = previous,
                                     binaryDataRegistry = binaryDataRegistry,
                                     binaryHandlePrefix = binaryHandlePrefix,
-                                    binaryDataThreshold = binaryDataThreshold
+                                    binaryDataThreshold = binaryDataThreshold,
+                                    toolPkgApiVersion = toolPkgApiVersion
                                 )
                             sendIntermediateResult(intermediateCallbackId, intermediateJson, !previous.success)
                         }
@@ -814,7 +832,8 @@ internal object JsNativeInterfaceDelegates {
                         result = finalResult,
                         binaryDataRegistry = binaryDataRegistry,
                         binaryHandlePrefix = binaryHandlePrefix,
-                        binaryDataThreshold = binaryDataThreshold
+                        binaryDataThreshold = binaryDataThreshold,
+                        toolPkgApiVersion = toolPkgApiVersion
                     )
                 sendToolResult(callbackId, finalJson, !finalResult.success)
             } catch (e: Exception) {

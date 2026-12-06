@@ -3,6 +3,8 @@ package com.ai.assistance.operit.core.tools.javascript
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Looper
@@ -19,6 +21,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibi
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeMonitor
+import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.ui.main.navigation.AppRouteDiscoveryGateway
 import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
 import com.ai.assistance.operit.ui.main.navigation.RouteEntrySource
@@ -39,6 +42,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -80,6 +84,7 @@ class JsEngine(private val context: Context) {
     }
     private val quickJsDispatcher = quickJsExecutor.asCoroutineDispatcher()
     private val engineScope = CoroutineScope(SupervisorJob() + quickJsDispatcher)
+    private val toolPkgMediaDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val quickJsInitLock = Any()
     // A disposed Compose host can otherwise close QuickJS between setup and task dispatch.
     private val executionStartLock = Any()
@@ -1140,11 +1145,20 @@ class JsEngine(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var hasComposeDslContext = false
+    private val composeDslInvalidationListener = AtomicReference<(() -> Unit)?>(null)
+
+    internal fun setComposeDslInvalidationListener(listener: (() -> Unit)?) {
+        composeDslInvalidationListener.set(listener)
+    }
+
     fun executeComposeDslScript(
             script: String,
             runtimeOptions: Map<String, Any?> = emptyMap(),
             envOverrides: Map<String, String> = emptyMap()
     ): Any? {
+        hasComposeDslContext = true
         return executeScriptFunction(
                 script = buildComposeDslRuntimeWrappedScript(script),
                 functionName = "__operit_render_compose_dsl",
@@ -1870,6 +1884,16 @@ class JsEngine(private val context: Context) {
         }
 
         @JavascriptInterface
+        fun requestComposeDslTreeRerender() {
+            val listener = composeDslInvalidationListener.get() ?: return
+            ContextCompat.getMainExecutor(context).execute {
+                if (!destroyed.get() && composeDslInvalidationListener.get() === listener) {
+                    listener()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun measureComposeText(payloadJson: String): String {
             return JsNativeInterfaceDelegates.measureComposeText(
                 context = context,
@@ -2510,25 +2534,148 @@ class JsEngine(private val context: Context) {
             }
         }
 
+        /** 仅为声明 v2 的插件调用写入 Android 剪贴板。 */
+        @JavascriptInterface
+        fun setToolPkgClipboardTextForCall(callId: String, text: String): String {
+            val session = resolveExecutionSession(callId)
+            check(session?.toolPkgApiVersion?.toString() == ToolPkgApiCompatibility.OPERIT2_API_VERSION) {
+                "Clipboard writing requires an active ToolPkg API 2.0.0 call"
+            }
+            require(text.isNotEmpty()) { "Must provide text parameter" }
+            val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java)) {
+                "Clipboard service is unavailable"
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("Operit", text))
+            return "Clipboard text set"
+        }
+
+        /** 将媒体读入和注册移出 QuickJS 线程，并把回执送回发起调用。 */
+        @JavascriptInterface
+        fun registerToolPkgMediaForCall(
+            callId: String,
+            callbackId: String,
+            source: String,
+            type: String,
+            input: String,
+            mimeType: String,
+        ) {
+            val session = activeV2Execution(callId)
+            if (session == null) {
+                sendToolResult(callbackId, "Media registration requires an active ToolPkg API 2.0.0 call", true)
+                return
+            }
+            fun isCallActive(): Boolean = activeV2Execution(callId) === session
+
+            engineScope.launch(toolPkgMediaDispatcher) {
+                if (!isCallActive()) return@launch
+                val result = try {
+                    registerToolPkgMedia(context, source, type, input, mimeType)
+                } catch (error: Exception) {
+                    if (isCallActive()) {
+                        val detail = error.message ?: error.javaClass.simpleName
+                        sendToolResult(callbackId, "Media registration failed: $detail", true)
+                    }
+                    return@launch
+                }
+                if (isCallActive()) {
+                    sendToolResult(callbackId, result, false)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun toolPkgBinaryCryptoForCall(callId: String, operation: String, input: String, keyHex: String): String {
+            check(activeV2Execution(callId) != null) {
+                "Binary crypto requires an active ToolPkg API 2.0.0 call"
+            }
+            return ToolPkgBinaryCrypto.execute(operation, input, keyHex)
+        }
+
+        private fun activeV2Execution(callId: String): ExecutionSession? {
+            val session = resolveExecutionSession(callId) ?: return null
+            return session.takeIf {
+                canScheduleQuickJsWork() && !it.future.isDone &&
+                    it.toolPkgApiVersion?.toString() == ToolPkgApiCompatibility.OPERIT2_API_VERSION
+            }
+        }
+
+        /** 按调用绑定的插件版本校验后，在 IO 线程更新宿主的聊天元数据。 */
+        @JavascriptInterface
+        fun updateToolPkgChatMetadataForCall(
+            callId: String,
+            callbackId: String,
+            field: String,
+            idsJson: String,
+            valueJson: String,
+        ) {
+            val session = activeV2Execution(callId)
+            if (session == null) {
+                sendToolResult(callbackId, "Chat metadata requires an active ToolPkg API 2.0.0 call", true)
+                return
+            }
+            engineScope.launch(Dispatchers.IO) {
+                if (activeV2Execution(callId) !== session) return@launch
+                try {
+                    val ids = JSONArray(idsJson)
+                    require(ids.length() > 0) { "At least one chat ID is required" }
+                    val chatIds = List(ids.length()) { index ->
+                        val id = ids.get(index)
+                        require(id is String && id.isNotBlank()) { "Chat ID must be a nonempty string" }
+                        id
+                    }
+                    val value = JSONTokener(valueJson).nextValue()
+                    val manager = ChatHistoryManager.getInstance(context)
+                    if (field != "order") {
+                        chatIds.forEach { id ->
+                            require(manager.chatExistsOrThrow(id)) { "Chat does not exist: $id" }
+                        }
+                    }
+                    when (field) {
+                        "order" -> manager.updateChatOrder(chatIds)
+                        "group" -> {
+                            require(value is String || value == JSONObject.NULL) { "Expected a group name or null" }
+                            manager.assignGroupToChats(chatIds, value as? String)
+                        }
+                        "pinned", "locked" -> {
+                            val chatId = chatIds.single()
+                            require(value is Boolean) { "Expected a boolean chat flag" }
+                            if (field == "pinned") manager.updateChatPinned(chatId, value)
+                            else manager.updateChatLocked(chatId, value)
+                        }
+                        else -> throw IllegalArgumentException("Unsupported chat metadata field: $field")
+                    }
+                    if (activeV2Execution(callId) === session) sendToolResult(callbackId, "", false)
+                } catch (error: Exception) {
+                    if (activeV2Execution(callId) === session) {
+                        sendToolResult(callbackId, error.message ?: error.javaClass.simpleName, true)
+                    }
+                }
+            }
+        }
+
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */
         @JavascriptInterface
         fun callToolAsyncForCall(callId: String, callbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            val session = resolveExecutionSession(callId)
             JsNativeInterfaceDelegates.callToolAsync(
                 toolHandler = toolHandler, callbackId = callbackId, toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = session?.toolRuntimeContext,
                 executionCallId = callId,
+                toolPkgApiVersion = session?.toolPkgApiVersion,
                 sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
             )
         }
 
         @JavascriptInterface
         fun callToolAsyncStreamingForCall(callId: String, callbackId: String, intermediateCallbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            val session = resolveExecutionSession(callId)
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
                 toolHandler = toolHandler, callbackId = callbackId, intermediateCallbackId = intermediateCallbackId,
                 toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = session?.toolRuntimeContext,
+                toolPkgApiVersion = session?.toolPkgApiVersion,
                 sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
                 sendIntermediateResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
             )
@@ -2825,6 +2972,7 @@ class JsEngine(private val context: Context) {
                 if (!destroyed.compareAndSet(false, true)) {
                     return
                 }
+                composeDslInvalidationListener.set(null)
                 synchronized(quickJsInitLock) {
                     quickJs.also {
                         quickJs = null
@@ -2863,7 +3011,20 @@ class JsEngine(private val context: Context) {
             try {
                 if (engine != null) {
                     runOnQuickJsThreadBlocking(allowWhenDestroyed = true) {
-                        engine.close()
+                        engine.close(
+                            beforeCloseScript = if (hasComposeDslContext) {
+                                """
+                                    (function() {
+                                        var bundle = globalThis.__operit_compose_bundle;
+                                        delete globalThis.__operit_compose_bundle;
+                                        delete globalThis.__operit_compose_entry;
+                                        if (bundle) bundle.dispose();
+                                    })();
+                                """.trimIndent()
+                            } else {
+                                null
+                            }
+                        )
                     }
                 }
             } catch (e: Exception) {

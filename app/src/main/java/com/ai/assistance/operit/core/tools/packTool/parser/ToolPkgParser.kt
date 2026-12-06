@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgAiProviderSettings
 import android.content.Context
 import android.provider.DocumentsContract
 import com.ai.assistance.operit.core.tools.LocalizedText
@@ -42,6 +43,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATIO
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_XML_RENDER_PLUGIN
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestWorkflowTemplate
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestWorkspaceTemplate
@@ -161,6 +163,7 @@ internal data class ToolPkgAiProviderRuntime(
     val id: String,
     val displayName: String,
     val description: String,
+    val settings: ToolPkgAiProviderSettings,
     val listModelsHandler: ToolPkgAiProviderHandlerRuntime,
     val sendMessageHandler: ToolPkgAiProviderHandlerRuntime,
     val testConnectionHandler: ToolPkgAiProviderHandlerRuntime,
@@ -362,6 +365,7 @@ internal data class ToolPkgRegisteredAiProvider(
     val id: String,
     val displayName: String,
     val description: String,
+    val settings: ToolPkgAiProviderSettings,
     val listModelsHandler: ToolPkgRegisteredAiProviderHandler,
     val sendMessageHandler: ToolPkgRegisteredAiProviderHandler,
     val testConnectionHandler: ToolPkgRegisteredAiProviderHandler,
@@ -456,7 +460,7 @@ internal object ToolPkgArchiveParser {
                 ?: throw IllegalArgumentException("Failed to read manifest entry")
         val manifest = parseToolPkgManifest(manifestText, manifestEntryName)
         val apiVersion = ToolPkgApiCompatibility.requireSupported(manifest.apiVersion)
-        val requires = normalizeRequirements("manifest.requires", manifest.requires)
+        val requires = normalizeRequirements("manifest.requires", manifest.requires, apiVersion)
         val manifestBasePath = manifestEntryName.substringBeforeLast('/', missingDelimiterValue = "")
 
         if (manifest.toolpkgId.isBlank()) {
@@ -1426,6 +1430,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     displayName = provider.displayName.trim().ifBlank { id },
                     description = provider.description.trim(),
+                    settings = provider.settings,
                     listModelsHandler = buildHandler("listModels", provider.listModelsHandler),
                     sendMessageHandler = buildHandler("sendMessage", provider.sendMessageHandler),
                     testConnectionHandler =
@@ -1818,7 +1823,8 @@ internal object ToolPkgArchiveParser {
 
     private fun normalizeRequirements(
         fieldName: String,
-        requirements: List<ToolPkgManifestRequirement>
+        requirements: List<ToolPkgManifestRequirement>,
+        apiVersion: ToolPkgApiVersion
     ): List<ToolPkgManifestRequirement> {
         val normalized = requirements.mapIndexed { index, requirement ->
             val id = requirement.id.trim()
@@ -1829,8 +1835,10 @@ internal object ToolPkgArchiveParser {
             require(id.isNotBlank()) {
                 "$fieldName[$index].id is required"
             }
-            require(description.isNotBlank()) {
-                "$fieldName[$index].description is required"
+            if (apiVersion.toString() != ToolPkgApiCompatibility.OPERIT2_API_VERSION) {
+                require(description.isNotBlank()) {
+                    "$fieldName[$index].description is required"
+                }
             }
 
             val parsedMinimum = minVersion?.let { version -> ToolPkgPackageVersion.parse(version) }

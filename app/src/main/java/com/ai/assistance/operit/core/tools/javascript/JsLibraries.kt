@@ -29,7 +29,21 @@ internal fun buildRuntimeBootstrapModules(
         module(
             fileName = "quickjs/init/tools.js",
             source = getJsToolsDefinition(),
-            globals = listOf("Tools", "__operitCreateFileTools", "__operitCreateTerminalTools")
+            globals = listOf(
+                "Tools",
+                "__operitCreateFileTools",
+                "__operitCreateTerminalTools",
+                "__operitCreateHttpTools",
+                "__operitCreateNetTools",
+                "__operitCreateSystemTools",
+                "__operitCreateUiTools",
+                "__operitCreateChatTools"
+            )
+        ),
+        module(
+            fileName = "quickjs/init/operit2-tools.js",
+            source = getJsOperit2ToolsDefinition(),
+            globals = listOf("__operitCreateOperit2Tools")
         ),
         module(
             fileName = "quickjs/init/compose-dsl-bridge.js",

@@ -110,6 +110,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -183,6 +184,7 @@ import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
 import com.ai.assistance.operit.ui.main.components.LocalSetScreenSoftInputMode
 import com.ai.assistance.operit.ui.main.components.LocalSetUseScreenImePadding
 import com.ai.assistance.operit.ui.features.models.token.webview.WebViewConfig
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.ui.theme.getSystemFontFamily
 import com.ai.assistance.operit.ui.theme.loadCustomFontFamily
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -733,6 +735,10 @@ fun ToolPkgComposeDslToolScreen(
     val packageManager = remember {
         PackageManager.getInstance(context, AIToolHandler.getInstance(context))
     }
+    val supportsHostTheme = remember(packageManager, containerPackageName) {
+        packageManager.getToolPkgApiVersion(containerPackageName) == ToolPkgApiCompatibility.OPERIT2_API_VERSION
+    }
+    val hostThemeSnapshot by rememberUpdatedState(if (supportsHostTheme) rememberComposeDslHostTheme() else null)
     val executionContextKey = remember(routeInstanceId, containerPackageName, uiModuleId) {
         buildComposeDslExecutionContextKey(
             containerPackageName = containerPackageName,
@@ -913,6 +919,8 @@ fun ToolPkgComposeDslToolScreen(
             "toolPkgId" to containerPackageName
         )
 
+    var lastRenderedTheme by remember(executionContextKey) { mutableStateOf<Any?>(null) }
+
     fun buildActionRuntimeOptions(): Map<String, Any?> {
         val runtimeOptions =
             mutableMapOf<String, Any?>(
@@ -928,6 +936,7 @@ fun ToolPkgComposeDslToolScreen(
                 "__operit_route_instance_id" to routeInstanceId,
                 "executionContextKey" to executionContextKey,
                 "__operit_compose_execution_context_key" to executionContextKey,
+                COMPOSE_DSL_HOST_THEME_OPTION to hostThemeSnapshot,
                 "__operit_package_lang" to currentLanguage
             )
         val currentScreenPath = scriptScreenPath?.trim().orEmpty()
@@ -1000,10 +1009,11 @@ fun ToolPkgComposeDslToolScreen(
         }
 
     suspend fun rerenderComposeDslTreeInternal(source: String) {
+        val runtimeOptions = buildActionRuntimeOptions()
         val rawResult =
             withContext(Dispatchers.IO) {
                 jsEngine.rerenderComposeDslTree(
-                    runtimeOptions = buildActionRuntimeOptions()
+                    runtimeOptions = runtimeOptions
                 )
             }
         val parsed = ToolPkgComposeDslParser.parseRenderResult(rawResult)
@@ -1021,6 +1031,7 @@ fun ToolPkgComposeDslToolScreen(
             )
             return
         }
+        lastRenderedTheme = runtimeOptions[COMPOSE_DSL_HOST_THEME_OPTION]
         renderResult = parsed
         errorMessage = null
         updateDebugSnapshot(
@@ -1313,11 +1324,12 @@ fun ToolPkgComposeDslToolScreen(
                     script = scriptText
                 }
 
+                val runtimeOptions = buildActionRuntimeOptions()
                 val rawResult =
                     runInterruptible(Dispatchers.IO) {
                         jsEngine.executeComposeDslScript(
                             script = scriptText,
-                            runtimeOptions = buildActionRuntimeOptions()
+                            runtimeOptions = runtimeOptions
                         )
                     }
                 snapshotRawResult = rawResult
@@ -1341,6 +1353,7 @@ fun ToolPkgComposeDslToolScreen(
                     return
                 }
 
+                lastRenderedTheme = runtimeOptions[COMPOSE_DSL_HOST_THEME_OPTION]
                 renderResult = parsed
                 errorMessage = null
                 snapshotPhase = "render_success"
@@ -1367,6 +1380,14 @@ fun ToolPkgComposeDslToolScreen(
         }
     }
 
+    LaunchedEffect(executionContextKey, hostThemeSnapshot, renderResult != null) {
+        if (renderResult != null && hostThemeSnapshot != lastRenderedTheme) {
+            requestComposeDslTreeRerender()
+        }
+    }
+    ObserveToolPkgComposeDslInvalidations(jsEngine, supportsHostTheme) {
+        requestComposeDslTreeRerender()
+    }
     LaunchedEffect(routeInstanceId, containerPackageName, uiModuleId) {
         // 加载随页面一起取消，避免离页后旧任务继续占用执行器。
         render()
@@ -1600,6 +1621,10 @@ fun ToolPkgComposeDslDialogHost(
                 ?: "chat_message_menu_dialog"
         }
     val routeInstanceId = remember(request) { UUID.randomUUID().toString() }
+    val supportsHostTheme = remember(packageManager, request.containerPackageName) {
+        packageManager.getToolPkgApiVersion(request.containerPackageName) == ToolPkgApiCompatibility.OPERIT2_API_VERSION
+    }
+    val hostThemeSnapshot by rememberUpdatedState(if (supportsHostTheme) rememberComposeDslHostTheme() else null)
     val executionContextKey = remember(routeInstanceId, request.containerPackageName, uiModuleId) {
         buildComposeDslExecutionContextKey(
             containerPackageName = request.containerPackageName,
@@ -1642,6 +1667,8 @@ fun ToolPkgComposeDslDialogHost(
             putAll(request.state)
         }
 
+    var lastRenderedTheme by remember(executionContextKey) { mutableStateOf<Any?>(null) }
+
     fun buildActionRuntimeOptions(): Map<String, Any?> =
         mapOf(
             "packageName" to request.containerPackageName,
@@ -1656,6 +1683,7 @@ fun ToolPkgComposeDslDialogHost(
             "__operit_route_instance_id" to routeInstanceId,
             "executionContextKey" to executionContextKey,
             "__operit_compose_execution_context_key" to executionContextKey,
+            COMPOSE_DSL_HOST_THEME_OPTION to hostThemeSnapshot,
             "__operit_package_lang" to currentLanguage,
             "__operit_script_screen" to request.screenPath,
             "moduleSpec" to buildModuleSpec(),
@@ -1690,10 +1718,11 @@ fun ToolPkgComposeDslDialogHost(
         }
 
     suspend fun rerenderComposeDslTreeInternal(source: String) {
+        val runtimeOptions = buildActionRuntimeOptions()
         val rawResult =
             withContext(Dispatchers.IO) {
                 jsEngine.rerenderComposeDslTree(
-                    runtimeOptions = buildActionRuntimeOptions()
+                    runtimeOptions = runtimeOptions
                 )
             }
         val parsed = ToolPkgComposeDslParser.parseRenderResult(rawResult)
@@ -1705,6 +1734,7 @@ fun ToolPkgComposeDslDialogHost(
             )
             return
         }
+        lastRenderedTheme = runtimeOptions[COMPOSE_DSL_HOST_THEME_OPTION]
         renderResult = parsed
         errorMessage = null
     }
@@ -1895,11 +1925,12 @@ fun ToolPkgComposeDslDialogHost(
                     script = scriptText
                 }
 
+                val runtimeOptions = buildActionRuntimeOptions()
                 val rawResult =
                     runInterruptible(Dispatchers.IO) {
                         jsEngine.executeComposeDslScript(
                             script = scriptText,
-                            runtimeOptions = buildActionRuntimeOptions()
+                            runtimeOptions = runtimeOptions
                         )
                     }
                 val rawText = rawResult?.toString()?.trim().orEmpty()
@@ -1918,6 +1949,7 @@ fun ToolPkgComposeDslDialogHost(
                     return
                 }
 
+                lastRenderedTheme = runtimeOptions[COMPOSE_DSL_HOST_THEME_OPTION]
                 renderResult = parsed
                 errorMessage = null
             } catch (cancelled: CancellationException) {
@@ -1932,6 +1964,14 @@ fun ToolPkgComposeDslDialogHost(
         }
     }
 
+    LaunchedEffect(executionContextKey, hostThemeSnapshot, renderResult != null) {
+        if (renderResult != null && hostThemeSnapshot != lastRenderedTheme) {
+            requestComposeDslTreeRerender()
+        }
+    }
+    ObserveToolPkgComposeDslInvalidations(jsEngine, supportsHostTheme) {
+        requestComposeDslTreeRerender()
+    }
     LaunchedEffect(request) {
         render()
     }
@@ -2103,6 +2143,14 @@ internal fun renderComposeDslNode(
             )
     ) {
         val normalizedType = normalizeToken(node.type)
+        if (normalizedType == "slider") {
+            renderComposeDslSliderNode(node, onAction, modifierResolver)
+            return@CompositionLocalProvider
+        }
+        if (normalizedType == "scrollarea") {
+            renderComposeDslScrollAreaNode(node, onAction, nodePath, modifierResolver)
+            return@CompositionLocalProvider
+        }
         if (normalizedType == "aichat") {
             renderAiChatNode(node, modifierResolver)
             return@CompositionLocalProvider

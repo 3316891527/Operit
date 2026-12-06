@@ -10,7 +10,7 @@ import org.junit.Test
 
 class MarketToolPkgApiCompatibilityTest {
     private val supportedApis =
-        ToolPkgApiCompatibility.supportedApiVersions("1.12.2").map { it.toString() }
+        ToolPkgApiCompatibility.supportedApiVersions("2.0.0+3").map { it.toString() }
 
     @Test
     fun `supported API versions match the loader support set`() {
@@ -21,7 +21,7 @@ class MarketToolPkgApiCompatibilityTest {
 
     @Test
     fun `unsupported versions report the declared API and host support`() {
-        listOf("2.0.0", "1.0.2").forEach { apiVersion ->
+        listOf("2.0.1", "1.0.2").forEach { apiVersion ->
             assertEquals(
                 MarketToolPkgApiCompatibility(apiVersion, supportedApis.joinToString(", ")),
                 resolveToolPkgApiCompatibility("package", apiVersion, supportedApis)
@@ -64,11 +64,20 @@ class MarketToolPkgApiCompatibilityTest {
     }
 
     @Test
+    fun `a package using the Operit2 API is admitted by the market`() {
+        val entry = MarketV2Entry(
+            type = "package",
+            latestVersion = MarketV2Version(apiVersion = "2.0.0")
+        )
+        assertNull(entry.resolveToolPkgApiCompatibility())
+    }
+
+    @Test
     fun `permissive client version ranges do not allow an unsupported API`() {
         val entry = MarketV2Entry(
             type = "package",
             latestVersion = MarketV2Version(
-                apiVersion = "2.0.0",
+                apiVersion = "2.0.1",
                 minAppVer = "0.0.1",
                 maxAppVer = "99.0.0"
             )

@@ -185,6 +185,15 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
 
             function createContext(runtimeOptions) {
                 var options = runtimeOptions && typeof runtimeOptions === 'object' ? runtimeOptions : {};
+                var supportsV2 = options.__operit_call_runtime?.apiVersion === "2.0.0";
+                var effects = new Map();
+                var visitedEffects = null;
+                var themeSnapshot;
+                var themeListeners = new Set();
+                var disposed = false;
+                if (supportsV2 && options.__operit_compose_host_theme !== undefined) {
+                    themeSnapshot = readThemeSnapshot(options.__operit_compose_host_theme);
+                }
                 var runtime = {
                     stateStore: cloneObject(options.state),
                     memoStore: cloneObject(options.memo),
@@ -226,6 +235,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                 }
 
                 function notifyStateChanged() {
+                    if (disposed) return;
                     runtime.stateDirty = true;
                     if (runtime.stateChangeScheduled) {
                         return;
@@ -239,6 +249,11 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                             }
                             runtime.stateDirty = false;
                             flushStateChangeListeners();
+                            if (supportsV2 && !disposed && runtime.renderSequence > 0) {
+                                // 回执或定时器在页面调用结束后仍可更新状态，通知当前引擎的页面重绘。
+                                var call = globalThis.__operitGetCallState(globalThis.__operitCurrentCallId);
+                                if (!call || call.completed) invokeNative('requestComposeDslTreeRerender');
+                            }
                         } finally {
                             runtime.pendingStateChangePromise = null;
                         }
@@ -338,6 +353,92 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     return name;
                 }
 
+                function disposeEffect(key, effect) {
+                    effects.delete(key);
+                    effect.cleanup();
+                }
+                function useEffect(key, setup, dependencies) {
+                    if (!visitedEffects) throw new Error('useEffect requires an active composition');
+                    if (typeof key !== 'string' || !key.trim()) throw new TypeError('useEffect key is required');
+                    if (typeof setup !== 'function' || !Array.isArray(dependencies)) {
+                        throw new TypeError('useEffect requires a setup function and a dependency array');
+                    }
+                    visitedEffects.add(key);
+                    var previous = effects.get(key);
+                    if (previous && previous.dependencies.length === dependencies.length &&
+                        dependencies.every(function(value, index) {
+                            return Object.is(value, previous.dependencies[index]);
+                        })) {
+                        return;
+                    }
+                    if (previous) disposeEffect(key, previous);
+                    var cleanup = setup();
+                    if (typeof cleanup !== 'function') throw new TypeError('useEffect must return a cleanup function');
+                    effects.set(key, { dependencies: dependencies.slice(), cleanup: cleanup });
+                }
+                function render(entry) {
+                    if (disposed) throw new Error('compose_dsl context has been disposed');
+                    if (!supportsV2) return entry(ctx);
+                    var used = new Set();
+                    visitedEffects = used;
+                    try {
+                        var tree = entry(ctx);
+                        effects.forEach(function(effect, key) {
+                            if (!used.has(key)) disposeEffect(key, effect);
+                        });
+                        return tree;
+                    } finally {
+                        visitedEffects = null;
+                    }
+                }
+                function dispose() {
+                    if (disposed) return;
+                    disposed = true;
+                    var failures = [];
+                    effects.forEach(function(effect, key) {
+                        try {
+                            disposeEffect(key, effect);
+                        } catch (error) {
+                            failures.push(error);
+                        }
+                    });
+                    themeListeners.clear();
+                    runtime.stateChangeListeners.length = 0;
+                    if (failures.length) throw failures[0];
+                }
+                function readThemeSnapshot(value) {
+                    if (!value || (value.brightness !== 'light' && value.brightness !== 'dark') ||
+                        !value.colors || typeof value.colors !== 'object' || Array.isArray(value.colors)) {
+                        throw new TypeError('Theme requires a resolved UI host snapshot');
+                    }
+                    // 已发布插件也通过 Modifier 的 isDark 字段读取宿主亮度。
+                    return Object.freeze({
+                        brightness: value.brightness,
+                        isDark: value.brightness === 'dark',
+                        colors: Object.freeze(cloneObject(value.colors))
+                    });
+                }
+                function getCurrentTheme() {
+                    if (!themeSnapshot) throw new Error('Theme is unavailable outside a configured UI host');
+                    return themeSnapshot;
+                }
+                function subscribeTheme(listener) {
+                    if (typeof listener !== 'function') throw new TypeError('Theme listener must be a function');
+                    themeListeners.add(listener);
+                    return function() { themeListeners.delete(listener); };
+                }
+                function updateHostTheme(value) {
+                    if (!supportsV2 || disposed || value === undefined) return;
+                    var next = readThemeSnapshot(value);
+                    if (JSON.stringify(next) === JSON.stringify(themeSnapshot)) return;
+                    themeSnapshot = next;
+                    var listeners = Array.from(themeListeners);
+                    if (listeners.length) {
+                        return (async function() {
+                            for (var listener of listeners) await listener(next);
+                        })();
+                    }
+                }
                 function useState(key, initialValue) {
                     var stateKey = String(key || '').trim();
                     if (!stateKey) {
@@ -587,6 +688,10 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     };
                     return new Proxy(target, {
                         get: function(_target, key) {
+                            if (supportsV2 && !chain.length) {
+                                if (key === 'getCurrent') return getCurrentTheme;
+                                if (key === 'subscribe') return subscribeTheme;
+                            }
                             if (key === '__modifierOps') {
                                 return chain;
                             }
@@ -885,9 +990,12 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     Modifier: createModifierProxy([]),
                     UI: uiProxy
                 };
-
+                if (supportsV2) ctx.useEffect = useEffect;
                 return {
                     ctx: ctx,
+                    render: render,
+                    dispose: dispose,
+                    updateHostTheme: updateHostTheme,
                     state: runtime.stateStore,
                     memo: runtime.memoStore,
                     setCallRuntime: function(nextCallRuntime) {

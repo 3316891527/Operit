@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.operit.toolpkg_operit2_selftest",
+  "version": "0.1.1",
+  "api_version": "2.0.0",
+  "enabled_by_default": false,
+  "main": "main.js",
+  "display_name": {
+    "zh": "Operit2 接口自检",
+    "en": "Operit2 API Self-test"
+  },
+  "description": {
+    "zh": "手动运行 Kong 的 ToolPkg 2.0 接口回归，逐项报告通过、失败和跳过。",
+    "en": "Run Kong ToolPkg 2.0 compatibility checks on demand and inspect each result."
+  },
+  "subpackages": [
+    {
+      "id": "operit2_compat_checks",
+      "entry": "checks.js",
+      "enabled_by_default": true,
+      "display_name": {
+        "zh": "Operit2 兼容检查",
+        "en": "Operit2 Compatibility Checks"
+      },
+      "description": {
+        "zh": "检查 Kong 已适配的文件、网络、媒体、系统、聊天和 TTS API。",
+        "en": "Check the adapted file, network, media, system, chat, and TTS APIs."
+      }
+    }
+  ]
+}

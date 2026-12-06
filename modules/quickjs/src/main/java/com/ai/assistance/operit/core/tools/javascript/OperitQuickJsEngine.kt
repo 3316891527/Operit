@@ -117,7 +117,9 @@ class OperitQuickJsEngine : Closeable {
         }
     }
 
-    override fun close() {
+    override fun close() = close(beforeCloseScript = null)
+
+    fun close(beforeCloseScript: String?) {
         if (!closed.compareAndSet(false, true)) return
         // 先发布关闭状态并中断脚本，防止队列中的调用继续进入原生运行时。
         try {
@@ -131,9 +133,20 @@ class OperitQuickJsEngine : Closeable {
                     runtimeExecutor.submit {
                         try {
                             try {
-                                runtime.clearAllTimers()
+                                if (beforeCloseScript != null) {
+                                    // 插件清理回调由引擎所有者同步等待，限制求值时间以免拖住页面退出。
+                                    runtime.setExecutionLimits(Long.MAX_VALUE, timeoutMs = 100)
+                                    val result = runtime.eval(beforeCloseScript, "<dispose>")
+                                    check(result.success) {
+                                        result.describeFailure("QuickJS disposal callback failed")
+                                    }
+                                }
                             } finally {
-                                runtime.close()
+                                try {
+                                    runtime.clearAllTimers()
+                                } finally {
+                                    runtime.close()
+                                }
                             }
                         } finally {
                             runtimeTid.set(-1L)

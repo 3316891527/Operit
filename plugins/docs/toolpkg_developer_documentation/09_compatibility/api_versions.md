@@ -21,7 +21,7 @@ status: complete
 
 - ToolPkg API `1.0.0` 是旧版基线。
 - ToolPkg API `1.0.1` 从 Operit `1.12.1+4` 起支持。
-- 当前实现没有把其他 ToolPkg API 版本列入支持集合。
+- Operit2 的 ToolPkg API `2.0.0` 从 Kong `2.0.0+3` 起接受加载，可用接口见 [Operit2 插件兼容](operit2.md)。
 
 支持集合按运行中的 `BuildConfig.VERSION_NAME` 计算。Operit 版本比较依次比较 major、minor、patch 和可选 build 数字；ToolPkg API 版本只接受严格的 `major.minor.patch` 三段格式，不接受前缀、后缀或缺段。
 
@@ -51,7 +51,7 @@ status: complete
 
 不支持或格式错误的 API 声明会使列表和详情中的安装按钮不可用；详情会显示插件声明的 API 版本及本机支持的 API 版本。安装入口会在下载和替换已安装插件之前再次检查所选版本的 API。脚本、Skill 和 MCP 不声明 ToolPkg API，因此不受此项限制。旧 ToolPkg 市场记录未填写 API 版本时，仍按既有的 `1.0.0` 基线解释。
 
-例如，当前宿主支持集合不含 `2.0.0`，声明该版本的插件仍可浏览，但不能安装。最终包加载仍以包内 `manifest.api_version` 为准，市场元数据不能绕过加载器校验。
+包加载以归档内的 `manifest.api_version` 为准。声明 `2.0.0` 的包可参照 Operit2 插件兼容页面核对当前实现的接口。
 
 ## 声明版本与运行时门禁
 
@@ -61,7 +61,7 @@ status: complete
 
 - API 版本上下文缺失或格式无效时抛出错误。
 - 当前 `manifest.api_version` 低于方法最早 `since` 版本时抛出错误，错误包含方法名、所需版本和 manifest 声明版本。
-- 存在多段实现时，选择 `since <= 当前 API 版本` 的最高版本实现。
+- 存在多段实现时，在当前 API 大版本内选择满足 `since <= 当前 API 版本` 的最高版本实现。
 - 重复版本、无效版本、非函数实现或没有适用实现会在 facade 构建/调用时抛出错误。
 
 当前代码通过 `JsToolPkgApiRuntime.method().since(version, implementation).build(name)` 实现版本化方法。`ToolPkg.registerChatMessageMenuItem` 和 `ToolPkg.registerChatRuntimeHook` 目前有 `1.0.1` 调用门禁。其他方法应以各自页面的源码版本标注与宿主实现为准；不得仅因类型声明存在 `@since` 就假设运行时也会延迟隐藏成员。

@@ -14,6 +14,7 @@ import java.net.Proxy
 import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
@@ -263,12 +264,14 @@ class StandardHttpTools(private val context: Context) {
         headers.forEach { (name, value) -> requestBuilder.header(name, value) }
 
         if (method != "GET" && method != "HEAD" && bodyParam.isNotBlank()) {
+            // 自定义 Content-Type 与调用方生成的正文一起发送。
+            val hasContentType = headers.keys.any { it.equals("Content-Type", ignoreCase = true) }
+            fun rawBody(defaultContentType: String) = bodyParam.toRequestBody(
+                    defaultContentType.toMediaTypeOrNull().takeUnless { hasContentType }
+            )
             val requestBody =
                     when (bodyType) {
-                        "json" -> {
-                            val mediaType = "application/json; charset=utf-8".toMediaTypeOrNull()
-                            bodyParam.toRequestBody(mediaType)
-                        }
+                        "json" -> rawBody("application/json; charset=utf-8")
                         "form" -> {
                             val formBodyBuilder = FormBody.Builder()
                             val jsonObj = JSONObject(bodyParam)
@@ -279,14 +282,8 @@ class StandardHttpTools(private val context: Context) {
                             }
                             formBodyBuilder.build()
                         }
-                        "text" -> {
-                            val mediaType = "text/plain; charset=utf-8".toMediaTypeOrNull()
-                            bodyParam.toRequestBody(mediaType)
-                        }
-                        "xml" -> {
-                            val mediaType = "application/xml; charset=utf-8".toMediaTypeOrNull()
-                            bodyParam.toRequestBody(mediaType)
-                        }
+                        "text" -> rawBody("text/plain; charset=utf-8")
+                        "xml" -> rawBody("application/xml; charset=utf-8")
                         "multipart" -> {
                             throw IllegalArgumentException(
                                     "multipart request body type requires dedicated multipart_request tool"
@@ -299,7 +296,11 @@ class StandardHttpTools(private val context: Context) {
 
             requestBuilder.method(method, requestBody)
         } else {
-            requestBuilder.method(method, null)
+            val requestBody = when (method) {
+                "POST", "PUT", "PATCH" -> ByteArray(0).toRequestBody()
+                else -> null
+            }
+            requestBuilder.method(method, requestBody)
         }
 
         return PreparedHttpRequest(
@@ -335,7 +336,7 @@ class StandardHttpTools(private val context: Context) {
                             url = spec.url,
                             response = response,
                             content = responseBodyString,
-                            contentBase64 = android.util.Base64.encodeToString(bodyBytes, android.util.Base64.NO_WRAP),
+                            contentBase64 = Base64.getEncoder().encodeToString(bodyBytes),
                             size = bodyBytes.size
                     )
             ToolResult(toolName = tool.name, success = true, result = httpResponseData, error = "")

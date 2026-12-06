@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ToolPkgManifestRequirement(
     val id: String,
-    val description: String,
+    val description: String = "",
     @SerialName("min_version") val minVersion: String? = null,
     @SerialName("max_version") val maxVersion: String? = null
 ) {

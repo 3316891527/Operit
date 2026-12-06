@@ -205,17 +205,27 @@ object MediaPoolManager {
                 return "error"
             }
 
-            val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val id = UUID.randomUUID().toString()
-            val mediaData = MediaData(base64 = base64, mimeType = effectiveMimeType)
-            mediaPool[id] = mediaData
-            saveToDisk(id, mediaData)
+            val id = storeMediaBytes(bytes, effectiveMimeType)
             AppLogger.d(TAG, "成功添加媒体到池子: $id, mimeType=$mimeType, sizeBytes=${bytes.size}")
             id
         } catch (e: Exception) {
             AppLogger.e(TAG, "添加媒体时发生异常: $filePath", e)
             "error"
         }
+    }
+
+    @Synchronized
+    internal fun addMediaBytes(bytes: ByteArray, mimeType: String): String {
+        require(bytes.size in 1..MAX_INPUT_BYTES) { "Media input must be between 1 byte and 20 MiB" }
+        return storeMediaBytes(bytes, mimeType)
+    }
+
+    private fun storeMediaBytes(bytes: ByteArray, mimeType: String): String {
+        val id = UUID.randomUUID().toString()
+        val mediaData = MediaData(base64 = Base64.encodeToString(bytes, Base64.NO_WRAP), mimeType = mimeType)
+        mediaPool[id] = mediaData
+        saveToDisk(id, mediaData)
+        return id
     }
 
     @Synchronized
@@ -240,11 +250,7 @@ object MediaPoolManager {
                     return "error"
                 }
 
-                val id = UUID.randomUUID().toString()
-                val normalizedBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val mediaData = MediaData(base64 = normalizedBase64, mimeType = mimeType)
-                mediaPool[id] = mediaData
-                saveToDisk(id, mediaData)
+                val id = storeMediaBytes(bytes, mimeType)
                 AppLogger.d(TAG, "成功从base64添加媒体到池子: $id, mimeType=$mimeType, sizeChars=${base64.length}")
                 return id
             }
@@ -288,11 +294,7 @@ object MediaPoolManager {
                 return "error"
             }
 
-            val id = UUID.randomUUID().toString()
-            val normalizedBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val mediaData = MediaData(base64 = normalizedBase64, mimeType = transcoded.mimeType)
-            mediaPool[id] = mediaData
-            saveToDisk(id, mediaData)
+            val id = storeMediaBytes(bytes, transcoded.mimeType)
             AppLogger.d(TAG, "成功从base64添加媒体到池子(已压缩): $id, mimeType=${transcoded.mimeType}, sizeChars=${base64.length}")
             id
         } catch (e: Exception) {

@@ -631,6 +631,10 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                 },
                 readResource: readToolPkgResource,
                 getConfigDir: getToolPkgConfigDir,
+                // Kong 的插件配置目录保存在本机，设备数据接口仅解析当前插件。
+                getLocalDataDir: toolPkgApi.method().since('2.0.0', function() {
+                    return getToolPkgConfigDir();
+                }),
                 registerChatMessageMenuItem: toolPkgApi.method().since(
                     '1.0.1',
                     buildCustomRegistration(

@@ -47,6 +47,7 @@ import com.ai.assistance.operit.core.tools.SpeechTtsHttpConfigResultItem
 import com.ai.assistance.operit.core.tools.SpeechTtsVitsPackageConfigResultItem
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.ToolPermissionModeResultData
+import com.ai.assistance.operit.core.tools.TtsGetCurrentConfigIdResultData
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.javascript.JsExecutionTraceRecorder
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
@@ -500,9 +501,17 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
     }
 
     suspend fun getSpeechServicesConfig(tool: AITool): ToolResult {
+        val currentTtsIdOnly = tool.parameters.any { it.name == "current_tts_config_id_only" && it.value == "true" }
         return try {
             val profilePrefs = SpeechServiceProfilesPreferences(context)
             val ttsProfile = profilePrefs.getCurrentTtsProfile()
+            if (currentTtsIdOnly) {
+                return ToolResult(
+                    toolName = tool.name,
+                    success = true,
+                    result = TtsGetCurrentConfigIdResultData(ttsProfile.id)
+                )
+            }
             val sttProfile = profilePrefs.getCurrentSttProfile()
             val ttsServiceType = ttsProfile.serviceType
             val ttsHttpConfig = ttsProfile.httpConfig
@@ -560,7 +569,12 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                 toolName = tool.name,
                 success = false,
                 result = StringResultData(""),
-                error = e.message ?: "Failed to get speech services config"
+                error = if (currentTtsIdOnly) {
+                    // 解析失败的异常可能引用配置正文，插件只接收该操作的错误。
+                    "Failed to read current TTS configuration ID"
+                } else {
+                    e.message ?: "Failed to get speech services config"
+                }
             )
         }
     }

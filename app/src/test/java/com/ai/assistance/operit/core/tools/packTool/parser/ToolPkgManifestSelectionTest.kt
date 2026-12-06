@@ -38,6 +38,26 @@ class ToolPkgManifestSelectionTest {
         )
     }
 
+    @Test
+    fun `Operit2 archive preview keeps declared API and bundled entry`() {
+        val archive = zipOf(
+            "manifest.json" to """{
+                "schema_version":1,"toolpkg_id":"example.operit2","api_version":"2.0.0",
+                "main":"dist/main.js","requires":[{"id":"example.dependency","min_version":"0.1.6"}]
+            }""".trimIndent(),
+            "dist/main.js" to "module.exports.main = () => 1;"
+        )
+        val preview = requireNotNull(ToolPkgArchiveParser.readToolPkgManifestPreview {
+            ByteArrayInputStream(archive)
+        })
+        assertEquals("2.0.0", preview.manifest.apiVersion)
+        assertEquals("dist/main.js", preview.manifest.main)
+        val requirement = preview.manifest.requires.single()
+        assertEquals("example.dependency", requirement.id)
+        assertEquals("0.1.6", requirement.minVersion)
+        assertEquals("", requirement.description)
+    }
+
     private fun manifest(id: String): String {
         return """{"toolpkg_id":"$id","main":"main.js"}"""
     }

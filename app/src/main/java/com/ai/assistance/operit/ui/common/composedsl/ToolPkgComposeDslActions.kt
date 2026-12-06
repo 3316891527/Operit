@@ -1,10 +1,28 @@
 package com.ai.assistance.operit.ui.common.composedsl
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
 import kotlinx.coroutines.yield
+
+@Composable
+internal fun ObserveToolPkgComposeDslInvalidations(
+    jsEngine: JsEngine,
+    enabled: Boolean,
+    onInvalidate: () -> Unit,
+) {
+    val latestOnInvalidate by rememberUpdatedState(onInvalidate)
+    DisposableEffect(jsEngine, enabled) {
+        if (enabled) jsEngine.setComposeDslInvalidationListener { latestOnInvalidate() }
+        onDispose {
+            if (enabled) jsEngine.setComposeDslInvalidationListener(null)
+        }
+    }
+}
 
 @Composable
 internal fun RetainToolPkgComposeDslActions(

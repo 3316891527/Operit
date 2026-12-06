@@ -260,6 +260,7 @@ fun OperitTheme(content: @Composable () -> Unit) {
 
         CompositionLocalProvider(
             LocalThemePreferenceSnapshot provides themeSnapshot,
+            LocalOperitDarkTheme provides darkTheme,
             LocalLiquidGlassBackdrop provides liquidGlassBackdrop,
             LocalWaterGlassState provides waterGlassState,
         ) {
