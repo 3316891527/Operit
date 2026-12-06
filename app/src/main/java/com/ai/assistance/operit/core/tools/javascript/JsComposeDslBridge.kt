@@ -249,6 +249,11 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                             }
                             runtime.stateDirty = false;
                             flushStateChangeListeners();
+                            if (supportsV2 && !disposed && runtime.renderSequence > 0) {
+                                // 回执或定时器在页面调用结束后仍可更新状态，通知当前引擎的页面重绘。
+                                var call = globalThis.__operitGetCallState(globalThis.__operitCurrentCallId);
+                                if (!call || call.completed) invokeNative('requestComposeDslTreeRerender');
+                            }
                         } finally {
                             runtime.pendingStateChangePromise = null;
                         }

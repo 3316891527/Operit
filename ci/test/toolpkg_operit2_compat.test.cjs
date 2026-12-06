@@ -628,8 +628,21 @@ test('v2 登记阶段保留页面默认导出，v1 和普通页面加载保持�
   await assert.rejects(env.execute('v2-runtime', '2.0.0', source), /登记时不能执行 UI 模块/);
 });
 
-function composeRuntime() {
-  const env = runtime();
+test('二代本机数据目录解析当前插件，并沿用 Kong 已有目录', async () => {
+  const targets = [];
+  const env = runtime({ getPluginConfigDir(id) { targets.push(id); return '/local/plugins/' + id; } });
+  const source = `exports.main = () => ToolPkg.getLocalDataDir('another.plugin');`;
+  const options = { packageId: 'example.operit2' };
+  assert.equal(await env.execute('register', '2.0.0', source, {
+    ...options, params: { __operit_registration_mode: true },
+  }), '/local/plugins/example.operit2');
+  assert.equal(await env.execute('runtime', '2.0.0', source, options), '/local/plugins/example.operit2');
+  await assert.rejects(env.execute('legacy', '1.0.1', source, options), /requires ToolPkg API 2\.0\.0/);
+  assert.deepEqual(targets, ['example.operit2', 'example.operit2']);
+});
+
+function composeRuntime(nativeOverrides) {
+  const env = runtime(nativeOverrides);
   env.evaluate(script('JsComposeDslBridge.kt', 'buildComposeDslContextBridgeDefinition'));
   const wrap = (source) => script('JsComposeDslRuntimeScript.kt', 'buildComposeDslRuntimeWrappedScript')
     .replace('$script', () => source);
@@ -715,4 +728,74 @@ test('二代设置页读取当前主题并接收变更，旧页面的修饰器�
   { functionName: '__operit_render_compose_dsl' });
   assert.equal(legacy.tree.props.hook, 'undefined');
   assert.deepEqual(legacy.tree.props.modifier, light.tree.props.modifier);
+});
+
+test('二代页面的延迟 IPC 保留 UI 身份，并通知宿主重绘', async () => {
+  const requests = [];
+  let invalidations = 0;
+  const { env, wrap } = composeRuntime({
+    invokeToolPkgIpcAsync(callback, owner, caller, target, kind, channel, payload) {
+      requests.push({ callback, route: [owner, caller, target, kind, channel], payload: JSON.parse(payload) });
+    },
+    requestComposeDslTreeRerender() { invalidations++; },
+    sendCallIntermediateResult() {},
+  });
+  const owner = 'example.operit2';
+  const key = 'toolpkg_compose_dsl:example.operit2:settings:replay';
+  const params = { __operit_toolpkg_runtime_kind: 'ui', __operit_compose_execution_context_key: key };
+  const source = wrap(`
+    exports.default = (ctx) => {
+      const [value, setValue] = ctx.useState('value', '开始');
+      const [count, setCount] = ctx.useState('count', 0);
+      globalThis.updateAfterDispose = () => setValue('离页');
+      return ctx.UI.Button({ text: value, count, onClick: () => {
+        ToolPkg.ipc.call('config').then((config) => ToolPkg.ipc.call('status', config)).then((status) => {
+          setValue(status);
+          setCount(1);
+        });
+      } });
+    };
+  `);
+  function execute(callId, functionName, input = '', extra = {}) {
+    return env.execute(callId, '2.0.0', input, { packageId: owner, functionName, params: { ...params, ...extra } });
+  }
+  const rendered = await execute('render', '__operit_render_compose_dsl', source);
+  await execute('click', '__operit_dispatch_compose_dsl_action', '', { __action_id: rendered.tree.props.onClick.__actionId });
+  assert.equal(env.evaluate('globalThis.__operitCurrentCallId'), '');
+  assert.equal(invalidations, 0);
+  const [config] = requests;
+  assert.deepEqual(config.payload, null);
+  assert.deepEqual(config.route, [owner, key, '', '', 'config']);
+  const deliver = (request, value) => env.sandbox[request.callback](JSON.stringify({ success: true, value }), false);
+  const drain = () => new Promise((resolve) => setImmediate(resolve));
+  deliver(config, { value: 42 });
+  await drain();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].route, [owner, key, '', '', 'status']);
+  assert.deepEqual(requests[1].payload, { value: 42 });
+  deliver(requests[1], '完成');
+  await drain();
+  assert.equal(invalidations, 1);
+  const result = await execute('invalidate', '__operit_rerender_compose_dsl');
+  assert.equal(result.tree.props.text, '完成');
+  assert.equal(result.tree.props.count, 1);
+  env.evaluate('globalThis.__operit_compose_bundle.dispose(); globalThis.updateAfterDispose();');
+  await drain();
+  assert.equal(invalidations, 1);
+});
+
+test('旧版页面的延迟状态更新沿用原有宿主绘制时序', async () => {
+  let invalidations = 0;
+  const { env, wrap } = composeRuntime({ requestComposeDslTreeRerender() { invalidations++; } });
+  const rendered = await env.execute('legacy', '1.0.1', wrap(`
+    exports.default = (ctx) => {
+      const [value, setValue] = ctx.useState('value', 0);
+      globalThis.update = () => setValue(1);
+      return ctx.UI.Text({ text: value });
+    };
+  `), { functionName: '__operit_render_compose_dsl' });
+  assert.equal(rendered.tree.props.text, 0);
+  env.evaluate('globalThis.update()');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(invalidations, 0);
 });

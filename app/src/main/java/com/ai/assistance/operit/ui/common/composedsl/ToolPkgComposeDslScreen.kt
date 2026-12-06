@@ -1385,6 +1385,9 @@ fun ToolPkgComposeDslToolScreen(
             requestComposeDslTreeRerender()
         }
     }
+    ObserveToolPkgComposeDslInvalidations(jsEngine, supportsHostTheme) {
+        requestComposeDslTreeRerender()
+    }
     LaunchedEffect(routeInstanceId, containerPackageName, uiModuleId) {
         // 加载随页面一起取消，避免离页后旧任务继续占用执行器。
         render()
@@ -1966,6 +1969,9 @@ fun ToolPkgComposeDslDialogHost(
             requestComposeDslTreeRerender()
         }
     }
+    ObserveToolPkgComposeDslInvalidations(jsEngine, supportsHostTheme) {
+        requestComposeDslTreeRerender()
+    }
     LaunchedEffect(request) {
         render()
     }
@@ -2137,6 +2143,14 @@ internal fun renderComposeDslNode(
             )
     ) {
         val normalizedType = normalizeToken(node.type)
+        if (normalizedType == "slider") {
+            renderComposeDslSliderNode(node, onAction, modifierResolver)
+            return@CompositionLocalProvider
+        }
+        if (normalizedType == "scrollarea") {
+            renderComposeDslScrollAreaNode(node, onAction, nodePath, modifierResolver)
+            return@CompositionLocalProvider
+        }
         if (normalizedType == "aichat") {
             renderAiChatNode(node, modifierResolver)
             return@CompositionLocalProvider

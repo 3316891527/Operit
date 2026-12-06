@@ -28,6 +28,7 @@ Operit2 的插件使用 `api_version: "2.0.0"`。Kong 和 Operit2 的 ToolPkg �
 - [市场包导入兼容](09_market_import_compatibility.md)覆盖依赖说明、页面默认导出及解析错误。
 - [设置页的副作用与主题](10_compose_effects_and_theme.md)覆盖 Deepy 的配置页渲染及订阅生命周期。
 - [二代插件供应商设置](11_ai_provider_settings.md)覆盖 Zen 的公共访问、默认端点和端点选项。
+- [设置页控件与市场复验](12_compose_controls_and_retest.md)覆盖 `Slider`、`ScrollArea` 和第二轮真机反馈。
 - 逐项记录已实现的方法和平台边界。验收以实际参数、结果和错误为准，结合原格式插件导入检查和 v1/v2 同机执行回归。
 
 ## 后续清单

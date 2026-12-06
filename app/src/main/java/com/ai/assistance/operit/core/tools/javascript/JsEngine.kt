@@ -1147,6 +1147,11 @@ class JsEngine(private val context: Context) {
 
     @Volatile
     private var hasComposeDslContext = false
+    private val composeDslInvalidationListener = AtomicReference<(() -> Unit)?>(null)
+
+    internal fun setComposeDslInvalidationListener(listener: (() -> Unit)?) {
+        composeDslInvalidationListener.set(listener)
+    }
 
     fun executeComposeDslScript(
             script: String,
@@ -1876,6 +1881,16 @@ class JsEngine(private val context: Context) {
                     )
                 }
             }.start()
+        }
+
+        @JavascriptInterface
+        fun requestComposeDslTreeRerender() {
+            val listener = composeDslInvalidationListener.get() ?: return
+            ContextCompat.getMainExecutor(context).execute {
+                if (!destroyed.get() && composeDslInvalidationListener.get() === listener) {
+                    listener()
+                }
+            }
         }
 
         @JavascriptInterface
@@ -2957,6 +2972,7 @@ class JsEngine(private val context: Context) {
                 if (!destroyed.compareAndSet(false, true)) {
                     return
                 }
+                composeDslInvalidationListener.set(null)
                 synchronized(quickJsInitLock) {
                     quickJs.also {
                         quickJs = null

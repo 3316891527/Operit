@@ -909,6 +909,9 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         ? toolPkgApi.ipc
                         : {};
 
+                    // 定时器和 IPC 回执可能在执行会话结束后继续运行，路由身份随当前运行时保留。
+                    var currentContextKey = getCurrentToolPkgExecutionContextKey();
+                    var currentRuntime = getCurrentToolPkgRuntimeKind();
                     ipcApi.on = function(channel, handler) {
                         return registerToolPkgIpcHandler(channel, handler);
                     };
@@ -937,8 +940,6 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         }
                         var targetContextKey = text(callOptions.targetContextKey || '').trim();
                         var hasTargetOptions = targetRuntime.length > 0 || targetContextKey.length > 0;
-                        var currentContextKey = getCurrentToolPkgExecutionContextKey();
-                        var currentRuntime = getCurrentToolPkgRuntimeKind();
                         if (
                             currentRuntime === 'main' &&
                             (
@@ -1003,7 +1004,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         }
                         var payloadJson;
                         try {
-                            payloadJson = serializeOrThrow(payload);
+                            payloadJson = serializeOrThrow(payload === undefined ? null : payload);
                         } catch (error) {
                             try {
                                 if (
