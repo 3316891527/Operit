@@ -55,6 +55,7 @@ internal object ToolPkgAiProviderRegistry {
                             providerId = provider.id,
                             displayName = provider.displayName,
                             description = provider.description,
+                            settings = provider.settings,
                             listModelsFunctionName = provider.listModelsHandler.function,
                             listModelsFunctionSource = provider.listModelsHandler.functionSource,
                             sendMessageFunctionName = provider.sendMessageHandler.function,

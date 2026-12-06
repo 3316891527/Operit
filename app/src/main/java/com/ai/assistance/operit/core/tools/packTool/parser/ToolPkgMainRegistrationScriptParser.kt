@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
+import kotlinx.serialization.json.Json
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgAiProviderSettings
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -150,7 +153,8 @@ internal object ToolPkgMainRegistrationScriptParser {
             val aiProviders =
                 parseRegisteredAiProviders(
                     registrations = captured.aiProviders,
-                    registryName = TOOLPKG_REGISTRATION_AI_PROVIDER
+                    registryName = TOOLPKG_REGISTRATION_AI_PROVIDER,
+                    readSettings = apiVersion == ToolPkgApiCompatibility.OPERIT2_API_VERSION
                 )
             val marketOrigin =
                 ToolPkgMarketOriginCodec.validateForPackage(
@@ -609,9 +613,12 @@ internal object ToolPkgMainRegistrationScriptParser {
         return hooks
     }
 
+    private val aiProviderSettingsJson = Json { ignoreUnknownKeys = true }
+
     private fun parseRegisteredAiProviders(
         registrations: List<String>,
-        registryName: String
+        registryName: String,
+        readSettings: Boolean,
     ): List<ToolPkgRegisteredAiProvider> {
         val providers = mutableListOf<ToolPkgRegisteredAiProvider>()
         registrations.forEachIndexed { index, raw ->
@@ -665,6 +672,11 @@ internal object ToolPkgMainRegistrationScriptParser {
                     id = id,
                     displayName = displayName.ifBlank { id },
                     description = description,
+                    settings = if (readSettings) {
+                        aiProviderSettingsJson.decodeFromString(ToolPkgAiProviderSettings.serializer(), raw)
+                    } else {
+                        ToolPkgAiProviderSettings()
+                    },
                     listModelsHandler = parseHandler("listModels"),
                     sendMessageHandler = parseHandler("sendMessage"),
                     testConnectionHandler = parseHandler("testConnection"),

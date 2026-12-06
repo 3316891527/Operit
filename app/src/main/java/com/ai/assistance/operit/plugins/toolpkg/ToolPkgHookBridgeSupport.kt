@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.plugins.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgAiProviderSettings
 import com.ai.assistance.operit.core.application.OperitApplication
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.LocalizedText
@@ -112,7 +113,8 @@ internal data class ToolPkgAiProviderRegistration(
     val testConnectionFunctionName: String,
     val testConnectionFunctionSource: String? = null,
     val calculateInputTokensFunctionName: String,
-    val calculateInputTokensFunctionSource: String? = null
+    val calculateInputTokensFunctionSource: String? = null,
+    val settings: ToolPkgAiProviderSettings = ToolPkgAiProviderSettings(),
 ) {
     /** Historical counters use the full provider ID while new requests use the display name. */
     val releasedTokenProviderAliases: Map<String, String>

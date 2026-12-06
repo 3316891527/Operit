@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgAiProviderSettings
 import android.content.Context
 import android.provider.DocumentsContract
 import com.ai.assistance.operit.core.tools.LocalizedText
@@ -162,6 +163,7 @@ internal data class ToolPkgAiProviderRuntime(
     val id: String,
     val displayName: String,
     val description: String,
+    val settings: ToolPkgAiProviderSettings,
     val listModelsHandler: ToolPkgAiProviderHandlerRuntime,
     val sendMessageHandler: ToolPkgAiProviderHandlerRuntime,
     val testConnectionHandler: ToolPkgAiProviderHandlerRuntime,
@@ -363,6 +365,7 @@ internal data class ToolPkgRegisteredAiProvider(
     val id: String,
     val displayName: String,
     val description: String,
+    val settings: ToolPkgAiProviderSettings,
     val listModelsHandler: ToolPkgRegisteredAiProviderHandler,
     val sendMessageHandler: ToolPkgRegisteredAiProviderHandler,
     val testConnectionHandler: ToolPkgRegisteredAiProviderHandler,
@@ -1427,6 +1430,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     displayName = provider.displayName.trim().ifBlank { id },
                     description = provider.description.trim(),
+                    settings = provider.settings,
                     listModelsHandler = buildHandler("listModels", provider.listModelsHandler),
                     sendMessageHandler = buildHandler("sendMessage", provider.sendMessageHandler),
                     testConnectionHandler =
