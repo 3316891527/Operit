@@ -86,18 +86,22 @@ object MessageSectionCodec {
 
     /** 搜索索引不是消息来源，不包含协议负载和 XML 外壳。 */
     fun searchText(sections: List<MessageSection>): String = buildString {
+        appendSearchText(sections, this)
+    }
+
+    internal fun appendSearchText(sections: List<MessageSection>, output: Appendable) {
         for (section in sections) {
             when (section) {
-                is MessageSection.Text -> append(section.content)
-                is MessageSection.Thinking -> append(section.content)
+                is MessageSection.Text -> output.append(section.content)
+                is MessageSection.Thinking -> output.append(section.content)
                 is MessageSection.ToolCall -> {
-                    append(section.name).append(' ')
-                    section.params.values.joinTo(this, separator = " ")
+                    output.append(section.name).append(' ')
+                    section.params.values.joinTo(output, separator = " ")
                 }
-                is MessageSection.ToolResult -> append(section.name).append(' ').append(section.content)
+                is MessageSection.ToolResult -> output.append(section.name).append(' ').append(section.content)
                 is MessageSection.Protocol -> Unit
-                is MessageSection.Search -> append(section.raw)
-                is MessageSection.Status -> append(section.raw)
+                is MessageSection.Search -> output.append(section.raw)
+                is MessageSection.Status -> output.append(section.raw)
             }
         }
     }
