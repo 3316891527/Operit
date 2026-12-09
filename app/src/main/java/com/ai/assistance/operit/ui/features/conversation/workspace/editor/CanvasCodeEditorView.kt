@@ -194,6 +194,11 @@ class CanvasCodeEditorView @JvmOverloads constructor(
             OKToast.error(context, context.getString(R.string.workspace_editor_highlight_failed, language, reason), OKToast.LENGTH_LONG).show()
             requestRender()
         }
+    }, shareMarkdownGrammar = true, onViewport = { snapshot ->
+        if (ownsSnapshot(snapshot.text)) {
+            highlightSnapshot = snapshot
+            requestRender()
+        }
     }) { snapshot ->
         if (snapshot.version == document.version && snapshot.text.owner === document.snapshot().owner) {
             highlightSnapshot = snapshot
@@ -453,7 +458,6 @@ class CanvasCodeEditorView @JvmOverloads constructor(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         editorTypeface = loadEditorTypeface()
         refreshPaints()
-        requestHighlight()
     }
 
     fun release() {
@@ -1707,7 +1711,14 @@ class CanvasCodeEditorView @JvmOverloads constructor(
         if (isReleased) {
             return
         }
-        highlighter.requestHighlight(document.snapshot(), force)
+        val viewport = if (bracketHighlight == null) {
+            val rows = visualLayout().rows
+            val first = ((scrollOffsetY - verticalPaddingPx) / metrics.lineHeight).toInt().coerceIn(0, rows.lastIndex)
+            // 尚未测量时用一屏以上的逻辑行预算，已经恢复滚动位置的会话优先发布当前视口。
+            val rowCount = max(48, ceil((height / metrics.lineHeight).toDouble()).toInt() + 8)
+            rows[first].logicalLine..rows[min(first + rowCount - 1, rows.lastIndex)].logicalLine
+        } else IntRange.EMPTY
+        highlighter.requestHighlight(document.snapshot(), force, viewport)
     }
 
     private fun updateCaretBlink(restart: Boolean = false) {
