@@ -58,6 +58,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import com.ai.assistance.operit.util.files.FileUtils
 import com.ai.assistance.operit.util.files.PathMapper
+import com.ai.assistance.operit.util.files.readLocalTextFile
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import com.ai.assistance.operit.util.network.HttpMultiPartDownloader
@@ -1456,10 +1457,7 @@ open class StandardFileSystemTools(protected val context: Context) {
             }
         }
 
-    /**
-     * Reads the full content of a file as a new tool, handling different file types. This
-     * function does not enforce a size limit.
-     */
+    /** 读取完整文件，普通文本在同一个输入流中探测并解码。 */
     open suspend fun readFileFull(tool: AITool): ToolResult {
         val path = tool.parameters.find { it.name == "path" }?.value ?: ""
         val environment = tool.parameters.find { it.name == "environment" }?.value
@@ -1487,30 +1485,18 @@ open class StandardFileSystemTools(protected val context: Context) {
         try {
             val file = File(path)
 
-            if (!file.exists()) {
-                return ToolResult(
-                    toolName = tool.name,
-                    success = false,
-                    result = StringResultData(""),
-                    error = "File does not exist: $path"
-                )
-            }
-
             if (!file.isFile) {
                 return ToolResult(
                     toolName = tool.name,
                     success = false,
                     result = StringResultData(""),
-                    error = "Path is not a file: $path"
+                    error = if (file.exists()) "Path is not a file: $path" else "File does not exist: $path"
                 )
             }
 
             val fileExt = file.extension.lowercase()
-            
-            // 如果启用了 text_only 模式，检查文件是否为文本
-            if (textOnly) {
-                // 读取文件前 512 字节进行判断
-                if (!FileUtils.isTextLike(file, 512)) {
+            if (isSpecialFileType(fileExt)) {
+                if (textOnly && !FileUtils.isTextLike(file)) {
                     return ToolResult(
                         toolName = tool.name,
                         success = false,
@@ -1518,38 +1504,31 @@ open class StandardFileSystemTools(protected val context: Context) {
                         error = "Skipped non-text file: $path"
                     )
                 }
-            }
-
-            // 尝试特殊文件处理
-            if (isSpecialFileType(fileExt)) {
                 val specialReadResult = handleSpecialFileRead(tool, path, fileExt)
-                if (specialReadResult != null) {
-                    return specialReadResult
-                }
+                if (specialReadResult != null) return specialReadResult
             }
 
-            // Check if file is text-like by analyzing content
-            if (FileUtils.isTextLike(file)) {
-                val content = file.readText()
-                return ToolResult(
-                    toolName = tool.name,
-                    success = true,
-                    result =
-                    FileContentData(
-                        path = path,
-                        content = content,
-                        size = file.length()
-                    ),
-                    error = ""
-                )
-            } else {
+            val text = withContext(Dispatchers.IO) {
+                val execution = currentCoroutineContext()
+                readLocalTextFile(file) { execution.ensureActive() }
+            }
+            if (text == null) {
                 return ToolResult(
                     toolName = tool.name,
                     success = false,
                     result = StringResultData(""),
-                    error = "File does not appear to be a text file. Use specialized tools for binary files."
+                    error = if (textOnly) "Skipped non-text file: $path"
+                        else "File does not appear to be a text file. Use specialized tools for binary files."
                 )
             }
+            return ToolResult(
+                toolName = tool.name,
+                success = true,
+                result = FileContentData(path = path, content = text.content, size = text.byteCount),
+                error = ""
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error reading file (full)", e)
             return ToolResult(

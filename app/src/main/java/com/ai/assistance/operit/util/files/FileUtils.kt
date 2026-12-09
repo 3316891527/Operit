@@ -83,29 +83,11 @@ object FileUtils {
      * @return True if the file appears to contain text, false otherwise
      */
     fun isTextLike(file: File, sampleSize: Int = 512): Boolean {
-        if (!file.exists() || !file.canRead()) {
-            return false
-        }
-
-        // Empty files are considered text
-        if (file.length() == 0L) {
-            return true
-        }
-
-        try {
-            file.inputStream().use { input ->
-                val buffer = ByteArray(minOf(sampleSize.toLong(), file.length()).toInt())
-                val bytesRead = input.read(buffer)
-                
-                if (bytesRead <= 0) {
-                    return true // Empty or unreadable, treat as text
-                }
-
-                return isTextLikeBytes(buffer, bytesRead)
-            }
+        return try {
+            file.inputStream().use { isTextLike(it, sampleSize) }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error checking if file is text-like: ${file.path}", e)
-            return false
+            false
         }
     }
 
