@@ -241,7 +241,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Run JVM unit tests
-        run: ./gradlew :quickjs:testDebugUnitTest :app:testDebugUnitTest --stacktrace --no-daemon
+        run: ./gradlew :quickjs:testDebugUnitTest :terminal:testDebugUnitTest :app:testDebugUnitTest --stacktrace --no-daemon
 
       - name: Compile Android instrumentation tests
         run: ./gradlew :app:compileDebugAndroidTestKotlin :app:compileDebugAndroidTestJavaWithJavac --stacktrace --no-daemon
