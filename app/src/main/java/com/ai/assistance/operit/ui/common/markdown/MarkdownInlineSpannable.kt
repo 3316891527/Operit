@@ -608,7 +608,7 @@ internal fun buildMarkdownInlineSpannableFromText(
 ): SpannableStringBuilder {
     if (text.isEmpty()) return SpannableStringBuilder()
 
-    val inlineNodes = NestedInlineNodeCache.getOrParse(text)
+    val inlineNodes = nestedInlineNodeCache.getOrParse(text)
     if (inlineNodes.isEmpty()) {
         return SpannableStringBuilder(text)
     }
