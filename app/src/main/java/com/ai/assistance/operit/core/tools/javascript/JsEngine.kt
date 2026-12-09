@@ -213,16 +213,18 @@ class JsEngine(private val context: Context) {
 
     private fun quickJsMemorySample(resetPeak: Boolean): ToolPkgRuntimeMonitor.MemorySample? {
         val engine = quickJs ?: return null
-        if (resetPeak) {
-            engine.resetMemoryPeak()
+        return ToolPkgRuntimeMonitor.captureMemorySample {
+            if (resetPeak) {
+                engine.resetMemoryPeak()
+            }
+            val usage = engine.getMemoryUsage()
+            ToolPkgRuntimeMonitor.MemorySample(
+                timestampMs = System.currentTimeMillis(),
+                jsHeapUsedKb = usage.memoryUsedBytes / 1024L,
+                jsMallocUsedKb = usage.mallocSizeBytes / 1024L,
+                jsPeakMallocUsedKb = usage.peakMallocSizeBytes / 1024L
+            )
         }
-        val usage = engine.getMemoryUsage()
-        return ToolPkgRuntimeMonitor.MemorySample(
-            timestampMs = System.currentTimeMillis(),
-            jsHeapUsedKb = usage.memoryUsedBytes / 1024L,
-            jsMallocUsedKb = usage.mallocSizeBytes / 1024L,
-            jsPeakMallocUsedKb = usage.peakMallocSizeBytes / 1024L
-        )
     }
 
     internal fun getQuickJsMemoryUsage(): QuickJsMemoryUsage? {
