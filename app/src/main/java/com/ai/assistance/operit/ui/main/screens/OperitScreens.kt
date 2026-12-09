@@ -29,7 +29,7 @@ import com.ai.assistance.operit.ui.features.support.about.screens.AboutScreen
 import com.ai.assistance.operit.ui.features.conversation.chat.screens.AIChatScreen
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.LocalMainChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.LocalRunMainChatAction
-import com.ai.assistance.operit.ui.features.support.demo.screens.ShizukuDemoScreen
+import com.ai.assistance.operit.ui.features.support.demo.screens.PermissionGrantScreen
 import com.ai.assistance.operit.ui.features.support.help.screens.HelpScreen
 import com.ai.assistance.operit.ui.features.conversation.memory.screens.MemoryScreen
 import com.ai.assistance.operit.ui.features.conversation.memory.screens.MemoryOverviewScreen
@@ -618,7 +618,10 @@ sealed class Screen(
                 onError: (String) -> Unit,
                 onGestureConsumed: (Boolean) -> Unit
         ) {
-            ShizukuDemoScreen(navigateTo = navigateTo)
+            PermissionGrantScreen(
+                onOpenTerminalSetup = { navigateTo(Screen.TerminalSetup) },
+                hasBackgroundImage = hasBackgroundImage,
+            )
         }
     }
 
