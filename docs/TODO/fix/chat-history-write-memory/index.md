@@ -21,3 +21,13 @@ branch: fix/chat-history-write-memory
 - `ChatHistoryWriteRoomTest` 在 Android Room 中经由 `ChatHistoryManager.updateMessage` 重复覆盖长旧记录和已选候选，检查行标识、顺序、候选选中状态和逐字读回。完整 Android 构建、Room 编译及设备回归待执行。
 
 - [不扩容地写入数据库片段数组](02-encode-section-array-without-growing-buffer.md)
+
+## Room 分块写入
+
+新的崩溃堆栈显示 `ExactSectionJsonWriter` 在完整 `CharArray` 仍存活时调用 `concatToString()`，失败的分配约为 6.46 MiB。随后生成的完整 `searchText` 也会持有工具结果正文。
+
+普通消息与候选回答的新增和覆盖复用同一个 Room 写事务。片段编码和搜索投影各逐块绑定，SQLite 按块序聚合并在提交前写入现有两列。原始 JSON 字段、导出格式和旧记录读法沿用既有协议。候选新增只读基行元数据及候选数量，避免同步读回旧正文。批量归档导入和数据库迁移沿用各自的写入入口。
+
+Android 36 的原生 SQLite 3.44.5 回归通过。使用生产写入器和精简 DAO 适配器比对了两列字节，覆盖消息和候选的插入与更新、BOM、NUL、跨块代理对、回滚和重试。8,388,608 与 16,777,216 个 UTF-16 码元的合成工具结果各更新三组，Java 堆占用峰值相对写前的增量中位数分别由 75.75 MiB 降至 26.13 MiB、由 151.40 MiB 降至 28.51 MiB。采样只覆盖写入窗口，SQLite 原生堆需另行测量。
+
+Kotlin JVM 定向回归通过 33 项。完整设备回归由 `ChatHistoryWriteRoomTest` 验证覆盖旧记录、分块边界、反向 BOM 和事务回滚，使用应用生成的 Room DAO。
