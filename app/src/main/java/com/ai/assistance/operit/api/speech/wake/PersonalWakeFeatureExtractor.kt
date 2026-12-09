@@ -38,20 +38,23 @@ object PersonalWakeFeatureExtractor {
         if (frames.isEmpty()) return FloatArray(0)
 
         val mel = buildMelFilterBank(config)
+        val fftReal = FloatArray(config.fftSize)
+        val fftImaginary = FloatArray(config.fftSize)
+        val magnitudeSquared = FloatArray(config.fftSize / 2 + 1)
 
         val logMels = ArrayList<FloatArray>(frames.size)
         for (frame in frames) {
             val pre = preEmphasis(frame, 0.97f)
             val windowed = applyHann(pre)
-            val mag2 = fftMagSquared(windowed, config.fftSize)
+            fftMagSquaredInto(windowed, fftReal, fftImaginary, magnitudeSquared)
 
             val feats = FloatArray(config.melBins)
             for (i in 0 until config.melBins) {
                 var sum = 0f
                 val w = mel.weights[i]
-                val n = min(w.size, mag2.size)
+                val n = min(w.size, magnitudeSquared.size)
                 for (k in 0 until n) {
-                    sum += w[k] * mag2[k]
+                    sum += w[k] * magnitudeSquared[k]
                 }
                 feats[i] = kotlin.math.ln(max(EPS, sum))
             }
@@ -260,23 +263,23 @@ object PersonalWakeFeatureExtractor {
         return out
     }
 
-    private fun fftMagSquared(frame: FloatArray, fftSize: Int): FloatArray {
-        val n = fftSize
-        val re = FloatArray(n)
-        val im = FloatArray(n)
-        val m = min(frame.size, n)
-        for (i in 0 until m) {
-            re[i] = frame[i]
-        }
+    private fun fftMagSquaredInto(
+        frame: FloatArray,
+        real: FloatArray,
+        imaginary: FloatArray,
+        magnitudeSquared: FloatArray,
+    ) {
+        val sampleCount = min(frame.size, real.size)
+        frame.copyInto(real, endIndex = sampleCount)
+        // 上一帧的 FFT 会原地改写两组缓冲，本帧的补零区和虚部需要重新清零。
+        real.fill(0f, fromIndex = sampleCount)
+        imaginary.fill(0f)
 
-        fftInPlace(re, im)
+        fftInPlace(real, imaginary)
 
-        val bins = n / 2 + 1
-        val mag2 = FloatArray(bins)
-        for (i in 0 until bins) {
-            mag2[i] = re[i] * re[i] + im[i] * im[i]
+        for (i in magnitudeSquared.indices) {
+            magnitudeSquared[i] = real[i] * real[i] + imaginary[i] * imaginary[i]
         }
-        return mag2
     }
 
     private fun fftInPlace(re: FloatArray, im: FloatArray) {
