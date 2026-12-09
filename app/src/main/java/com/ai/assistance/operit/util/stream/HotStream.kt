@@ -3,6 +3,8 @@ package com.ai.assistance.operit.util.stream
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -332,6 +334,7 @@ fun <T> MutableStateStream(initialValue: T): MutableStateStream<T> {
 }
 
 /** 将Stream转变为热流，类似于Flow的shareIn */
+@OptIn(DelicateCoroutinesApi::class)
 fun <T> Stream<T>.share(
         scope: CoroutineScope,
         replay: Int = 0,
@@ -349,11 +352,12 @@ fun <T> Stream<T>.share(
 
     when (started) {
         StreamStart.EAGERLY -> {
-            // 这个Job现在是scope的直接子Job
             upstreamJob =
-                    scope.launch {
+                    // 调度前已被取消时，仍要关闭共享流并通知完成。
+                    scope.launch(start = CoroutineStart.ATOMIC) {
                         var completionCause: Throwable? = null
                         try {
+                            currentCoroutineContext().ensureActive()
                             this@share.collect { value -> sharedStream.emit(value) }
                         } catch (error: Throwable) {
                             completionCause = error

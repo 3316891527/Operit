@@ -12,7 +12,9 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.EnhancedAIService
+import com.ai.assistance.operit.core.agent.SubagentCoordinator
 import com.ai.assistance.operit.core.chat.AIMessageManager
+import com.ai.assistance.operit.core.chat.ChatCancellationCleanup
 import com.ai.assistance.operit.core.chat.TurnInputInbox
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -299,6 +301,7 @@ class MessageProcessingDelegate(
         val turnSequence: AtomicLong = AtomicLong(0L),
         @Volatile var activeTurnId: Long = 0L,
         val cancellationMutex: Mutex = Mutex(),
+        val cancellationCleanup: ChatCancellationCleanup = ChatCancellationCleanup(),
         @Volatile var cancellationInProgress: Boolean = false,
         val isLoading: MutableStateFlow<Boolean> = MutableStateFlow(false)
     )
@@ -368,8 +371,7 @@ class MessageProcessingDelegate(
     }
 
     private fun runtimeFor(chatId: String?): ChatRuntime {
-        val key = chatKey(chatId)
-        return chatRuntimes[key] ?: ChatRuntime().also { chatRuntimes[key] = it }
+        return chatRuntimes.computeIfAbsent(chatKey(chatId)) { ChatRuntime() }
     }
 
     private fun updateGlobalLoadingState() {
@@ -639,15 +641,24 @@ class MessageProcessingDelegate(
         chatRuntime.cancellationMutex.withLock {
             val turnId = expectedTurnId ?: chatRuntime.activeTurnId
             if (!chatRuntime.isLoading.value || chatRuntime.activeTurnId != turnId) {
+                if (!keepPartialResponse) {
+                    chatRuntime.cancellationInProgress = true
+                    try {
+                        chatRuntime.cancellationCleanup.awaitCompletion()
+                    } finally {
+                        chatRuntime.cancellationInProgress = false
+                    }
+                }
                 return@withLock
             }
 
             chatRuntime.cancellationInProgress = true
+            val cancellationStart = messageTimingNow()
+            AppLogger.d(TAG, "cancel.request chatId=$chatId turnId=$turnId keepPartial=$keepPartialResponse")
             val steering = chatRuntime.steering
             steering?.canSteer = false
             steering?.inputInbox?.seal()
             val currentTurnOptions = chatRuntime.currentTurnOptions
-            val activeTurn = chatRuntime.activeStreamingTurn
             val cancellationSnapshot =
                 if (keepPartialResponse) readCurrentTurnCancellationSnapshot(chatId) else null
             val jobsToCancel =
@@ -658,13 +669,27 @@ class MessageProcessingDelegate(
                 }
 
             try {
-                clearCurrentTurnToolInvocationCount(chatId)
-                AIMessageManager.cancelOperation(chatId)
-                com.ai.assistance.operit.core.agent.SubagentCoordinator.getInstance(context).stopTree(chatId)
+                try {
+                    clearCurrentTurnToolInvocationCount(chatId)
+                    AIMessageManager.requestOperationCancellation(chatId)
+                    jobsToCancel.forEach { it.cancel() }
+                    val coordinator = SubagentCoordinator.getInstance(context)
+                    if (keepPartialResponse) {
+                        coordinator.requestStopTree(chatId).forEach(chatRuntime.cancellationCleanup::track)
+                    } else {
+                        coordinator.stopTree(chatId)
+                    }
+                } finally {
+                    // 回复与历史写入必须结束，但未退出的工具由会话单独跟踪。
+                    withContext(NonCancellable) {
+                        jobsToCancel.forEach { it.cancel() }
+                        jobsToCancel.forEach { it.join() }
+                    }
+                }
+                if (!keepPartialResponse) chatRuntime.cancellationCleanup.awaitCompletion()
+                logMessageTiming("delegate.cancel.replyStopped", cancellationStart, "chatId=$chatId, turnId=$turnId")
 
-                jobsToCancel.forEach { job -> job.cancel() }
-                jobsToCancel.forEach { job -> job.join() }
-
+                val activeTurn = chatRuntime.activeStreamingTurn
                 if (activeTurn != null && keepPartialResponse) {
                     detachStreamingAiMessage(
                         chatId = chatId,
@@ -685,8 +710,8 @@ class MessageProcessingDelegate(
                 }
             } finally {
                 steering?.steeredTranscript?.release()
-                chatRuntime.cancellationInProgress = false
                 if (chatRuntime.activeTurnId == turnId) {
+                    chatRuntime.steering = null
                     chatRuntime.sendJob = null
                     chatRuntime.stateCollectionJob = null
                     chatRuntime.streamCollectionJob = null
@@ -697,9 +722,13 @@ class MessageProcessingDelegate(
                     chatRuntime.requestStartElapsed = 0L
                     chatRuntime.firstResponseElapsed = null
                     chatRuntime.isLoading.value = false
-                    updateGlobalLoadingState()
                     setChatInputProcessingState(chatId, EnhancedInputProcessingState.Idle)
+                    chatRuntime.cancellationInProgress = false
+                    updateGlobalLoadingState()
+                } else {
+                    chatRuntime.cancellationInProgress = false
                 }
+                logMessageTiming("delegate.cancel.complete", cancellationStart, "chatId=$chatId, turnId=$turnId")
             }
         }
     }
@@ -871,7 +900,7 @@ class MessageProcessingDelegate(
             return null
         }
         val chatRuntime = runtimeFor(chatId)
-        if (chatRuntime.isLoading.value) {
+        if (chatRuntime.isLoading.value || chatRuntime.cancellationInProgress) {
             AppLogger.w(
                 TAG,
                 "sendUserMessage忽略: chat正在处理中, chatId=$chatId, roleCardId=$roleCardId, override=${!messageTextOverride.isNullOrBlank()}, suppressUserMessageInHistory=$suppressUserMessageInHistory"
@@ -915,7 +944,7 @@ class MessageProcessingDelegate(
                 var workspaceToolHookSession: WorkspaceBackupManager.WorkspaceToolHookSession? = null
                 runChatSendLifecycle(
                     onCancelled = {
-                        if (chatRuntime.activeTurnId == turnId && chatRuntime.isLoading.value) {
+                        if (chatRuntime.activeTurnId == turnId && chatRuntime.isLoading.value && !chatRuntime.cancellationInProgress) {
                             chatRuntime.isLoading.value = false
                             chatRuntime.sendJob = null
                             setChatInputProcessingState(chatId, EnhancedInputProcessingState.Idle)
@@ -923,7 +952,7 @@ class MessageProcessingDelegate(
                         }
                     },
                     onFailure = { error ->
-                        if (chatRuntime.activeTurnId == turnId && chatRuntime.isLoading.value) {
+                        if (chatRuntime.activeTurnId == turnId && chatRuntime.isLoading.value && !chatRuntime.cancellationInProgress) {
                             val finalState = reportTurnFailure(error.message.orEmpty(), error)
                             chatRuntime.isLoading.value = false
                             chatRuntime.sendJob = null
@@ -1157,9 +1186,11 @@ class MessageProcessingDelegate(
                             try {
                                 // 在定稿前关闭活跃写入，后到的工具边界和插话不能复活流式行。
                                 steering.transcriptMutex.withLock { steering.streamingWritesClosed = true }
-                                if ((sendCancelled || shouldFinalizeInterruptedMessage) && chatRuntime.activeTurnId == turnId) {
+                                if ((sendCancelled || shouldFinalizeInterruptedMessage) &&
+                                    chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress
+                                ) {
                                     interruptedSnapshot.compareAndSet(null, readCurrentTurnCancellationSnapshot(chatId))
-                                    serviceForTurnComplete?.cancelConversation()
+                                    AIMessageManager.requestOperationCancellation(chatId, sendOwnerJob)
                                 }
                                 chatRuntime.streamCollectionJob?.cancelAndJoin()
                                 toolBoundaryMessageReady.complete(null)
@@ -1174,8 +1205,7 @@ class MessageProcessingDelegate(
                                 val finalizeMessageStartTime = messageTimingNow()
                                 val activeTurn = chatRuntime.activeStreamingTurn
                                 val interruptedTurn = activeTurn?.takeIf {
-                                    shouldFinalizeInterruptedMessage ||
-                                        (sendCancelled && !chatRuntime.cancellationInProgress)
+                                    !chatRuntime.cancellationInProgress && (shouldFinalizeInterruptedMessage || sendCancelled)
                                 }
                                 val deferTurnCompleteToAsyncJob =
                                     if (interruptedTurn != null && chatId != null) {
@@ -1186,7 +1216,7 @@ class MessageProcessingDelegate(
                                             snapshot = interruptedSnapshot.get(),
                                         )
                                         false
-                                    } else if (!sendCancelled) {
+                                    } else if (!sendCancelled && !chatRuntime.cancellationInProgress) {
                                         finalizeMessageAndNotify(
                                             chatId = chatId,
                                             activeChatId = activeChatId,
@@ -1301,9 +1331,11 @@ class MessageProcessingDelegate(
                         // 监听此 chat 对应的 EnhancedAIService 状态，映射到 per-chat state
                         chatRuntime.stateCollectionJob?.cancel()
                         chatRuntime.stateCollectionJob =
-                            coroutineScope.launch {
+                            CoroutineScope(currentCoroutineContext()).launch {
                                 service.inputProcessingState.collect { state ->
-                                    setChatInputProcessingState(activeChatId, state)
+                                    if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
+                                        setChatInputProcessingState(activeChatId, state)
+                                    }
                                 }
                             }
 
@@ -1477,7 +1509,9 @@ class MessageProcessingDelegate(
                             groupParticipantNamesText = groupParticipantNamesText,
                             proxySenderName = proxySenderNameOverride,
                             onToolInvocation = {
-                                incrementCurrentTurnToolInvocationCount(chatId)
+                                if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
+                                    incrementCurrentTurnToolInvocationCount(chatId)
+                                }
                             },
                             onToolExecutionBoundary = boundary@ { boundarySnapshot ->
                                 val snapshotMessage = toolBoundaryMessageReady.await() ?: return@boundary
@@ -1539,6 +1573,7 @@ class MessageProcessingDelegate(
                                 val updatedMessages = resolveVoiceMessage(activeChatId, source, text)
                                 updatedMessages.firstOrNull { it.timestamp == userMessage.timestamp }?.let { userMessage = it }
                             },
+                            cancellationCleanup = chatRuntime.cancellationCleanup,
                         )
                         // AIMessageManager 已返回可重放的共享流，这里直接复用，避免在 viewModelScope 上再包一层。
                         val sharedCharStream = responseStream
@@ -1782,9 +1817,9 @@ class MessageProcessingDelegate(
                                                 IllegalStateException("流式快照保存失败", error)
                                             } else error
                                             snapshotFailure.compareAndSet(null, failure)
-                                            if (chatRuntime.activeTurnId == turnId) {
+                                            if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
                                                 interruptedSnapshot.compareAndSet(null, readCurrentTurnCancellationSnapshot(activeChatId))
-                                                service.cancelConversation()
+                                                AIMessageManager.requestOperationCancellation(chatId, sendOwnerJob)
                                             }
                                             collectionOwner.cancel(CancellationException("流式快照保存失败", failure))
                                         },
@@ -2046,7 +2081,7 @@ class MessageProcessingDelegate(
                     if (failure is CancellationException && !chatRuntime.cancellationInProgress) {
                         setChatInputProcessingState(chatId, EnhancedInputProcessingState.Idle)
                     }
-                    steering.steeredTranscript.release()
+                    if (!chatRuntime.cancellationInProgress) steering.steeredTranscript.release()
                 }
             }
         }
@@ -2077,7 +2112,7 @@ class MessageProcessingDelegate(
         chatModelIdOverride: String? = null,
     ) {
         val chatRuntime = runtimeFor(chatId)
-        if (chatRuntime.isLoading.value) {
+        if (chatRuntime.isLoading.value || chatRuntime.cancellationInProgress) {
             throw IllegalStateException(context.getString(R.string.chat_regenerate_busy))
         }
         val turnId = chatRuntime.turnSequence.incrementAndGet()
@@ -2087,6 +2122,7 @@ class MessageProcessingDelegate(
         var serviceForTerminalCleanup: EnhancedAIService? = null
         var shouldResetInputStateToIdle = false
         chatRuntime.sendJob = currentJob
+        chatRuntime.steering = null
         resetCurrentTurnToolInvocationCount(chatId)
         chatRuntime.isLoading.value = true
         updateGlobalLoadingState()
@@ -2111,9 +2147,11 @@ class MessageProcessingDelegate(
 
             chatRuntime.stateCollectionJob?.cancel()
             chatRuntime.stateCollectionJob =
-                coroutineScope.launch {
+                CoroutineScope(currentCoroutineContext()).launch {
                     service.inputProcessingState.collect { state ->
-                        setChatInputProcessingState(chatId, state)
+                        if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
+                            setChatInputProcessingState(chatId, state)
+                        }
                     }
                 }
 
@@ -2160,7 +2198,11 @@ class MessageProcessingDelegate(
                     splitHistoryByRole = true,
                     groupOrchestrationMode = groupOrchestrationMode,
                     groupParticipantNamesText = groupParticipantNamesText,
-                    onToolInvocation = { incrementCurrentTurnToolInvocationCount(chatId) },
+                    onToolInvocation = {
+                        if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
+                            incrementCurrentTurnToolInvocationCount(chatId)
+                        }
+                    },
                     onToolTiming = { toolTimingState.update(it) },
                     chatModelConfigIdOverride = chatModelConfigIdOverride,
                     chatModelIndexOverride = chatModelIndexOverride,
@@ -2170,6 +2212,7 @@ class MessageProcessingDelegate(
                         resolveVoiceMessage(chatId, source, text)
                         Unit
                     },
+                    cancellationCleanup = chatRuntime.cancellationCleanup,
                 )
 
             val sharedResponseStream = responseStream
@@ -2277,6 +2320,9 @@ class MessageProcessingDelegate(
             terminalState = EnhancedInputProcessingState.Completed
             shouldResetInputStateToIdle = true
         } catch (e: Exception) {
+            if (chatRuntime.activeTurnId == turnId && !chatRuntime.cancellationInProgress) {
+                AIMessageManager.requestOperationCancellation(chatId, currentJob)
+            }
             if (e is kotlinx.coroutines.CancellationException) {
                 terminalState = EnhancedInputProcessingState.Idle
             } else {
@@ -2435,7 +2481,8 @@ class MessageProcessingDelegate(
         chatRuntime: ChatRuntime,
         turnId: Long,
     ) {
-        if (chatRuntime.activeTurnId != turnId) return
+        // 主动停止统一保存部分回复并释放状态；本轮收尾不能提前清掉该回复。
+        if (chatRuntime.activeTurnId != turnId || chatRuntime.cancellationInProgress) return
         chatRuntime.streamCollectionJob = null
         chatRuntime.stateCollectionJob?.cancel()
         chatRuntime.stateCollectionJob = null
@@ -2446,10 +2493,8 @@ class MessageProcessingDelegate(
         chatRuntime.requestStartElapsed = 0L
         chatRuntime.firstResponseElapsed = null
 
-        if (!chatRuntime.cancellationInProgress) {
-            chatRuntime.isLoading.value = false
-            updateGlobalLoadingState()
-        }
+        chatRuntime.isLoading.value = false
+        updateGlobalLoadingState()
         clearCurrentTurnToolInvocationCount(chatId)
     }
 

@@ -51,11 +51,16 @@ import com.ai.assistance.operit.util.logging.ChatTrace
 import com.ai.assistance.operit.util.stream.SharedStream
 import com.ai.assistance.operit.util.stream.share
 import com.ai.assistance.operit.util.stream.shareRevisable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -89,7 +94,7 @@ internal fun formatDialogueReviewHeader(defaultHeader: String, customTitle: Stri
  * - 请求生成对话总结。
  *
  * 设计原则:
- * - **无状态**: 本身不持有任何特定聊天的状态。所有需要的数据都通过方法参数传入。
+ * - 活跃请求按会话登记，用于取消对应的响应生产者。
  * - **职责明确**: 仅处理与AI服务的交互，UI更新和数据持久化由调用方负责。
  * - **封装逻辑**: 内部封装了与AI交互的策略，如是否需要总结、如何从历史中提取记忆等。
  */
@@ -99,13 +104,18 @@ object AIMessageManager {
     // 聊天总结的消息数量阈值 - 移除硬编码，改用动态设置
     // private const val SUMMARY_CHUNK_SIZE = 4
 
-    // 使用独立的协程作用域，确保AI操作的生命周期独立于任何特定的ViewModel
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
     private const val DEFAULT_CHAT_KEY = "__DEFAULT_CHAT__"
 
-    private val activeEnhancedAiServiceByChatId = ConcurrentHashMap<String, EnhancedAIService>()
-    private val activeMessageProcessingControllerByChatId = ConcurrentHashMap<String, MessageProcessingController>()
+    private class ActiveRequest(
+        val service: EnhancedAIService,
+        val owner: Job,
+        val cleanup: ChatCancellationCleanup,
+    ) {
+        @Volatile var controller: MessageProcessingController? = null
+        @Volatile var source: CompletableJob? = null
+    }
+
+    private val activeRequests = ConcurrentHashMap<String, ActiveRequest>()
 
     @Volatile private var lastActiveChatKey: String = DEFAULT_CHAT_KEY
 
@@ -331,7 +341,7 @@ object AIMessageManager {
      * @param roleCardId 角色卡片ID。
      * @return 包含AI响应流的ChatMessage对象。
      */
-    suspend fun sendMessage(
+    internal suspend fun sendMessage(
         enhancedAiService: EnhancedAIService,
         chatId: String? = null,
         messageContent: String,
@@ -367,12 +377,24 @@ object AIMessageManager {
         historyOnly: Boolean = false,
         onVoiceMessageResolved: suspend (VoiceMessageData, VoiceAnalysis) -> Unit = { _, _ -> },
         chatModelIdOverride: String? = null,
+        cancellationCleanup: ChatCancellationCleanup,
     ): SharedStream<String> {
         val totalStartTime = messageTimingNow()
         val voiceNormalizedMessage = VoiceMessageMarkup.toRequestContent(messageContent)
         val chatKey = chatId ?: DEFAULT_CHAT_KEY
         lastActiveChatKey = chatKey
-        activeEnhancedAiServiceByChatId[chatKey] = enhancedAiService
+        val ownerContext = currentCoroutineContext()
+        val request = ActiveRequest(enhancedAiService, ownerContext.job, cancellationCleanup)
+        activeRequests[chatKey] = request
+        request.owner.invokeOnCompletion { activeRequests.remove(chatKey, request) }
+
+        fun responseScope(): CoroutineScope {
+            // 生产者属于本轮发送，同时可以单独停止以便消费者定稿部分输出。
+            val source = SupervisorJob(request.owner)
+            request.source = source
+            if (activeRequests[chatKey] !== request) source.cancel()
+            return CoroutineScope(ownerContext + Dispatchers.IO + cancellationCleanup + source)
+        }
 
         return withContext(Dispatchers.IO) {
             val buildMemoryStartTime = messageTimingNow()
@@ -429,16 +451,17 @@ object AIMessageManager {
             )
             if (pluginExecution != null) {
                 turnInputInbox?.seal()
-                activeMessageProcessingControllerByChatId[chatKey] = pluginExecution.controller
+                request.controller = pluginExecution.controller
+                if (!request.owner.isActive || activeRequests[chatKey] !== request) {
+                    pluginExecution.controller.cancel()
+                    throw CancellationException("消息处理请求已结束")
+                }
                 AppLogger.d(TAG, "消息处理插件已接管消息处理")
                 val pluginStream = pluginExecution.stream.share(
-                    scope = scope,
+                    scope = responseScope(),
                     replay = Int.MAX_VALUE,
                     propagateCompletionCause = false,
-                    onComplete = {
-                        activeMessageProcessingControllerByChatId.remove(chatKey)
-                        activeEnhancedAiServiceByChatId.remove(chatKey)
-                    }
+                    onComplete = { request.source?.complete() }
                 )
                 logMessageTiming(
                     stage = "sendMessage.total",
@@ -447,7 +470,6 @@ object AIMessageManager {
                 )
                 return@withContext pluginStream
             } else {
-                activeMessageProcessingControllerByChatId.remove(chatKey)
                 AppLogger.d(TAG, "消息处理插件未接管，使用普通模式")
             }
 
@@ -487,7 +509,7 @@ object AIMessageManager {
                     onVoiceMessageResolved = onVoiceMessageResolved,
                 )
             ).shareRevisable(
-                scope = scope,
+                scope = responseScope(),
                 replay = Int.MAX_VALUE,
                 // Provider 终态异常由消息处理主订阅读取 completionCause；
                 // 其他订阅者只观察文本，不应因同一网络错误触发全局未捕获异常。
@@ -495,8 +517,7 @@ object AIMessageManager {
                 onComplete = {
                     // share 在该回调前已发布关闭，和主消费水位一起区分关闭与排队积压。
                     AppLogger.d(TAG, "stream.source.closed chatKey=$chatKey")
-                    activeMessageProcessingControllerByChatId.remove(chatKey)
-                    activeEnhancedAiServiceByChatId.remove(chatKey)
+                    request.source?.complete()
                 }
             )
             logMessageTiming(
@@ -612,17 +633,25 @@ object AIMessageManager {
     }
 
     fun cancelOperation(chatId: String) {
+        requestOperationCancellation(chatId)
+    }
+
+    internal fun requestOperationCancellation(chatId: String, expectedOwner: Job? = null) {
         val chatKey = chatId.ifBlank { DEFAULT_CHAT_KEY }
         AppLogger.d(TAG, "请求取消AI操作: chatId=$chatKey")
 
-        activeMessageProcessingControllerByChatId.remove(chatKey)?.let {
-            AppLogger.d(TAG, "正在取消消息处理插件执行: chatId=$chatKey")
-            it.cancel()
-        }
-
-        activeEnhancedAiServiceByChatId.remove(chatKey)?.let {
-            AppLogger.d(TAG, "正在取消 EnhancedAIService 对话: chatId=$chatKey")
-            it.cancelConversation()
+        val request = activeRequests[chatKey]?.takeIf { expectedOwner == null || it.owner === expectedOwner }
+        if (expectedOwner != null && request == null) return
+        if (request != null && !activeRequests.remove(chatKey, request)) return
+        if (request != null) {
+            try {
+                runCatching { request.controller?.cancel() }.onFailure { error ->
+                    AppLogger.e(TAG, "取消消息处理插件失败: chatId=$chatKey", error)
+                }
+                request.cleanup.track(request.service.requestConversationCancellation())
+            } finally {
+                request.source?.cancel()
+            }
         }
 
         if (chatId.isNotBlank()) {
@@ -638,7 +667,7 @@ object AIMessageManager {
 
     fun cancelAllOperations() {
         AppLogger.d(TAG, "请求取消所有AI操作...")
-        val keys = (activeEnhancedAiServiceByChatId.keys + activeMessageProcessingControllerByChatId.keys).toSet()
+        val keys = activeRequests.keys.toList()
         keys.forEach { cancelOperation(it) }
         AppLogger.d(TAG, "所有AI操作取消请求已发送。")
     }

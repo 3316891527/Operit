@@ -141,7 +141,7 @@ class SubagentCoordinator private constructor(private val context: Context) {
         if (gates.contains(chatId) || gates.contains(SubagentTree.rootFor(state.value.tasks, chatId))) return true
         var task = state.value.tasks.find { it.childChatId == chatId }
         while (task != null) {
-            if (gates.contains(task.parentChatId)) return true
+            if (gates.contains(task.parentChatId) || jobs[task.id]?.isCancelled == true) return true
             val parentId = task.parentTaskId
             task = state.value.tasks.find { it.id == parentId }
         }
@@ -683,23 +683,30 @@ class SubagentCoordinator private constructor(private val context: Context) {
         }
     }
 
-    /** 先封住整个目标子树，再取消全部作业并等待资源释放。 */
-    private suspend fun cancelNodes(nodes: List<SubagentTask>) {
-        val activeJobs = mutex.withLock {
-            nodes.mapNotNull { selected ->
-                val task = state.value.tasks.single { it.id == selected.id }
-                resumeRequests.remove(task.id)
-                val job = jobs[task.id]
-                if (job != null) job.cancel()
-                else if (task.status.isActive) {
-                    val reason = context.getString(R.string.subagent_execution_stopped)
-                    write(task.copy(status = SubagentStatus.CANCELLED, waitingFor = emptyList(), error = reason, completedAt = System.currentTimeMillis(),
-                        reports = task.reports + SubagentReport(executionId = task.executionId, status = SubagentStatus.CANCELLED, content = reason, modelName = task.model.modelName)))
-                    offerReports(task.parentChatId)
-                }
-                job
+    private suspend fun requestNodeStopsLocked(nodes: List<SubagentTask>): List<Job> {
+        return nodes.mapNotNull { selected ->
+            val task = state.value.tasks.single { it.id == selected.id }
+            resumeRequests.remove(task.id)
+            val job = jobs[task.id]
+            if (job != null) job.cancel()
+            else if (task.status.isActive) {
+                val reason = context.getString(R.string.subagent_execution_stopped)
+                write(task.copy(status = SubagentStatus.CANCELLED, waitingFor = emptyList(), error = reason, completedAt = System.currentTimeMillis(),
+                    reports = task.reports + SubagentReport(executionId = task.executionId, status = SubagentStatus.CANCELLED, content = reason, modelName = task.model.modelName)))
+                offerReports(task.parentChatId)
             }
+            job
         }
+    }
+
+    /** 调用方已封闭父轮输入。在同一个锁内选择并停止当时的子任务。 */
+    internal suspend fun requestStopTree(chatId: String): List<Job> = withContext(Dispatchers.IO) {
+        ready.await()
+        mutex.withLock { requestNodeStopsLocked(SubagentTree.descendants(state.value.tasks, chatId)) }
+    }
+
+    private suspend fun cancelNodes(nodes: List<SubagentTask>) {
+        val activeJobs = mutex.withLock { requestNodeStopsLocked(nodes) }
         activeJobs.joinAll()
     }
 

@@ -1,9 +1,12 @@
 package com.ai.assistance.operit.util.stream
 
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -17,6 +20,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HotStreamDeliveryTest {
+    @Test
+    fun eagerShareClosesWhenCancelledBeforeCollecting() = runBlocking {
+        withTimeout(5_000) {
+            val owner = Job(coroutineContext[Job])
+            var collected = false
+            var completions = 0
+            val shared = stream {
+                collected = true
+                emit(1)
+            }.share(
+                scope = CoroutineScope(coroutineContext + owner),
+                propagateCompletionCause = false,
+                onComplete = { completions++ },
+            )
+            owner.cancelAndJoin()
+
+            val received = mutableListOf<Int>()
+            shared.collect { received += it }
+            assertFalse(collected)
+            assertTrue(received.isEmpty())
+            assertTrue(shared.completionCause is CancellationException)
+            assertEquals(1, completions)
+        }
+    }
+
     @Test
     fun closingFromFirstObserverDoesNotOvertakeTextForTheSecondObserver() = runBlocking {
         withTimeout(5_000) {
