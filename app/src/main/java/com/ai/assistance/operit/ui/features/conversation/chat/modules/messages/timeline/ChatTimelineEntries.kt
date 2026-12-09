@@ -17,7 +17,6 @@ import com.ai.assistance.operit.ui.features.conversation.chat.waifu.waifuJoinsPr
 import androidx.compose.runtime.collectAsState
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardStateStore
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.tooltiming.rememberMessageToolExecutions
-import com.ai.assistance.operit.ui.common.markdown.messageSectionsForRendering
 import com.ai.assistance.operit.ui.common.markdown.lazy.MarkdownCardStateStore
 import com.ai.assistance.operit.ui.common.markdown.lazy.markdownNodeIdentityKeys
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,7 +49,6 @@ import com.ai.assistance.operit.ui.common.markdown.AnimatedNode
 import com.ai.assistance.operit.ui.common.markdown.LocalMarkdownRenderMode
 import com.ai.assistance.operit.ui.common.markdown.MarkdownNodeGrouper
 import com.ai.assistance.operit.ui.common.markdown.MarkdownRenderMode
-import com.ai.assistance.operit.ui.common.markdown.StreamMarkdownRenderer
 import com.ai.assistance.operit.ui.common.markdown.StreamMarkdownChunkRenderer
 import com.ai.assistance.operit.ui.common.markdown.StreamMarkdownRendererState
 import com.ai.assistance.operit.ui.common.markdown.UnifiedMarkdownCanvas
@@ -103,7 +101,8 @@ internal data class ChatMessageSlice(
     val last: Boolean,
     val split: Boolean,
     val fragment: MarkdownRenderFragment,
-    val state: StreamMarkdownRendererState,
+    val renderNodes: List<MarkdownNodeStable>,
+    val streamingState: StreamMarkdownRendererState?,
     val grouper: ThinkToolsXmlNodeGrouper,
     val appearance: ChatMessageAppearance,
     val standaloneContent: Boolean = false,
@@ -115,6 +114,10 @@ internal data class ChatMessageSlice(
 )
 
 internal val LocalChatMessageSlice = staticCompositionLocalOf<ChatMessageSlice?> { null }
+
+private class StreamingNodeSnapshot {
+    var nodes: List<MarkdownNodeStable> = emptyList()
+}
 
 private val ExpansionSaver = mapSaver<SnapshotStateMap<String, Boolean>>(
     save = { it.toMap() },
@@ -130,7 +133,7 @@ private val CardValueSaver = mapSaver<SnapshotStateMap<String, Any?>>(
     restore = { saved -> mutableStateMapOf<String, Any?>().apply { putAll(saved) } },
 )
 
-/** 内容准备不随条目离屏而取消，只有可见块进入布局和绘制。 */
+/** 时间线按消息准备分块索引，流式消息离屏后继续接收增量。 */
 @Composable
 internal fun rememberChatTimelineEntries(
     messages: List<ChatMessage>,
@@ -144,12 +147,19 @@ internal fun rememberChatTimelineEntries(
     val preferences = remember(context) { DisplayPreferencesManager.getInstance(context) }
     val collapseCompletedProcess by preferences.collapseCompletedProcess.collectAsState(initial = true)
     val xmlRegistryVersion by XmlRenderPluginRegistry.changeVersion.collectAsState()
-    val occurrences = mutableMapOf<Long, Int>()
-    val entriesByMessage = buildList<List<ChatTimelineEntry>> {
-        messages.forEachIndexed { index, message ->
+    val messageKeys = remember(chatId, messages) {
+        val occurrences = mutableMapOf<Long, Int>()
+        messages.map { message ->
             val occurrence = occurrences[message.timestamp] ?: 0
             occurrences[message.timestamp] = occurrence + 1
-            val messageKey = "$chatId/${message.timestamp}/$occurrence/${message.selectedVariantIndex}"
+            "$chatId/${message.timestamp}/$occurrence/${message.selectedVariantIndex}"
+        }
+    }
+    // 最新消息先进入解析队列，列表仍按原有顺序展示。
+    val entriesByMessage = buildList<List<ChatTimelineEntry>>(messages.size) {
+        for (index in messages.indices.reversed()) {
+            val message = messages[index]
+            val messageKey = messageKeys[index]
             key(messageKey) {
                 if (message.sender != "ai") {
                     add(remember(messageKey, index) { listOf(ChatTimelineEntry(messageKey, index)) })
@@ -157,7 +167,6 @@ internal fun rememberChatTimelineEntries(
                     val isWaifuProcess = remember(waifuEnabled, message.content) {
                         waifuEnabled && WaifuMessageProcessor.isProcessOnlyMessage(message.content)
                     }
-                    val state = remember { StreamMarkdownRendererState() }
                     val appearance = remember { ChatMessageAppearance() }
                     val cardValues = rememberSaveable(saver = CardValueSaver) { mutableStateMapOf<String, Any?>() }
                     val overrides = rememberSaveable(saver = ExpansionSaver) { mutableStateMapOf<String, Boolean>() }
@@ -173,14 +182,23 @@ internal fun rememberChatTimelineEntries(
                     grouper.executionTimings = timingSnapshot
                     grouper.toolTimingsLive = timingLive
                     val stream = rememberRevisableTextStream(message.contentStream)
+                    val previousStreamingNodes = remember { StreamingNodeSnapshot() }
+                    val streamingState: StreamMarkdownRendererState?
+                    val nodes: List<MarkdownNodeStable>
                     if (stream != null) {
-                        StreamMarkdownChunkRenderer(markdownStream = stream, state = state, renderContent = false)
+                        streamingState = remember { StreamMarkdownRendererState() }
+                        StreamMarkdownChunkRenderer(markdownStream = stream, state = streamingState, renderContent = false)
+                        nodes = streamingState.renderNodes.toList()
+                        SideEffect { previousStreamingNodes.nodes = nodes }
                     } else {
-                        // 已恢复的片段直接生成节点，工具结果不再进入全文 Markdown 扫描。
-                        val sections = remember(message.content, message.sections) { messageSectionsForRendering(message) }
-                        StreamMarkdownRenderer(sections = sections, state = state, renderContent = false)
+                        // 定稿解析完成前延续最后一帧，只传递不可变节点。
+                        streamingState = null
+                        nodes = rememberStaticTimelineNodes(message, previousStreamingNodes.nodes)
+                        SideEffect { previousStreamingNodes.nodes = emptyList() }
                     }
-                    val nodes = state.renderNodes.toList()
+                    val rendererId = streamingState?.rendererId ?: remember(messageKey, nodes) {
+                        "static-renderer-$messageKey-${System.identityHashCode(nodes)}"
+                    }
                     // Waifu 使用专用过程入口，不叠加普通消息的整段回复折叠标题。
                     val hasCardOwner = chatId.isNotBlank() && !message.isVariantPreview
                     val responseProcess = remember(nodes, collapseCompletedProcess, waifuEnabled, stream != null, showThinkingProcess, hasCardOwner) {
@@ -218,7 +236,9 @@ internal fun rememberChatTimelineEntries(
                     val split = contentNeedsSplit || showProcessHeader || isWaifuProcess
                     SideEffect { wasSplit = contentNeedsSplit }
                     val mode = if (stream == null) MarkdownRenderMode.STATIC else MarkdownRenderMode.STREAMING
-                    val groups = remember(nodes, grouper) { grouper.group(nodes, messageKey) }
+                    val groups = remember(split, nodes, grouper) {
+                        if (split && !isWaifuProcess) grouper.group(nodes, messageKey) else emptyList()
+                    }
                     // 自动展开由整段消息的渲染模式驱动，XML 子流仅负责卡片内容。
                     val expansionSnapshot = overrides.toMap()
                     val rows = remember(
@@ -243,7 +263,7 @@ internal fun rememberChatTimelineEntries(
                         }
                     }
                     val fragments = remember(
-                        state, nodes, visibleNodes, grouper, mode, rows, cardStore,
+                        rendererId, streamingState, nodes, visibleNodes, grouper, mode, rows, cardStore,
                         processEnd, processId, processExpanded, showProcessHeader, responseDurationMs,
                     ) {
                         // Preserve original node indices, card ownership and small lazy rows.
@@ -260,7 +280,7 @@ internal fun rememberChatTimelineEntries(
                             visibleNodes.isEmpty() -> emptyList()
                             showProcessHeader -> listOf(
                                 ChatMarkdownFragment(
-                                    state, nodes, grouper, mode, null, cardStore,
+                                    rendererId, streamingState, nodes, grouper, mode, null, cardStore,
                                     CompletedResponseProcessHeader(
                                         responseDurationMs,
                                         processExpanded,
@@ -270,14 +290,14 @@ internal fun rememberChatTimelineEntries(
                                     ),
                                 )
                             ) + shownRows.map { row ->
-                                ChatMarkdownFragment(state, nodes, grouper, mode, row, cardStore)
+                                ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore)
                             }
-                            rows.isEmpty() -> listOf(ChatMarkdownFragment(state, nodes, grouper, mode, null, cardStore))
-                            else -> rows.map { row -> ChatMarkdownFragment(state, nodes, grouper, mode, row, cardStore) }
+                            rows.isEmpty() -> listOf(ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, null, cardStore))
+                            else -> rows.map { row -> ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore) }
                         }
                     }
                     val entries = remember(
-                        messageKey, index, fragments, split, state, grouper, appearance,
+                        messageKey, index, fragments, split, streamingState, grouper, appearance,
                         standaloneNodes, processNodes, isWaifuProcess, waifuEnabled,
                     ) {
                         fun standaloneAt(index: Int) = (fragments.getOrNull(index)?.row as? ThinkToolsRow.Content)?.let { it.index in standaloneNodes } == true
@@ -320,7 +340,8 @@ internal fun rememberChatTimelineEntries(
                                     last = blockIndex == fragments.lastIndex,
                                     split = split,
                                     fragment = fragment,
-                                    state = state,
+                                    renderNodes = nodes,
+                                    streamingState = streamingState,
                                     grouper = grouper,
                                     appearance = appearance,
                                     standaloneContent = standaloneContent,
@@ -342,7 +363,7 @@ internal fun rememberChatTimelineEntries(
         }
     }
     // 单条消息的节点更新时复用其他消息的条目，无关重组不重新拼接整条时间线。
-    return remember(entriesByMessage) { entriesByMessage.flatten() }
+    return remember(entriesByMessage) { entriesByMessage.asReversed().flatten() }
 }
 
 /** 按可见节点判定拆块阈值，所有分组仍允许同时展开。 */
@@ -356,7 +377,8 @@ private data class CompletedResponseProcessHeader(
 )
 
 private class ChatMarkdownFragment(
-    val state: StreamMarkdownRendererState,
+    val rendererId: String,
+    val streamingState: StreamMarkdownRendererState?,
     val nodes: List<MarkdownNodeStable>,
     val grouper: ThinkToolsXmlNodeGrouper,
     val mode: MarkdownRenderMode,
@@ -388,13 +410,13 @@ private class ChatMarkdownFragment(
                 } else when (val item = row) {
                     null -> UnifiedMarkdownCanvas(
                         nodes = nodes,
-                        rendererId = state.rendererId,
-                        nodeAnimationStates = state.nodeAnimationStates,
+                        rendererId = rendererId,
+                        nodeAnimationStates = streamingState?.nodeAnimationStates.orEmpty(),
                         textColor = textColor,
                         fontSize = fontSize,
                         onLinkClick = onLinkClick,
                         xmlRenderer = xmlRenderer,
-                        xmlStreamsByIndex = state.xmlNodeStreams,
+                        xmlStreamsByIndex = streamingState?.xmlNodeStreams.orEmpty(),
                         nodeGrouper = grouper,
                         enableDialogs = enableDialogs,
                         fillMaxWidth = fillMaxWidth,
@@ -428,7 +450,7 @@ private class ChatMarkdownFragment(
                             LocalMarkdownCardNodeIndex provides item.call.index,
                         ) {
                             Box(Modifier.fillMaxWidth().waifuProcessRail(textColor)) {
-                                WaifuProcessToolCard(item.call, nodes, textColor, enableDialogs, state.rendererId + "/waifu/" + item.key)
+                                WaifuProcessToolCard(item.call, nodes, textColor, enableDialogs, rendererId + "/waifu/" + item.key)
                             }
                         }
                     }
@@ -446,7 +468,7 @@ private class ChatMarkdownFragment(
                                 fontSize = fontSize,
                                 onLinkClick = onLinkClick,
                                 xmlRenderer = xmlRenderer,
-                                xmlStream = state.xmlNodeStreams[item.index],
+                                xmlStream = streamingState?.xmlNodeStreams?.get(item.index),
                                 enableDialogs = enableDialogs,
                                 fillMaxWidth = true,
                                 isLastNode = item.index == nodes.lastIndex,

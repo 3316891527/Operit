@@ -64,7 +64,7 @@ class StreamingTimelineRefreshAndroidTest {
                         val entries = rememberChatTimelineEntries(
                             messages, "streaming-refresh", true, true, ToolCollapseMode.ALL,
                         )
-                        SideEffect { renderer.set(entries.lastOrNull()?.slice?.state) }
+                        SideEffect { renderer.set(entries.lastOrNull()?.slice?.streamingState) }
                         for (entry in entries) key(entry.key) {
                             entry.slice?.fragment?.Render(
                                 modifier = Modifier,

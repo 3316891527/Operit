@@ -96,7 +96,7 @@ class StreamingTimelineReturnExpansionAndroidTest {
                                 listOf(message), "return-collapse", true, true, ToolCollapseMode.ALL,
                             )
                             val slice = entries.firstOrNull()?.slice
-                            val nodes = slice?.state?.renderNodes?.toList().orEmpty()
+                            val nodes = slice?.streamingState?.renderNodes?.toList().orEmpty()
                             val expansion = slice?.grouper?.let { grouper ->
                                 grouper.group(nodes, "return-collapse")
                                     .filterIsInstance<MarkdownGroupedItem.Group>().map { group ->
@@ -105,7 +105,7 @@ class StreamingTimelineReturnExpansionAndroidTest {
                                     }
                             }.orEmpty()
                             SideEffect {
-                                renderer.set(slice?.state)
+                                renderer.set(slice?.streamingState)
                                 if (recording.value && nodes.isNotEmpty()) {
                                     frames += RestoredFrame(nodes.joinToString("") { it.content }, expansion)
                                 }
@@ -203,7 +203,7 @@ class StreamingTimelineReturnExpansionAndroidTest {
                     val entries = rememberChatTimelineEntries(
                         listOf(message), "incomplete-return", true, true, ToolCollapseMode.ALL,
                     )
-                    val state = entries.firstOrNull()?.slice?.state
+                    val state = entries.firstOrNull()?.slice?.streamingState
                     val nodes = state?.renderNodes?.toList().orEmpty()
                     SideEffect {
                         renderer.set(state)
