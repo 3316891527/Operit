@@ -10,7 +10,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.ui.common.markdown.messageSectionsForRendering
 import com.ai.assistance.operit.ui.common.markdown.parseMessageSectionsToNodes
 import com.ai.assistance.operit.ui.common.markdown.toStableNode
-import com.ai.assistance.operit.util.AppLogger
+import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
