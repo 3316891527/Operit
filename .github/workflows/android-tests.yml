@@ -269,6 +269,7 @@ jobs:
           path: |
             app/build/reports/**
             modules/quickjs/build/reports/**
+            modules/terminal/build/reports/**
             build/reports/**
           if-no-files-found: warn
           retention-days: 14
