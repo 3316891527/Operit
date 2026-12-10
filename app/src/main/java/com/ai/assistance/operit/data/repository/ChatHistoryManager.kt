@@ -22,6 +22,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.backup.OperitBackupDirs
 import com.ai.assistance.operit.data.db.AppDatabase
+import com.ai.assistance.operit.data.db.ChatMessageWriter
 import com.ai.assistance.operit.data.dao.MessageWindowBounds
 import com.ai.assistance.operit.data.dao.findPersistedAgentMessageMarkers
 import com.ai.assistance.operit.data.model.ChatEntity
@@ -269,6 +270,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
     val chatFolders = ChatFolderRepository(database)
     private val messageDao = database.messageDao()
     private val messageVariantDao = database.messageVariantDao()
+    private val messageWriter = ChatMessageWriter(database)
     private val chatContentDao = database.chatContentDao()
     private val operitArchiveJson =
         Json {
@@ -928,15 +930,9 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
-    private suspend fun persistMessageLocked(chatId: String, messageToPersist: ChatMessage): ChatMessage {
+    private suspend fun persistMessageLocked(chatId: String, messageToPersist: ChatMessage): ChatMessage = database.withTransaction {
         val nextOrderIndex = (messageDao.getMaxOrderIndex(chatId) ?: -1) + 1
-        val messageEntity =
-            MessageEntity.fromChatMessage(
-                chatId = chatId,
-                message = messageToPersist,
-                orderIndex = nextOrderIndex,
-            )
-        messageDao.insertMessage(messageEntity)
+        messageWriter.insertMessage(chatId, messageToPersist, nextOrderIndex)
 
         chatDao.getChatById(chatId)?.let { chat ->
             chatDao.updateChatMetadata(
@@ -949,7 +945,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
             )
         }
 
-        return messageToPersist
+        messageToPersist
     }
 
     private suspend fun resolveAnchoredMessageLocked(
@@ -1341,7 +1337,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
     suspend fun updateMessage(chatId: String, message: ChatMessage) {
         requireNormalConversation(chatId)
         chatMutex(chatId).withLock {
-            try {
+            database.withTransaction<Unit> {
                 val existingMessage = messageDao.getMessageUpdateRow(chatId, message.timestamp)
 
                 if (existingMessage != null) {
@@ -1354,15 +1350,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
                             ) ?: throw IllegalStateException(
                                 "Missing variant ${message.selectedVariantIndex} for message ${message.timestamp}",
                             )
-                        messageVariantDao.updateVariant(
-                            MessageVariantEntity.fromChatMessage(
-                                chatId = chatId,
-                                messageTimestamp = message.timestamp,
-                                variantIndex = message.selectedVariantIndex,
-                                message = message,
-                                variantId = variantId,
-                            )
-                        )
+                        messageWriter.updateVariant(chatId, message, variantId)
                         messageDao.updateSelectedVariantIndex(
                             chatId,
                             message.timestamp,
@@ -1378,20 +1366,13 @@ class ChatHistoryManager private constructor(private val context: Context) {
                                 currentWindowSize = chat.currentWindowSize
                             )
                         }
-                        return@withLock
+                        return@withTransaction
                     }
 
                     val shouldUpdateChatMetadata =
                         message.contentStream == null ||
                             (existingMessage.hasNoStoredSections && message.content.isNotEmpty())
-                    val updatedMessageEntity =
-                        MessageEntity.fromChatMessage(
-                            chatId = chatId,
-                            message = message,
-                            orderIndex = existingMessage.orderIndex,
-                            messageId = existingMessage.messageId
-                        )
-                    messageDao.updateMessage(updatedMessageEntity)
+                    messageWriter.updateMessage(chatId, message, existingMessage.orderIndex, existingMessage.messageId)
 
                     if (shouldUpdateChatMetadata) {
                         // 更新聊天元数据时间戳
@@ -1408,30 +1389,8 @@ class ChatHistoryManager private constructor(private val context: Context) {
                         }
                     }
                 } else {
-                    // 如果找不到现有消息，则插入新消息（避免在同一互斥锁下递归调用 addMessage）
-                    val nextOrderIndex = (messageDao.getMaxOrderIndex(chatId) ?: -1) + 1
-                    val messageEntity = MessageEntity.fromChatMessage(
-                        chatId = chatId,
-                        message = message,
-                        orderIndex = nextOrderIndex,
-                    )
-                    messageDao.insertMessage(messageEntity)
-
-                    // 更新聊天元数据
-                    val chat = chatDao.getChatById(chatId)
-                    if (chat != null) {
-                        chatDao.updateChatMetadata(
-                            chatId = chatId,
-                            title = chat.title,
-                            timestamp = System.currentTimeMillis(),
-                            inputTokens = chat.inputTokens,
-                            outputTokens = chat.outputTokens,
-                            currentWindowSize = chat.currentWindowSize
-                        )
-                    }
+                    persistMessageLocked(chatId, message)
                 }
-            } catch (e: Exception) {
-                throw e
             }
         }
     }
@@ -1464,38 +1423,46 @@ class ChatHistoryManager private constructor(private val context: Context) {
     ): AddedMessageVariant {
         requireNormalConversation(chatId)
         return chatMutex(chatId).withLock {
-            val baseMessage =
-                chatContentDao.getMessageByTimestamp(chatId, messageTimestamp)
+            database.withTransaction {
+                val baseRow = messageDao.getVariantBaseMessage(chatId, messageTimestamp)
                     ?: throw IllegalArgumentException("Message $messageTimestamp does not exist in chat $chatId")
-            if (baseMessage.sender != "ai") {
-                throw IllegalArgumentException("Only AI messages can have regenerated variants")
-            }
-            val nextVariantIndex =
-                chatContentDao.getVariantsForMessage(chatId, messageTimestamp).size + 1
-            val variant =
-                MessageVariantEntity.fromChatMessage(
+                require(baseRow.sender == "ai") { "Only AI messages can have regenerated variants" }
+                val baseMessage = ChatMessage(
+                    sender = baseRow.sender,
+                    timestamp = messageTimestamp,
+                    roleName = baseRow.roleName,
+                    displayMode = runCatching { ChatMessageDisplayMode.valueOf(baseRow.displayMode) }
+                        .getOrDefault(ChatMessageDisplayMode.NORMAL),
+                    isFavorite = baseRow.isFavorite,
+                )
+                val nextVariantIndex = messageVariantDao.countVariantsForMessage(chatId, messageTimestamp) + 1
+                val variant = MessageVariantEntity.fromChatMessageMetadata(
                     chatId = chatId,
                     messageTimestamp = messageTimestamp,
                     variantIndex = nextVariantIndex,
-                    message = message.copy(selectedVariantIndex = nextVariantIndex, variantCount = nextVariantIndex),
+                    message = message,
                 )
-            messageVariantDao.insertVariant(variant)
-            val persistedMessage = variant.applyTo(baseMessage.toChatMessage(), nextVariantIndex)
-            messageDao.updateSelectedVariantIndex(chatId, messageTimestamp, nextVariantIndex)
-            chatDao.getChatById(chatId)?.let { chat ->
-                chatDao.updateChatMetadata(
-                    chatId = chatId,
-                    title = chat.title,
-                    timestamp = System.currentTimeMillis(),
-                    inputTokens = chat.inputTokens,
-                    outputTokens = chat.outputTokens,
-                    currentWindowSize = chat.currentWindowSize
+                val sections = message.resolvedSections()
+                messageWriter.insertVariant(variant, sections)
+                messageDao.updateSelectedVariantIndex(chatId, messageTimestamp, nextVariantIndex)
+                chatDao.getChatById(chatId)?.let { chat ->
+                    chatDao.updateChatMetadata(
+                        chatId = chatId,
+                        title = chat.title,
+                        timestamp = System.currentTimeMillis(),
+                        inputTokens = chat.inputTokens,
+                        outputTokens = chat.outputTokens,
+                        currentWindowSize = chat.currentWindowSize,
+                    )
+                }
+                val persistedMessage = variant.applySectionsTo(
+                    baseMessage, nextVariantIndex, MessageSectionStorage.restoreToolResultContent(sections), message.content,
+                )
+                AddedMessageVariant(
+                    selectedVariantIndex = nextVariantIndex,
+                    message = persistedMessage,
                 )
             }
-            AddedMessageVariant(
-                selectedVariantIndex = nextVariantIndex,
-                message = persistedMessage,
-            )
         }
     }
 

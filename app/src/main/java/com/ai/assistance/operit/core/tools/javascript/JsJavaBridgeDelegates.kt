@@ -313,9 +313,10 @@ internal object JsJavaBridgeDelegates {
         argsJson: String,
         objectRegistry: ConcurrentHashMap<String, Any>,
         jsCallbackInvoker: JsInterfaceCallbackInvoker? = null,
-        bridgeClassLoader: ClassLoader? = null
+        bridgeClassLoader: ClassLoader? = null,
+        oomLogMessage: String? = null
     ): String {
-        return runBridgeCall(objectRegistry) {
+        return runBridgeCall(objectRegistry, oomLogMessage) {
             val instance = requireInstance(instanceHandle, objectRegistry)
             val clazz = instance.javaClass
             val normalizedMethodName = methodName.trim()
@@ -719,6 +720,7 @@ internal object JsJavaBridgeDelegates {
 
     private inline fun runBridgeCall(
         objectRegistry: ConcurrentHashMap<String, Any>,
+        oomLogMessage: String? = null,
         block: () -> Any?
     ): String {
         return try {
@@ -726,7 +728,12 @@ internal object JsJavaBridgeDelegates {
             success(value = value, objectRegistry = objectRegistry)
         } catch (e: InvocationTargetException) {
             val cause = e.targetException ?: e
-            AppLogger.e(TAG, "Java bridge invocation error: ${cause.message}", cause)
+            val message = if (cause is OutOfMemoryError && oomLogMessage != null) {
+                oomLogMessage
+            } else {
+                "Java bridge invocation error: ${cause.message}"
+            }
+            AppLogger.e(TAG, message, cause)
             failure(describeThrowable(cause))
         } catch (e: Exception) {
             val shouldLog =

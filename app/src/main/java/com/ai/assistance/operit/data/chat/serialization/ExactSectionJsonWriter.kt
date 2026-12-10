@@ -15,7 +15,14 @@ internal fun encodeExactSectionJson(root: JsonElement): String {
     return output.concatToString()
 }
 
-private class SectionJsonWriter(private val output: CharArray? = null) {
+internal fun appendSectionJson(root: JsonElement, output: Appendable) {
+    SectionJsonWriter(appendable = output).write(root)
+}
+
+private class SectionJsonWriter(
+    private val output: CharArray? = null,
+    private val appendable: Appendable? = null,
+) {
     var size: Int = 0
         private set
 
@@ -66,13 +73,21 @@ private class SectionJsonWriter(private val output: CharArray? = null) {
 
     private fun writeSpan(value: String, start: Int = 0, end: Int = value.length) {
         if (start == end) return
-        val index = reserve(end - start)
-        if (output != null) value.toCharArray(output, index, start, end)
+        if (appendable != null) {
+            appendable.append(value, start, end)
+        } else {
+            val index = reserve(end - start)
+            if (output != null) value.toCharArray(output, index, start, end)
+        }
     }
 
     private fun writeChar(value: Char) {
-        val index = reserve(1)
-        if (output != null) output[index] = value
+        if (appendable != null) {
+            appendable.append(value)
+        } else {
+            val index = reserve(1)
+            if (output != null) output[index] = value
+        }
     }
 
     private fun reserve(length: Int): Int {

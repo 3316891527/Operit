@@ -135,6 +135,9 @@ internal class ToolPkgManager(
         }
     }
 
+    private fun createToolPkgExecutionEngine(containerPackageName: String): JsEngine =
+        createExecutionEngine().also { it.setToolPkgJavaBridgeLogOwner(containerPackageName) }
+
     fun getToolPkgExecutionEngine(
         contextKey: String,
         containerPackageName: String
@@ -150,7 +153,7 @@ internal class ToolPkgManager(
                 executionEngines.computeIfAbsent(normalizedKey) {
                     ExecutionEngineEntry(
                         containerPackageName = normalizedContainer,
-                        engine = createExecutionEngine()
+                        engine = createToolPkgExecutionEngine(normalizedContainer)
                     )
                 }
             check(entry.containerPackageName == normalizedContainer) {
@@ -176,7 +179,7 @@ internal class ToolPkgManager(
                 val createdEntry =
                     ExecutionEngineEntry(
                         containerPackageName = normalizedContainer,
-                        engine = createExecutionEngine(),
+                        engine = createToolPkgExecutionEngine(normalizedContainer),
                         activeLeases = 1
                     )
                 executionEngines[normalizedKey] = createdEntry

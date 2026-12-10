@@ -7,21 +7,47 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.markdown.markdownHeadingSlug
 import java.net.URLDecoder
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
-internal class MarkdownAnchorRegistry {
-    private val targets = mutableMapOf<String, BringIntoViewRequester>()
+internal class MarkdownAnchorRegistry(
+    private val documentTargets: Map<String, Int> = emptyMap(),
+    private val findNestedItem: (suspend (String) -> Int?)? = null,
+    private val scrollToItem: suspend (Int) -> Unit = {},
+) {
+    private val targets = mutableStateMapOf<String, BringIntoViewRequester>()
     fun register(names: List<String>, target: BringIntoViewRequester) { names.forEach { targets.putIfAbsent(it, target) } }
     fun unregister(names: List<String>, target: BringIntoViewRequester) { names.forEach { if (targets[it] === target) targets.remove(it) } }
-    suspend fun reveal(name: String) { targets[URLDecoder.decode(name, "UTF-8")]?.bringIntoView() }
+    suspend fun reveal(name: String) {
+        val decoded = URLDecoder.decode(name, "UTF-8")
+        documentTargets[decoded]?.let { index ->
+            scrollToItem(index)
+            return
+        }
+        targets[decoded]?.let { target ->
+            target.bringIntoView()
+            return
+        }
+        val index = findNestedItem?.invoke(decoded) ?: return
+        scrollToItem(index)
+        // 子文档进入视口后才开始布局，等其锚点注册即可定位到容器内部。
+        val target = withTimeoutOrNull(2_000L) { snapshotFlow { targets[decoded] }.filterNotNull().first() }
+        target?.bringIntoView()
+    }
 }
 
 internal val LocalMarkdownAnchorRegistry = compositionLocalOf<MarkdownAnchorRegistry?> { null }
+
+private val footnoteLinkPattern = Regex("#fn-([0-9a-f]+)")
 
 /** 标题、脚注与引用位置共用滚动目标；嵌套内容继承文档的注册表。 */
 internal fun markdownAnchorNames(nodes: List<MarkdownNodeStable>, headings: List<MarkdownHeading>): Map<Int, List<String>> {
@@ -38,7 +64,7 @@ internal fun markdownAnchorNames(nodes: List<MarkdownNodeStable>, headings: List
         if (node.type == MarkdownProcessorType.FOOTNOTE) {
             names.getOrPut(index) { mutableListOf() } += "fn-" + node.content.substringBefore('\n')
         } else if (node.type !in setOf(MarkdownProcessorType.CODE_BLOCK, MarkdownProcessorType.XML_BLOCK, MarkdownProcessorType.HTML_BLOCK, MarkdownProcessorType.BLOCK_LATEX)) {
-            Regex("#fn-([0-9a-f]+)").findAll(source(node)).forEach {
+            footnoteLinkPattern.findAll(source(node)).forEach {
                 names.getOrPut(index) { mutableListOf() } += "fnref-" + it.groupValues[1]
             }
         }

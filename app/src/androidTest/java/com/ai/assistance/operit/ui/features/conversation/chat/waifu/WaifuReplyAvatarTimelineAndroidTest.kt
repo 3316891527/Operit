@@ -114,7 +114,8 @@ class WaifuReplyAvatarTimelineAndroidTest {
             awaitRows(2)
             assertAvatarCount(0, 1)
             assertAvatarCount(1, 1)
-            assertFalse(slices.get()[1].state.streamParsingCompletedSuccessfully)
+            val streamingState = requireNotNull(slices.get()[1].streamingState)
+            assertFalse(streamingState.streamParsingCompletedSuccessfully)
         } finally {
             source.close()
         }

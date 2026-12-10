@@ -79,6 +79,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorKeyCommand
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.LanguageDetector
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,6 +93,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.links.Workspa
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLinkDialog
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.findWorkspaceMarkdownAnchorLine
 import com.ai.assistance.operit.ui.features.conversation.workspace.markdown.WorkspaceMarkdownPreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.markdown.rememberWorkspaceMarkdownDocument
 import com.ai.assistance.operit.ui.features.conversation.workspace.search.activeSearchMatchAfterUpdate
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceImagePreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceReadOnlyDocumentPreview
@@ -165,11 +168,28 @@ fun WorkspaceManager(
     val editorSettings = persistedEditorSettings.editor.copy(wordWrap = persistedEditorSettings.wordWrap)
     var editorSettingsOpen by remember(workspacePath, workspaceEnv) { mutableStateOf(false) }
     val currentPreviewFile = openFiles.getOrNull(currentFileIndex)
+    LaunchedEffect(isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        val application = context.applicationContext
+        try {
+            withContext(Dispatchers.IO) {
+                val configuration = EditorHighlightFiles.load(EditorHighlightFiles.directory(application))
+                WorkspaceMarkdownGrammar.registry(application.assets, configuration).rulesFor("markdown")
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLogger.w("WorkspaceEditor", "准备 Markdown 语法规则失败", error)
+        }
+    }
     var markdownOutlineVisible by remember(currentPreviewFile?.key) { mutableStateOf(false) }
     var htmlFindVisible by remember(currentPreviewFile?.key) { mutableStateOf(false) }
     val editorFile = currentPreviewFile?.takeUnless { it.isReadOnlyPreview }
     if (editorFile != null && !diskContents.containsKey(editorFile.key)) diskContents[editorFile.key] = EditorDiskContent(true, editorFile.content)
     val editorSession = editorFile?.let { editorSessions.getOrPut(it.key) { EditorSession(it.content, WorkspaceChangeAccess.backend(context, it.environment)) } }
+    val markdownDocument = if (editorFile?.isMarkdown == true && editorSession != null) {
+        rememberWorkspaceMarkdownDocument(editorSession, filePreviewStates[editorFile.key] == true, isVisible)
+    } else null
     fun changeEditorSettings(transform: (EditorSettings) -> EditorSettings) {
         coroutineScope.launch {
             try { editorPreferences.update { old ->
@@ -723,7 +743,7 @@ fun WorkspaceManager(
                         val openedFile = openFiles[currentFileIndex]
                         val isPreviewMode = filePreviewStates[openedFile.key] ?: false
                         val previewSession = editorSessions[openedFile.key]
-                        val fileInfo = if (isPreviewMode && previewSession != null)
+                        val fileInfo = if (isPreviewMode && openedFile.isHtml && previewSession != null)
                             openedFile.copy(content = previewSession.document.snapshot().toString()) else openedFile
 
                         when {
@@ -820,9 +840,10 @@ fun WorkspaceManager(
                                 )
                             }
                             fileInfo.isMarkdown && isPreviewMode -> {
-                                browserStateHolder.SaveableStateProvider("markdown:${fileInfo.key}") {
+                                browserStateHolder.SaveableStateProvider("markdown-preview-list:${fileInfo.key}") {
                                     WorkspaceMarkdownPreview(
                                         fileInfo = fileInfo,
+                                        document = markdownDocument?.value,
                                         onFileLink = ::openMarkdownFileLink,
                                         outlineVisible = markdownOutlineVisible,
                                         onOutlineDismiss = { markdownOutlineVisible = false },

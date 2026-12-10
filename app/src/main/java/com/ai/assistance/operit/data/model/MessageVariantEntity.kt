@@ -40,11 +40,23 @@ data class MessageVariantEntity(
     val waitDurationMs: Long = 0L,
     val completedAt: Long = 0L,
 ) {
-    fun applyTo(baseMessage: ChatMessage, variantCount: Int): ChatMessage {
-        val parsed = MessageSectionStorage.decode(sections, searchText)
+    fun applyTo(baseMessage: ChatMessage, variantCount: Int): ChatMessage =
+        applySectionsTo(baseMessage, variantCount, MessageSectionStorage.decode(sections, searchText))
+
+    internal fun applySectionsTo(
+        baseMessage: ChatMessage,
+        variantCount: Int,
+        sections: List<MessageSection>,
+        originalContent: String? = null,
+    ): ChatMessage {
+        val content = if (originalContent != null && MessageSectionCodec.rendersAs(sections, originalContent)) {
+            originalContent
+        } else {
+            MessageSectionCodec.render(sections)
+        }
         return baseMessage.copy(
-            content = MessageSectionCodec.render(parsed),
-            sections = parsed,
+            content = content,
+            sections = sections,
             toolTimingState = null,
             toolTimingStartIndex = 0,
             roleName = roleName.ifBlank { baseMessage.roleName },
@@ -71,13 +83,25 @@ data class MessageVariantEntity(
             variantId: Long = 0,
         ): MessageVariantEntity {
             val sections = message.resolvedSections()
-            return MessageVariantEntity(
+            return fromChatMessageMetadata(chatId, messageTimestamp, variantIndex, message, variantId).copy(
+                sections = MessageSectionStorage.encodeForDatabase(sections),
+                searchText = MessageSectionCodec.searchText(sections),
+            )
+        }
+
+        internal fun fromChatMessageMetadata(
+            chatId: String,
+            messageTimestamp: Long,
+            variantIndex: Int,
+            message: ChatMessage,
+            variantId: Long = 0,
+        ): MessageVariantEntity = MessageVariantEntity(
                 variantId = variantId,
                 chatId = chatId,
                 messageTimestamp = messageTimestamp,
                 variantIndex = variantIndex,
-                sections = MessageSectionStorage.encodeForDatabase(sections),
-                searchText = MessageSectionCodec.searchText(sections),
+                sections = "",
+                searchText = "",
                 roleName = message.roleName,
                 provider = message.provider,
                 modelName = message.modelName,
@@ -89,6 +113,5 @@ data class MessageVariantEntity(
                 waitDurationMs = message.waitDurationMs,
                 completedAt = message.completedAt,
             )
-        }
     }
 }

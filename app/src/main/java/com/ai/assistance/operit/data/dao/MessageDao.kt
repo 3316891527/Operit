@@ -13,6 +13,8 @@ data class MessageWindowBounds(val hasOlder: Boolean, val hasNewer: Boolean)
 
 data class MessageUpdateRow(val messageId: Long, val orderIndex: Int, val hasNoStoredSections: Boolean)
 
+data class VariantBaseMessage(val sender: String, val roleName: String, val displayMode: String, val isFavorite: Boolean)
+
 /** 消息DAO接口，定义对消息表的数据访问方法 */
 @Dao
 interface MessageDao {
@@ -252,6 +254,9 @@ interface MessageDao {
             " FROM messages WHERE chatId = :chatId AND timestamp = :timestamp LIMIT 1"
     )
     suspend fun getMessageUpdateRow(chatId: String, timestamp: Long): MessageUpdateRow?
+
+    @Query("SELECT sender, roleName, displayMode, isFavorite FROM messages WHERE chatId = :chatId AND timestamp = :timestamp LIMIT 1")
+    suspend fun getVariantBaseMessage(chatId: String, timestamp: Long): VariantBaseMessage?
 
     /** 更新消息内容 */
     @Query("UPDATE messages SET sections = :sections, searchText = :searchText WHERE messageId = :messageId")

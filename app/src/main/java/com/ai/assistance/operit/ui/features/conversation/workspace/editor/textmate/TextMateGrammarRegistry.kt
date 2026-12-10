@@ -9,7 +9,7 @@ import org.eclipse.tm4e.core.registry.IGrammarSource
 import org.eclipse.tm4e.core.registry.IRegistryOptions
 import org.eclipse.tm4e.core.registry.Registry
 
-/** 每个后台分析器独占注册表和规则栈，配置内容改变后创建新实例。 */
+/** 配置修订隔离注册表，单个注册表串行加载语法和分词。 */
 internal class TextMateGrammarRegistry(
     val configuration: EditorHighlightConfiguration = EditorHighlightConfiguration.Empty,
     private val openGrammar: (String) -> Reader,
@@ -39,6 +39,7 @@ internal class TextMateGrammarRegistry(
     })
     private val rules = mutableMapOf<String, Result<EditorTextMateRules>>()
 
+    @Synchronized
     fun rulesFor(language: String, fileName: String = ""): EditorTextMateRules {
         val id = configuration.languageFor(language, fileName)
         // 资源或配置加载失败保留原异常，同一修订不会反复加载损坏资源。
@@ -47,7 +48,7 @@ internal class TextMateGrammarRegistry(
                 val scope = configuration.scopeFor(id)
                 EditorTextMateRules(id, checkNotNull(registry.loadGrammar(scope)) {
                     "TextMate grammar did not load: $id ($scope)"
-                }, EditorStyleResolver(configuration, id))
+                }, EditorStyleResolver(configuration, id), registryLock = this)
             }
         }.getOrThrow()
     }

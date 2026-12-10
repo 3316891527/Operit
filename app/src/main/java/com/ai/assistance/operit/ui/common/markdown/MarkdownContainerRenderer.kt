@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -23,6 +24,37 @@ import com.ai.assistance.operit.util.markdown.markdownListMarker
 internal val LocalMarkdownDocumentPath = compositionLocalOf<String?> { null }
 internal val LocalMarkdownTextContainers = compositionLocalOf<Set<MarkdownTextKind>> { emptySet() }
 
+private val quotePrefix = Regex("^ {0,3}> ?")
+
+/** 渲染与离屏锚点定位使用相同的容器正文。 */
+internal fun markdownContainerBodies(node: MarkdownNodeStable): List<String> = when (node.type) {
+    MarkdownProcessorType.BLOCK_QUOTE -> listOf(node.content.lineSequence().joinToString("\n") {
+        it.replaceFirst(quotePrefix, "")
+    })
+    MarkdownProcessorType.ORDERED_LIST, MarkdownProcessorType.UNORDERED_LIST -> {
+        val lines = node.content.trimEnd('\n').lines()
+        val marker = markdownListMarker(lines.first())
+        if (marker == null) emptyList() else {
+            val indent = marker.indent + 2
+            val body = lines.first().drop(marker.prefixLength) + if (lines.size == 1) "" else "\n" +
+                lines.drop(1).joinToString("\n") { line -> line.drop(line.takeWhile { it == ' ' }.length.coerceAtMost(indent)) }
+            listOf(body)
+        }
+    }
+    MarkdownProcessorType.DEFINITION_LIST -> {
+        val lines = node.content.lines()
+        val body = lines.drop(1).joinToString("\n") { line ->
+            if (line.startsWith(": ")) "\n" + line.drop(2) else line.removePrefix("  ")
+        }.trim()
+        listOf("**${lines.first()}**", body)
+    }
+    MarkdownProcessorType.FOOTNOTE -> {
+        val parts = node.content.split('\n', limit = 3)
+        if (parts.size == 3) listOf(parts[2] + " [↩](#fnref-${parts[0]})") else emptyList()
+    }
+    else -> emptyList()
+}
+
 /** 块容器只移除自身语法，内部继续使用相同的 Markdown 解析和链接处理。 */
 @Composable
 internal fun MarkdownContainerRenderer(
@@ -34,6 +66,7 @@ internal fun MarkdownContainerRenderer(
     enableDialogs: Boolean,
 ) {
     val containers = LocalMarkdownTextContainers.current
+    val bodies = remember(node) { markdownContainerBodies(node) }
     val renderBody: @Composable (String, Modifier, MarkdownTextKind) -> Unit = { content, modifier, kind ->
         CompositionLocalProvider(LocalMarkdownTextContainers provides (containers + kind)) {
             StreamMarkdownRenderer(content = content, modifier = modifier, textColor = textColor,
@@ -43,20 +76,15 @@ internal fun MarkdownContainerRenderer(
     }
     when (node.type) {
         MarkdownProcessorType.BLOCK_QUOTE -> {
-            val body = node.content.lines().joinToString("\n") { it.replaceFirst(Regex("^ {0,3}> ?"), "") }
             Surface(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                 shape = RoundedCornerShape(4.dp)) {
-                renderBody(body, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), MarkdownTextKind.Blockquote)
+                renderBody(bodies.single(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), MarkdownTextKind.Blockquote)
             }
         }
         MarkdownProcessorType.ORDERED_LIST, MarkdownProcessorType.UNORDERED_LIST -> {
-            val lines = node.content.trimEnd('\n').lines()
-            val marker = markdownListMarker(lines.first()) ?: return
-            val indentToRemove = marker.indent + 2
-            val body = lines.first().drop(marker.prefixLength) + if (lines.size == 1) "" else "\n" +
-                lines.drop(1).joinToString("\n") { line -> line.drop(line.takeWhile { it == ' ' }.length.coerceAtMost(indentToRemove)) }
+            val marker = markdownListMarker(node.content.lineSequence().first()) ?: return
             Row(Modifier.fillMaxWidth().padding(start = (marker.indent * 6).dp, top = 1.dp, bottom = 1.dp)) {
                 if (marker.checked != null) {
                     Checkbox(checked = marker.checked, onCheckedChange = null,
@@ -66,17 +94,13 @@ internal fun MarkdownContainerRenderer(
                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
                         modifier = Modifier.widthIn(min = 18.dp).padding(end = 6.dp))
                 }
-                renderBody(body, Modifier.weight(1f), MarkdownTextKind.ListItem)
+                renderBody(bodies.single(), Modifier.weight(1f), MarkdownTextKind.ListItem)
             }
         }
         MarkdownProcessorType.DEFINITION_LIST -> {
-            val lines = node.content.lines()
             Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                renderBody("**${lines.first()}**", Modifier, MarkdownTextKind.DefinitionTerm)
-                val definition = lines.drop(1).joinToString("\n") {
-                    if (it.startsWith(": ")) "\n" + it.drop(2) else it.removePrefix("  ")
-                }.trim()
-                renderBody(definition, Modifier.padding(start = 20.dp), MarkdownTextKind.DefinitionDescription)
+                renderBody(bodies[0], Modifier, MarkdownTextKind.DefinitionTerm)
+                renderBody(bodies[1], Modifier.padding(start = 20.dp), MarkdownTextKind.DefinitionDescription)
             }
         }
         MarkdownProcessorType.FOOTNOTE -> {
@@ -84,7 +108,7 @@ internal fun MarkdownContainerRenderer(
             if (parts.size != 3) return
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                 Text("${parts[1]}.", color = textColor, modifier = Modifier.padding(end = 8.dp))
-                renderBody(parts[2] + " [↩](#fnref-${parts[0]})", Modifier.weight(1f), MarkdownTextKind.Footnote)
+                renderBody(bodies.single(), Modifier.weight(1f), MarkdownTextKind.Footnote)
             }
         }
         MarkdownProcessorType.HTML_BLOCK -> {

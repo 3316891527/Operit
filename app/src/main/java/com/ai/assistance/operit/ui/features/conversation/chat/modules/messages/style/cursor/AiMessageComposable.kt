@@ -96,8 +96,10 @@ fun AiMessageComposable(
     var showLinkDialog by remember { mutableStateOf(false) }
     var linkToPreview by remember { mutableStateOf("") }
     
-    // 创建并保存StreamMarkdownRenderer的状态，使用message.timestamp作为key确保同一条消息共享状态
-    val rendererState = slice?.state ?: remember(message.timestamp) { StreamMarkdownRendererState() }
+    // 独立消息共享流式和静态渲染状态，时间线片段直接使用已准备的节点。
+    val rendererState = if (LocalMarkdownRenderFragment.current == null) {
+        remember(message.timestamp) { StreamMarkdownRendererState() }
+    } else null
 
     // 创建自定义XML渲染器
     val xmlRenderer = remember(

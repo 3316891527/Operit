@@ -8,8 +8,11 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.api.GitHubApiService
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.updates.distribution.DistributionReleaseResolver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 // 更新状态 - 移除下载相关状态
@@ -43,6 +46,7 @@ sealed class UpdateStatus {
 /** UpdateManager - 处理应用更新的核心类 负责检查更新 */
 class UpdateManager private constructor(private val context: Context) {
     private val TAG = "UpdateManager"
+    private val manualCheckMutex = Mutex()
 
     // 更新状态LiveData，可从UI中观察
     private val _updateStatus = MutableLiveData<UpdateStatus>(UpdateStatus.Initial)
@@ -114,13 +118,15 @@ class UpdateManager private constructor(private val context: Context) {
             if (result is UpdateStatus.Available || result is UpdateStatus.PatchAvailable) {
                 _updateStatus.postValue(result)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.w(TAG, "checkForUpdatesSilently() failed", e)
         }
     }
 
     /** 开始更新检查流程 */
-    suspend fun checkForUpdates(currentVersion: String) {
+    suspend fun checkForUpdates(currentVersion: String) = manualCheckMutex.withLock {
         AppLogger.d(TAG, "checkForUpdates() start: currentVersion=$currentVersion")
         _updateStatus.postValue(UpdateStatus.Checking)
 
@@ -128,6 +134,10 @@ class UpdateManager private constructor(private val context: Context) {
             val result = checkForUpdatesInternal(currentVersion)
             AppLogger.d(TAG, "checkForUpdates() done: status=${result::class.java.simpleName}")
             _updateStatus.postValue(result)
+        } catch (e: CancellationException) {
+            // 离开更新页面时恢复可检查状态，避免重新打开页面后一直显示检查中。
+            _updateStatus.postValue(UpdateStatus.Initial)
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Update check failed", e)
             _updateStatus.postValue(UpdateStatus.Error(context.getString(R.string.update_check_failed, e.message)))
@@ -151,6 +161,8 @@ class UpdateManager private constructor(private val context: Context) {
                     betaPlanEnabled = betaPlanEnabled,
                     releases = releases
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error checking distribution updates", e)
                 UpdateStatus.Error(context.getString(R.string.update_check_failed, e.message))

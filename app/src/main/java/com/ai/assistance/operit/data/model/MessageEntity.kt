@@ -77,12 +77,23 @@ data class MessageEntity(
             messageId: Long = 0
         ): MessageEntity {
             val sections = message.resolvedSections()
-            return MessageEntity(
+            return fromChatMessageMetadata(chatId, message, orderIndex, messageId).copy(
+                    sections = MessageSectionStorage.encodeForDatabase(sections),
+                    searchText = MessageSectionCodec.searchText(sections),
+            )
+        }
+
+        internal fun fromChatMessageMetadata(
+            chatId: String,
+            message: ChatMessage,
+            orderIndex: Int,
+            messageId: Long = 0,
+        ): MessageEntity = MessageEntity(
                     messageId = messageId,
                     chatId = chatId,
                     sender = message.sender,
-                    sections = MessageSectionStorage.encodeForDatabase(sections),
-                    searchText = MessageSectionCodec.searchText(sections),
+                    sections = "",
+                    searchText = "",
                     timestamp = message.timestamp,
                     orderIndex = orderIndex,
                     roleName = message.roleName,
@@ -99,6 +110,5 @@ data class MessageEntity(
                     displayMode = message.displayMode.name,
                     isFavorite = message.isFavorite,
             )
-        }
     }
 }

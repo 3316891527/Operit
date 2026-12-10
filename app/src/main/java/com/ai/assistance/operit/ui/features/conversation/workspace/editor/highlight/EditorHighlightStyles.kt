@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.editor.highl
 
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTokenKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateScopeMapper
+import java.util.concurrent.ConcurrentHashMap
 
 /** 分类仅保留已有语义查询；实际绘制使用可叠加的颜色和字体属性。 */
 internal data class EditorHighlightStyle(
@@ -114,7 +115,7 @@ internal class EditorStyleResolver(
     private val namedScopes = configuration.namedStyleScopes
     private val defaultScopes = configuration.languages.keys.map { EditorHighlightConfiguration.styleScope(it, "default") }.toSet()
     private val defaultStyle = checkNotNull(styles["default"]).applyTo(EditorHighlightStyle.Default)
-    private val cache = HashMap<List<String>, EditorHighlightStyle>()
+    private val cache = ConcurrentHashMap<List<String>, EditorHighlightStyle>()
 
     fun resolve(scopes: List<String>): EditorHighlightStyle = cache.getOrPut(scopes) {
         var style = defaultStyle

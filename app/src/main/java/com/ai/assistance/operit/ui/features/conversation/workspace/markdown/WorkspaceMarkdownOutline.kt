@@ -28,20 +28,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.common.markdown.MarkdownOutlineState
+import com.ai.assistance.operit.ui.common.markdown.MarkdownHeading
 import com.ai.assistance.operit.ui.common.markdown.visibleMarkdownHeadings
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 @Composable
 internal fun BoxScope.WorkspaceMarkdownOutline(
-    outline: MarkdownOutlineState,
+    headings: List<MarkdownHeading>,
     visible: Boolean,
     active: Int?,
     onDismiss: () -> Unit,
     onNavigate: (Int) -> Unit,
 ) {
-    var collapsed by remember(outline) { mutableStateOf(emptySet<Int>()) }
-    val headings = outline.headings
+    var collapsed by remember(headings) { mutableStateOf(emptySet<Int>()) }
     val displayed = remember(headings, collapsed) { visibleMarkdownHeadings(headings, collapsed) }
     val parents = remember(headings) { headings.mapNotNull { it.parentIndex }.toSet() }
     val listState = rememberLazyListState()
@@ -75,7 +74,7 @@ internal fun BoxScope.WorkspaceMarkdownOutline(
                                         stringResource(if (folded) R.string.workspace_markdown_outline_expand else R.string.workspace_markdown_outline_collapse), Modifier.size(18.dp))
                                 }
                             } else Spacer(Modifier.width(32.dp))
-                            Text(heading.title, Modifier.weight(1f).clickable(enabled = outline.offset(heading.nodeIndex) != null) { onNavigate(heading.nodeIndex) }
+                            Text(heading.title, Modifier.weight(1f).clickable { onNavigate(heading.nodeIndex) }
                                 .padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium,
                                 color = if (heading.nodeIndex == active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)

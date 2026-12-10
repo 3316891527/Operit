@@ -67,6 +67,9 @@ interface MessageVariantDao {
     )
     suspend fun getVariantId(chatId: String, messageTimestamp: Long, variantIndex: Int): Long?
 
+    @Query("SELECT COUNT(*) FROM message_variants WHERE chatId = :chatId AND messageTimestamp = :messageTimestamp")
+    suspend fun countVariantsForMessage(chatId: String, messageTimestamp: Long): Int
+
     @Update
     suspend fun updateVariant(variant: MessageVariantEntity)
 
