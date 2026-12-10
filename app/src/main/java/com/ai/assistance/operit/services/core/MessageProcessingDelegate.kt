@@ -932,8 +932,6 @@ class MessageProcessingDelegate(
             )
             return null
         }
-        val turnId = chatRuntime.turnSequence.incrementAndGet()
-        chatRuntime.activeTurnId = turnId
 
         val originalMessageText = rawMessageText.trim()
         var messageText = originalMessageText
