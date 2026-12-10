@@ -2599,22 +2599,24 @@ class JsEngine(private val context: Context) {
         @JavascriptInterface
         fun callToolAsyncForCall(callId: String, callbackId: String, toolType: String, toolName: String, paramsJson: String) {
             JsNativeInterfaceDelegates.callToolAsync(
+                scope = engineScope,
                 toolHandler = toolHandler, callbackId = callbackId, toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
                 runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
                 executionCallId = callId,
-                sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
+                sendToolResult = ::sendToolResult,
             )
         }
 
         @JavascriptInterface
         fun callToolAsyncStreamingForCall(callId: String, callbackId: String, intermediateCallbackId: String, toolType: String, toolName: String, paramsJson: String) {
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
+                scope = engineScope,
                 toolHandler = toolHandler, callbackId = callbackId, intermediateCallbackId = intermediateCallbackId,
                 toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
                 runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
-                sendToolResult = { callback, result, isError -> sendToolResult(callback, result, isError) },
+                sendToolResult = ::sendToolResult,
                 sendIntermediateResult = ::sendToolResult,
             )
         }
@@ -2642,6 +2644,7 @@ class JsEngine(private val context: Context) {
                 paramsJson: String
         ) {
             JsNativeInterfaceDelegates.callToolAsync(
+                scope = engineScope,
                 toolHandler = toolHandler,
                 callbackId = callbackId,
                 toolType = toolType,
@@ -2650,9 +2653,7 @@ class JsEngine(private val context: Context) {
                 binaryDataRegistry = binaryDataRegistry,
                 binaryHandlePrefix = BINARY_HANDLE_PREFIX,
                 binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                sendToolResult = { callback, result, isError ->
-                    sendToolResult(callback, result, isError)
-                }
+                sendToolResult = ::sendToolResult
             )
         }
 
@@ -2665,6 +2666,7 @@ class JsEngine(private val context: Context) {
                 paramsJson: String
         ) {
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
+                scope = engineScope,
                 toolHandler = toolHandler,
                 callbackId = callbackId,
                 intermediateCallbackId = intermediateCallbackId,
@@ -2674,9 +2676,7 @@ class JsEngine(private val context: Context) {
                 binaryDataRegistry = binaryDataRegistry,
                 binaryHandlePrefix = BINARY_HANDLE_PREFIX,
                 binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                sendToolResult = { callback, result, isError ->
-                    sendToolResult(callback, result, isError)
-                },
+                sendToolResult = ::sendToolResult,
                 sendIntermediateResult = ::sendToolResult
             )
         }
