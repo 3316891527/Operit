@@ -78,7 +78,7 @@ open class OpenAIResponsesProvider(
 
         logRequestBody("OpenAIResponsesProvider", jsonObject, "Final Responses request body: ")
 
-        return createJsonRequestBody(jsonObject.toString())
+        return StreamingJsonRequestBody(jsonObject, JSON)
     }
 
     override fun customizeFinalRequestObject(
