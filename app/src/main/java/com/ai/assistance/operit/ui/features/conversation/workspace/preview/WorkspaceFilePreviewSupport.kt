@@ -5,6 +5,7 @@ import android.net.Uri
 import com.ai.assistance.operit.core.tools.builtin.ToolGetter
 import android.webkit.MimeTypeMap
 import java.io.File
+import java.nio.file.Files
 import java.util.Locale
 import com.ai.assistance.operit.util.files.KnownTextFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
@@ -22,6 +23,15 @@ internal suspend fun workspaceMimeTypeForFile(
     environment: String?
 ): String {
     val mimeType = workspaceMimeTypeForPath(path)
+    if (shouldProbeWorkspaceSqlite(path, mimeType)) {
+        val header = if (environment.isNullOrBlank() || environment == "android") {
+            val file = File(path)
+            if (Files.isRegularFile(file.toPath()) && file.canRead()) file.inputStream().use(::readWorkspaceSqliteHeader) else null
+        } else {
+            ToolGetter.getFileSystemTools(context).openBinaryInput(path, environment).use { readWorkspaceSqliteHeader(it.stream) }
+        }
+        if (header != null) return WORKSPACE_SQLITE_MIME
+    }
     // 内置源码与媒体后缀冲突时沿用内容采样；普通媒体和归档保持原打开方式。
     if (TextMateCatalog.detectLanguage(path) != "text" && workspaceShouldOpenAsDirectPreview(path, mimeType)) {
         val isText = ToolGetter.getFileSystemTools(context).isTextFile(path, environment)
@@ -43,6 +53,12 @@ internal fun workspaceMimeTypeForContent(
     val sourceConflict = TextMateCatalog.detectLanguage(path) != "text" && workspaceShouldOpenAsDirectPreview(path, mimeType)
     val customText = configuration.associatedLanguage(path) != null && workspaceFileRoute(path, mimeType) == WorkspaceFileRoute.SYSTEM
     return if (isText && (sourceConflict || customText)) "text/plain" else mimeType
+}
+
+internal fun shouldProbeWorkspaceSqlite(path: String, mimeType: String = workspaceMimeTypeForPath(path)): Boolean {
+    val name = path.substringAfterLast('/')
+    if (listOf("-wal", "-shm", "-journal").any { name.endsWith(it, ignoreCase = true) }) return false
+    return isWorkspaceSqliteName(path) || name.indexOf('.') <= 0 || mimeType == "application/octet-stream"
 }
 
 internal fun workspaceMimeTypeForPath(path: String): String {
@@ -77,6 +93,10 @@ internal fun workspaceMimeTypeForPath(path: String): String {
         "xls" -> "application/vnd.ms-excel"
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         "pdf" -> "application/pdf"
+        "ttf" -> "font/ttf"
+        "otf" -> "font/otf"
+        "db", "sqlite", "sqlite3" -> WORKSPACE_SQLITE_MIME
+        "oktheme" -> "application/zip"
         else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "application/octet-stream"
     }
@@ -122,7 +142,7 @@ internal val OpenFileInfo.isReadOnlyDocumentPreviewable: Boolean
     get() = isPdf || isWordDocument || isSpreadsheetDocument
 
 internal val OpenFileInfo.isReadOnlyPreview: Boolean
-    get() = isMediaPreviewable || isReadOnlyDocumentPreviewable
+    get() = isMediaPreviewable || isReadOnlyDocumentPreviewable || isFontPreview || isSqlitePreview
 
 internal val OpenFileInfo.resolvedMimeType: String
     get() = mimeType.ifBlank { workspaceMimeTypeForPath(path) }
@@ -131,7 +151,9 @@ internal fun workspaceShouldOpenAsDirectPreview(
     mimeType: String = workspaceMimeTypeForPath(path)
 ): Boolean {
 
-    return mimeType.startsWith("image/", ignoreCase = true) ||
+    return mimeType.equals(WORKSPACE_SQLITE_MIME, ignoreCase = true) ||
+        (isWorkspaceSpecialBinaryPreview(path) && !mimeType.startsWith("text/", ignoreCase = true)) ||
+        mimeType.startsWith("image/", ignoreCase = true) ||
         mimeType.startsWith("audio/", ignoreCase = true) ||
         mimeType.startsWith("video/", ignoreCase = true) ||
         mimeType.equals("application/pdf", ignoreCase = true) ||

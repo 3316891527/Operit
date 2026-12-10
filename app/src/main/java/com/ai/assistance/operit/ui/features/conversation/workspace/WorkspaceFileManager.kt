@@ -537,7 +537,13 @@ internal fun FileBrowser(
         )
     }
 
-    fun openFile(filePath: String, asText: Boolean = false, fileEnvironment: String = workspaceEnvironment(currentEnvironment), initialLine: Int? = null) {
+    fun openFile(
+        filePath: String,
+        asText: Boolean = false,
+        fileEnvironment: String = workspaceEnvironment(currentEnvironment),
+        initialLine: Int? = null,
+        onOpened: () -> Unit = {},
+    ) {
         if (isLoading) return
         if (!asText && workspaceArchiveKind(filePath) != null) {
             archivePath = filePath
@@ -562,7 +568,10 @@ internal fun FileBrowser(
                             mimeType = "text/plain", environment = fileEnvironment)
                     }
                 }
-                result?.let { onFileOpen(it.copy(initialLine = initialLine)) }
+                result?.let {
+                    onOpened()
+                    onFileOpen(it.copy(initialLine = initialLine))
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -829,7 +838,10 @@ internal fun FileBrowser(
         key(path, archiveEnvironment) {
             WorkspaceArchiveBrowser(WorkspaceLocation(path, archiveEnvironment),
                 onDismiss = { archivePath = null; loadDirectory(currentPath) },
-                onOpen = { opened -> openFile(opened.path, fileEnvironment = opened.environment) })
+                onOpen = { opened ->
+                    // 归档是独立窗口，先关闭它才能看到刚创建的工作区标签。
+                    openFile(opened.path, fileEnvironment = opened.environment, onOpened = { archivePath = null })
+                })
         }
     }
     extractionTargets?.takeIf { browserActive }?.let { targets ->

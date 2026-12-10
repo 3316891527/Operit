@@ -17,7 +17,7 @@ class WorkspaceArchiveModelTest {
             "a.tar.zst" to WorkspaceArchiveKind.TAR_ZSTD, "a.7z" to WorkspaceArchiveKind.SEVEN_Z,
             "a.rar" to WorkspaceArchiveKind.RAR, "a.tar" to WorkspaceArchiveKind.TAR,
             "a.toolpkg" to WorkspaceArchiveKind.ZIP, "a.apk" to WorkspaceArchiveKind.ZIP,
-            "a.jar" to WorkspaceArchiveKind.ZIP).forEach { (path, kind) ->
+            "a.jar" to WorkspaceArchiveKind.ZIP, "theme.OKTHEME" to WorkspaceArchiveKind.ZIP).forEach { (path, kind) ->
             assertEquals(kind, workspaceArchiveKind(path))
             assertEquals(WorkspaceFileRoute.ARCHIVE, workspaceFileRoute(path, "text/plain"))
         }
@@ -35,6 +35,15 @@ class WorkspaceArchiveModelTest {
         assertEquals(WorkspaceFileRoute.TEXT, workspaceFileRoute("a.ts", "text/plain"))
         assertEquals(WorkspaceFileRoute.PREVIEW, workspaceFileRoute("a.ts", "video/mp2t"))
         assertEquals(WorkspaceFileRoute.SYSTEM, workspaceFileRoute("a.unknown"))
+    }
+    @Test fun specialWorkspacePreviewsKeepDelimitedAndExplicitTextInTheEditor() {
+        for (path in listOf("assets/Font.OTF", "assets/Font.ttf", "chat.DB", "chat.sqlite", "chat.SQLite3")) {
+            assertEquals(path, WorkspaceFileRoute.PREVIEW, workspaceFileRoute(path, "application/octet-stream"))
+            assertEquals(path, WorkspaceFileRoute.TEXT, workspaceFileRoute(path, "text/plain"))
+        }
+        for (path in listOf("data.CSV", "data.tsv")) {
+            assertEquals(path, WorkspaceFileRoute.TEXT, workspaceFileRoute(path, "application/octet-stream"))
+        }
     }
     @Test fun everyBundledTextMateFileAssociationUsesTheEditorRoute() {
         val catalog = checkNotNull(javaClass.getResourceAsStream("/catalog.json")).bufferedReader(Charsets.UTF_8).use {

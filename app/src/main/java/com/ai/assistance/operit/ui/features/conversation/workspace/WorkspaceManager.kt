@@ -95,7 +95,14 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.links.findWor
 import com.ai.assistance.operit.ui.features.conversation.workspace.markdown.WorkspaceMarkdownPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.markdown.rememberWorkspaceMarkdownDocument
 import com.ai.assistance.operit.ui.features.conversation.workspace.search.activeSearchMatchAfterUpdate
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceDelimitedPreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceFontPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceImagePreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceSqlitePreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.delimitedPreviewSeparator
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isFontPreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isSqlitePreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isWorkspaceSpecialBinaryPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceReadOnlyDocumentPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isAudio
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isHtml
@@ -368,6 +375,8 @@ fun WorkspaceManager(
             unsavedFiles = unsavedFiles - fileToClose.key
             editorSessions.remove(fileToClose.key)
             diskContents.remove(fileToClose.key)
+            if (fileToClose.isFontPreview) browserStateHolder.removeState("font-preview:${fileToClose.key}")
+            if (fileToClose.isSqlitePreview) browserStateHolder.removeState("sqlite-preview:${fileToClose.key}")
             
             // 更新当前选中的标签
             currentFileIndex = when {
@@ -453,8 +462,9 @@ fun WorkspaceManager(
 
         if (existingIndex != -1) {
             val existing = openFiles[existingIndex]
-            // SVG 预览与源码共用标签；只有无未保存修改时才切换模式，避免丢失编辑内容。
-            if (isWorkspaceSvg(fileInfo.path) && existing.isReadOnlyPreview != fileInfo.isReadOnlyPreview &&
+            // 二进制预览与文本共用标签，切换模式前保留未保存的编辑内容。
+            val supportsTextMode = isWorkspaceSvg(fileInfo.path) || isWorkspaceSpecialBinaryPreview(fileInfo.path)
+            if (supportsTextMode && existing.isReadOnlyPreview != fileInfo.isReadOnlyPreview &&
                 fileInfo.key !in unsavedFiles) {
                 if (!fileInfo.isReadOnlyPreview) {
                     editorSessions.remove(fileInfo.key)
@@ -661,7 +671,7 @@ fun WorkspaceManager(
                                 path = currentTextFile.path, environment = currentTextFile.environment)
                         }
                     }
-                    if (currentFile != null && (currentFile.isHtml || currentFile.isMarkdown)) {
+                    if (currentFile != null && (currentFile.isHtml || currentFile.isMarkdown || currentFile.delimitedPreviewSeparator != null)) {
                         val isPreview = filePreviewStates[currentFile.key] ?: false
                         if (isPreview && currentFile.isMarkdown) IconButton(onClick = { markdownOutlineVisible = !markdownOutlineVisible }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.AutoMirrored.Filled.Toc, stringResource(R.string.workspace_markdown_outline))
@@ -676,7 +686,9 @@ fun WorkspaceManager(
                         ) {
                             Icon(
                                     if (isPreview) Icons.Default.Edit else Icons.Default.Visibility,
-                                    contentDescription = "Toggle Preview"
+                                    contentDescription = if (currentFile.delimitedPreviewSeparator != null) {
+                                         stringResource(if (isPreview) R.string.workspace_preview_text_editor else R.string.workspace_preview_table)
+                                     } else "Toggle Preview"
                             )
                         }
                     }
@@ -743,10 +755,26 @@ fun WorkspaceManager(
                         val openedFile = openFiles[currentFileIndex]
                         val isPreviewMode = filePreviewStates[openedFile.key] ?: false
                         val previewSession = editorSessions[openedFile.key]
+                        val separator = openedFile.delimitedPreviewSeparator
                         val fileInfo = if (isPreviewMode && openedFile.isHtml && previewSession != null)
                             openedFile.copy(content = previewSession.document.snapshot().toString()) else openedFile
 
                         when {
+                            fileInfo.isFontPreview -> {
+                                browserStateHolder.SaveableStateProvider("font-preview:${fileInfo.key}") {
+                                    WorkspaceFontPreview(fileInfo, Modifier.fillMaxSize())
+                                }
+                            }
+                            fileInfo.isSqlitePreview -> {
+                                browserStateHolder.SaveableStateProvider("sqlite-preview:${fileInfo.key}") {
+                                    WorkspaceSqlitePreview(fileInfo, Modifier.fillMaxSize())
+                                }
+                            }
+                            separator != null && isPreviewMode && previewSession != null -> {
+                                val revision = previewSession.status.revision
+                                val source = remember(previewSession, revision) { previewSession.document.snapshot() }
+                                WorkspaceDelimitedPreview(source, separator, Modifier.fillMaxSize())
+                            }
                             // 图片文件：显示图片预览
                             fileInfo.isImage -> {
                                 val previewFileState by rememberWorkspacePreviewFileState(
