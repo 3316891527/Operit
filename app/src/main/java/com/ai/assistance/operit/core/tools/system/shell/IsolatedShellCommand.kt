@@ -92,7 +92,7 @@ internal data class IsolatedShellResult(
  */
 internal class IsolatedShellCommand(
     private val script: OwnedShellScript = OwnedShellScript(),
-    private val outputLimit: Int = 256 * 1024,
+    private val outputLimit: Int = DEFAULT_TOOL_SHELL_OUTPUT_LIMIT_BYTES,
 ) {
     suspend fun execute(command: String, timeoutMs: Long, launcher: OwnedShellLauncher): IsolatedShellResult =
         withContext(Dispatchers.IO) {
@@ -131,7 +131,7 @@ internal class IsolatedShellCommand(
                         val earlyExit = active.exitCode()
                         check(earlyExit == null) {
                             "Shell supervisor exited before completion (exit code $earlyExit); " +
-                                "an isolated setsid process is required. " + output.text()
+                                "an isolated setsid process is required. " + output.takeText()
                         }
                         delay(20)
                     }
@@ -139,7 +139,7 @@ internal class IsolatedShellCommand(
                     error("Shell supervisor loop ended")
                 }
                 if (exitCode == null) {
-                    IsolatedShellResult(output.text(), -1, "Shell command timed out after $timeoutMs ms")
+                    IsolatedShellResult(output.takeText(), -1, "Shell command timed out after $timeoutMs ms")
                 } else {
                     drainAvailable(checkNotNull(process).errors, output)
                     completed = true
@@ -149,7 +149,7 @@ internal class IsolatedShellCommand(
                     withTimeoutOrNull(200) {
                         while (checkNotNull(process).exitCode() == null) delay(20)
                     }
-                    IsolatedShellResult(output.text(), exitCode)
+                    IsolatedShellResult(output.takeText(), exitCode)
                 }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
@@ -201,29 +201,5 @@ private class ShellControlReader(private val input: InputStream) {
             line.append(value.toChar())
         }
         error("Oversized shell supervisor message")
-    }
-}
-
-/** 保留输出尾部，持续输出不能无限占用内存；始终继续消费管道。 */
-private class ShellOutputBuffer(limit: Int) {
-    private val bytes = ByteArray(limit.also { require(it > 0) })
-    private var size = 0
-    private var cursor = 0
-    private var truncated = false
-
-    fun append(buffer: ByteArray, count: Int) {
-        repeat(count) { index ->
-            bytes[cursor] = buffer[index]
-            cursor = (cursor + 1) % bytes.size
-            if (size == bytes.size) truncated = true else size++
-        }
-    }
-
-    fun text(): String {
-        val ordered = ByteArray(size)
-        val start = if (size == bytes.size) cursor else 0
-        repeat(size) { ordered[it] = bytes[(start + it) % bytes.size] }
-        val text = ordered.toString(Charsets.UTF_8).trimEnd()
-        return if (truncated) "[Shell output truncated; showing last ${bytes.size} bytes]\n$text" else text
     }
 }
