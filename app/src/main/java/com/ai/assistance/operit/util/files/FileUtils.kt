@@ -116,13 +116,17 @@ object FileUtils {
 
     fun isTextLike(input: java.io.InputStream, sampleSize: Int = 512): Boolean {
         val buffer = ByteArray(sampleSize)
+        return isTextLikeBytes(buffer, readTextSample(input, buffer))
+    }
+
+    internal fun readTextSample(input: java.io.InputStream, buffer: ByteArray): Int {
         var length = 0
         while (length < buffer.size) {
             val read = input.read(buffer, length, buffer.size - length)
             if (read <= 0) break
             length += read
         }
-        return isTextLikeBytes(buffer, length)
+        return length
     }
 
     /**
@@ -138,7 +142,7 @@ object FileUtils {
      * @param length Number of bytes to analyze
      * @return True if content appears to be text
      */
-    private fun isTextLikeBytes(bytes: ByteArray, length: Int): Boolean {
+    internal fun isTextLikeBytes(bytes: ByteArray, length: Int): Boolean {
         if (length == 0) return true
 
         var textChars = 0

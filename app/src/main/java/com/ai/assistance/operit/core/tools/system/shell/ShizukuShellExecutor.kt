@@ -9,7 +9,6 @@ import com.ai.assistance.operit.core.tools.permissions.authorization.ShizukuAuth
 import com.ai.assistance.operit.core.tools.system.shell.ShellIdentity
 import java.io.BufferedReader
 import java.io.IOException
-import java.io.InputStream
 import java.io.InputStreamReader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -93,18 +92,27 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
     override suspend fun executeCommand(
         command: String,
         identity: ShellIdentity
+    ): ShellExecutor.CommandResult = executeCapturedCommand(
+            command, INTERNAL_SHELL_STDOUT_LIMIT_BYTES, keepStdoutTailOnOverflow = false,
+    )
+
+    internal suspend fun executeCapturedCommand(
+            command: String,
+            outputLimitBytes: Int,
+            keepStdoutTailOnOverflow: Boolean,
     ): ShellExecutor.CommandResult =
             withContext(Dispatchers.IO) {
+                require(outputLimitBytes > 0)
                 // 使用更精确的方法检测shell操作符
                 if (containsShellOperators(command)) {
                     AppLogger.d(TAG, "Executing command via shell: $command")
-                    return@withContext executeWithShell(command)
+                    return@withContext executeWithShell(command, outputLimitBytes, keepStdoutTailOnOverflow)
                 }
 
                 AppLogger.d(TAG, "Executing command: $command")
 
                 // 普通命令执行
-                return@withContext executeCommandDirect(command)
+                return@withContext executeCommandDirect(command, outputLimitBytes, keepStdoutTailOnOverflow)
             }
 
     /**
@@ -176,7 +184,11 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
     }
 
     /** 直接执行不包含特殊操作符的普通命令 */
-    private suspend fun executeCommandDirect(command: String): ShellExecutor.CommandResult =
+    private suspend fun executeCommandDirect(
+            command: String,
+            outputLimitBytes: Int,
+            keepStdoutTailOnOverflow: Boolean,
+    ): ShellExecutor.CommandResult =
             withContext(Dispatchers.IO) {
                 try {
                     val service =
@@ -199,6 +211,8 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
                             process = process,
                             command = command,
                             allowGrepExitCode = false,
+                            outputLimitBytes = outputLimitBytes,
+                            keepStdoutTailOnOverflow = keepStdoutTailOnOverflow,
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -216,7 +230,11 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
             }
 
     /** 通过shell解释器执行包含特殊操作符的命令 */
-    private suspend fun executeWithShell(command: String): ShellExecutor.CommandResult =
+    private suspend fun executeWithShell(
+            command: String,
+            outputLimitBytes: Int,
+            keepStdoutTailOnOverflow: Boolean,
+    ): ShellExecutor.CommandResult =
             withContext(Dispatchers.IO) {
                 try {
                     val service =
@@ -271,6 +289,8 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
                             process = process,
                             command = command,
                             allowGrepExitCode = command.contains("grep"),
+                            outputLimitBytes = outputLimitBytes,
+                            keepStdoutTailOnOverflow = keepStdoutTailOnOverflow,
                             detach = isBackground,
                     )
                 } catch (e: CancellationException) {
@@ -450,6 +470,8 @@ class ShizukuShellExecutor(private val context: Context) : ShellExecutor {
  * 也必须主动关闭，否则需要 EOF 的命令会一直等待输入。
  */
 private const val SHIZUKU_SHELL_TAG = "ShizukuShellExecutor"
+// 内部调用会读取文件和结构化文本，需要保留完整 stdout。
+private const val INTERNAL_SHELL_STDOUT_LIMIT_BYTES = 16 * 1024 * 1024
 private const val REMOTE_PROCESS_POLL_INTERVAL_MS = 100L
 private const val POST_EXIT_OUTPUT_DRAIN_GRACE_MS = 1_000L
 private const val OUTPUT_TRUNCATION_NOTICE =
@@ -459,6 +481,8 @@ private suspend fun executeRemoteProcess(
         process: IRemoteProcess,
         command: String,
         allowGrepExitCode: Boolean,
+        outputLimitBytes: Int,
+        keepStdoutTailOnOverflow: Boolean,
         detach: Boolean = false,
 ): ShellExecutor.CommandResult = withContext(Dispatchers.IO) {
     var stdoutDescriptor: ParcelFileDescriptor? = null
@@ -483,13 +507,16 @@ private suspend fun executeRemoteProcess(
         }
 
         val result = coroutineScope {
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
+            val stdout = ShellOutputBuffer(
+                        outputLimitBytes,
+                        keepTailOnOverflow = keepStdoutTailOnOverflow,
+                )
+            val stderr = ShellOutputBuffer(minOf(outputLimitBytes, DEFAULT_TOOL_SHELL_OUTPUT_LIMIT_BYTES))
             val stdoutJob = async(Dispatchers.IO) {
-                drainDescriptor(stdoutDescriptor, stdoutBuilder, "stdout")
+                drainDescriptor(stdoutDescriptor, stdout, "stdout")
             }
             val stderrJob = async(Dispatchers.IO) {
-                drainDescriptor(stderrDescriptor, stderrBuilder, "stderr")
+                drainDescriptor(stderrDescriptor, stderr, "stderr")
             }
 
             try {
@@ -514,23 +541,23 @@ private suspend fun executeRemoteProcess(
                     stderrJob.cancelAndJoin()
                 }
 
-                val stderr = buildString {
-                    append(stderrBuilder)
+                val stdoutOverflow = !keepStdoutTailOnOverflow && stdout.truncated
+                val diagnostics = buildString {
+                    append(stderr.takeText(trimEnd = false))
+                    if (stdoutOverflow) {
+                        if (isNotEmpty()) append('\n')
+                        append("Shizuku stdout exceeded the $outputLimitBytes-byte capture limit.")
+                    }
                     if (!outputDrained) {
                         if (isNotEmpty()) append('\n')
                         append(OUTPUT_TRUNCATION_NOTICE)
                     }
                 }
-                val success =
-                        if (allowGrepExitCode) {
-                            exitCode == 0 || exitCode == 1
-                        } else {
-                            exitCode == 0
-                        }
+                val exitSucceeded = exitCode == 0 || (allowGrepExitCode && exitCode == 1)
                 ShellExecutor.CommandResult(
-                        success = success,
-                        stdout = stdoutBuilder.toString(),
-                        stderr = stderr,
+                        success = exitSucceeded && !stdoutOverflow,
+                        stdout = if (stdoutOverflow) "" else stdout.takeText(trimEnd = false),
+                        stderr = diagnostics,
                         exitCode = exitCode,
                 )
             } finally {
@@ -607,23 +634,19 @@ private fun closeDescriptor(descriptor: ParcelFileDescriptor?, label: String) {
     }
 }
 
-private fun drainDescriptor(
+private suspend fun drainDescriptor(
         descriptor: ParcelFileDescriptor?,
-        output: StringBuilder,
+        output: ShellOutputBuffer,
         label: String,
 ) {
     if (descriptor == null) return
+    val execution = currentCoroutineContext()
     try {
         ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-            InputStreamReader(input).use { reader ->
-                val buffer = CharArray(8 * 1024)
-                while (true) {
-                    val count = reader.read(buffer)
-                    if (count < 0) break
-                    if (count > 0) output.append(buffer, 0, count)
-                }
-            }
+            output.drain(input) { execution.ensureActive() }
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: IOException) {
         // Closing a descriptor during cancellation or post-exit cleanup is expected.
         AppLogger.v(SHIZUKU_SHELL_TAG, "Reading remote $label stopped", e)

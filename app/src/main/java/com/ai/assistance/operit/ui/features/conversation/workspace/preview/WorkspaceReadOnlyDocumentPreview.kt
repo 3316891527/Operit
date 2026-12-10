@@ -301,7 +301,7 @@ private fun ReadOnlyHtmlWebView(
 }
 
 @Composable
-private fun PreviewLoadingBox(modifier: Modifier = Modifier) {
+internal fun PreviewLoadingBox(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -311,7 +311,7 @@ private fun PreviewLoadingBox(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PreviewErrorBox(
+internal fun PreviewErrorBox(
     message: String,
     modifier: Modifier = Modifier
 ) {
@@ -329,7 +329,7 @@ private fun PreviewErrorBox(
     }
 }
 
-private suspend fun resolvePreviewSourceFile(
+internal suspend fun resolvePreviewSourceFile(
     context: android.content.Context,
     fileInfo: OpenFileInfo,
     workspaceEnv: String?

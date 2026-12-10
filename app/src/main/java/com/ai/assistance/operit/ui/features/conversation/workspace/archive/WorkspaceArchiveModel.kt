@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
 import java.util.Locale
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WORKSPACE_SQLITE_MIME
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isWorkspaceSpecialBinaryPreview
 import com.ai.assistance.operit.util.files.KnownTextFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateCatalog
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserSettings
@@ -11,7 +13,9 @@ internal enum class WorkspaceArchiveKind { ZIP, SEVEN_Z, RAR, TAR, TAR_GZIP, TAR
 internal enum class WorkspaceFileRoute { ARCHIVE, TEXT, PREVIEW, SYSTEM }
 
 private val zipContainers = setOf("zip", "jar", "apk", "war", "ear", "xapk", "apks", "apkm", "toolpkg",
-    "aab", "ipa", "whl", "vsix", "epub", "cbz", "nupkg")
+    "aab", "ipa", "whl", "vsix", "epub", "cbz", "nupkg", "oktheme")
+
+internal fun isWorkspaceThemeArchive(path: String): Boolean = path.endsWith(".oktheme", ignoreCase = true)
 
 /** 长后缀先匹配；容器别名共用 ZIP 能力，文档扩展名仍走文档预览。 */
 internal fun workspaceArchiveKind(path: String): WorkspaceArchiveKind? {
@@ -31,9 +35,13 @@ internal fun workspaceArchiveKind(path: String): WorkspaceArchiveKind? {
 
 internal fun workspaceFileRoute(path: String, mimeType: String = ""): WorkspaceFileRoute {
     if (workspaceArchiveKind(path) != null) return WorkspaceFileRoute.ARCHIVE
+    if (mimeType.equals(WORKSPACE_SQLITE_MIME, ignoreCase = true)) return WorkspaceFileRoute.PREVIEW
     val name = path.substringAfterLast('/')
     val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     if (name.indexOf('.') <= 0) return WorkspaceFileRoute.TEXT
+    if (isWorkspaceSpecialBinaryPreview(path) && !mimeType.startsWith("text/", ignoreCase = true)) {
+        return WorkspaceFileRoute.PREVIEW
+    }
     val mime = mimeType.lowercase(Locale.ROOT)
     if (mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/") ||
         mime in setOf("application/pdf", "application/msword", "application/vnd.ms-excel") ||

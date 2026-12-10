@@ -1,22 +1,19 @@
 package com.ai.assistance.operit.core.tools.javascript
 
 import java.io.Closeable
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
-import kotlin.math.max
+import java.util.concurrent.Executor
 import org.json.JSONArray
 
-class QuickJsNativeHostDispatcher(
-    private val dispatchTimer: (Int) -> Unit,
-    private val forwardCall: (String, String?) -> String?
+class QuickJsNativeHostDispatcher internal constructor(
+    runtimeExecutor: Executor,
+    dispatchTimer: (Int) -> Unit,
+    private val forwardCall: (String, String?) -> String?,
 ) : QuickJsNativeRuntime.HostBridge, Closeable {
 
-    private val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
-        Thread(runnable, "QuickJsNativeTimer").apply { isDaemon = true }
-    }
-    private val timerTasks = ConcurrentHashMap<Int, ScheduledFuture<*>>()
+    constructor(dispatchTimer: (Int) -> Unit, forwardCall: (String, String?) -> String?) :
+        this(Executor { it.run() }, dispatchTimer, forwardCall)
+
+    private val timers = QuickJsTimerScheduler(runtimeExecutor, dispatchTimer)
 
     override fun onCall(method: String, argsJson: String?): String? {
         return when {
@@ -33,44 +30,19 @@ class QuickJsNativeHostDispatcher(
         }
     }
 
-    override fun close() {
-        timerTasks.values.forEach { it.cancel(false) }
-        timerTasks.clear()
-        scheduler.shutdownNow()
-    }
+    override fun close() = timers.close()
 
     private fun schedule(argsJson: String?) {
         val args = parseArgs(argsJson)
         val timerId = args.getOrNull(0)?.toIntOrNull() ?: return
-        val delayMs = max(0L, args.getOrNull(1)?.toLongOrNull() ?: 0L)
+        val delayMs = args.getOrNull(1)?.toLongOrNull() ?: 0L
         val repeat = args.getOrNull(2)?.let(::parseBoolean) ?: false
-
-        timerTasks.remove(timerId)?.cancel(false)
-        val task =
-            if (repeat) {
-                val safePeriod = max(1L, delayMs)
-                scheduler.scheduleAtFixedRate(
-                    { dispatchTimer(timerId) },
-                    safePeriod,
-                    safePeriod,
-                    TimeUnit.MILLISECONDS
-                )
-            } else {
-                scheduler.schedule(
-                    {
-                        timerTasks.remove(timerId)
-                        dispatchTimer(timerId)
-                    },
-                    delayMs,
-                    TimeUnit.MILLISECONDS
-                )
-            }
-        timerTasks[timerId] = task
+        timers.schedule(timerId, delayMs, repeat)
     }
 
     private fun cancel(argsJson: String?) {
         val timerId = parseArgs(argsJson).firstOrNull()?.toIntOrNull() ?: return
-        timerTasks.remove(timerId)?.cancel(false)
+        timers.cancel(timerId)
     }
 
     private fun parseArgs(argsJson: String?): List<String> {

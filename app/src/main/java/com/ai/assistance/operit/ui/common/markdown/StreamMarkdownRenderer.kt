@@ -883,6 +883,8 @@ internal suspend fun parseMarkdownToNodes(content: String): List<MarkdownNode> {
                 MarkdownSourceKind.DEFINITION -> MarkdownProcessorType.DEFINITION_LIST
                 MarkdownSourceKind.HTML -> MarkdownProcessorType.HTML_BLOCK
                 MarkdownSourceKind.FOOTNOTE -> MarkdownProcessorType.FOOTNOTE
+                MarkdownSourceKind.ANCHOR -> MarkdownProcessorType.ANCHOR
+                MarkdownSourceKind.DETAILS -> MarkdownProcessorType.DETAILS
                 MarkdownSourceKind.NATIVE -> error("Native blocks are parsed above")
             }
             nodes += MarkdownNode(type, initialContent = block.content)
