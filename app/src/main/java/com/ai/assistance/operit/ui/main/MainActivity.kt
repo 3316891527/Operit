@@ -52,6 +52,7 @@ import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.core.diagnostics.AnrMonitor
 import com.ai.assistance.operit.util.android.LocaleUtils
 import java.util.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -737,6 +738,8 @@ class MainActivity : ComponentActivity() {
             try {
                 updateManager.checkForUpdatesSilently(appVersion)
                 // 不需要显式处理更新状态，因为我们已经设置了观察者
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "更新检查失败: ${e.message}")
             }
