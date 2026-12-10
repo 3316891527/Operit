@@ -63,7 +63,7 @@ internal fun WorkspacePreviewGrid(
             }
             HorizontalDivider()
             if (rows.isEmpty()) {
-                Box(Modifier.width(maxWidth).weight(1f), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(this@BoxWithConstraints.maxWidth).weight(1f), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.workspace_preview_no_rows), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else LazyColumn(Modifier.weight(1f)) {
