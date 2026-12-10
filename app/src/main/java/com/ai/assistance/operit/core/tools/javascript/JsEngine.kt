@@ -67,6 +67,16 @@ class JsEngine(private val context: Context) {
     private val bitmapRegistry = ConcurrentHashMap<String, Bitmap>()
     private val binaryDataRegistry = ConcurrentHashMap<String, ByteArray>()
     private val javaObjectRegistry = ConcurrentHashMap<String, Any>()
+
+    @Volatile
+    private var toolPkgJavaBridgeOomMessage: String? = null
+
+    internal fun setToolPkgJavaBridgeLogOwner(containerPackageName: String) {
+        // 定时任务可能在工具调用结束后触发。使用运行时所属的容器，并在堆充足时构造日志消息。
+        val container = containerPackageName.take(120)
+        toolPkgJavaBridgeOomMessage = "Java bridge invocation error (container=$container): OutOfMemoryError"
+    }
+
     private val externalJavaCodeLoader = JsExternalJavaCodeLoader(context)
 
     private val toolHandler = AIToolHandler.getInstance(context)
@@ -2381,7 +2391,8 @@ class JsEngine(private val context: Context) {
                     argsJson = argsJson,
                     objectRegistry = javaObjectRegistry,
                     jsCallbackInvoker = jsBridgeCallbackInvoker,
-                    bridgeClassLoader = bridgeClassLoader()
+                    bridgeClassLoader = bridgeClassLoader(),
+                    oomLogMessage = toolPkgJavaBridgeOomMessage
             )
         }
 
