@@ -13,7 +13,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,7 +96,8 @@ class JsAsyncToolDispatcherTest {
         try {
             val failure = IllegalStateException("测试错误")
             dispatcher.dispatch(engine) { throw failure }.join()
-            assertSame(failure, reported.await())
+            // 协程恢复堆栈时会复制异常，并通过 cause 保留原始实例。
+            assertTrue(generateSequence(reported.await(), Throwable::cause).any { it === failure })
             engine.cancel()
             val ran = AtomicBoolean()
             dispatcher.dispatch(engine) { ran.set(true); null }.join()
