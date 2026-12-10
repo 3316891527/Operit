@@ -15,6 +15,15 @@ internal object ToolPkgRuntimeMonitor {
         val jsPeakMallocUsedKb: Long
     )
 
+    inline fun captureMemorySample(read: () -> MemorySample): MemorySample? {
+        return try {
+            read()
+        } catch (_: OutOfMemoryError) {
+            // 采样是诊断数据。堆不足时直接省略本次样本，避免日志分配进一步挤占堆空间。
+            null
+        }
+    }
+
     data class LogEntry(
         val sequence: Long,
         val timestampMs: Long,
@@ -146,16 +155,17 @@ internal object ToolPkgRuntimeMonitor {
         synchronized(lock) {
             val activeCall = activeCalls.remove(handle.callId) ?: return
             val durationMs = (nowElapsed - activeCall.startedAtElapsedMs).coerceAtLeast(0L)
-            val memory = endMemory ?: activeCall.startMemory
+            val startMemory = activeCall.startMemory
+            val memory = endMemory ?: startMemory
             val memoryDeltaKb =
-                if (memory != null && activeCall.startMemory != null) {
-                    memory.jsMallocUsedKb - activeCall.startMemory.jsMallocUsedKb
+                if (endMemory != null && startMemory != null) {
+                    endMemory.jsMallocUsedKb - startMemory.jsMallocUsedKb
                 } else {
                     null
                 }
             val memoryPeakDeltaKb =
-                if (memory != null && activeCall.startMemory != null) {
-                    memory.jsPeakMallocUsedKb - activeCall.startMemory.jsMallocUsedKb
+                if (endMemory != null && startMemory != null) {
+                    endMemory.jsPeakMallocUsedKb - startMemory.jsMallocUsedKb
                 } else {
                     null
                 }
