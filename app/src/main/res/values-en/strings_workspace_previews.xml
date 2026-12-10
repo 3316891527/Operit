@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_preview_text_editor">Return to text editor</string>
+    <string name="workspace_preview_table">Table preview</string>
+    <string name="workspace_preview_first_row_header">First row as header</string>
+    <string name="workspace_preview_delimited_invalid">Invalid quoting in record %1$d. Return to the text editor to inspect it.</string>
+    <string name="workspace_preview_no_rows">No data rows</string>
+    <string name="workspace_preview_column">Column %1$d</string>
+    <string name="workspace_preview_columns">Columns %1$d–%2$d of %3$d</string>
+    <string name="workspace_preview_page">Page %1$d</string>
+    <string name="workspace_preview_previous">Previous page</string>
+    <string name="workspace_preview_next">Next page</string>
+    <string name="workspace_preview_edit_sample">Edit sample</string>
+    <string name="workspace_preview_font_info">Font information</string>
+    <string name="workspace_preview_font_family">Font family  %1$s</string>
+    <string name="workspace_preview_font_style">Style  %1$s</string>
+    <string name="workspace_preview_no_objects">No objects in this category</string>
+    <string name="workspace_preview_sqlite_tables">Tables</string>
+    <string name="workspace_preview_sqlite_views">Views</string>
+    <string name="workspace_preview_sqlite_indexes">Indexes</string>
+    <string name="workspace_preview_sqlite_triggers">Triggers</string>
+    <string name="workspace_preview_sqlite_data">Data</string>
+    <string name="workspace_preview_sqlite_structure">Structure</string>
+    <string name="workspace_preview_sqlite_no_sql">No SQL definition to display</string>
+    <string name="workspace_preview_sqlite_query_failed">Unable to read this database object</string>
+    <string name="workspace_preview_sqlite_changing">Unable to copy a stable database. Close the app using it or open an exported copy.</string>
+    <string name="workspace_preview_sqlite_blob_size">BLOB · %1$d bytes</string>
+</resources>

@@ -97,7 +97,7 @@ private fun WorkspaceArchiveContents(
     var extracting by remember { mutableStateOf(emptySet<String>()) }
     var adding by remember { mutableStateOf<List<FileBrowserClipboardItem>?>(null) }
     var nested by rememberSaveable(source.key) { mutableStateOf<String?>(null) }
-    val canEdit = session?.kind == WorkspaceArchiveKind.ZIP && !readOnly
+    val canEdit = session?.kind == WorkspaceArchiveKind.ZIP && !readOnly && !isWorkspaceThemeArchive(source.path)
     val signedContainer = source.path.substringAfterLast('.').lowercase() in setOf("apk", "aab", "jar", "xapk", "apks", "apkm")
     val entries = session?.entries.orEmpty()
     val visible = remember(entries, directory, source, settings) { workspaceArchiveVisibleChildren(entries, directory, source, settings) }

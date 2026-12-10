@@ -77,6 +77,10 @@ internal fun workspaceMimeTypeForPath(path: String): String {
         "xls" -> "application/vnd.ms-excel"
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         "pdf" -> "application/pdf"
+        "ttf" -> "font/ttf"
+        "otf" -> "font/otf"
+        "db", "sqlite", "sqlite3" -> "application/vnd.sqlite3"
+        "oktheme" -> "application/zip"
         else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "application/octet-stream"
     }
@@ -122,7 +126,7 @@ internal val OpenFileInfo.isReadOnlyDocumentPreviewable: Boolean
     get() = isPdf || isWordDocument || isSpreadsheetDocument
 
 internal val OpenFileInfo.isReadOnlyPreview: Boolean
-    get() = isMediaPreviewable || isReadOnlyDocumentPreviewable
+    get() = isMediaPreviewable || isReadOnlyDocumentPreviewable || isFontPreview || isSqlitePreview
 
 internal val OpenFileInfo.resolvedMimeType: String
     get() = mimeType.ifBlank { workspaceMimeTypeForPath(path) }
@@ -131,7 +135,8 @@ internal fun workspaceShouldOpenAsDirectPreview(
     mimeType: String = workspaceMimeTypeForPath(path)
 ): Boolean {
 
-    return mimeType.startsWith("image/", ignoreCase = true) ||
+    return (isWorkspaceSpecialBinaryPreview(path) && !mimeType.startsWith("text/", ignoreCase = true)) ||
+        mimeType.startsWith("image/", ignoreCase = true) ||
         mimeType.startsWith("audio/", ignoreCase = true) ||
         mimeType.startsWith("video/", ignoreCase = true) ||
         mimeType.equals("application/pdf", ignoreCase = true) ||

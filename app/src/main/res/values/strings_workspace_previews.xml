@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_preview_text_editor">返回文本编辑</string>
+    <string name="workspace_preview_table">表格预览</string>
+    <string name="workspace_preview_first_row_header">首行作表头</string>
+    <string name="workspace_preview_delimited_invalid">第 %1$d 条记录的引号格式有误，请返回文本编辑查看。</string>
+    <string name="workspace_preview_no_rows">暂无数据行</string>
+    <string name="workspace_preview_column">第 %1$d 列</string>
+    <string name="workspace_preview_columns">第 %1$d–%2$d 列 · 共 %3$d 列</string>
+    <string name="workspace_preview_page">第 %1$d 页</string>
+    <string name="workspace_preview_previous">上一页</string>
+    <string name="workspace_preview_next">下一页</string>
+    <string name="workspace_preview_font_sample" translatable="false">天地玄黄，宇宙洪荒。\nThe quick brown fox jumps over the lazy dog.</string>
+    <string name="workspace_preview_edit_sample">编辑样文</string>
+    <string name="workspace_preview_font_info">字体信息</string>
+    <string name="workspace_preview_font_family">字体家族  %1$s</string>
+    <string name="workspace_preview_font_style">字形样式  %1$s</string>
+    <string name="workspace_preview_no_objects">这个分类下暂无对象</string>
+    <string name="workspace_preview_sqlite_tables">表</string>
+    <string name="workspace_preview_sqlite_views">视图</string>
+    <string name="workspace_preview_sqlite_indexes">索引</string>
+    <string name="workspace_preview_sqlite_triggers">触发器</string>
+    <string name="workspace_preview_sqlite_data">数据</string>
+    <string name="workspace_preview_sqlite_structure">结构</string>
+    <string name="workspace_preview_sqlite_no_sql">没有可显示的 SQL 定义</string>
+    <string name="workspace_preview_sqlite_query_failed">无法读取这个数据库对象</string>
+    <string name="workspace_preview_sqlite_changing">无法取得稳定的数据库副本。请关闭正在使用数据库的应用，或打开已导出的副本。</string>
+    <string name="workspace_preview_sqlite_blob" translatable="false">BLOB</string>
+    <string name="workspace_preview_sqlite_blob_size">BLOB · %1$d 字节</string>
+</resources>
