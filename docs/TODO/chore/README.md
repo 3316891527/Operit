@@ -8,6 +8,7 @@
 
 ## 计划索引
 
+- [2.0.0+7 发行准备](release-2.0.0-plus7/index.md)
 - [2.0.0+6 发行准备](release-2.0.0-plus6/index.md)
 - [2.0.0+5 发行准备](release-2.0.0-plus5/index.md)
 - [2.0.0+4 发行准备](release-2.0.0-plus4/index.md)
