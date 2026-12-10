@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,7 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -173,10 +174,10 @@ private fun SqliteObjectRow(reader: WorkspaceSqliteReader, entry: WorkspaceSqlit
         else -> null
     }
     val icon = when (entry.kind) {
-        WorkspaceSqliteKind.TABLE -> Icons.Default.TableRows
-        WorkspaceSqliteKind.VIEW -> Icons.Default.Visibility
-        WorkspaceSqliteKind.INDEX -> Icons.AutoMirrored.Filled.List
-        WorkspaceSqliteKind.TRIGGER -> Icons.Default.Bolt
+        WorkspaceSqliteKind.TABLE -> painterResource(R.drawable.workspace_sqlite_table)
+        WorkspaceSqliteKind.VIEW -> rememberVectorPainter(Icons.Default.Visibility)
+        WorkspaceSqliteKind.INDEX -> rememberVectorPainter(Icons.AutoMirrored.Filled.List)
+        WorkspaceSqliteKind.TRIGGER -> rememberVectorPainter(Icons.Default.Bolt)
     }
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {

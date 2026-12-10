@@ -17,11 +17,14 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text as CodeText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
@@ -151,6 +154,34 @@ private fun SqliteMetadataRow(first: String, second: String, third: String, head
     HorizontalDivider(color = colors.outlineVariant)
 }
 
+private data class SqliteCodePalette(
+    val background: Color,
+    val foreground: Color,
+    val keyword: Color,
+    val identifier: Color,
+    val literal: Color,
+    val comment: Color,
+)
+
+// 配对设置代码底色和语法颜色，共用于结构页及索引详情。
+private val LightSqliteCodePalette = SqliteCodePalette(
+    background = Color(0xFFF2F5FA),
+    foreground = Color(0xFF202B3B),
+    keyword = Color(0xFF8A3E13),
+    identifier = Color(0xFF19539A),
+    literal = Color(0xFF286348),
+    comment = Color(0xFF536173),
+)
+
+private val DarkSqliteCodePalette = SqliteCodePalette(
+    background = Color(0xFF1D222C),
+    foreground = Color(0xFFE7EDF5),
+    keyword = Color(0xFFFFC48B),
+    identifier = Color(0xFF99CCFF),
+    literal = Color(0xFFA4D99F),
+    comment = Color(0xFFA8B5C7),
+)
+
 @Composable
 private fun SqliteDefinitionCode(sql: String?, title: String) {
     val colors = MaterialTheme.colorScheme
@@ -168,22 +199,26 @@ private fun SqliteDefinitionCode(sql: String?, title: String) {
             style = MaterialTheme.typography.bodySmall)
         return
     }
-    val styled = remember(sql, colors) {
+    val palette = if (colors.surfaceContainerLow.luminance() < 0.5f) DarkSqliteCodePalette else LightSqliteCodePalette
+    val styled = remember(sql, palette) {
         buildAnnotatedString {
             append(sql)
             for (token in workspaceSqliteSyntax(sql)) {
                 val color = when (token.kind) {
-                    WorkspaceSqliteTokenKind.KEYWORD -> colors.primary
-                    WorkspaceSqliteTokenKind.IDENTIFIER -> colors.tertiary
-                    WorkspaceSqliteTokenKind.LITERAL -> colors.secondary
-                    WorkspaceSqliteTokenKind.COMMENT -> colors.onSurfaceVariant
+                    WorkspaceSqliteTokenKind.KEYWORD -> palette.keyword
+                    WorkspaceSqliteTokenKind.IDENTIFIER -> palette.identifier
+                    WorkspaceSqliteTokenKind.LITERAL -> palette.literal
+                    WorkspaceSqliteTokenKind.COMMENT -> palette.comment
                 }
-                addStyle(SpanStyle(color = color, fontWeight = if (token.kind == WorkspaceSqliteTokenKind.KEYWORD) FontWeight.Medium else null),
-                    token.range.first, token.range.last + 1)
+                addStyle(
+                    SpanStyle(color = color, fontWeight = if (token.kind == WorkspaceSqliteTokenKind.KEYWORD) FontWeight.SemiBold else null),
+                    token.range.first,
+                    token.range.last + 1,
+                )
             }
         }
     }
-    SelectionContainer(Modifier.fillMaxWidth().background(colors.surfaceContainerLow).padding(12.dp)) {
-        Text(styled, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+    SelectionContainer(Modifier.fillMaxWidth().background(palette.background).padding(12.dp)) {
+        CodeText(styled, color = palette.foreground, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
     }
 }
