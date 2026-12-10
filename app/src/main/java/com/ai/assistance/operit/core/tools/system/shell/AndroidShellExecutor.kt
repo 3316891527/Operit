@@ -43,11 +43,11 @@ class AndroidShellExecutor {
             return CommandResult(result.success, result.stdout, result.stderr, result.exitCode)
         }
 
-        /** 工具的一次性调用与内部长期进程分开，Root 命令不进入共享队列。 */
+        /** 一次性 Shell 工具调用，为 Root 和 Shizuku 传入输出配额。 */
         internal suspend fun executeToolShellCommand(
             command: String,
             timeoutMs: Long,
-            outputLimitBytes: Int = 256 * 1024,
+            outputLimitBytes: Int = DEFAULT_TOOL_SHELL_OUTPUT_LIMIT_BYTES,
         ): CommandResult {
             val ctx = context ?: return CommandResult(false, "", "Context not initialized")
             val executor = try {
@@ -59,7 +59,11 @@ class AndroidShellExecutor {
                 executor.executeIsolatedCommand(command, timeoutMs, outputLimitBytes)
             } else {
                 kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-                    executor.executeCommand(command, ShellIdentity.DEFAULT)
+                    if (executor is ShizukuShellExecutor) {
+                        executor.executeCapturedCommand(command, outputLimitBytes, keepStdoutTailOnOverflow = true)
+                    } else {
+                        executor.executeCommand(command, ShellIdentity.DEFAULT)
+                    }
                 } ?: return CommandResult(false, "", "Shell command timed out after $timeoutMs ms")
             }
             return CommandResult(result.success, result.stdout, result.stderr, result.exitCode)

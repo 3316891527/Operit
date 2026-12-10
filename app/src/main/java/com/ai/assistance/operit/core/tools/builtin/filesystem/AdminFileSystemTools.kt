@@ -397,8 +397,7 @@ open class AdminFileSystemTools(context: Context) : StandardFileSystemTools(cont
     }
 
     /**
-     * Reads the full content of a file as a new tool, handling different file types.
-     * This function does not enforce a size limit.
+     * 读取完整文件并按类型处理，Shell 输出受当前后端的捕获配额约束。
      */
     private suspend fun readFileFullWithShell(tool: AITool): ToolResult {
         val environment = tool.parameters.find { it.name == "environment" }?.value
