@@ -9,6 +9,8 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import java.io.IOException
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.readWorkspaceSqliteHeader
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.shouldProbeWorkspaceSqlite
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -44,7 +46,9 @@ internal data class WorkspaceArchiveSession(
     val openedEntries = mutableMapOf<String, WorkspaceArchiveOpenedEntry>()
 }
 
-internal data class WorkspaceArchiveOpenedEntry(val file: File, val version: String, val legacyDigest: ByteArray?)
+internal data class WorkspaceArchiveOpenedEntry(
+    val file: File, val version: String, val legacyDigest: ByteArray?, val previewPrepared: Boolean,
+)
 
 /** 每个归档会话独立缓存，提交前核对来源；共享传输层覆盖本机、授权目录和远程来源。 */
 internal class WorkspaceArchiveStore(context: Context) {
@@ -259,12 +263,18 @@ internal class WorkspaceArchiveStore(context: Context) {
     }
 
     private var openedCachePrepared = false
-    suspend fun openEntry(session: WorkspaceArchiveSession, entry: WorkspaceArchiveEntry, reportProgress: Boolean = true): File = withContext(Dispatchers.IO) {
+    suspend fun openEntry(
+        session: WorkspaceArchiveSession,
+        entry: WorkspaceArchiveEntry,
+        reportProgress: Boolean = true,
+        preparePreview: Boolean = false,
+    ): File = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(!entry.directory && !entry.symbolicLink && session.reader.entriesByPath[entry.path] == entry)
             requireUnchanged(session)
+            val inspectSqlite = preparePreview && shouldProbeWorkspaceSqlite(entry.path)
             val cached = session.openedEntries[entry.path]
-            if (cached != null && java.nio.file.Files.isRegularFile(cached.file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
+            if (cached != null && (!inspectSqlite || cached.previewPrepared) && java.nio.file.Files.isRegularFile(cached.file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
                 localVersion(cached.file) == cached.version &&
                 (cached.legacyDigest == null || digest(cached.file).contentEquals(cached.legacyDigest))) return@withLock cached.file
             // 打开的文件独立于会话；会话关闭后编辑器、分享面板和安装器仍可继续读取。
@@ -277,8 +287,21 @@ internal class WorkspaceArchiveStore(context: Context) {
             try {
                 val worker = if (reportProgress) engine() else WorkspaceArchiveEngine()
                 worker.extract(session.reader, setOf(entry.path), root)
+                val file = File(root, entry.path)
+                if (inspectSqlite && file.inputStream().use(::readWorkspaceSqliteHeader) != null) {
+                    val paths = listOf("${entry.path}-wal", "${entry.path}-journal").mapNotNull { path ->
+                        session.reader.entriesByPath[path]?.let { companion ->
+                            require(!companion.directory && !companion.symbolicLink)
+                            companion.path
+                        }
+                    }.toSet()
+                    // WAL 与主库使用同一解包目录。共享内存索引由 SQLite 重建。
+                    if (paths.isNotEmpty()) worker.extract(session.reader, paths, root)
+                }
                 requireUnchanged(session)
-                File(root, entry.path).also { session.openedEntries[entry.path] = WorkspaceArchiveOpenedEntry(it, localVersion(it), if (Build.VERSION.SDK_INT == Build.VERSION_CODES.O) digest(it) else null) }
+                val legacyDigest = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.O) digest(file) else null
+                session.openedEntries[entry.path] = WorkspaceArchiveOpenedEntry(file, localVersion(file), legacyDigest, inspectSqlite)
+                file
             } catch (failure: Exception) { root.deleteRecursively(); throw failure }
         }
     }

@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
 import java.util.Locale
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WORKSPACE_SQLITE_MIME
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isWorkspaceSpecialBinaryPreview
 import com.ai.assistance.operit.util.files.KnownTextFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateCatalog
@@ -34,6 +35,7 @@ internal fun workspaceArchiveKind(path: String): WorkspaceArchiveKind? {
 
 internal fun workspaceFileRoute(path: String, mimeType: String = ""): WorkspaceFileRoute {
     if (workspaceArchiveKind(path) != null) return WorkspaceFileRoute.ARCHIVE
+    if (mimeType.equals(WORKSPACE_SQLITE_MIME, ignoreCase = true)) return WorkspaceFileRoute.PREVIEW
     val name = path.substringAfterLast('/')
     val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     if (name.indexOf('.') <= 0) return WorkspaceFileRoute.TEXT

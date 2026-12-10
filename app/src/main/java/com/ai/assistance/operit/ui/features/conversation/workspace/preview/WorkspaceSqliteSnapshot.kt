@@ -3,7 +3,6 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
-import com.ai.assistance.operit.core.files.transfer.BinaryFileIo
 import com.ai.assistance.operit.core.tools.builtin.ToolGetter
 import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
@@ -11,7 +10,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.Works
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
-import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
@@ -23,6 +21,19 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal class WorkspaceSqliteSourceChanged : IllegalStateException()
+internal class WorkspaceSqliteInsufficientSpace : IllegalStateException()
+internal data class WorkspaceSqliteCopyProgress(val copied: Long, val total: Long?)
+
+private const val SQLITE_COPY_RESERVE = 16L * 1024 * 1024
+private val supportsReadOnlyWal: Boolean by lazy {
+    SQLiteDatabase.create(null).use { database ->
+        database.rawQuery("SELECT sqlite_version()", null).use { cursor ->
+            check(cursor.moveToFirst())
+            val version = cursor.getString(0).split('.').map { it.toIntOrNull() ?: 0 }
+            version[0] > 3 || (version[0] == 3 && version[1] >= 22)
+        }
+    }
+}
 
 private data class SqliteSourcePart(val path: String, val size: Long?, val modified: FileTime?, val fileKey: Any? = null)
 
@@ -30,20 +41,31 @@ private data class SqliteSourcePart(val path: String, val size: Long?, val modif
 private val preserveDatabaseOnError = DatabaseErrorHandler { }
 
 /** 文件复制、SQLite 连接及临时目录的生命周期由同一个协程管理。 */
-internal suspend fun <T> withWorkspaceSqliteSnapshot(
+internal suspend fun <T> withWorkspaceSqliteReader(
     context: Context,
     file: OpenFileInfo,
+    onCopy: (WorkspaceSqliteCopyProgress) -> Unit = {},
     use: suspend (WorkspaceSqliteReader) -> T,
 ): T {
     var directory: File? = null
     var reader: WorkspaceSqliteReader? = null
     try {
         val session = withContext(Dispatchers.IO) {
-            val temporary = Files.createTempDirectory(context.cacheDir.toPath(), "workspace-sqlite-").toFile()
-            directory = temporary
-            val snapshot = copyWorkspaceSqliteSource(context, file, temporary)
-            val database = SQLiteDatabase.openDatabase(snapshot.path, null, SQLiteDatabase.OPEN_READONLY, preserveDatabaseOnError)
-            WorkspaceSqliteReader(database).also { reader = it }
+            val local = if (file.environment == "android") File(file.path).canonicalFile else null
+            val localHeader = local?.takeIf { it.isFile && it.canRead() }?.let {
+                requireNotNull(it.inputStream().use(::readWorkspaceSqliteHeader))
+            }
+            val path = if (localHeader != null && canReadInPlace(checkNotNull(local), localHeader)) {
+                rejectActiveJournal(File("${local.path}-journal"))
+                local
+            } else {
+                val temporary = Files.createTempDirectory(context.cacheDir.toPath(), "workspace-sqlite-").toFile()
+                directory = temporary
+                copyWorkspaceSqliteSource(context, file, temporary, onCopy)
+            }
+            val flags = SQLiteDatabase.OPEN_READONLY
+            fun openConnection() = SQLiteDatabase.openDatabase(path.path, null, flags, preserveDatabaseOnError)
+            WorkspaceSqliteReader(openConnection(), ::openConnection).also { reader = it }
         }
         return use(session)
     } finally {
@@ -57,7 +79,30 @@ internal suspend fun <T> withWorkspaceSqliteSnapshot(
     }
 }
 
-private suspend fun copyWorkspaceSqliteSource(context: Context, file: OpenFileInfo, directory: File): File {
+private fun canReadInPlace(file: File, header: WorkspaceSqliteHeader): Boolean {
+    if (!header.usesWal) return true
+    if (!supportsReadOnlyWal) return false
+    val wal = File("${file.path}-wal")
+    val shm = File("${file.path}-shm")
+    // WAL 读取需要共享内存索引。允许 SQLite 使用现有索引或在可写目录创建索引。
+    return (wal.isFile && wal.canRead() && shm.isFile && shm.canRead()) || file.parentFile?.canWrite() == true
+}
+
+private fun rejectActiveJournal(journal: File) {
+    if (journal.isFile && journal.length() > 0 && journal.inputStream().use(::isActiveSqliteJournal)) {
+        throw WorkspaceSqliteSourceChanged()
+    }
+}
+
+private fun isActiveSqliteJournal(input: java.io.InputStream): Boolean = try {
+    DataInputStream(input).readLong() == 0xD9D505F920A163D7UL.toLong()
+} catch (_: EOFException) {
+    false
+}
+
+private suspend fun copyWorkspaceSqliteSource(
+    context: Context, file: OpenFileInfo, directory: File, onCopy: (WorkspaceSqliteCopyProgress) -> Unit,
+): File {
     val tools = ToolGetter.getFileSystemTools(context)
     val execution = currentCoroutineContext()
     val local = if (file.environment == "android") File(file.path).canonicalFile else null
@@ -77,42 +122,50 @@ private suspend fun copyWorkspaceSqliteSource(context: Context, file: OpenFileIn
         }
     }
 
-    suspend fun copy(part: SqliteSourcePart, target: File) {
-        val bytes = tools.openBinaryInput(part.path, file.environment).use { input ->
-            target.outputStream().use { output -> BinaryFileIo.copy(input.stream, output) { execution.ensureActive() } }
-        }
-        if (part.size != null && part.size != bytes) throw WorkspaceSqliteSourceChanged()
-    }
-
     val before = sourceParts()
     val main = checkNotNull(before[0])
     val wal = before[1]
     val journal = before[2]
-    if (journal != null && journal.size != 0L) {
-        val activeJournal = tools.openBinaryInput(journal.path, file.environment).use { input ->
-            try {
-                DataInputStream(input.stream).readLong() == 0xD9D505F920A163D7UL.toLong()
-            } catch (_: EOFException) {
-                false
+    if (journal != null && journal.size != 0L && tools.openBinaryInput(journal.path, file.environment).use {
+            isActiveSqliteJournal(it.stream)
+        }) throw WorkspaceSqliteSourceChanged()
+
+    val parts = listOfNotNull(main, wal?.takeIf { it.size != 0L })
+    val total = if (parts.all { it.size != null }) parts.fold(0L) { sum, part -> Math.addExact(sum, checkNotNull(part.size)) } else null
+    val capacity = (directory.usableSpace - SQLITE_COPY_RESERVE).coerceAtLeast(0)
+    if (total != null && total > capacity) throw WorkspaceSqliteInsufficientSpace()
+    val snapshot = File(directory, "preview.sqlite")
+    val buffer = ByteArray(256 * 1024)
+    var copied = 0L
+    var lastReport = System.nanoTime()
+    onCopy(WorkspaceSqliteCopyProgress(copied, total))
+    for (part in parts) {
+        val target = if (part == main) snapshot else File(directory, "preview.sqlite-wal")
+        val start = copied
+        tools.openBinaryInput(part.path, file.environment).use { input ->
+            target.outputStream().buffered().use { output ->
+                while (true) {
+                    execution.ensureActive()
+                    val count = input.stream.read(buffer)
+                    if (count < 0) break
+                    if (count > capacity - copied) throw WorkspaceSqliteInsufficientSpace()
+                    output.write(buffer, 0, count)
+                    copied += count
+                    val now = System.nanoTime()
+                    if (now - lastReport >= 150_000_000L) {
+                        onCopy(WorkspaceSqliteCopyProgress(copied, total))
+                        lastReport = now
+                    }
+                }
             }
         }
-        if (activeJournal) throw WorkspaceSqliteSourceChanged()
+        if (part.size != null && part.size != copied - start) throw WorkspaceSqliteSourceChanged()
     }
-    val snapshot = File(directory, "preview.sqlite")
-    copy(main, snapshot)
-    if (wal != null && wal.size != 0L) copy(wal, File(directory, "preview.sqlite-wal"))
+    onCopy(WorkspaceSqliteCopyProgress(copied, total))
     if (before != sourceParts()) throw WorkspaceSqliteSourceChanged()
     execution.ensureActive()
 
-    val usesWal = RandomAccessFile(snapshot, "r").use { input ->
-        val header = ByteArray(16)
-        input.readFully(header)
-        require(header.contentEquals("SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)))
-        input.seek(18)
-        val writeVersion = input.readUnsignedByte()
-        val readVersion = input.readUnsignedByte()
-        writeVersion == 2 || readVersion == 2
-    }
+    val usesWal = requireNotNull(snapshot.inputStream().use(::readWorkspaceSqliteHeader)).usesWal
     // 先在私有副本归并 WAL 已提交的页，使 Android 8 也能以只读方式打开预览。
     if (usesWal) {
         val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS

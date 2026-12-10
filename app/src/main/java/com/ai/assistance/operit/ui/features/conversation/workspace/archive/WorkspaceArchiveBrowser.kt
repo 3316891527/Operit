@@ -214,7 +214,7 @@ private fun WorkspaceArchiveContents(
                                             entry.directory -> directory = entry.path
                                             entry.symbolicLink -> error = context.getString(R.string.workspace_archive_link)
                                             else -> run(opening = true) { current ->
-                                                val file = store.openEntry(current, entry)
+                                                val file = store.openEntry(current, entry, preparePreview = true)
                                                 if (workspaceArchiveKind(file.path) != null) nested = file.path
                                                 else onOpen(WorkspaceLocation(file.path, "android"))
                                             }
