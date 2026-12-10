@@ -1848,6 +1848,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    internal suspend fun getFirstUserTextForTitle(chatId: String): String? =
+        chatContentDao.getFirstUserTextForTitle(chatId)
+
+    internal suspend fun countUserMessagesSinceLatestSummary(chatId: String): Int =
+        messageDao.countUserMessagesSinceLatestSummary(chatId)
+
     // 直接加载聊天消息
     suspend fun loadChatMessages(chatId: String): List<ChatMessage> {
         return kotlinx.coroutines.withContext(Dispatchers.IO) {

@@ -1278,19 +1278,19 @@ object AIMessageManager {
     /**
      * 判断是否应该生成对话总结。
      *
-     * @param messages 完整的消息列表。
      * @param currentTokens 当前上下文的token数量。
      * @param maxTokens 上下文窗口的最大token数量。
+     * @param countUserMessagesSinceLatestSummary 仅在需要检查条数阈值时读取用户消息计数。
      * @return 如果应该生成总结，则返回true。
      */
-    fun shouldGenerateSummary(
-        messages: List<ChatMessage>,
+    internal suspend fun shouldGenerateSummary(
         currentTokens: Long,
         maxTokens: Int,
         tokenUsageThreshold: Double,
         enableSummary: Boolean,
         enableSummaryByMessageCount: Boolean,
-        summaryMessageCountThreshold: Int
+        summaryMessageCountThreshold: Int,
+        countUserMessagesSinceLatestSummary: suspend () -> Int,
     ): Boolean {
         // 首先检查总结功能是否启用
         if (!enableSummary) {
@@ -1308,16 +1308,9 @@ object AIMessageManager {
 
         // 检查消息条数阈值（如果启用）
         if (enableSummaryByMessageCount) {
-            val lastSummaryIndex = messages.indexOfLast { it.sender == "summary" }
-            val relevantMessages = if (lastSummaryIndex != -1) {
-                messages.subList(lastSummaryIndex + 1, messages.size)
-            } else {
-                messages
-            }
-            val userAiMessagesSinceLastSummary = relevantMessages.count { it.sender == "user"}
-
-            if (userAiMessagesSinceLastSummary >= summaryMessageCountThreshold) {
-                AppLogger.d(TAG, "自上次总结后新消息数量达到阈值 ($userAiMessagesSinceLastSummary)，生成总结.")
+            val userMessageCount = countUserMessagesSinceLatestSummary()
+            if (userMessageCount >= summaryMessageCountThreshold) {
+                AppLogger.d(TAG, "自上次总结后用户消息数量达到阈值 ($userMessageCount)，生成总结。")
                 return true
             }
         }

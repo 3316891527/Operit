@@ -372,10 +372,8 @@ class ChatHistoryDelegate(
     ): List<ChatMessage> =
         chatHistoryManager.loadRuntimeChatMessagesUpTo(chatId, upToTimestampInclusive)
 
-    suspend fun getCurrentRuntimeChatHistorySnapshot(): List<ChatMessage> {
-        val chatId = _currentChatId.value ?: return emptyList()
-        return chatHistoryManager.loadRuntimeChatMessages(chatId)
-    }
+    internal suspend fun countUserMessagesSinceLatestSummary(chatId: String): Int =
+        chatHistoryManager.countUserMessagesSinceLatestSummary(chatId)
 
     suspend fun loadMessagesForSummaryInsertion(
         chatId: String,
