@@ -31,7 +31,9 @@ internal fun WaifuUnframedMessage(
 ) {
     val theme = LocalThemePreferenceSnapshot.current
     val slice = LocalChatMessageSlice.current
-    val rendererState = slice?.state ?: remember(message.timestamp) { StreamMarkdownRendererState() }
+    val rendererState = if (LocalMarkdownRenderFragment.current == null) {
+        remember(message.timestamp) { StreamMarkdownRendererState() }
+    } else null
     val xmlRenderer = remember(theme.showThinkingProcess, theme.showStatusTags, enableDialogs, processMode) {
         CustomXmlRenderer(
             showThinkingProcess = theme.showThinkingProcess,

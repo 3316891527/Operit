@@ -9,6 +9,8 @@ import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownRenderFragment
 import com.ai.assistance.operit.util.markdown.MarkdownNode
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** 分块已有解析节点，不再为每块校验整条正文；独立消息按内容变化准备显示片段。 */
 @Composable
@@ -25,7 +27,9 @@ internal suspend fun parseMessageSectionsToNodes(
     parseText: suspend (String) -> List<MarkdownNode> = ::parseMarkdownToNodes,
 ): List<MarkdownNode> {
     val nodes = mutableListOf<MarkdownNode>()
+    val context = currentCoroutineContext()
     for (section in sections) {
+        context.ensureActive()
         when (section) {
             is MessageSection.Text -> nodes.addAll(parseText(protocolMetaDisplayText(section.content)))
             is MessageSection.Protocol -> Unit

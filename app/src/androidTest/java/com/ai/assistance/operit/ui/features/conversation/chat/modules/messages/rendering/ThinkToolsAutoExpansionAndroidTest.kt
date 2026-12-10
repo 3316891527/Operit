@@ -84,7 +84,7 @@ class ThinkToolsAutoExpansionAndroidTest {
                     val entries = rememberChatTimelineEntries(
                         listOf(message.value), "tool-batch-gap", true, true, ToolCollapseMode.ALL,
                     )
-                    SideEffect { renderer.set(entries.firstOrNull()?.slice?.state) }
+                    SideEffect { renderer.set(entries.firstOrNull()?.slice?.streamingState) }
                     for (entry in entries) key(entry.key) {
                         entry.slice?.fragment?.Render(
                             modifier = Modifier,
