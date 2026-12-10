@@ -4,7 +4,7 @@
 
 ## 执行
 
-准备 Gradle 8.13 的 lib 目录、JDK 和 g++ 后，在仓库根目录运行：
+准备 Gradle 8.13 的 lib 目录、JDK、Python 3.11 或更高版本、curl、sha256sum 和 g++ 后，在仓库根目录运行。Kotlin 检查按应用版本目录从 Maven Central 下载 Jsoup 并校验 `jsoup.sha256`，用于编译和执行显式锚点、折叠块的解析用例。升级 Jsoup 时同步更新校验文件。
 
 ```sh
 bash ci/markdown-native/run-core.sh /path/to/gradle-8.13/lib
