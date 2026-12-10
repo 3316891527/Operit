@@ -32,5 +32,7 @@ enum class MarkdownProcessorType {
     SUPERSCRIPT,
     DEFINITION_LIST,
     FOOTNOTE,
-    HTML_BLOCK
+    HTML_BLOCK,
+    ANCHOR,
+    DETAILS
 }

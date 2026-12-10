@@ -6,6 +6,7 @@
 
 ## 计划索引
 
+- [工作区特殊格式预览](workspace-format-previews/index.md)
 - [代码运行器统一入口](code-runner-unified-entry/index.md)
 - [Token 用量与费用 V2 原生重构](token-statistics-insights/index.md)
 

@@ -6,4 +6,6 @@ data class ChatTurnOptions(
     val notifyReply: Boolean? = null,
     val hideUserMessage: Boolean = false,
     val disableWarning: Boolean = false
-)
+) {
+    @Volatile internal var toolResponseStart: ToolResponseStart? = null
+}

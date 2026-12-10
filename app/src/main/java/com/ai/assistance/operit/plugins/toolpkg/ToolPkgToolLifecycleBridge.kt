@@ -11,11 +11,10 @@ import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private const val TAG = "ToolPkgToolLifecycleBridge"
@@ -29,21 +28,19 @@ private data class ToolLifecycleDispatch(
 internal object ToolPkgToolLifecycleBridge : AIToolHook {
     private val installed = AtomicBoolean(false)
     private val dispatchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val dispatchChannel = Channel<ToolLifecycleDispatch>(Channel.UNLIMITED)
+    private val droppedEvents = AtomicLong()
+    private val dispatchQueue = ToolLifecycleDispatchQueue(
+        scope = dispatchScope,
+        capacity = 64,
+        deliver = ::deliver,
+        reportFailure = { dispatch, error -> AppLogger.e(TAG, "Tool lifecycle event failed: ${dispatch.eventName}", error) },
+    )
     @Volatile
     private var hooks: List<ToolPkgToolLifecycleHookRegistration> = emptyList()
     private val runtimeChangeListener =
         PackageManager.ToolPkgRuntimeChangeListener { activeContainers ->
             syncToolPkgRegistrations(activeContainers)
         }
-
-    init {
-        dispatchScope.launch {
-            for (dispatch in dispatchChannel) {
-                deliver(dispatch)
-            }
-        }
-    }
 
     fun register() {
         if (!installed.compareAndSet(false, true)) {
@@ -138,12 +135,15 @@ internal object ToolPkgToolLifecycleBridge : AIToolHook {
         enqueue("tool_execution_finished") { buildBasePayload(tool) }
     }
 
-    private fun enqueue(eventName: String, eventPayload: () -> Map<String, Any?>) {
+    private inline fun enqueue(eventName: String, crossinline eventPayload: () -> Map<String, Any?>) {
         // 无订阅时不生成结果文本或 JSON，避免大命令输出产生无用途的副本。
         if (hooks.isEmpty()) return
-        val result = dispatchChannel.trySend(ToolLifecycleDispatch(eventName, eventPayload))
-        if (result.isFailure) {
-            AppLogger.w(TAG, "Tool lifecycle event dropped: $eventName")
+        if (!dispatchQueue.offer(ToolLifecycleDispatch(eventName) { eventPayload() })) {
+            val count = droppedEvents.incrementAndGet()
+            // 记录累计丢弃量，每次翻倍才写一条日志，避免过载时再堆积日志。
+            if (count and (count - 1) == 0L) {
+                AppLogger.w(TAG, "Tool lifecycle notifications dropped=$count latest=$eventName")
+            }
         }
     }
 

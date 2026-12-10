@@ -466,7 +466,7 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
     internal suspend fun executeIsolatedCommand(
         command: String,
         timeoutMs: Long,
-        outputLimitBytes: Int = 256 * 1024,
+        outputLimitBytes: Int = DEFAULT_TOOL_SHELL_OUTPUT_LIMIT_BYTES,
     ): ShellExecutor.CommandResult {
         applyExecutionModePreferenceOverride()
         val invocation = if (useExecMode) parseCommandTokens(suCommand) else

@@ -13,7 +13,9 @@ internal fun MarkdownProcessorType.canCloseStableTextAtBlockBoundary(): Boolean 
         MarkdownProcessorType.IMAGE,
         MarkdownProcessorType.DEFINITION_LIST,
         MarkdownProcessorType.FOOTNOTE,
-        MarkdownProcessorType.HTML_BLOCK -> true
+        MarkdownProcessorType.HTML_BLOCK,
+        MarkdownProcessorType.ANCHOR,
+        MarkdownProcessorType.DETAILS -> true
 
         MarkdownProcessorType.HORIZONTAL_RULE,
         MarkdownProcessorType.XML_BLOCK,

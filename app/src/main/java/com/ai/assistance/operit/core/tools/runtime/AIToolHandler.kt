@@ -76,9 +76,7 @@ class AIToolHandler private constructor(private val context: Context) {
      * Hook callbacks must be lightweight.
      */
     fun addToolHook(hook: AIToolHook) {
-        if (!toolHooks.contains(hook)) {
-            toolHooks.add(hook)
-        }
+        toolHooks.addIfAbsent(hook)
     }
 
     /** Removes a previously registered tool hook. */

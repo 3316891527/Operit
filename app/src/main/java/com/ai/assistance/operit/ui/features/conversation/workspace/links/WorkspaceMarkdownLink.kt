@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.links
 
+import com.ai.assistance.operit.util.markdown.MarkdownDocumentSyntax
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -95,9 +96,10 @@ private fun normalizeWorkspaceMarkdownPath(path: String): String {
     return "/" + segments.joinToString("/")
 }
 
-/** 标题锚点定位到源码的一基行号；代码块中的伪标题不参与匹配。 */
+/** 显式锚点和标题定位到源码的一基行号，匹配范围为正文。 */
 internal fun findWorkspaceMarkdownAnchorLine(content: String, anchor: String): Int? {
     if (anchor.isEmpty()) return 1
+    MarkdownDocumentSyntax.findExplicitAnchorLine(content, anchor)?.let { return it }
     val target = anchor.removePrefix("user-content-").lowercase(Locale.ROOT)
     val usedSlugs = mutableSetOf<String>()
     val nextDuplicates = mutableMapOf<String, Int>()

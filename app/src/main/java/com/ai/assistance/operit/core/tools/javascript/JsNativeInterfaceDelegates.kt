@@ -35,6 +35,7 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.collect
@@ -51,6 +52,7 @@ import org.json.JSONObject
 
 internal object JsNativeInterfaceDelegates {
     private const val TAG = "JsNativeInterface"
+    private val asyncToolDispatcher = JsAsyncToolDispatcher()
     private const val WASM_TYPE_I32 = 1
     private const val WASM_TYPE_I64 = 2
     private const val WASM_TYPE_F32 = 3
@@ -685,6 +687,7 @@ internal object JsNativeInterfaceDelegates {
     }
 
     fun callToolAsync(
+        scope: CoroutineScope,
         toolHandler: AIToolHandler,
         callbackId: String,
         toolType: String,
@@ -693,62 +696,38 @@ internal object JsNativeInterfaceDelegates {
         binaryDataRegistry: ConcurrentHashMap<String, ByteArray>,
         binaryHandlePrefix: String,
         binaryDataThreshold: Int,
-        sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Unit,
+        sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
         runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null,
         executionCallId: String? = null,
     ) {
-        val parsed =
-            try {
-                parseToolCall(toolType, toolName, paramsJson)
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "[Async] Error preparing tool call: ${e.message}", e)
-                sendToolResult(
-                    callbackId,
-                    buildToolError(e.message.orEmpty()),
-                    true
-                )
-                return
-            }
-
         val terminalStarted = System.nanoTime()
         fun traceTerminal(phase: String) {
             if (runtimeContext?.invokingToolName != "github:terminal_exec") return
-            AppLogger.d("ToolPkg", "package=github function=terminal_exec scriptCall=$executionCallId bridge=$callbackId nativeThread=${Thread.currentThread().id} tool=${parsed.aiTool.name} phase=$phase elapsedMs=${(System.nanoTime() - terminalStarted) / 1_000_000}")
+            AppLogger.d("ToolPkg", "package=github function=terminal_exec scriptCall=$executionCallId bridge=$callbackId nativeThread=${Thread.currentThread().id} tool=$toolName phase=$phase elapsedMs=${(System.nanoTime() - terminalStarted) / 1_000_000}")
         }
         traceTerminal("bridge.scheduled")
-        Thread {
-            try {
+        asyncToolDispatcher.dispatch(scope) {
+            val (envelope, isError) = try {
+                val parsed = parseToolCall(toolType, toolName, paramsJson)
                 traceTerminal("native.begin")
                 val result = ToolExecutionManager.withToolRuntimeContext(runtimeContext) { toolHandler.executeTool(parsed.aiTool) }
                 traceTerminal("native.returned success=${result.success}")
-
                 if (!result.success) {
                     AppLogger.e(TAG, "[Async] Tool execution failed: ${result.error}")
                 }
-
-                val resultEnvelope =
-                    buildToolExecutionResult(
-                        result = result,
-                        binaryDataRegistry = binaryDataRegistry,
-                        binaryHandlePrefix = binaryHandlePrefix,
-                        binaryDataThreshold = binaryDataThreshold
-                    )
-                traceTerminal("bridge.result.begin")
-                sendToolResult(callbackId, resultEnvelope, !result.success)
-                traceTerminal("bridge.result.sent")
+                buildToolExecutionResult(result, binaryDataRegistry, binaryHandlePrefix, binaryDataThreshold) to !result.success
             } catch (e: Exception) {
                 traceTerminal("native.failed type=${e.javaClass.simpleName}")
                 AppLogger.e(TAG, "[Async] Error in async tool execution: ${e.message}", e)
-                sendToolResult(
-                    callbackId,
-                    buildToolError(e.message.orEmpty()),
-                    true
-                )
+                buildToolError(e.message.orEmpty()) to true
             }
-        }.start()
+            traceTerminal("bridge.result.begin")
+            sendToolResult(callbackId, envelope, isError).also { traceTerminal("bridge.result.sent") }
+        }
     }
 
     fun callToolAsyncStreaming(
+        scope: CoroutineScope,
         toolHandler: AIToolHandler,
         callbackId: String,
         intermediateCallbackId: String,
@@ -758,25 +737,13 @@ internal object JsNativeInterfaceDelegates {
         binaryDataRegistry: ConcurrentHashMap<String, ByteArray>,
         binaryHandlePrefix: String,
         binaryDataThreshold: Int,
-        sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Unit,
+        sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
         sendIntermediateResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
         runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null
     ) {
-        val parsed =
-            try {
-                parseToolCall(toolType, toolName, paramsJson)
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "[AsyncStream] Error preparing tool call: ${e.message}", e)
-                sendToolResult(
-                    callbackId,
-                    buildToolError(e.message.orEmpty()),
-                    true
-                )
-                return
-            }
-
-        Thread {
-            try {
+        asyncToolDispatcher.dispatch(scope) {
+            val (envelope, isError) = try {
+                val parsed = parseToolCall(toolType, toolName, paramsJson)
                 var pendingFinalResult: ToolResult? = null
                 ToolExecutionManager.withToolRuntimeContext(runtimeContext) { runBlocking {
                     toolHandler.executeToolAndStream(parsed.aiTool).collect { result ->
@@ -812,16 +779,13 @@ internal object JsNativeInterfaceDelegates {
                         binaryHandlePrefix = binaryHandlePrefix,
                         binaryDataThreshold = binaryDataThreshold
                     )
-                sendToolResult(callbackId, finalEnvelope, !finalResult.success)
+                finalEnvelope to !finalResult.success
             } catch (e: Exception) {
                 AppLogger.e(TAG, "[AsyncStream] Error in async streaming tool execution: ${e.message}", e)
-                sendToolResult(
-                    callbackId,
-                    buildToolError(e.message.orEmpty()),
-                    true
-                )
+                buildToolError(e.message.orEmpty()) to true
             }
-        }.start()
+            sendToolResult(callbackId, envelope, isError)
+        }
     }
 
     fun imageProcessing(

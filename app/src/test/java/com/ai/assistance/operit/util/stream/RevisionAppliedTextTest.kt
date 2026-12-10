@@ -139,4 +139,11 @@ class RevisionAppliedTextTest {
         assertEquals(25, event.shiftedBy(20).contentLength)
         assertEquals(7, event.shiftedBy(20).discardedLength)
     }
+    @Test
+    fun completedTextIsReusedWhenHistoryHasNoDiscardedContent() {
+        val raw = "回复".repeat(32_768)
+        val events = listOf(TextStreamEvent(TextStreamEventType.SAVEPOINT, "s", 10))
+        org.junit.Assert.assertSame(raw, applyRevisionEvents(raw, events))
+        org.junit.Assert.assertSame(raw, applyRevisionEvents(raw, emptyList()))
+    }
 }

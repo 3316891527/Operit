@@ -7,6 +7,8 @@ import androidx.room.Transaction
 import com.ai.assistance.operit.data.chat.serialization.MemoryMessageProjection
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.MessageVariantEntity
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okio.Buffer
 import okio.Source
 import okio.Timeout
@@ -242,6 +244,20 @@ abstract class ChatContentDao {
     protected abstract suspend fun queryMessageByTimestamp(
         chatId: String,
         timestamp: Long,
+    ): MessageContentRow?
+
+    // 标题只使用首条可显示的用户消息，逐条查找以限制每次还原的正文数量。
+    @Query(
+        MESSAGE_CONTENT_ROW_QUERY +
+            " WHERE chatId = :chatId AND sender = 'user'" +
+            " AND timestamp >= :afterTimestamp" +
+            " AND (:afterMessageId IS NULL OR timestamp > :afterTimestamp OR messageId > :afterMessageId)" +
+            " ORDER BY timestamp ASC, messageId ASC LIMIT 1"
+    )
+    protected abstract suspend fun queryNextTitleSourceMessage(
+        chatId: String,
+        afterTimestamp: Long,
+        afterMessageId: Long?,
     ): MessageContentRow?
 
     @Query(MESSAGE_SECTIONS_CHUNK_QUERY)
@@ -480,6 +496,32 @@ abstract class ChatContentDao {
         queryMessageByTimestamp(chatId, timestamp)?.let { materializeMessage(it) }
 
     @Transaction
+    open suspend fun getFirstUserTextForTitle(chatId: String): String? {
+        var afterTimestamp = Long.MIN_VALUE
+        var afterMessageId: Long? = null
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val row = queryNextTitleSourceMessage(chatId, afterTimestamp, afterMessageId) ?: return null
+            val message = row.message
+            val selected = if (message.selectedVariantIndex == 0) {
+                materializeMessage(row).toChatMessage()
+            } else {
+                val variant = checkNotNull(getVariantForMessage(chatId, message.timestamp, message.selectedVariantIndex)) {
+                    "找不到标题来源消息的选中候选：${message.messageId}"
+                }
+                val variantCount = queryVariantCountsForMessageRange(chatId, message.timestamp, message.timestamp)
+                    .single().variantCount + 1
+                variant.applyTo(message.toChatMessage(), variantCount)
+            }
+            currentCoroutineContext().ensureActive()
+            val text = selected.displayContent()
+            if (text.isNotBlank()) return text
+            afterTimestamp = message.timestamp
+            afterMessageId = message.messageId
+        }
+    }
+
+    @Transaction
     open suspend fun getVariantsForChat(chatId: String): List<MessageVariantEntity> =
         materializeVariants(queryVariantsForChat(chatId))
 
@@ -608,6 +650,7 @@ abstract class ChatContentDao {
         firstChunk.copyInto(content)
         var offset = firstChunk.size
         while (offset < content.size) {
+            currentCoroutineContext().ensureActive()
             val count = minOf(CONTENT_CHUNK_BYTE_COUNT, content.size - offset)
             val chunk = checkNotNull(fetchChunk(offset.toLong() + 1L, count)) {
                 "分块读取时消息已不存在：$field"

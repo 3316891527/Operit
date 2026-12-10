@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -35,7 +34,8 @@ class OperitQuickJsEngine : Closeable {
         }
     }
     private val hostDispatcher = QuickJsNativeHostDispatcher(
-        dispatchTimer = ::dispatchTimerOnRuntimeThread,
+        runtimeExecutor = runtimeExecutor,
+        dispatchTimer = ::runTimerOnRuntimeThread,
         forwardCall = ::dispatchNativeCall
     )
     private val runtime = runOnRuntimeThread {
@@ -183,30 +183,17 @@ class OperitQuickJsEngine : Closeable {
         }
     }
 
-    private fun dispatchTimerOnRuntimeThread(timerId: Int) {
-        if (closed.get()) {
-            return
-        }
-        try {
-            runtimeExecutor.execute {
-                if (closed.get()) {
-                    return@execute
-                }
-                runCatching {
-                    val result = runtime.dispatchTimer(timerId)
-                    pendingJobs.drain()
-                    if (!result.success) {
-                        error(result.describeFailure("QuickJS timer callback failed"))
-                    }
-                }.getOrElse { error ->
-                    System.err.println("QuickJS timer dispatch failed: ${error.message}")
-                    error.printStackTrace()
-                }
+    private fun runTimerOnRuntimeThread(timerId: Int) {
+        if (closed.get()) return
+        runCatching {
+            val result = runtime.dispatchTimer(timerId)
+            pendingJobs.drain()
+            if (!result.success) {
+                error(result.describeFailure("QuickJS timer callback failed"))
             }
-        } catch (error: RejectedExecutionException) {
-            if (!closed.get()) {
-                throw error
-            }
+        }.onFailure { error ->
+            System.err.println("QuickJS timer dispatch failed: ${error.message}")
+            error.printStackTrace()
         }
     }
 

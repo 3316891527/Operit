@@ -90,3 +90,29 @@ test('ordinary UI tools use the existing generic bridge without conversation own
   state.complete(state.calls[0], { exists: true });
   assert.equal((await pending).exists, true);
 });
+
+for (const streaming of [false, true]) {
+  test(`synchronous refusal releases only the ${streaming ? 'streaming' : 'ordinary'} call's callbacks`, async () => {
+    const { sandbox, calls, complete, forCall } = runtime();
+    const healthy = sandbox.toolCall('file_exists', { path: '/a' });
+    const callbackKeys = () => Object.keys(sandbox).filter(key => key.startsWith('__operit_tool_')).sort();
+    const before = callbackKeys();
+    const method = streaming ? 'callToolAsyncStreamingForCall' : 'callToolAsyncForCall';
+    sandbox.NativeInterface[method] = () => { throw new Error('admission refused'); };
+    const options = streaming ? { onIntermediateResult() {} } : {};
+    await assert.rejects(forCall('chat-b')('file_exists', { path: '/b' }, options), /admission refused/);
+    assert.deepEqual(callbackKeys(), before);
+    complete(calls[0], true);
+    assert.equal(await healthy, true);
+    assert.deepEqual(callbackKeys(), []);
+  });
+}
+
+test('parameters that cannot be serialized leave no tool callbacks', async () => {
+  const { sandbox, calls } = runtime();
+  const params = {};
+  params.self = params;
+  await assert.rejects(sandbox.toolCall('read_file', params, { onIntermediateResult() {} }), /circular/i);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(Object.keys(sandbox).filter(key => key.startsWith('__operit_tool_')), []);
+});

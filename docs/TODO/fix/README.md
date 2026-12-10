@@ -11,6 +11,8 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [工作区 Markdown 锚点与折叠块](workspace-markdown-anchors-and-details/index.md)
+- [多进程崩溃记录中的工具调用与列表预取](repeated-tool-runtime-crashes/index.md)
 - [降低异步 JavaScript 工具结果的回传峰值](js-tool-result-serialization-memory/index.md)
 
 - [文件日志 OOM 与队列积压](log-writer-backpressure/index.md)
@@ -47,6 +49,7 @@
 - [子代理预览版窗口与工具展示修复](subagent-preview-window/index.md)
 
 - [超级管理员 Shell 独立执行与卡住调查](shell-command-isolation/index.md)
+- [Shizuku 一次性 Shell 输出上限](shizuku-shell-output-limit/index.md)
 - [聊天记录导入的消息级内存优化](chat-import-memory/index.md)
 - [上游小修复同步与输入框玻璃预览](upstream-small-fixes/index.md)
 

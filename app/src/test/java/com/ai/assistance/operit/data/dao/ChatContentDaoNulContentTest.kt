@@ -334,6 +334,94 @@ class ChatContentDaoNulContentTest {
         )
     }
 
+    @Test
+    fun summaryCountPreservesHistoryOrderAndChatScope() = runBlocking {
+        val otherChatId = "other-chat"
+        database.chatDao().insertChat(ChatEntity(id = otherChatId, title = "其他会话"))
+        val dao = database.messageDao()
+        assertEquals(0, dao.countUserMessagesSinceLatestSummary(chatId))
+
+        insertMessage(Long.MIN_VALUE, 0, "早期消息", sender = "user")
+        insertMessage(10L, 1, "回答")
+        insertMessage(11L, 2, "其他会话的总结", sender = "summary", targetChatId = otherChatId)
+        assertEquals(1, dao.countUserMessagesSinceLatestSummary(chatId))
+
+        insertMessage(20L, 3, "先前的总结", sender = "summary")
+        insertMessage(30L, 4, "同时间戳，早于两条总结", sender = "user")
+        insertMessage(30L, 5, "同时间戳的第一条总结", sender = "summary")
+        insertMessage(30L, 6, "介于两条总结之间", sender = "user")
+        insertMessage(30L, 7, "同时间戳的第二条总结", sender = "summary")
+        assertEquals(0, dao.countUserMessagesSinceLatestSummary(chatId))
+
+        insertMessage(30L, 8, "同时间戳，晚于两条总结", sender = "user")
+        insertMessage(31L, 9, "更新的正文", sender = "user")
+        insertMessage(32L, 10, "更新的回复")
+        insertMessage(33L, 11, "其他会话的用户消息", sender = "user", targetChatId = otherChatId)
+        assertEquals(2, dao.countUserMessagesSinceLatestSummary(chatId))
+        assertEquals(1, dao.countUserMessagesSinceLatestSummary(otherChatId))
+    }
+
+    @Test
+    fun titleSkipsBlankAndProtocolRowsAndStopsAtFirstVisibleUserText() = runBlocking {
+        val otherChatId = "other-chat"
+        database.chatDao().insertChat(ChatEntity(id = otherChatId, title = "其他会话"))
+        insertMessage(1L, 0, "其他会话", sender = "user", targetChatId = otherChatId)
+        insertMessage(2L, 0, "更早的回答")
+        insertMessage(20L, 3, "后来插入但时间更晚", sender = "user")
+        insertMessage(10L, 2, " \t\n", sender = "user")
+        insertMessage(10L, 1, "<meta provider=\"sample\">内部协议</meta>", sender = "user")
+        insertMessage(10L, 9, "  第一条<Meta provider=\"sample\">内部协议</Meta>正文  ", sender = "user")
+        insertMessage(10L, 0, "同时间戳的后一条正文", sender = "user")
+
+        assertEquals("  第一条正文  ", chatContentDao.getFirstUserTextForTitle(chatId))
+        assertEquals("其他会话", chatContentDao.getFirstUserTextForTitle(otherChatId))
+    }
+
+    @Test
+    fun titleReturnsNullWithoutVisibleUserText() = runBlocking {
+        assertEquals(null, chatContentDao.getFirstUserTextForTitle(chatId))
+        insertMessage(1L, 0, "普通回复")
+        insertMessage(2L, 1, "\n ", sender = "user")
+        insertMessage(3L, 2, "<meta provider=\"sample\">内部协议</meta>", sender = "user")
+
+        assertEquals(null, chatContentDao.getFirstUserTextForTitle(chatId))
+    }
+
+    @Test
+    fun titleUsesOnlySelectedVariantAndPreservesChunkedText() = runBlocking {
+        insertMessage(5L, 0, "不应使用基础正文", selectedVariantIndex = 1, sender = "user")
+        insertTitleVariant(5L, 1, "<meta provider=\"sample\">无可见内容</meta>")
+        insertTitleVariant(5L, 2, "不应使用未选候选")
+
+        val prefixSize = encodeSections("中").substringBefore("中").toByteArray(Charsets.UTF_8).size
+        val selected = "a".repeat(65_535 - prefixSize) + "中\u0000😀" + "字".repeat(50_000)
+        insertMessage(6L, 1, "不应使用基础正文", selectedVariantIndex = 2, sender = "user")
+        insertTitleVariant(6L, 1, "不应使用未选候选")
+        insertTitleVariant(6L, 2, selected)
+        insertMessage(7L, 2, "不应扫描后续消息", selectedVariantIndex = 1, sender = "user")
+
+        assertEquals(selected, chatContentDao.getFirstUserTextForTitle(chatId))
+    }
+
+    @Test
+    fun titleReadsLegacyUserTextWhenSectionsAreEmpty() = runBlocking {
+        insertAutomaticMemoryMessage(1L, "user", sections = "[]", searchText = "旧正文<Meta provider=\"sample\">协议</Meta>")
+
+        assertEquals("旧正文", chatContentDao.getFirstUserTextForTitle(chatId))
+    }
+
+    private suspend fun insertTitleVariant(timestamp: Long, variantIndex: Int, text: String) {
+        database.messageVariantDao().insertVariant(
+            MessageVariantEntity(
+                chatId = chatId,
+                messageTimestamp = timestamp,
+                variantIndex = variantIndex,
+                sections = encodeSections(text),
+                searchText = text,
+            )
+        )
+    }
+
     private suspend fun insertAutomaticMemoryMessage(timestamp: Long, sender: String, sections: String, searchText: String) {
         database.messageDao().insertMessage(
             MessageEntity(chatId = chatId, sender = sender, sections = sections, searchText = searchText, timestamp = timestamp, orderIndex = timestamp.toInt()),
@@ -356,11 +444,13 @@ class ChatContentDaoNulContentTest {
         orderIndex: Int,
         content: String,
         selectedVariantIndex: Int = 0,
+        sender: String = "ai",
+        targetChatId: String = chatId,
     ) {
         database.messageDao().insertMessage(
             MessageEntity(
-                chatId = chatId,
-                sender = "ai",
+                chatId = targetChatId,
+                sender = sender,
                 sections = encodeSections(content),
                 searchText = content,
                 timestamp = timestamp,

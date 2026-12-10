@@ -675,13 +675,11 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
-        /** 获取数据库实例，单例模式 */
+        /** 获取数据库实例，并发首次访问只构建一个 Room 实例。 */
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE
                 ?: synchronized(this) {
-                    val instance = buildDatabase(context.applicationContext, "app_database")
-                    INSTANCE = instance
-                    instance
+                    INSTANCE ?: buildDatabase(context.applicationContext, "app_database").also { INSTANCE = it }
                 }
         }
 
