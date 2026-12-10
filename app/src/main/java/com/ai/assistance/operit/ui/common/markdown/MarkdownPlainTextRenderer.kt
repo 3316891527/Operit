@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.common.markdown
 
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
+import com.ai.assistance.operit.util.markdown.parseMarkdownDetails
 import com.ai.assistance.operit.util.streamnative.NativeMarkdownSplitter
 
 /**
@@ -39,7 +40,7 @@ internal suspend fun markdownToPlainTextForCopy(
  * 里空行数量的标记，最终统一交给上面的空行折叠逻辑处理。
  */
 private suspend fun joinBlocks(nodes: List<MarkdownNodeStable>, latexSegments: MutableList<String>): String {
-    val contentNodes = nodes.filterNot { it.type == MarkdownProcessorType.HTML_BREAK }
+    val contentNodes = nodes.filterNot { it.type == MarkdownProcessorType.HTML_BREAK || it.type == MarkdownProcessorType.ANCHOR }
     val builder = StringBuilder()
     contentNodes.forEachIndexed { index, node ->
         if (index > 0) {
@@ -85,6 +86,11 @@ private suspend fun renderBlockNode(node: MarkdownNodeStable, latexSegments: Mut
         MarkdownProcessorType.FOOTNOTE -> {
             val parts = node.content.split('\n', limit = 3)
             if (parts.size == 3) parts[1] + ". " + renderContainerText(parts[2], latexSegments) else node.content
+        }
+        MarkdownProcessorType.DETAILS -> {
+            val details = parseMarkdownDetails(node.content)
+            val body = renderContainerText(details.body, latexSegments)
+            listOfNotNull(details.summary, body.takeIf { it.isNotBlank() }).joinToString("\n\n")
         }
         MarkdownProcessorType.HTML_BLOCK -> org.jsoup.Jsoup.parse(node.content).text()
         else -> renderInlineBlock(node, latexSegments)

@@ -635,6 +635,12 @@ private fun renderNodeContent(
             )
         }
         
+        MarkdownProcessorType.ANCHOR -> Spacer(modifier)
+
+        MarkdownProcessorType.DETAILS -> {
+            MarkdownDetailsRenderer(node, textColor, fontSizes.bodyMedium, onLinkClick, xmlRenderer, enableDialogs, modifier)
+        }
+
         // ========== 引用块：使用 Canvas 绘制文本 + 边框 ==========
         MarkdownProcessorType.BLOCK_QUOTE,
         MarkdownProcessorType.ORDERED_LIST,

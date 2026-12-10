@@ -14,7 +14,7 @@ internal fun waifuJoinsPrevious(previous: ChatMessage?, message: ChatMessage, en
 /** 专用块由自己的组件负责边界；普通文本和隐藏协议不因此失去聊天样式。 */
 internal fun isWaifuStandaloneNode(node: MarkdownNodeStable, supportsXmlTag: (String) -> Boolean): Boolean = when (node.type) {
     MarkdownProcessorType.CODE_BLOCK, MarkdownProcessorType.TABLE, MarkdownProcessorType.IMAGE,
-    MarkdownProcessorType.BLOCK_LATEX, MarkdownProcessorType.HTML_BLOCK -> true
+    MarkdownProcessorType.BLOCK_LATEX, MarkdownProcessorType.HTML_BLOCK, MarkdownProcessorType.DETAILS -> true
     MarkdownProcessorType.XML_BLOCK -> {
         val tag = ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(node.content))
         tag != null && tag !in setOf("think", "thinking", "tool", "tool_result", "meta", "status", "font", "emotion") &&
@@ -25,6 +25,7 @@ internal fun isWaifuStandaloneNode(node: MarkdownNodeStable, supportsXmlTag: (St
 
 /** 头像属于回复正文，思考、工具调用和隐藏协议都不占用头像位置。 */
 internal fun isWaifuReplyNode(node: MarkdownNodeStable): Boolean = when (node.type) {
+    MarkdownProcessorType.ANCHOR -> false
     MarkdownProcessorType.PLAIN_TEXT -> node.content.isNotBlank() && !WaifuProcessContent.isProcessOnly(node.content.trim())
     MarkdownProcessorType.XML_BLOCK -> {
         val tag = ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(node.content))

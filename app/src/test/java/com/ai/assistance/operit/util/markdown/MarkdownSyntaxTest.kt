@@ -121,6 +121,60 @@ class MarkdownSyntaxTest {
         assertTrue(blocks[1].content.contains("After"))
     }
 
+    @Test fun indexesEmptyAnchorsAndKeepsCodeAndProtocolLiterals() {
+        val source = """
+            [制作说明](#Quick+开始)
+            <a id="Quick+开始" name='legacy'></a>
+            ```md
+            <a id="fenced"></a>
+            <details>示例</details>
+            ```
+            <tool_demo name="demo">
+            <a id="protocol"></a>
+            </tool_demo>
+            <a href="#Quick+开始">普通链接</a>
+        """.trimIndent()
+        val blocks = MarkdownDocumentSyntax.blocks(MarkdownDocumentSyntax.prepare(source).body)
+        assertEquals(listOf("Quick+开始", "legacy"), blocks.filter { it.kind == MarkdownSourceKind.ANCHOR }.map { it.content })
+        assertTrue(blocks.none { it.kind == MarkdownSourceKind.DETAILS })
+        assertTrue(blocks.last().content.contains("<a href=\"#Quick+开始\">普通链接</a>"))
+        assertEquals(2, MarkdownDocumentSyntax.findExplicitAnchorLine(source, "Quick+开始"))
+        assertNull(MarkdownDocumentSyntax.findExplicitAnchorLine(source, "quick+开始"))
+        assertNull(MarkdownDocumentSyntax.findExplicitAnchorLine(source, "fenced"))
+        assertNull(MarkdownDocumentSyntax.findExplicitAnchorLine(source, "protocol"))
+    }
+
+    @Test fun retainsMarkdownInsideDetailsIncludingNestedBlocksAndCodeSamples() {
+        val source = """
+            <details data-note="a > b" open>
+            <summary>源码 <strong>核对</strong> &amp; 示例</summary>
+
+            - [入口](./guide.md#target)
+
+            代码示例 `</details>` 仍属于正文。
+
+            ```html
+            </details>
+            ```
+
+            <details><summary>嵌套标题</summary>嵌套正文</details>
+            </details>
+
+            ## 下一节
+        """.trimIndent()
+        val blocks = MarkdownDocumentSyntax.blocks(MarkdownDocumentSyntax.prepare(source).body)
+        assertEquals(listOf(MarkdownSourceKind.DETAILS, MarkdownSourceKind.NATIVE), blocks.map { it.kind })
+        val details = parseMarkdownDetails(blocks.first().content)
+        assertEquals("源码 核对 & 示例", details.summary)
+        assertTrue(details.openByDefault)
+        assertTrue(details.body.startsWith("- [入口](./guide.md#target)"))
+        assertTrue(details.body.contains("```html\n</details>\n```"))
+        val nested = MarkdownDocumentSyntax.blocks(details.body).last()
+        assertEquals(MarkdownSourceKind.DETAILS, nested.kind)
+        assertEquals(MarkdownDetails("嵌套标题", "嵌套正文", false), parseMarkdownDetails(nested.content))
+        assertTrue(blocks.last().content.contains("## 下一节"))
+    }
+
     @Test fun recognizesDefinitionsAndInlineHtmlStyles() {
         val document = MarkdownDocumentSyntax.prepare("Word\n: **definition**\n\nH<sub>2</sub>O and x<sup>2</sup> and <mark>mark</mark>")
         val blocks = MarkdownDocumentSyntax.blocks(document.body)

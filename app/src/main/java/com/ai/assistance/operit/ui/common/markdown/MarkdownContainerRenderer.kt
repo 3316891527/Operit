@@ -20,6 +20,7 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.markdown.markdownListMarker
+import com.ai.assistance.operit.util.markdown.parseMarkdownDetails
 
 internal val LocalMarkdownDocumentPath = compositionLocalOf<String?> { null }
 internal val LocalMarkdownTextContainers = compositionLocalOf<Set<MarkdownTextKind>> { emptySet() }
@@ -52,6 +53,7 @@ internal fun markdownContainerBodies(node: MarkdownNodeStable): List<String> = w
         val parts = node.content.split('\n', limit = 3)
         if (parts.size == 3) listOf(parts[2] + " [↩](#fnref-${parts[0]})") else emptyList()
     }
+    MarkdownProcessorType.DETAILS -> listOf(parseMarkdownDetails(node.content).body)
     else -> emptyList()
 }
 
