@@ -9,11 +9,14 @@ import com.ai.assistance.operit.data.theme.script.ThemeResourceLimitException
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
 import com.ai.assistance.operit.data.theme.script.ThemeScriptManifest
 import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
@@ -116,42 +119,39 @@ object ThemeScriptBundleStore {
     fun readManifest(file: File): ThemeScriptManifest {
         require(file.isFile) { "Invalid theme script bundle" }
         ThemeResourceLimit.ArchiveBytes.check(file.length(), resource = file.name)
-        return ZipFile(file).use { zip ->
-            val entry = requireNotNull(zip.getEntry("manifest.json")) { "Theme script manifest is missing" }
-            ThemeScriptContract.decodeManifest(
-                decodeUtf8(zip.getInputStream(entry).use { readLimited(it, ThemeScriptContract.MAX_MANIFEST_BYTES, ThemeResourceLimit.ManifestBytes, knownSize = entry.size.takeIf { size -> size >= 0L }, resource = "manifest.json") }),
-            )
-        }
+        return ZipFile(file).use { it.readArchiveManifest() }
     }
 
     fun read(file: File): ThemeScriptBundle {
         require(file.isFile) { "Invalid theme script bundle" }
         ThemeResourceLimit.ArchiveBytes.check(file.length(), resource = file.name)
         return ZipFile(file).use { zip ->
+            ThemeResourceLimit.ArchiveEntries.check(zip.size().toLong())
             val entries = zip.entries().toList()
-            ThemeResourceLimit.ArchiveEntries.check(entries.size.toLong())
-            require(entries.map { it.name }.toSet().size == entries.size) { "Duplicate theme script entries" }
-            val manifestEntry = requireNotNull(zip.getEntry("manifest.json")) { "Theme script manifest is missing" }
-            val manifest = ThemeScriptContract.decodeManifest(
-                decodeUtf8(zip.getInputStream(manifestEntry).use { readLimited(it, ThemeScriptContract.MAX_MANIFEST_BYTES, ThemeResourceLimit.ManifestBytes, knownSize = manifestEntry.size.takeIf { size -> size >= 0L }, resource = "manifest.json") }),
-            )
+            val entriesByName = entries.associateBy { it.name }
+            require(entriesByName.size == entries.size) { "Duplicate theme script entries" }
+            val manifest = zip.readArchiveManifest()
             val expected = ThemeScriptContract.references(manifest) + "manifest.json"
-            require(entries.map { it.name }.toSet() == expected && entries.none { it.isDirectory }) { "Unexpected theme script file" }
-            var remaining = ThemeScriptContract.MAX_BUNDLE_BYTES
-            fun bytes(path: String, budget: ThemeResourceLimit): ByteArray {
-                val entry = requireNotNull(zip.getEntry(path))
-                val totalLimited = remaining < budget.maximum
-                val activeBudget = if (totalLimited) ThemeResourceLimit.BundleBytes else budget
-                val used = if (totalLimited) ThemeScriptContract.MAX_BUNDLE_BYTES.toLong() - remaining else 0L
-                val data = zip.getInputStream(entry).use {
-                    readLimited(it, minOf(budget.maximum.toInt(), remaining), activeBudget,
-                        knownSize = entry.size.takeIf { size -> size >= 0L }, used = used, resource = path)
+            require(entriesByName.keys == expected && entries.none { it.isDirectory }) { "Unexpected theme script file" }
+
+            val sourceEntry = entriesByName.getValue(manifest.entry)
+            val sourceSize = sourceEntry.checkedSize(ThemeResourceLimit.SourceBytes)
+            var used = sourceSize.toLong()
+            // 先校验整包声明的解压大小，超预算时不必加载前面的素材。
+            val assetSizes = manifest.assets.values.toSet().associateWith { path ->
+                val entry = entriesByName.getValue(path)
+                val budget = ThemeResourceLimit.AssetBytes
+                val size = if (ThemeResourceLimit.BundleBytes.maximum - used < budget.maximum) {
+                    entry.checkedSize(ThemeResourceLimit.BundleBytes, used)
+                } else {
+                    entry.checkedSize(budget)
                 }
-                remaining -= data.size
-                return data
+                used += size
+                size
             }
-            val source = decodeUtf8(bytes(manifest.entry, ThemeResourceLimit.SourceBytes))
-            val assets = manifest.assets.values.toSet().associateWith { bytes(it, ThemeResourceLimit.AssetBytes) }
+
+            val source = decodeUtf8(zip.readEntry(sourceEntry, sourceSize))
+            val assets = assetSizes.mapValues { (path, size) -> zip.readEntry(entriesByName.getValue(path), size) }
             ThemeScriptBundle(manifest, source, assets).also(::validate)
         }
     }
@@ -172,6 +172,33 @@ object ThemeScriptBundleStore {
             }
         }
         return bundle.manifest to files
+    }
+
+    private fun ZipFile.readArchiveManifest(): ThemeScriptManifest {
+        val entry = requireNotNull(getEntry("manifest.json")) { "Theme script manifest is missing" }
+        val size = entry.checkedSize(ThemeResourceLimit.ManifestBytes)
+        return ThemeScriptContract.decodeManifest(decodeUtf8(readEntry(entry, size)))
+    }
+
+    private fun ZipEntry.checkedSize(budget: ThemeResourceLimit, used: Long = 0L): Int {
+        val declaredSize = size
+        if (declaredSize < 0L) throw ZipException("Missing theme script entry size: $name")
+        budget.check(declaredSize, used, resource = name)
+        return declaredSize.toInt()
+    }
+
+    private fun ZipFile.readEntry(entry: ZipEntry, size: Int): ByteArray {
+        // 直接填充结果数组，避免扩容缓冲与结果同时占用堆。
+        return DataInputStream(getInputStream(entry)).use { input ->
+            val data = ByteArray(size)
+            try {
+                input.readFully(data)
+            } catch (error: EOFException) {
+                throw ZipException("Incomplete theme script entry: ${entry.name}").apply { initCause(error) }
+            }
+            if (input.read() != -1) throw ZipException("Theme script entry exceeds its declared size: ${entry.name}")
+            data
+        }
     }
 
     fun readLimited(
