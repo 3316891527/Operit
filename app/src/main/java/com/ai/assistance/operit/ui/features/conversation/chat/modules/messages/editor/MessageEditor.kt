@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 
 private data class XmlTagSuggestion(
     val name: String,
@@ -249,6 +250,7 @@ fun MessageEditor(
                                     PartType.XML -> {
                                         XmlTagItem(
                                             part = part,
+                                            showToolType = !showResendButton,
                                             onClick = { partToEdit = index to part },
                                             onDelete = {
                                                 val updatedParts = partsState.toMutableList()
@@ -416,10 +418,17 @@ fun MessageEditor(
 @Composable
 private fun XmlTagItem(
     part: ParsedMessagePart,
+    showToolType: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
+    // 卡片展示工具类型，编辑和重组仍使用片段中的原始标签。
+    val tagTitle = when {
+        showToolType && ChatMarkupRegex.isToolTagName(part.tag) -> "tool_call"
+        showToolType && ChatMarkupRegex.isToolResultTagName(part.tag) -> "tool_result"
+        else -> part.tag ?: "XML"
+    }
     var expanded by remember { mutableStateOf(false) }
     val rotationState by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -456,7 +465,7 @@ private fun XmlTagItem(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = part.tag ?: "XML",
+                        text = tagTitle,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
