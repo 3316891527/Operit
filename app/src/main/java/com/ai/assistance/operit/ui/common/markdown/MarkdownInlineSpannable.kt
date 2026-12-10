@@ -18,7 +18,6 @@ import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
-import androidx.collection.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -138,24 +137,8 @@ internal class LatexDrawableSpan(
     }
 }
 
-private object NestedInlineNodeCache {
-    private const val MAX_ENTRIES = 256
-
-    private val cache = LruCache<String, List<MarkdownNodeStable>>(MAX_ENTRIES)
-
-    fun getOrParse(content: String): List<MarkdownNodeStable> {
-        if (content.isEmpty()) return emptyList()
-
-        synchronized(cache) {
-            cache.get(content)
-        }?.let { return it }
-
-        val parsed = NativeMarkdownSplitter.parseInlineToStableNodes(content)
-        synchronized(cache) {
-            cache.put(content, parsed)
-        }
-        return parsed
-    }
+private val nestedInlineNodeCache = NestedInlineNodeCache { content ->
+    NativeMarkdownSplitter.parseInlineToStableNodes(content)
 }
 
 private fun inlineCodeBackgroundColor(textColor: Color): Int {
@@ -387,7 +370,7 @@ internal fun resolveNestedInlineChildren(node: MarkdownNodeStable): List<Markdow
     }
 
     val resolvedText = resolveNestedInlineText(node)
-    val parsedChildren = NestedInlineNodeCache.getOrParse(resolvedText)
+    val parsedChildren = nestedInlineNodeCache.getOrParse(resolvedText)
     if (parsedChildren.isSingleSelfReferenceOf(node, resolvedText)) {
         return emptyList()
     }
@@ -625,7 +608,7 @@ internal fun buildMarkdownInlineSpannableFromText(
 ): SpannableStringBuilder {
     if (text.isEmpty()) return SpannableStringBuilder()
 
-    val inlineNodes = NestedInlineNodeCache.getOrParse(text)
+    val inlineNodes = nestedInlineNodeCache.getOrParse(text)
     if (inlineNodes.isEmpty()) {
         return SpannableStringBuilder(text)
     }
