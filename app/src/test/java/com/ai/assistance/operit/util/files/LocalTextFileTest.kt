@@ -55,4 +55,14 @@ class LocalTextFileTest {
         }
         assertEquals(LocalTextFile(text, text.length.toLong()), readLocalTextFile(file) {})
     }
+    @Test
+    fun smallFileBoundaryAndMalformedShortUtf8MatchStandardDecoder() {
+        val file = temporary.newFile()
+        for (length in listOf(1, 511, 512, 513, 514)) {
+            val bytes = ByteArray(length) { 'x'.code.toByte() }
+            if (length > 1) bytes[bytes.lastIndex] = 0xe2.toByte()
+            file.writeBytes(bytes)
+            assertEquals(LocalTextFile(String(bytes, Charsets.UTF_8), length.toLong()), readLocalTextFile(file) {})
+        }
+    }
 }

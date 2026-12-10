@@ -24,6 +24,7 @@ import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.ChatMessageDisplayMode
 import com.ai.assistance.operit.core.chat.runtime.ChatTurnOptions
+import com.ai.assistance.operit.core.chat.runtime.ToolResponseStart
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.character.CharacterCardChatModelBindingMode
 import com.ai.assistance.operit.data.character.CharacterCardMemoryProfileBindingMode
@@ -408,17 +409,31 @@ class MessageCoordinationDelegate(
         }
     }
 
-    private fun launchMessageSend(block: suspend CoroutineScope.() -> Unit): Job =
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            runMessageSend { block() }
+    private fun launchMessageSend(
+        toolResponseStart: ToolResponseStart? = null,
+        block: suspend CoroutineScope.() -> Unit,
+    ): Job {
+        val start = if (toolResponseStart == null) CoroutineStart.DEFAULT else CoroutineStart.LAZY
+        val job = coroutineScope.launch(Dispatchers.Main.immediate, start = start) {
+            runMessageSend(toolResponseStart) { block() }
         }
+        if (toolResponseStart != null) {
+            toolResponseStart.trackPreparation(job)
+            job.start()
+        }
+        return job
+    }
 
-    private suspend fun runMessageSend(block: suspend () -> Unit) {
+    private suspend fun runMessageSend(
+        toolResponseStart: ToolResponseStart? = null,
+        block: suspend () -> Unit,
+    ) {
         try {
             block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            toolResponseStart?.fail(e.message ?: context.getString(R.string.message_send_failed, ""))
             reportSendFailure(e)
         }
     }
@@ -447,12 +462,13 @@ class MessageCoordinationDelegate(
         turnOptions: ChatTurnOptions = ChatTurnOptions(),
         preferActiveRoleCard: Boolean = false,
     ) {
+        val toolResponseStart = turnOptions.toolResponseStart
         // 仅在没有指定 chatId 的情况下，才需要确保有当前对话
         if (chatIdOverride.isNullOrBlank() && chatHistoryDelegate.currentChatId.value == null) {
             AppLogger.d(TAG, "当前没有活跃对话，自动创建新对话")
 
             // 使用 coroutineScope 启动协程
-            launchMessageSend {
+            launchMessageSend(toolResponseStart) {
                 // 使用现有的createNewChat方法创建新对话
                 chatHistoryDelegate.createNewChat()
 
@@ -464,6 +480,7 @@ class MessageCoordinationDelegate(
                 }
 
                 if (chatHistoryDelegate.currentChatId.value == null) {
+                    toolResponseStart?.fail(context.getString(R.string.chat_cannot_create_new))
                     AppLogger.e(TAG, "创建新对话超时，无法发送消息")
                     uiStateDelegate.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
                     return@launchMessageSend
@@ -489,7 +506,7 @@ class MessageCoordinationDelegate(
             }
         } else {
             // 已有对话，异步进入发送流程；内部的配置和历史读取会切到 IO
-            launchMessageSend {
+            launchMessageSend(toolResponseStart) {
                 sendMessageInternal(
                     promptFunctionType,
                     roleCardIdOverride = roleCardIdOverride,
@@ -842,9 +859,13 @@ class MessageCoordinationDelegate(
         canSubmitQueued: (() -> Boolean)? = null,
         onUserMessagePersisted: (() -> Unit)? = null,
     ): Job? {
+        if (turnOptions.toolResponseStart?.isAbandoned == true) return null
         val targetChatId = chatIdOverride ?: chatHistoryDelegate.currentChatId.value
         if ((_isSendTriggeredSummarizing.value && _sendTriggeredSummarizingChatId.value == targetChatId) ||
-            (_isSummarizing.value && _summarizingChatId.value == targetChatId)) return null
+            (_isSummarizing.value && _summarizingChatId.value == targetChatId)) {
+            turnOptions.toolResponseStart?.fail(context.getString(R.string.chat_summarizing_please_wait))
+            return null
+        }
         val isAutoContinuation = sendMode.usesPreviousTurnConfiguration
         val isBackgroundSend =
             !chatIdOverride.isNullOrBlank() && chatIdOverride != chatHistoryDelegate.currentChatId.value
@@ -854,6 +875,7 @@ class MessageCoordinationDelegate(
         // 获取当前聊天ID和工作区路径
         val chatId = chatIdOverride ?: chatHistoryDelegate.currentChatId.value
         if (chatId == null) {
+            turnOptions.toolResponseStart?.fail(context.getString(R.string.chat_please_create_new_chat))
             OKToast.warning(context, context.getString(R.string.chat_please_create_new_chat), OKToast.LENGTH_SHORT).show()
             return null
         }
@@ -959,9 +981,9 @@ class MessageCoordinationDelegate(
             throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "解析角色卡对话模型绑定失败", e)
-            uiStateDelegate.showErrorMessage(
-                e.message ?: context.getString(R.string.role_card_chat_model_binding_parse_failed)
-            )
+            val reason = e.message ?: context.getString(R.string.role_card_chat_model_binding_parse_failed)
+            turnOptions.toolResponseStart?.fail(reason)
+            uiStateDelegate.showErrorMessage(reason)
             return null
         }
         val resolvedModelBinding = resolvedOverrides.first
@@ -978,6 +1000,7 @@ class MessageCoordinationDelegate(
             // 在消费草稿、附件和启动总结前返回，让配置修正后可以直接重发。
             OKToast.requestError(context, configurationError).show()
             // 语音需要结束并清理录音，不保留已说明配置错误的发送重试界面。
+            turnOptions.toolResponseStart?.fail(configurationError)
             onConfigurationRejected()
             return null
         }
@@ -1020,7 +1043,10 @@ class MessageCoordinationDelegate(
             if (a2uiOwner != null && !canSubmitA2ui(a2uiOwner)) return null
             if (canSubmitVoice != null && !canSubmitVoice()) return null
             if (canSubmitQueued != null && !canSubmitQueued()) return null
-            if (shouldReadComposerState && chatHistoryDelegate.currentChatId.value != chatId) return null
+            if (shouldReadComposerState && chatHistoryDelegate.currentChatId.value != chatId) {
+                turnOptions.toolResponseStart?.fail("The selected chat changed before the message was sent")
+                return null
+            }
             val sendJob = messageProcessingDelegate.sendUserMessage(
                 attachments = currentAttachments,
                 chatId = chatId,
@@ -1061,13 +1087,20 @@ class MessageCoordinationDelegate(
                     uiBridge.clearReplyToMessage()
                 }
             }
+            if (sendJob == null) turnOptions.toolResponseStart?.fail("Message send did not start")
             return sendJob
         }
 
-        if (messageProcessingDelegate.isChatLoading(chatId)) return null
+        if (messageProcessingDelegate.isChatLoading(chatId)) {
+            turnOptions.toolResponseStart?.fail("Previous message is still being processed")
+            return null
+        }
         if (pendingText.isBlank() && currentAttachments.isEmpty() &&
             !sendMode.canSendWithoutUserInput(isGroupOrchestrationTurn)
-        ) return null
+        ) {
+            turnOptions.toolResponseStart?.fail("Message send did not start")
+            return null
+        }
         if (!forceDisableSummary && chatContextSettings.enableSummary && turnOptions.persistTurn &&
             !isBackgroundSend && !isContinuation && !skipSummaryCheck) {
             val currentMessages = withContext(Dispatchers.IO) {
@@ -1083,7 +1116,9 @@ class MessageCoordinationDelegate(
                 summaryMessageCountThreshold = chatContextSettings.summaryMessageCountThreshold,
             )
             if (needsSummary) {
+                if (turnOptions.toolResponseStart?.isAbandoned == true) return null
                 if (_isSendTriggeredSummarizing.value || _isSummarizing.value) {
+                    turnOptions.toolResponseStart?.fail(context.getString(R.string.chat_summarizing_please_wait))
                     uiStateDelegate.showErrorMessage(context.getString(R.string.chat_summarizing_please_wait))
                     return null
                 }
@@ -1098,8 +1133,12 @@ class MessageCoordinationDelegate(
                     chatModelConfigIdOverride = resolvedChatModelConfigIdOverride,
                     chatModelIndexOverride = resolvedChatModelIndexOverride,
                     memorySpaceIdOverride = resolvedMemorySpaceIdOverride,
+                    toolResponseStart = turnOptions.toolResponseStart,
                     onReady = { sendPreparedMessage(afterSummary = true) },
-                    onNotSent = onDeferredRejected,
+                    onNotSent = {
+                        turnOptions.toolResponseStart?.fail("Message send stopped during summary")
+                        onDeferredRejected()
+                    },
                 )
             }
         }
@@ -2152,6 +2191,7 @@ class MessageCoordinationDelegate(
         chatModelConfigIdOverride: String? = null,
         chatModelIndexOverride: Int? = null,
         memorySpaceIdOverride: String? = null,
+        toolResponseStart: ToolResponseStart? = null,
         onReady: () -> Job?,
         onNotSent: () -> Unit = {},
     ): Job? {
@@ -2166,10 +2206,13 @@ class MessageCoordinationDelegate(
         messageProcessingDelegate.setInputProcessingStateForChat(
             originalChatId, InputProcessingState.Summarizing(context.getString(R.string.chat_compressing_history))
         )
-        val summarySendJob = coroutineScope.launch {
+        // 工具取消可能紧跟任务登记，先进入 try 确保总结状态总会清理。
+        val start = if (toolResponseStart == null) CoroutineStart.DEFAULT else CoroutineStart.UNDISPATCHED
+        val summarySendJob = coroutineScope.launch(start = start) {
             var sent = false
             try {
                 try {
+                    coroutineContext.ensureActive()
                     val service = checkNotNull(getEnhancedAiService()) {
                         context.getString(R.string.chat_ai_service_unavailable_summarize)
                     }
@@ -2229,7 +2272,8 @@ class MessageCoordinationDelegate(
                 if (!sent) onNotSent()
             }
         }
-        sendTriggeredSummaryJob = summarySendJob
+        sendTriggeredSummaryJob = summarySendJob.takeIf { it.isActive }
+        toolResponseStart?.trackPreparation(summarySendJob)
         return summarySendJob
     }
 

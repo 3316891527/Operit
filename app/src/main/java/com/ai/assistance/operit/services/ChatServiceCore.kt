@@ -10,6 +10,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
+import com.ai.assistance.operit.core.chat.runtime.ToolResponseOwner
 import com.ai.assistance.operit.core.chat.runtime.ChatTurnOptions
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.config.PromptFunctionType
@@ -341,6 +342,13 @@ class ChatServiceCore(
     fun cancelMessage(chatId: String) {
         messageCoordinationDelegate.cancelSummaryForChat(chatId)
         messageProcessingDelegate.cancelMessage(chatId)
+    }
+
+    internal fun toolMessageState(owner: ToolResponseOwner): InputProcessingState =
+        messageProcessingDelegate.toolMessageState(owner.chatId, owner.turnId)
+
+    internal fun cancelToolMessage(owner: ToolResponseOwner) {
+        messageProcessingDelegate.cancelMessage(owner.chatId, owner.turnId)
     }
 
     suspend fun cancelMessageForDestructiveMutation(chatId: String) {

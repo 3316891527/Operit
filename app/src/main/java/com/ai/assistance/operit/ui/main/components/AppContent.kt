@@ -44,6 +44,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -254,14 +255,7 @@ fun AppContent(
     var currentScreenSoftInputMode by remember(currentScreenKey) { mutableStateOf<Int?>(null) }
     var currentScreenUsesImePadding by remember(currentScreenKey) { mutableStateOf(false) }
 
-    // 全新组合（配置变化/跨 600dp 布局重建）：screenCache 已随组合重置，
-    // 但 Activity 级 manager/routerState 保留的导航栈仍存活，只保留当前页会
-    // 误清 backStack 其他路由的 owner（P1）。首次组合（attach）时按
-    // aliveScreenKeys + 当前键同步一次。key 必须用 Unit：只在组合进入时执行
-    // 一次，不得随 alive 变化重启——pop 后 alive 立即更新，若按它重启会在
-    // 退出动画完成前清理仍渲染的离页 owner。pop/replace/clear 的清理只由
-    // 转场完成分支 retainOnly(aliveRouteKeys()) 执行（含过渡/keepAlive 时机）；
-    // Phone/Tablet 切换会销毁本组合，新组合 attach 时重新执行并用新传入 alive。
+    // 布局重建时先保留导航栈中的 owner，后续用当前渲染和转场键同步清理。
     LaunchedEffect(Unit) {
         routeViewModelStoreManager.retainOnly(
             retainedRouteKeysOnContentAttach(currentScreenKey, retainedScreenKeys)
@@ -488,7 +482,6 @@ fun AppContent(
                         var lastObservedCurrentKey by remember { mutableStateOf(currentScreenKey) }
                         var lastObservedScreen by remember { mutableStateOf(currentScreen) }
                         var transitionFromKey by remember { mutableStateOf<String?>(null) }
-                        var pendingRemovalKey by remember { mutableStateOf<String?>(null) }
                         var isTransitioning by remember { mutableStateOf(false) }
                         var transitionAllowsCrossfade by remember { mutableStateOf(true) }
 
@@ -510,12 +503,23 @@ fun AppContent(
                                 else -> null
                             }
 
-                        // 计算当前仍应存活的路由键：导航栈 + 仍渲染的 keepAlive 缓存 +
-                        // 当前键（在转场完成时执行，避免清理仍在渲染的过渡页）
-                        fun aliveRouteKeys(): Set<String> =
-                            retainedScreenKeys +
-                                screenKeepAliveCache.filterValues { it }.keys +
-                                currentScreenKey
+                        val keepAliveKeys by remember {
+                            derivedStateOf { screenKeepAliveCache.filterValues { it }.keys.toSet() }
+                        }
+                        LaunchedEffect(retainedScreenKeys, currentScreenKey, effectivePreviousKey, keepAliveKeys) {
+                            val live = retainedContentKeys(
+                                stack = retainedScreenKeys,
+                                current = currentScreenKey,
+                                outgoing = effectivePreviousKey,
+                                keepAlive = keepAliveKeys,
+                            )
+                            for (expired in screenCache.keys.filter { it !in live }) {
+                                screenCache.remove(expired)
+                                screenKeepAliveCache.remove(expired)
+                                screenStateHolder.removeState(expired)
+                            }
+                            routeViewModelStoreManager.retainOnly(live)
+                        }
 
                         LaunchedEffect(currentScreenKey) {
                             val fromKey = lastObservedCurrentKey
@@ -525,26 +529,17 @@ fun AppContent(
                                 enableNavigationAnimation &&
                                     lastObservedScreen.participatesInCrossfadeTransition &&
                                     currentScreen.participatesInCrossfadeTransition
-                            val removalKey = if (isNavigatingBack) fromKey else null
+                            if (isNavigatingBack && fromKey !in retainedScreenKeys) {
+                                screenKeepAliveCache.remove(fromKey)
+                            }
 
                             transitionAllowsCrossfade = canCrossfade
                             transitionFromKey = if (canCrossfade) fromKey else null
-                            pendingRemovalKey = removalKey
                             isTransitioning = canCrossfade
                             lastObservedCurrentKey = currentScreenKey
                             lastObservedScreen = currentScreen
 
-                            if (!canCrossfade) {
-                                if (removalKey != null && removalKey != currentScreenKey) {
-                                    screenCache.remove(removalKey)
-                                    screenKeepAliveCache.remove(removalKey)
-                                    screenStateHolder.removeState(removalKey)
-                                }
-                                // 路由已离开栈：清理其 ViewModelStore（pop/replace/清栈）
-                                routeViewModelStoreManager.retainOnly(aliveRouteKeys())
-                                pendingRemovalKey = null
-                                return@LaunchedEffect
-                            }
+                            if (!canCrossfade) return@LaunchedEffect
 
                             // 等待动画完成后停止过渡状态
                             val transitionDurationMillis =
@@ -561,21 +556,11 @@ fun AppContent(
                             isTransitioning = false
                             transitionFromKey = null
                             transitionAllowsCrossfade = true
-                            pendingRemovalKey?.let { keyToRemove ->
-                                if (keyToRemove != currentScreenKey) {
-                                    screenCache.remove(keyToRemove)
-                                    screenKeepAliveCache.remove(keyToRemove)
-                                    screenStateHolder.removeState(keyToRemove)
-                                }
-                            }
-                            // 动画结束、旧路由已离开栈：清理其 ViewModelStore
-                            routeViewModelStoreManager.retainOnly(aliveRouteKeys())
-                            pendingRemovalKey = null
                         }
 
                         val renderKeys = buildList {
-                            screenKeepAliveCache.forEach { (screenKey, keepAlive) ->
-                                if (keepAlive && screenKey != currentScreenKey) {
+                            keepAliveKeys.forEach { screenKey ->
+                                if (screenKey != currentScreenKey) {
                                     add(screenKey)
                                 }
                             }
