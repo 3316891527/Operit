@@ -261,8 +261,9 @@ private fun WorkspaceSqliteStructure(reader: WorkspaceSqliteReader, entry: Works
     }
 }
 
+/** 列表键逐项比较查询参数，避开 Compose 2.2.21 编译展开参数时的错误。 */
 @Composable
-private fun <T> rememberSqliteQuery(vararg keys: Any, read: suspend () -> T): Result<T>? = key(*keys) {
+private fun <T> rememberSqliteQuery(vararg keys: Any, read: suspend () -> T): Result<T>? = key(keys.asList()) {
     val result by produceState<Result<T>?>(null) {
         value = try {
             Result.success(read())
