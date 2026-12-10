@@ -56,96 +56,87 @@ class StandardHttpTools(private val context: Context) {
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
         private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+        private val sharedClient by lazy { OkHttpClient() }
 
         internal fun clearSharedCookies() {
             cookieStore.clear()
         }
-    }
 
-    // 自定义CookieJar实现
-    private val cookieJar =
-            object : CookieJar {
-                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    cookieStore[url.host] = cookies
+        // 自定义CookieJar实现
+        private val cookieJar =
+                object : CookieJar {
+                    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                        cookieStore[url.host] = cookies
+                    }
+
+                    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                        return cookieStore[url.host] ?: emptyList()
+                    }
                 }
 
-                override fun loadForRequest(url: HttpUrl): List<Cookie> {
-                    return cookieStore[url.host] ?: emptyList()
-                }
+        internal fun buildConfigurableClient(
+                connectTimeout: Long = 15,
+                readTimeout: Long = 20,
+                writeTimeout: Long = 15,
+                followRedirects: Boolean = true,
+                followSslRedirects: Boolean = true,
+                useCookies: Boolean = true,
+                proxyHost: String? = null,
+                proxyPort: Int = 0,
+                ignoreSsl: Boolean = false,
+                callTimeout: Long? = null
+        ): OkHttpClient {
+            // 普通请求跨工具实例复用连接。显式关闭证书校验的请求使用独立连接池。
+            val builder = if (ignoreSsl) OkHttpClient.Builder() else sharedClient.newBuilder()
+            builder.connectTimeout(connectTimeout, TimeUnit.SECONDS)
+                    .readTimeout(readTimeout, TimeUnit.SECONDS)
+                    .writeTimeout(writeTimeout, TimeUnit.SECONDS)
+                    .followRedirects(followRedirects)
+                    .followSslRedirects(followSslRedirects)
+            if (callTimeout != null) {
+                builder.callTimeout(callTimeout, TimeUnit.SECONDS)
             }
 
-    // 默认OkHttpClient实例，配置基本超时和Cookie支持
-    private val defaultClient =
-            OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(20, TimeUnit.SECONDS)
-                    .followRedirects(true)
-                    .cookieJar(cookieJar)
-                    .build()
+            // 配置Cookie支持
+            if (useCookies) {
+                builder.cookieJar(cookieJar)
+            }
 
-    // 创建可配置的OkHttpClient
-    private fun buildConfigurableClient(
-            connectTimeout: Long = 15,
-            readTimeout: Long = 20,
-            writeTimeout: Long = 15,
-            followRedirects: Boolean = true,
-            followSslRedirects: Boolean = true,
-            useCookies: Boolean = true,
-            proxyHost: String? = null,
-            proxyPort: Int = 0,
-            ignoreSsl: Boolean = false,
-            callTimeout: Long? = null
-    ): OkHttpClient {
-        val builder =
-                OkHttpClient.Builder()
-                        .connectTimeout(connectTimeout, TimeUnit.SECONDS)
-                        .readTimeout(readTimeout, TimeUnit.SECONDS)
-                        .writeTimeout(writeTimeout, TimeUnit.SECONDS)
-                        .followRedirects(followRedirects)
-                        .followSslRedirects(followSslRedirects)
-        if (callTimeout != null) {
-            builder.callTimeout(callTimeout, TimeUnit.SECONDS)
+            // 配置代理
+            if (!proxyHost.isNullOrBlank() && proxyPort > 0) {
+                val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort))
+                builder.proxy(proxy)
+            }
+
+            if (ignoreSsl) {
+                applyUnsafeSsl(builder)
+            }
+
+            return builder.build()
         }
 
-        // 配置Cookie支持
-        if (useCookies) {
-            builder.cookieJar(cookieJar)
+        private fun applyUnsafeSsl(builder: OkHttpClient.Builder) {
+            val trustManager =
+                    object : X509TrustManager {
+                        override fun checkClientTrusted(
+                                chain: Array<out X509Certificate>?,
+                                authType: String?
+                        ) {}
+
+                        override fun checkServerTrusted(
+                                chain: Array<out X509Certificate>?,
+                                authType: String?
+                        ) {}
+
+                        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+                    }
+
+            val sslContext = SSLContext.getInstance("TLS")
+            sslContext.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
+
+            builder.sslSocketFactory(sslContext.socketFactory, trustManager)
+            builder.hostnameVerifier { _, _ -> true }
         }
-
-        // 配置代理
-        if (!proxyHost.isNullOrBlank() && proxyPort > 0) {
-            val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort))
-            builder.proxy(proxy)
-        }
-
-        if (ignoreSsl) {
-            applyUnsafeSsl(builder)
-        }
-
-        return builder.build()
-    }
-
-    private fun applyUnsafeSsl(builder: OkHttpClient.Builder) {
-        val trustManager =
-                object : X509TrustManager {
-                    override fun checkClientTrusted(
-                            chain: Array<out X509Certificate>?,
-                            authType: String?
-                    ) {}
-
-                    override fun checkServerTrusted(
-                            chain: Array<out X509Certificate>?,
-                            authType: String?
-                    ) {}
-
-                    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-                }
-
-        val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
-
-        builder.sslSocketFactory(sslContext.socketFactory, trustManager)
-        builder.hostnameVerifier { _, _ -> true }
     }
 
     /** 读取响应体内容，处理编码问题 */
