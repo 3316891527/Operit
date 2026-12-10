@@ -159,6 +159,28 @@ interface MessageDao {
     )
     suspend fun getLatestSummaryTimestamp(chatId: String): Long?
 
+    /**
+     * 摘要触发只读取用户消息数量。先取单行边界，再沿会话时间索引计数。
+     * 时间戳相同的消息以主键顺序区分，缺少摘要时从最小时间戳开始。
+     */
+    @Query(
+        """
+        WITH latest_summary AS (
+            SELECT timestamp, messageId FROM messages
+            WHERE chatId = :chatId AND sender = 'summary'
+            ORDER BY timestamp DESC, messageId DESC LIMIT 1
+        )
+        SELECT COUNT(*) FROM (SELECT 1)
+        LEFT JOIN latest_summary AS summary ON 1 = 1
+        CROSS JOIN messages AS message
+        WHERE message.chatId = :chatId AND message.sender = 'user'
+          AND message.timestamp >= COALESCE(summary.timestamp, -9223372036854775808)
+          AND (summary.messageId IS NULL OR message.timestamp > summary.timestamp
+            OR message.messageId > summary.messageId)
+        """
+    )
+    suspend fun countUserMessagesSinceLatestSummary(chatId: String): Int
+
     @Query(
         "SELECT timestamp FROM messages WHERE chatId = :chatId AND sender = 'summary' AND timestamp < :beforeTimestampExclusive ORDER BY timestamp DESC LIMIT 1"
     )

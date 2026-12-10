@@ -1070,24 +1070,30 @@ class MessageCoordinationDelegate(
         ) return null
         if (!forceDisableSummary && chatContextSettings.enableSummary && turnOptions.persistTurn &&
             !isBackgroundSend && !isContinuation && !skipSummaryCheck) {
-            val currentMessages = withContext(Dispatchers.IO) {
-                chatHistoryDelegate.getCurrentRuntimeChatHistorySnapshot()
-            }
             val needsSummary = AIMessageManager.shouldGenerateSummary(
-                messages = currentMessages,
                 currentTokens = tokenStatsDelegate.currentWindowSizeFlow.value,
                 maxTokens = maxTokensForSend,
                 tokenUsageThreshold = tokenUsageThresholdForSend,
                 enableSummary = chatContextSettings.enableSummary,
                 enableSummaryByMessageCount = chatContextSettings.enableSummaryByMessageCount,
                 summaryMessageCountThreshold = chatContextSettings.summaryMessageCountThreshold,
+                countUserMessagesSinceLatestSummary = { chatHistoryDelegate.countUserMessagesSinceLatestSummary(chatId) },
             )
+            coroutineContext.ensureActive()
             if (needsSummary) {
-                if (_isSendTriggeredSummarizing.value || _isSummarizing.value) {
-                    uiStateDelegate.showErrorMessage(context.getString(R.string.chat_summarizing_please_wait))
-                    return null
+                fun canStartSummary(): Boolean {
+                    if (chatHistoryDelegate.currentChatId.value != chatId) return false
+                    if (_isSendTriggeredSummarizing.value || _isSummarizing.value) {
+                        uiStateDelegate.showErrorMessage(context.getString(R.string.chat_summarizing_please_wait))
+                        return false
+                    }
+                    return true
                 }
-                val snapshotMessages = currentMessages.toList()
+                if (!canStartSummary()) return null
+                val snapshotMessages = chatHistoryDelegate.getRuntimeChatHistory(chatId)
+                // 读取期间可能切换会话或启动另一项总结，出库后再次校验。
+                coroutineContext.ensureActive()
+                if (!canStartSummary()) return null
                 val insertPosition = chatHistoryDelegate.findProperSummaryPosition(snapshotMessages)
                 return launchSummaryBeforeSend(
                     snapshotMessages = snapshotMessages,
@@ -1732,7 +1738,6 @@ class MessageCoordinationDelegate(
             resolveChatContextSettingsForRequest(requestConfiguration.modelBinding?.configId)
         if (!chatContextSettings.enableSummary) return
 
-        val currentMessages = chatHistoryDelegate.getRuntimeChatHistory(chatId)
         val currentTokens = tokenStatsDelegate.getLastCurrentWindowSize(chatId)
         val maxTokens =
             (chatContextSettings.effectiveContextLength * 1024)
@@ -1740,13 +1745,13 @@ class MessageCoordinationDelegate(
                 .coerceIn(0L, Int.MAX_VALUE.toLong())
                 .toInt()
         val shouldSummarize = AIMessageManager.shouldGenerateSummary(
-            messages = currentMessages,
             currentTokens = currentTokens,
             maxTokens = maxTokens,
             tokenUsageThreshold = chatContextSettings.summaryTokenThreshold.toDouble(),
             enableSummary = chatContextSettings.enableSummary,
             enableSummaryByMessageCount = chatContextSettings.enableSummaryByMessageCount,
-            summaryMessageCountThreshold = chatContextSettings.summaryMessageCountThreshold
+            summaryMessageCountThreshold = chatContextSettings.summaryMessageCountThreshold,
+            countUserMessagesSinceLatestSummary = { chatHistoryDelegate.countUserMessagesSinceLatestSummary(chatId) },
         )
         if (shouldSummarize) {
             // 群组编排后的总结，标记为群聊模式

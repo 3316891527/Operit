@@ -2837,15 +2837,13 @@ class ChatViewModel(context: Context) : ViewModel() {
         try {
             val manager = ChatHistoryManager.getInstance(context)
             val originalTitle = manager.getChatTitle(chatId) ?: return TitleSummaryResult.SKIPPED
-            val source = manager.loadChatMessages(chatId).firstOrNull { message ->
-                message.sender == "user" && message.displayContent().isNotBlank()
-            } ?: return TitleSummaryResult.EMPTY
+            val titleSource = manager.getFirstUserTextForTitle(chatId) ?: return TitleSummaryResult.EMPTY
             if (notifyStarted) {
                 OKToast.info(context, context.getString(R.string.summarize_chat_title_started)).show()
             }
             val generatedTitle = withContext(Dispatchers.IO) {
                 EnhancedAIService.getChatInstance(context, chatId)
-                    .generateConversationTitle(userText = source.displayContent().trim()).trim()
+                    .generateConversationTitle(userText = titleSource.trim()).trim()
             }
             if (generatedTitle.isBlank()) return TitleSummaryResult.FAILED
             // 生成期间手动改名或删除对话时，不用旧请求覆盖用户操作。
