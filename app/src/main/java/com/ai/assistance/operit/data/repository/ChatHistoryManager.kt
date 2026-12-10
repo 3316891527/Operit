@@ -72,7 +72,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -257,9 +256,8 @@ class ChatHistoryManager private constructor(private val context: Context) {
         fun getInstance(context: Context): ChatHistoryManager {
             return INSTANCE
                 ?: synchronized(this) {
-                    val instance = ChatHistoryManager(context.applicationContext)
-                    INSTANCE = instance
-                    instance
+                    // 等待锁期间可能已有调用方创建管理器，复用其共享查询。
+                    INSTANCE ?: ChatHistoryManager(context.applicationContext).also { INSTANCE = it }
                 }
         }
     }
@@ -623,21 +621,6 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
-    init {
-        // 确保数据库被初始化
-        AppLogger.d(TAG, "ChatHistoryManager初始化，预加载数据库")
-        // 使用独立的协程作用域触发数据库初始化
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                // 预先尝试执行一个简单查询
-                val chats = chatDao.getAllChats().first()
-                AppLogger.d(TAG, "数据库预加载完成，现有聊天数：${chats.size}")
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "数据库预加载失败", e)
-            }
-        }
-    }
-
     // 互斥锁用于同步操作
     private val globalMutex = Mutex()
     private val chatMutexes = ConcurrentHashMap<String, Mutex>()
@@ -699,7 +682,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
             }
         }
 
-    // 转换为StateFlow以便共享
+    // 首次订阅时启动一次共享的 Room 查询，管理器构造阶段不读取历史列表。
     val chatHistoriesFlow =
         _chatHistoriesFlow.stateIn(
             CoroutineScope(Dispatchers.IO + SupervisorJob()),
