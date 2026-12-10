@@ -941,28 +941,8 @@ open class StandardFileSystemTools(protected val context: Context) {
                 )
             }
 
-            val entries = mutableListOf<DirectoryListingData.FileEntry>()
-            val files = directory.listFiles() ?: emptyArray()
-
-            val dateFormat = SimpleDateFormat("MMM dd HH:mm", Locale.US)
-
-            for (file in files) {
-                if (file.name != "." && file.name != "..") {
-                    entries.add(
-                        DirectoryListingData.FileEntry(
-                            name = file.name,
-                            isDirectory = file.isDirectory,
-                            size = file.length(),
-                            permissions = getFilePermissions(file),
-                            lastModified =
-                            dateFormat.format(
-                                Date(file.lastModified())
-                            )
-                        )
-                    )
-                }
-            }
-
+            val execution = currentCoroutineContext()
+            val entries = readLocalDirectory(directory) { execution.ensureActive() }
             AppLogger.d(TAG, "Listed ${entries.size} entries in directory $path")
 
             return ToolResult(
@@ -971,6 +951,8 @@ open class StandardFileSystemTools(protected val context: Context) {
                 result = DirectoryListingData(path, entries),
                 error = ""
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error listing directory", e)
             return ToolResult(
@@ -983,16 +965,7 @@ open class StandardFileSystemTools(protected val context: Context) {
     }
 
     /** Get file permissions as a string like "rwxr-xr-x" */
-    protected fun getFilePermissions(file: File): String {
-        // Java has limited capabilities for getting Unix-style file permissions
-        // This is a simplified version that checks basic permissions
-        val canRead = if (file.canRead()) 'r' else '-'
-        val canWrite = if (file.canWrite()) 'w' else '-'
-        val canExecute = if (file.canExecute()) 'x' else '-'
-
-        // For simplicity, we'll use the same permissions for user, group, and others
-        return "$canRead$canWrite$canExecute$canRead-$canExecute$canRead-$canExecute"
-    }
+    protected fun getFilePermissions(file: File): String = localFilePermissions(file)
 
     /**
      * Handles reading special file types that require conversion or OCR. Returns a ToolResult

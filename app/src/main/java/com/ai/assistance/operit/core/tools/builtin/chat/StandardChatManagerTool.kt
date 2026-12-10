@@ -6,10 +6,13 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.core.chat.runtime.ChatRuntimeHolder
 import com.ai.assistance.operit.core.chat.runtime.ChatRuntimeSlot
+import com.ai.assistance.operit.core.chat.runtime.ChatTurnOptions
+import com.ai.assistance.operit.core.chat.runtime.ToolResponseStart
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
 import com.ai.assistance.operit.core.tools.AgentStatusResultData
@@ -29,7 +32,6 @@ import com.ai.assistance.operit.core.tools.MessageSendStreamEventData
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.core.tools.protocol.AITool
-import com.ai.assistance.operit.core.chat.runtime.ChatTurnOptions
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.config.PromptFunctionType
@@ -49,6 +51,7 @@ import com.ai.assistance.operit.util.stream.SharedStream
 import com.ai.assistance.operit.util.stream.collectRevisionAppliedText
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -79,6 +83,13 @@ data class MessageSendStreamSession(
     private val cancelAction: () -> Unit
 ) {
     fun currentState(): InputProcessingState = currentStateProvider()
+
+    internal fun terminalError(): String? {
+        val cause = responseStream.completionCause
+        if (cause != null) return cause.message ?: cause.javaClass.simpleName
+        return (currentState() as? InputProcessingState.Error)?.message
+    }
+
 
     fun cancel() {
         cancelAction()
@@ -1840,11 +1851,10 @@ class StandardChatManagerTool(private val context: Context) {
                 )
             }
 
-            val timeoutDeadlineMs = timeoutMs?.let { System.currentTimeMillis() + it }
-
+            val startedAtMs = SystemClock.elapsedRealtime()
             fun remainingTimeoutMs(defaultTimeoutMs: Long): Long {
-                val deadline = timeoutDeadlineMs ?: return defaultTimeoutMs
-                return (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+                val totalBudgetMs = timeoutMs ?: return defaultTimeoutMs
+                return (totalBudgetMs - (SystemClock.elapsedRealtime() - startedAtMs)).coerceAtLeast(0L)
             }
 
             val turnOptions =
@@ -1855,19 +1865,20 @@ class StandardChatManagerTool(private val context: Context) {
                     disableWarning = disableWarning ?: false
                 )
 
+            val responseStart = ToolResponseStart()
+            turnOptions.toolResponseStart = responseStart
             try {
                 // 可选的 chat_id 参数
-                val targetChatId = tool.parameters.find { it.name == "chat_id" }?.value?.trim()
-                val hasTargetChat = !targetChatId.isNullOrBlank()
-
-                if (hasTargetChat) {
+                val targetChatId = tool.parameters.find { it.name == "chat_id" }
+                    ?.value?.trim()?.takeIf { it.isNotEmpty() }
+                if (targetChatId != null) {
                     val chatExists = core.chatHistories.value.any { it.id == targetChatId }
                     if (!chatExists) {
                         return MessageSendStreamStartResult.Failed(
                             ToolResult(
                                 toolName = tool.name,
                                 success = false,
-                                result = MessageSendResultData(chatId = targetChatId!!, message = message),
+                                result = MessageSendResultData(chatId = targetChatId, message = message),
                                 error = "Specified chat does not exist: $targetChatId"
                             )
                         )
@@ -1875,99 +1886,49 @@ class StandardChatManagerTool(private val context: Context) {
                 }
 
                 val preflightChatId = targetChatId ?: core.currentChatId.value
-                val preflightResponseStream = preflightChatId?.let { chatId ->
-                    core.getResponseStream(chatId)
-                }
-
-                try {
-                    preflightChatId?.let { chatId ->
-                        withTimeout(remainingTimeoutMs(AI_RESPONSE_TIMEOUT)) {
-                            core.activeStreamingChatIds.first { activeChatIds ->
-                                !activeChatIds.contains(chatId)
-                            }
-                        }
+                if (preflightChatId != null) {
+                    val idle = withTimeoutOrNull(remainingTimeoutMs(AI_RESPONSE_TIMEOUT)) {
+                        core.activeStreamingChatIds.first { preflightChatId !in it }
                     }
-                } catch (e: TimeoutCancellationException) {
-                    return MessageSendStreamStartResult.Failed(
-                        ToolResult(
-                            toolName = tool.name,
-                            success = false,
-                            result = MessageSendResultData(chatId = preflightChatId ?: "", message = message),
-                            error = "Previous message is still being processed"
+                    if (idle == null) {
+                        return MessageSendStreamStartResult.Failed(
+                            ToolResult(
+                                toolName = tool.name,
+                                success = false,
+                                result = MessageSendResultData(chatId = preflightChatId, message = message),
+                                error = "Previous message is still being processed"
+                            )
                         )
-                    )
+                    }
                 }
 
-                if (hasTargetChat) {
-                    // 后台发送到指定对话，不切换 UI
+                val started = withTimeoutOrNull(remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)) {
                     core.sendUserMessage(
                         promptFunctionType = PromptFunctionType.CHAT,
                         roleCardIdOverride = roleCardId,
-                        chatIdOverride = preflightChatId,
+                        chatIdOverride = targetChatId,
                         messageTextOverride = message,
                         proxySenderNameOverride = proxySenderName,
                         turnOptions = turnOptions
                     )
-                } else {
-                    // 发送消息（包含总结逻辑），由 Coordination 处理 chatId 默认
-                    core.sendUserMessage(
-                        promptFunctionType = PromptFunctionType.CHAT,
-                        roleCardIdOverride = roleCardId,
-                        messageTextOverride = message,
-                        proxySenderNameOverride = proxySenderName,
-                        turnOptions = turnOptions
-                    )
+                    responseStart.await()
                 }
-
-                val resolvedChatId = if (hasTargetChat) {
-                    preflightChatId
-                } else {
-                    withTimeout(remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)) {
-                        var id = core.currentChatId.value
-                        while (id == null) {
-                            delay(50)
-                            id = core.currentChatId.value
-                        }
-                        id
-                    }
-                }
-
-                if (resolvedChatId == null) {
+                if (started == null) {
+                    responseStart.abandon()?.let(core::cancelToolMessage)
                     return MessageSendStreamStartResult.Failed(
                         ToolResult(
                             toolName = tool.name,
                             success = false,
-                            result = MessageSendResultData(chatId = preflightChatId ?: "", message = message),
-                            error = "Unable to get current chat ID"
-                        )
-                    )
-                }
-
-                val responseStream: SharedStream<String> = try {
-                    var stream: SharedStream<String>? = core.getResponseStream(resolvedChatId)
-                    withTimeout(remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)) {
-                        while (stream == null || stream === preflightResponseStream) {
-                            val state = core.inputProcessingStateByChatId.value[resolvedChatId]
-                                ?: InputProcessingState.Idle
-                            if (state is InputProcessingState.Error) {
-                                throw IllegalStateException(state.message)
-                            }
-                            delay(50)
-                            stream = core.getResponseStream(resolvedChatId)
-                        }
-                    }
-                    requireNotNull(stream)
-                } catch (e: TimeoutCancellationException) {
-                    runCatching { core.cancelMessage(resolvedChatId) }
-                    return MessageSendStreamStartResult.Failed(
-                        ToolResult(
-                            toolName = tool.name,
-                            success = false,
-                            result = MessageSendResultData(chatId = resolvedChatId, message = message),
+                            result = MessageSendResultData(
+                                chatId = responseStart.owner?.chatId ?: preflightChatId.orEmpty(),
+                                message = message
+                            ),
                             error = "Timeout waiting for AI response"
                         )
                     )
                 }
+                val (owner, responseStream) = started
+                val resolvedChatId = owner.chatId
 
                 MessageSendStreamStartResult.Started(
                     MessageSendStreamSession(
@@ -1975,16 +1936,20 @@ class StandardChatManagerTool(private val context: Context) {
                         message = message,
                         responseStream = responseStream,
                         responseTimeoutMs = remainingTimeoutMs(AI_RESPONSE_TIMEOUT),
-                        currentStateProvider = {
-                            core.inputProcessingStateByChatId.value[resolvedChatId]
-                                ?: InputProcessingState.Idle
-                        },
+                        currentStateProvider = { core.toolMessageState(owner) },
                         cancelAction = {
-                            runCatching { core.cancelMessage(resolvedChatId) }
+                            core.cancelToolMessage(owner)
                         }
                     )
                 )
-            } finally {}
+            } catch (cancelled: CancellationException) {
+                responseStart.abandon()?.let(core::cancelToolMessage)
+                throw cancelled
+            } finally {
+                if (!responseStart.isAbandoned) turnOptions.toolResponseStart = null
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to send message", e)
             MessageSendStreamStartResult.Failed(
@@ -1999,54 +1964,44 @@ class StandardChatManagerTool(private val context: Context) {
     }
 
     suspend fun sendMessageToAI(tool: AITool): ToolResult {
+        var activeSession: MessageSendStreamSession? = null
         return try {
             when (val startResult = startMessageToAIStream(tool)) {
                 is MessageSendStreamStartResult.Failed -> startResult.result
                 is MessageSendStreamStartResult.Started -> {
                     val session = startResult.session
-                    val aiResponse =
-                        try {
-                            withTimeout(session.responseTimeoutMs) {
-                                session.responseStream.collectRevisionAppliedText()
-                            }
-                        } catch (e: TimeoutCancellationException) {
-                            runCatching { session.cancel() }
-                            return ToolResult(
-                                toolName = tool.name,
-                                success = false,
-                                result = MessageSendResultData(chatId = session.chatId, message = session.message),
-                                error = "Timeout waiting for AI reply"
-                            )
-                        }
-
-                    val finalState = session.currentState()
-                    if (finalState is InputProcessingState.Error) {
-                        ToolResult(
+                    activeSession = session
+                    val aiResponse = withTimeoutOrNull(session.responseTimeoutMs) {
+                        session.responseStream.collectRevisionAppliedText()
+                    }
+                    if (aiResponse == null) {
+                        session.cancel()
+                        return ToolResult(
                             toolName = tool.name,
                             success = false,
-                            result = MessageSendResultData(
-                                chatId = session.chatId,
-                                message = session.message,
-                                aiResponse = aiResponse,
-                                receivedAt = System.currentTimeMillis()
-                            ),
-                            error = finalState.message
-                        )
-                    } else {
-                        ToolResult(
-                            toolName = tool.name,
-                            success = true,
-                            result = MessageSendResultData(
-                                chatId = session.chatId,
-                                message = session.message,
-                                aiResponse = aiResponse,
-                                receivedAt = System.currentTimeMillis()
-                            )
+                            result = MessageSendResultData(chatId = session.chatId, message = session.message),
+                            error = "Timeout waiting for AI reply"
                         )
                     }
+                    val error = session.terminalError()
+                    ToolResult(
+                        toolName = tool.name,
+                        success = error == null,
+                        result = MessageSendResultData(
+                            chatId = session.chatId,
+                            message = session.message,
+                            aiResponse = aiResponse,
+                            receivedAt = System.currentTimeMillis()
+                        ),
+                        error = error
+                    )
                 }
             }
+        } catch (cancelled: CancellationException) {
+            activeSession?.cancel()
+            throw cancelled
         } catch (e: Exception) {
+            activeSession?.cancel()
             AppLogger.e(TAG, "Failed to send message", e)
             ToolResult(
                 toolName = tool.name,
@@ -2073,11 +2028,13 @@ class StandardChatManagerTool(private val context: Context) {
             return@channelFlow
         }
 
+        var activeSession: MessageSendStreamSession? = null
         try {
             when (val startResult = startMessageToAIStream(tool)) {
                 is MessageSendStreamStartResult.Failed -> send(startResult.result)
                 is MessageSendStreamStartResult.Started -> {
                     val session = startResult.session
+                    activeSession = session
                     val effectiveWaifuMode = waifuMode == true
                     val waifuPreferences = WaifuPreferences.getInstance(context)
                     val waifuCharDelay = waifuPreferences.waifuCharDelayFlow.first()
@@ -2128,63 +2085,51 @@ class StandardChatManagerTool(private val context: Context) {
                         chunkIndex += 1
                     }
 
-                    val aiResponse =
-                        try {
-                            coroutineScope {
-                                val rawStreamJob = async {
-                                    session.responseStream.collectRevisionAppliedText { chunk ->
-                                        receivedChars += chunk.length
-                                        if (!effectiveWaifuMode) {
-                                            sendChunk(chunk)
-                                        }
-                                    }
+                    val aiResponse = withTimeoutOrNull(session.responseTimeoutMs) {
+                        val rawStreamJob = async {
+                            session.responseStream.collectRevisionAppliedText { chunk ->
+                                receivedChars += chunk.length
+                                if (!effectiveWaifuMode) {
+                                    sendChunk(chunk)
                                 }
-
-                                val waifuStreamJob =
-                                    if (effectiveWaifuMode) {
-                                        launch {
-                                            WaifuMessageProcessor.streamSegmentsWithTypingQueue(
-                                                sourceStream = session.responseStream,
-                                                removePunctuation = waifuRemovePunctuation,
-                                                charDelayMs = waifuCharDelay
-                                            ).collect { segment ->
-                                                sendChunk(segment)
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    }
-
-                                val result = withTimeout(session.responseTimeoutMs) {
-                                    rawStreamJob.await()
-                                }
-                                waifuStreamJob?.join()
-                                result
                             }
-                        } catch (e: TimeoutCancellationException) {
-                            runCatching { session.cancel() }
-                            send(
-                                ToolResult(
-                                    toolName = tool.name,
-                                    success = false,
-                                    result = MessageSendResultData(
-                                        chatId = session.chatId,
-                                        message = session.message
-                                    ),
-                                    error = "Timeout waiting for AI reply"
-                                )
+                        }
+
+                        val waifuStreamJob =
+                            if (effectiveWaifuMode) {
+                                launch {
+                                    WaifuMessageProcessor.streamSegmentsWithTypingQueue(
+                                        sourceStream = session.responseStream,
+                                        removePunctuation = waifuRemovePunctuation,
+                                        charDelayMs = waifuCharDelay
+                                    ).collect { segment ->
+                                        sendChunk(segment)
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+
+                        val result = rawStreamJob.await()
+                        waifuStreamJob?.join()
+                        result
+                    }
+                    if (aiResponse == null) {
+                        session.cancel()
+                        send(
+                            ToolResult(
+                                toolName = tool.name,
+                                success = false,
+                                result = MessageSendResultData(
+                                    chatId = session.chatId,
+                                    message = session.message
+                                ),
+                                error = "Timeout waiting for AI reply"
                             )
-                            return@channelFlow
-                        }
-
-                    val finalState = session.currentState()
-                    val finalError =
-                        if (finalState is InputProcessingState.Error) {
-                            finalState.message
-                        } else {
-                            null
-                        }
-
+                        )
+                        return@channelFlow
+                    }
+                    val finalError = session.terminalError()
                     send(
                         ToolResult(
                             toolName = tool.name,
@@ -2200,7 +2145,11 @@ class StandardChatManagerTool(private val context: Context) {
                     )
                 }
             }
+        } catch (cancelled: CancellationException) {
+            activeSession?.cancel()
+            throw cancelled
         } catch (e: Exception) {
+            activeSession?.cancel()
             AppLogger.e(TAG, "Failed to stream message", e)
             send(
                 ToolResult(

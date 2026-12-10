@@ -13,7 +13,6 @@ import com.ai.assistance.operit.integrations.externalchat.ExternalChatResponseSa
 import com.ai.assistance.operit.integrations.externalchat.ExternalChatResult
 import com.ai.assistance.operit.integrations.externalchat.ExternalChatStreamEnvelope
 import com.ai.assistance.operit.integrations.externalchat.ExternalChatStreamingStartResult
-import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.logging.ChatTrace
 import com.ai.assistance.operit.util.stream.collectRevisionAppliedText
@@ -304,13 +303,13 @@ class ExternalChatHttpServer(
                                 val authoritativeResponse =
                                     streamSession.responseStreamSession.responseStream
                                         .collectRevisionAppliedText()
-                                val finalState = streamSession.responseStreamSession.currentState()
+                                val finalError = streamSession.responseStreamSession.terminalError()
                                 val finalResponseText =
                                     ExternalChatResponseSanitizer.sanitize(
                                         authoritativeResponse,
                                         request.returnToolStatus
                                     )
-                                if (finalState is InputProcessingState.Error) {
+                                if (finalError != null) {
                                     writeSseEvent(
                                         writer,
                                         ExternalChatStreamEnvelope(
@@ -319,7 +318,7 @@ class ExternalChatHttpServer(
                                             chatId = streamSession.chatId,
                                             aiResponse = finalResponseText,
                                             success = false,
-                                            error = finalState.message
+                                            error = finalError
                                         )
                                     )
                                 } else {

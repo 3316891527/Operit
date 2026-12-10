@@ -14,6 +14,7 @@ import com.ai.assistance.operit.util.logging.ChatTrace
 
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 
 class ExternalChatStreamingSession(
@@ -59,6 +60,8 @@ class ExternalChatRequestExecutor(context: Context) {
                     }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to execute external chat request", e)
             ExternalChatResult(
@@ -74,34 +77,38 @@ class ExternalChatRequestExecutor(context: Context) {
             when (val preparation = prepareRequest(request)) {
                 is PreparationResult.Failed -> ExternalChatStreamingStartResult.Failed(preparation.result)
                 is PreparationResult.Ready -> {
-                    when (val startResult = preparation.chatTool.startMessageToAIStream(preparation.sendTool)) {
-                        is MessageSendStreamStartResult.Failed -> {
-                            preparation.cleanup()
-                            ExternalChatStreamingStartResult.Failed(
-                                toExternalChatResult(
-                                    requestId = preparation.requestId,
-                                    sendResult = startResult.result,
-                                    returnToolStatus = preparation.returnToolStatus
+                    var handedOff = false
+                    try {
+                        when (val startResult = preparation.chatTool.startMessageToAIStream(preparation.sendTool)) {
+                            is MessageSendStreamStartResult.Failed -> {
+                                ExternalChatStreamingStartResult.Failed(
+                                    toExternalChatResult(
+                                        requestId = preparation.requestId,
+                                        sendResult = startResult.result,
+                                        returnToolStatus = preparation.returnToolStatus
+                                    )
                                 )
-                            )
-                        }
+                            }
 
-                        is MessageSendStreamStartResult.Started -> {
-                            ExternalChatStreamingStartResult.Started(
-                                ExternalChatStreamingSession(
-                                    requestId = preparation.resolvedRequestId,
-                                    message = preparation.message,
-                                    chatId = startResult.session.chatId,
-                                    responseStreamSession = startResult.session,
-                                    cleanupAction = {
-                                        preparation.cleanup()
-                                    }
-                                )
-                            )
+                            is MessageSendStreamStartResult.Started -> {
+                                ExternalChatStreamingStartResult.Started(
+                                    ExternalChatStreamingSession(
+                                        requestId = preparation.resolvedRequestId,
+                                        message = preparation.message,
+                                        chatId = startResult.session.chatId,
+                                        responseStreamSession = startResult.session,
+                                        cleanupAction = preparation::cleanup
+                                    )
+                                ).also { handedOff = true }
+                            }
                         }
+                    } finally {
+                        if (!handedOff) preparation.cleanup()
                     }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to start external chat streaming request", e)
             ExternalChatStreamingStartResult.Failed(

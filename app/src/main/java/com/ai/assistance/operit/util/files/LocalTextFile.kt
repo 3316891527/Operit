@@ -2,6 +2,7 @@ package com.ai.assistance.operit.util.files
 
 import java.io.File
 import java.io.IOException
+import java.io.PushbackInputStream
 import java.io.Reader
 
 internal data class LocalTextFile(val content: String, val byteCount: Long)
@@ -9,11 +10,16 @@ internal data class LocalTextFile(val content: String, val byteCount: Long)
 internal fun readLocalTextFile(file: File, checkActive: () -> Unit): LocalTextFile? {
     checkActive()
     return file.inputStream().use { raw ->
-        val input = raw.buffered()
-        // 在同一文件描述符上复用已探测的字节，避免按路径重复查询和打开。
-        input.mark(TEXT_SAMPLE_BYTES)
-        if (!FileUtils.isTextLike(input, TEXT_SAMPLE_BYTES)) return@use null
-        input.reset()
+        val sample = ByteArray(TEXT_SAMPLE_BYTES + 1)
+        val length = FileUtils.readTextSample(raw, sample)
+        if (!FileUtils.isTextLikeBytes(sample, minOf(length, TEXT_SAMPLE_BYTES))) return@use null
+        checkActive()
+        if (length <= TEXT_SAMPLE_BYTES) {
+            // 已读到末尾的小文本直接解码，频繁读取配置文件时只需取样缓冲。
+            return@use LocalTextFile(String(sample, 0, length, Charsets.UTF_8), length.toLong())
+        }
+        // 把前缀交还给同一个解码器，跨越取样边界的 UTF-8 码点按一段文本处理。
+        val input = PushbackInputStream(raw, sample.size).apply { unread(sample) }
         input.reader(Charsets.UTF_8).use { reader ->
             val content = readUtf8Text(reader, checkActive)
             LocalTextFile(content, raw.channel.position())
