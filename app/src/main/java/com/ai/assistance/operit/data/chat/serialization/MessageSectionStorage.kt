@@ -23,7 +23,14 @@ object MessageSectionStorage {
     fun encode(sections: List<MessageSection>): String = json.encodeToString(sections)
 
     internal fun encodeForDatabase(sections: List<MessageSection>): String =
-        encodeExactSectionJson(json.encodeToJsonElement(sections.map(::compactToolResult)))
+        encodeExactSectionJson(databaseJson(sections))
+
+    internal fun appendForDatabase(sections: List<MessageSection>, output: Appendable) {
+        appendSectionJson(databaseJson(sections), output)
+    }
+
+    private fun databaseJson(sections: List<MessageSection>): JsonElement =
+        json.encodeToJsonElement(sections.map(::compactToolResult))
 
     private fun compactToolResult(section: MessageSection): MessageSection {
         if (section !is MessageSection.ToolResult || section.content.isEmpty()) return section
@@ -53,7 +60,7 @@ object MessageSectionStorage {
         }
     }
 
-    private fun restoreToolResultContent(sections: List<MessageSection>): List<MessageSection> {
+    internal fun restoreToolResultContent(sections: List<MessageSection>): List<MessageSection> {
         return sections.filterNot {
             it is MessageSection.Protocol && it.provider == "operit:tool_timing"
         }.map { section ->
