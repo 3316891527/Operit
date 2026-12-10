@@ -142,4 +142,13 @@ class WorkspaceMarkdownLinkTest {
         assertEquals(5, findWorkspaceMarkdownAnchorLine(content, "中文-标题"))
         assertEquals(7, findWorkspaceMarkdownAnchorLine(content, "api"))
     }
+
+    @Test fun relativeFileLinkLocatesAnExplicitAnchorInsteadOfItsHeading() {
+        val resolved = resolveWorkspaceMarkdownLink("guide.md#Quick%2B%E5%85%A5%E5%8F%A3", "/sdcard/docs/readme.md", "android")
+        val file = (resolved as WorkspaceMarkdownLink.File).target
+        val source = "# 标题\n\n<a id=\"Quick+入口\"></a>\n\n## 第一次制作\n"
+        assertEquals("/sdcard/docs/guide.md", file.path)
+        assertEquals(3, findWorkspaceMarkdownAnchorLine(source, checkNotNull(file.anchor)))
+    }
+
 }

@@ -2,7 +2,7 @@ package com.ai.assistance.operit.util.markdown
 
 import java.util.Locale
 
-internal enum class MarkdownSourceKind { NATIVE, QUOTE, ORDERED_ITEM, UNORDERED_ITEM, DEFINITION, HTML, FOOTNOTE }
+internal enum class MarkdownSourceKind { NATIVE, QUOTE, ORDERED_ITEM, UNORDERED_ITEM, DEFINITION, HTML, FOOTNOTE, ANCHOR, DETAILS }
 internal data class MarkdownSourceBlock(val kind: MarkdownSourceKind, val content: String)
 internal data class MarkdownDocumentSource(val body: String, val footnotes: List<MarkdownSourceBlock>)
 
@@ -25,49 +25,77 @@ internal object MarkdownDocumentSyntax {
     private fun tagDepth(line: String, tag: String): Int = Regex("<(/?)" + Regex.escape(tag) + "(?=[\\s/>])[^>]*>", RegexOption.IGNORE_CASE)
         .findAll(line).fold(0) { depth, match -> depth + if (match.value.endsWith("/>")) 0 else if (match.groupValues[1] == "/") -1 else 1 }
 
+    // 正数是独立标签块的结束位置（不含），负数表示需保留原样的内部行。
     private fun opaqueLines(lines: List<String>): IntArray {
         val result = IntArray(lines.size)
         var fenceMarker: String? = null
         var mathEnd: String? = null
         var xmlTag: String? = null
         var xmlDepth = 0
+        var xmlStart = 0
+        var nativeDetails = false
         val inlineTags = setOf("b", "strong", "i", "em", "u", "ins", "s", "del", "strike", "mark", "sub", "sup", "span", "a", "br")
         for ((index, line) in lines.withIndex()) {
             val trimmed = line.trim()
             val marker = fenceMarker
             if (marker != null) {
-                result[index] = 1
+                result[index] = -1
                 if (trimmed.length >= marker.length && trimmed.all { it == marker.first() }) fenceMarker = null
                 continue
             }
             val end = mathEnd
             if (end != null) {
-                result[index] = 1
+                result[index] = -1
                 if (trimmed == end) mathEnd = null
                 continue
             }
             val xml = xmlTag
             if (xml != null) {
-                result[index] = 1
-                xmlDepth += tagDepth(line, xml)
-                if (xmlDepth <= 0) xmlTag = null
+                result[index] = -1
+                if (nativeDetails) {
+                    val opening = fence.find(line)
+                    if (opening != null) {
+                        fenceMarker = opening.groupValues[1]
+                        continue
+                    }
+                    if (line.startsWith("    ") || line.startsWith('\t')) continue
+                }
+                xmlDepth += if (nativeDetails) markdownDetailsTagDepth(line) else tagDepth(line, xml)
+                if (xmlDepth <= 0) {
+                    result[xmlStart] = index + 1
+                    xmlTag = null
+                }
                 continue
             }
             val opening = fence.find(line)
-            if (opening != null) { result[index] = 1; fenceMarker = opening.groupValues[1]; continue }
+            if (opening != null) { result[index] = -1; fenceMarker = opening.groupValues[1]; continue }
             if (trimmed == "$$" || trimmed == "\\[") {
-                result[index] = 1
+                result[index] = -1
                 mathEnd = if (trimmed == "$$") "$$" else "\\]"
                 continue
             }
             val tag = htmlStart.find(line)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
-            if (tag != null && tag !in inlineTags) {
-                result[index] = 2
-                xmlDepth = tagDepth(line, tag)
-                if (tag !in voidTags && xmlDepth > 0) xmlTag = tag
+            if (tag == "a" && markdownExplicitAnchorIds(line).isNotEmpty()) {
+                result[index] = index + 1
+            } else if (tag != null && tag !in inlineTags) {
+                result[index] = index + 1
+                nativeDetails = tag == "details" && isMarkdownDetailsOpening(line)
+                xmlDepth = if (nativeDetails) markdownDetailsTagDepth(line) else tagDepth(line, tag)
+                if (tag !in voidTags && xmlDepth > 0) {
+                    xmlStart = index
+                    xmlTag = tag
+                }
             }
         }
+        if (xmlTag != null) result[xmlStart] = lines.size
         return result
+    }
+
+    fun findExplicitAnchorLine(source: String, name: String): Int? {
+        if (!source.contains("<a", ignoreCase = true)) return null
+        val lines = source.lines()
+        val opaque = opaqueLines(lines)
+        return lines.indices.firstOrNull { opaque[it] > 0 && name in markdownExplicitAnchorIds(lines[it]) }?.plus(1)
     }
 
     fun prepare(source: String): MarkdownDocumentSource {
@@ -227,12 +255,18 @@ internal object MarkdownDocumentSyntax {
         while (cursor < lines.size) {
             val line = lines[cursor]
             val tag = htmlStart.find(line)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
-            if (opaque[cursor] == 2 && tag in htmlBlocks) {
+            val blockEnd = opaque[cursor]
+            if (blockEnd > 0 && tag == "a") {
                 flush()
-                val start = cursor++
-                var depth = tagDepth(line, tag!!)
-                if (tag !in voidTags) while (cursor < lines.size && depth > 0) depth += tagDepth(lines[cursor++], tag)
-                result += MarkdownSourceBlock(MarkdownSourceKind.HTML, lines.subList(start, cursor).joinToString("\n"))
+                for (id in markdownExplicitAnchorIds(line)) result += MarkdownSourceBlock(MarkdownSourceKind.ANCHOR, id)
+                cursor++
+                continue
+            }
+            if (blockEnd > 0 && tag in htmlBlocks) {
+                flush()
+                val kind = if (tag == "details" && isMarkdownDetailsOpening(line)) MarkdownSourceKind.DETAILS else MarkdownSourceKind.HTML
+                result += MarkdownSourceBlock(kind, lines.subList(cursor, blockEnd).joinToString("\n"))
+                cursor = blockEnd
                 continue
             }
             if (!(opaque[cursor] != 0) && quote.containsMatchIn(line)) {

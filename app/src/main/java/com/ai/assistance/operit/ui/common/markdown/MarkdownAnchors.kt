@@ -28,7 +28,12 @@ internal class MarkdownAnchorRegistry(
     fun register(names: List<String>, target: BringIntoViewRequester) { names.forEach { targets.putIfAbsent(it, target) } }
     fun unregister(names: List<String>, target: BringIntoViewRequester) { names.forEach { if (targets[it] === target) targets.remove(it) } }
     suspend fun reveal(name: String) {
-        val decoded = URLDecoder.decode(name, "UTF-8")
+        val decoded = try {
+            // URL 片段中的加号是 ID 的一部分。
+            URLDecoder.decode(name.replace("+", "%2B"), "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            return
+        }
         documentTargets[decoded]?.let { index ->
             scrollToItem(index)
             return
@@ -49,7 +54,7 @@ internal val LocalMarkdownAnchorRegistry = compositionLocalOf<MarkdownAnchorRegi
 
 private val footnoteLinkPattern = Regex("#fn-([0-9a-f]+)")
 
-/** 标题、脚注与引用位置共用滚动目标；嵌套内容继承文档的注册表。 */
+/** 标题、显式锚点和脚注共用文档的滚动目标注册表。 */
 internal fun markdownAnchorNames(nodes: List<MarkdownNodeStable>, headings: List<MarkdownHeading>): Map<Int, List<String>> {
     val names = mutableMapOf<Int, MutableList<String>>()
     val duplicates = mutableMapOf<String, Int>()
@@ -61,15 +66,17 @@ internal fun markdownAnchorNames(nodes: List<MarkdownNodeStable>, headings: List
     }
     fun source(node: MarkdownNodeStable): String = node.content + node.children.joinToString("") { source(it) }
     nodes.forEachIndexed { index, node ->
-        if (node.type == MarkdownProcessorType.FOOTNOTE) {
+        if (node.type == MarkdownProcessorType.ANCHOR) {
+            names.getOrPut(index) { mutableListOf() } += node.content
+        } else if (node.type == MarkdownProcessorType.FOOTNOTE) {
             names.getOrPut(index) { mutableListOf() } += "fn-" + node.content.substringBefore('\n')
-        } else if (node.type !in setOf(MarkdownProcessorType.CODE_BLOCK, MarkdownProcessorType.XML_BLOCK, MarkdownProcessorType.HTML_BLOCK, MarkdownProcessorType.BLOCK_LATEX)) {
+        } else if (node.type !in setOf(MarkdownProcessorType.CODE_BLOCK, MarkdownProcessorType.XML_BLOCK, MarkdownProcessorType.HTML_BLOCK, MarkdownProcessorType.BLOCK_LATEX, MarkdownProcessorType.DETAILS)) {
             footnoteLinkPattern.findAll(source(node)).forEach {
                 names.getOrPut(index) { mutableListOf() } += "fnref-" + it.groupValues[1]
             }
         }
     }
-    return names
+    return names.toSortedMap()
 }
 
 @Composable
