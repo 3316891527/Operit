@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateGrammarRegistry
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.EditorTextMateRequests
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import java.io.File
 import java.io.Reader
 import java.util.concurrent.Executors
@@ -17,19 +18,23 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 internal class EditorSyntaxHighlighter(
-    assets: AssetManager,
+    private val assets: AssetManager,
     initialLanguage: String,
     private val onFailure: (EditorTextSnapshot, String, Exception) -> Unit,
     private val configurationDirectory: File? = null,
     private val openGrammar: (String) -> Reader = { path ->
         assets.open("workspace-textmate/$path").bufferedReader(Charsets.UTF_8)
     },
+    private val onViewport: ((HighlightSnapshot) -> Unit)? = null,
+    private val shareMarkdownGrammar: Boolean = false,
     private val onResult: (HighlightSnapshot) -> Unit,
 ) {
+    private class PendingHighlight(val request: EditorTextMateRequests.Request, val viewport: IntRange)
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val requests = EditorTextMateRequests()
-    private val pending = AtomicReference<EditorTextMateRequests.Request?>()
+    private val pending = AtomicReference<PendingHighlight?>()
     private val scheduled = AtomicBoolean()
     private val reload = AtomicBoolean(true)
     private val observerLock = Any()
@@ -39,12 +44,14 @@ internal class EditorSyntaxHighlighter(
     private var language = initialLanguage
     private var fileName = ""
     private var latestText: EditorTextSnapshot? = null
+    private var latestViewport = IntRange.EMPTY
     private var reportedFailure: Pair<String, String>? = null
+    private val scheduleRunnable = Runnable { schedule() }
     private val reloadRunnable = Runnable {
         if (!released) {
             reload.set(true)
             requests.invalidate()
-            latestText?.let { requestHighlight(it) }
+            latestText?.let { requestHighlight(it, viewport = latestViewport) }
         }
     }
 
@@ -61,7 +68,7 @@ internal class EditorSyntaxHighlighter(
         this.fileName = fileName
         requests.invalidate()
         pending.set(null)
-        latestText?.let { requestHighlight(it) }
+        latestText?.let { requestHighlight(it, viewport = latestViewport) }
     }
 
     fun reloadConfiguration() {
@@ -70,14 +77,17 @@ internal class EditorSyntaxHighlighter(
         mainHandler.postDelayed(reloadRunnable, 150L)
     }
 
-    fun requestHighlight(text: EditorTextSnapshot, force: Boolean = false) {
+    fun requestHighlight(text: EditorTextSnapshot, force: Boolean = false, viewport: IntRange = IntRange.EMPTY) {
         if (released) return
         latestText = text
+        latestViewport = viewport
         // 绑定会话或显式设置相同文本会清空显示快照，需要重新发布当前版本。
         if (force) requests.invalidate()
         val request = requests.request(text, language, fileName) ?: return
-        pending.set(request)
-        schedule()
+        pending.set(PendingHighlight(request, viewport))
+        // 同一次 AndroidView 更新会绑定文档和语法，合并这些设置后再取得规则。
+        mainHandler.removeCallbacks(scheduleRunnable)
+        mainHandler.post(scheduleRunnable)
     }
 
     private fun watchConfiguration(directory: File) {
@@ -101,7 +111,7 @@ internal class EditorSyntaxHighlighter(
         }
     }
 
-    private fun registry(): TextMateGrammarRegistry {
+    private fun registry(language: String): TextMateGrammarRegistry {
         if (reload.getAndSet(false) || loadedRegistry == null) {
             val previous = loadedRegistry?.getOrNull()
             loadedRegistry = runCatching {
@@ -116,7 +126,10 @@ internal class EditorSyntaxHighlighter(
                 else TextMateGrammarRegistry(configuration, openGrammar)
             }
         }
-        return checkNotNull(loadedRegistry).getOrThrow()
+        val local = checkNotNull(loadedRegistry).getOrThrow()
+        return if (shareMarkdownGrammar && language.equals("markdown", ignoreCase = true)) {
+            WorkspaceMarkdownGrammar.registry(assets, local.configuration)
+        } else local
     }
 
     /** 规则加载和分词均在同一个后台线程；只保留当前任务与最新请求。 */
@@ -126,12 +139,21 @@ internal class EditorSyntaxHighlighter(
             executor.execute {
                 try {
                     while (!released) {
-                        val request = pending.getAndSet(null) ?: break
+                        val work = pending.getAndSet(null) ?: break
+                        val request = work.request
                         fun current(): Boolean = !released && requests.isCurrent(request) && !Thread.currentThread().isInterrupted
                         if (!current()) continue
                         try {
-                            val rules = registry().rulesFor(request.language, request.fileName)
-                            val result = EditorTextMateHighlighter.highlight(request.text, rules, ::current)
+                            val rules = registry(request.language).rulesFor(request.language, request.fileName)
+                            val viewportCallback = onViewport?.let { publish ->
+                                { snapshot: HighlightSnapshot ->
+                                    mainHandler.post { if (!released && requests.isCurrent(request)) publish(snapshot) }
+                                    Unit
+                                }
+                            }
+                            val result = EditorTextMateHighlighter.highlight(
+                                request.text, rules, work.viewport, viewportCallback, ::current,
+                            )
                             if (result != null) mainHandler.post {
                                 if (!released && requests.isCurrent(request)) {
                                     reportedFailure = null

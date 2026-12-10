@@ -11,6 +11,41 @@ class EditorTextMateIncrementalTest {
     private lateinit var resources: TextMateTestResources
     @Before fun prepare() { resources = TextMateTestResources() }
     @After fun release() { resources.close() }
+    @Test fun initialViewportPublishesBeforeTheRemainingLinesAndKeepsTheFenceContext() {
+        val content = "# 标题\n\n```kotlin\n" + "val item = 42\n".repeat(20) + "```\n" +
+            (0 until 300).joinToString("\n") { "## 正文章节 $it" }
+        val index = EditorLineIndex.fromText(content)
+        val snapshot = EditorTextSnapshot(index, 0, Any())
+        val visible = 12..47
+        val events = mutableListOf<HighlightSnapshot>()
+        val complete = checkNotNull(EditorTextMateHighlighter.highlight(snapshot, resources.rules("markdown"), visible, events::add))
+        val first = events.single()
+        assertSame(snapshot, first.text)
+        assertNull(first.rules)
+        assertEquals(48, first.computedLines)
+        assertEquals(index.size, complete.computedLines)
+        assertTrue(first.spansForLine(48).isEmpty())
+        assertTrue(complete.spansForLine(48).isNotEmpty())
+        assertTrue(visible.any { first.spansForLine(it).isNotEmpty() })
+        for (line in visible) assertEquals(complete.spansForLine(line), first.spansForDrawing(snapshot, line))
+    }
+
+    @Test fun aReusedUntouchedSubtreeSuppliesViewportColorsForTheNewVersion() {
+        val original = EditorLineIndex.fromText((0 until 200).joinToString("\n") { "val value$it = 42" })
+        val owner = Any()
+        highlight(original, 0, owner)
+        val end = original.length
+        val updated = original.replace(end - 2, end, "7")
+        val results = mutableListOf<HighlightSnapshot>()
+        val visible = 3..20
+        val snapshot = EditorTextSnapshot(updated, 1, owner)
+        val complete = checkNotNull(EditorTextMateHighlighter.highlight(snapshot, resources.rules("kotlin"), visible, results::add))
+        val first = results.single()
+        assertEquals(0, first.computedLines)
+        assertEquals(1, complete.computedLines)
+        for (line in visible) assertEquals(complete.spansForLine(line), first.spansForLine(line))
+    }
+
 
     @Test fun aLocalEditOnlyTokenizesOneLineAndReusesFollowingOffsets() {
         val text = (0 until 2000).joinToString("\n") { "val item$it = 1" }

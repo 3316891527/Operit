@@ -1,7 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
 import android.os.Looper
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorLanguageHighlight
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateGrammarRegistry
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Collections
@@ -17,6 +20,14 @@ import org.junit.runner.RunWith
 class WorkspaceEditorTextMateTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val assets get() = instrumentation.targetContext.assets
+
+    @Test fun markdownWarmupIsReusedAndConfigurationChangesGetSeparateRules() {
+        val configuration = EditorHighlightConfiguration.Empty
+        val prepared = WorkspaceMarkdownGrammar.registry(assets, configuration).rulesFor("markdown")
+        assertSame(prepared, WorkspaceMarkdownGrammar.registry(assets, configuration.copy()).rulesFor("markdown"))
+        val changed = configuration.copy(languages = mapOf("markdown" to EditorLanguageHighlight("markdown", fileNames = listOf("draft.md"))))
+        assertNotSame(prepared, WorkspaceMarkdownGrammar.registry(assets, changed).rulesFor("markdown", "draft.md"))
+    }
 
     @Test fun rapidRequestsOnlyPublishTheLatestVersionOnTheMainThread() {
         val published = Collections.synchronizedList(mutableListOf<HighlightSnapshot>())
