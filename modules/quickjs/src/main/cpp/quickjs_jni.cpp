@@ -606,38 +606,36 @@ private:
         if (!owner->CanAllocate(size, 0)) return nullptr;
         void* pointer = std::malloc(size);
         if (pointer != nullptr) {
-            auto* vm = static_cast<QuickJsVm*>(state->opaque);
-            vm->RecordAllocation(MallocUsableSize(pointer));
+            // QuickJS 用这两个字段统计存活分配，并依据 malloc_size 触发循环 GC 和弱引用清理。
+            ++state->malloc_count;
+            state->malloc_size += MallocUsableSize(pointer);
+            owner->RecordUsage(state->malloc_size);
         }
         return pointer;
     }
 
     static void JsFree(JSMallocState* state, void* pointer) {
-        if (pointer != nullptr) {
-            auto* vm = static_cast<QuickJsVm*>(state->opaque);
-            vm->RecordFree(MallocUsableSize(pointer));
-        }
+        if (pointer == nullptr) return;
+        --state->malloc_count;
+        state->malloc_size -= MallocUsableSize(pointer);
+        static_cast<QuickJsVm*>(state->opaque)->RecordUsage(state->malloc_size);
         std::free(pointer);
     }
 
     static void* JsRealloc(JSMallocState* state, void* pointer, size_t size) {
-        const size_t old_size = pointer == nullptr ? 0U : MallocUsableSize(pointer);
         if (size == 0U) {
-            if (pointer != nullptr) {
-                auto* vm = static_cast<QuickJsVm*>(state->opaque);
-                vm->RecordFree(old_size);
-            }
-            std::free(pointer);
+            JsFree(state, pointer);
             return nullptr;
         }
-
+        if (pointer == nullptr) return JsMalloc(state, size);
+        const size_t old_size = MallocUsableSize(pointer);
         auto* owner = static_cast<QuickJsVm*>(state->opaque);
         if (!owner->CanAllocate(size, old_size)) return nullptr;
         void* new_pointer = std::realloc(pointer, size);
         if (new_pointer != nullptr) {
-            auto* vm = static_cast<QuickJsVm*>(state->opaque);
-            const size_t new_size = MallocUsableSize(new_pointer);
-            vm->RecordReallocation(old_size, new_size);
+            // 扩缩容沿用同一个分配名额。失败时原块及其计数继续有效。
+            state->malloc_size = state->malloc_size - old_size + MallocUsableSize(new_pointer);
+            owner->RecordUsage(state->malloc_size);
         }
         return new_pointer;
     }
@@ -655,20 +653,9 @@ private:
         return available >= 0 && requested <= static_cast<size_t>(available);
     }
 
-    void RecordAllocation(size_t size) {
-        const int64_t current = current_native_allocation_bytes_.fetch_add(
-            static_cast<int64_t>(size)
-        ) + static_cast<int64_t>(size);
-        UpdatePeak(current);
-    }
-
-    void RecordFree(size_t size) {
-        current_native_allocation_bytes_.fetch_sub(static_cast<int64_t>(size));
-    }
-
-    void RecordReallocation(size_t old_size, size_t new_size) {
-        const int64_t delta = static_cast<int64_t>(new_size) - static_cast<int64_t>(old_size);
-        const int64_t current = current_native_allocation_bytes_.fetch_add(delta) + delta;
+    void RecordUsage(size_t bytes) {
+        const auto current = static_cast<int64_t>(bytes);
+        current_native_allocation_bytes_.store(current);
         UpdatePeak(current);
     }
 
