@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.system.Os
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.work.Configuration as WorkConfiguration
 import androidx.work.WorkManager
 import coil.decode.GifDecoder
@@ -119,7 +121,10 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate() {
+        // 1.10.4 的可暂停预组合可能在清理时覆盖首个异常，列表统一按整项预组合。
+        ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
         super.onCreate()
         processStartedAtElapsedMs = SystemClock.elapsedRealtime()
         com.ai.assistance.operit.ui.common.oktoast.OKToast.initialize(this)

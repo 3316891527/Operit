@@ -467,12 +467,14 @@ private fun buildRuntimeToolCallScript(): String {
                 var originatingContext = this;
                 var originatingCallId = this && typeof this.__operitCallId === 'string' ? this.__operitCallId : '';
                 return new Promise(function(resolve, reject) {
+                    var callbackId;
+                    var intermediateCallbackId;
                     try {
                         var parsed = parseToolCallArguments(rawArgs);
                         // Versioned ToolPkg facades validate the manifest API before this raw dispatch.
-                        var nativeParams = parsed.params || {};
-                        var callbackId = nextToolCallbackId();
-                        var intermediateCallbackId =
+                        var paramsJson = JSON.stringify(parsed.params || {});
+                        callbackId = nextToolCallbackId();
+                        intermediateCallbackId =
                             parsed.options && parsed.options.onIntermediateResult
                                 ? nextToolCallbackId()
                                 : '';
@@ -508,7 +510,7 @@ private fun buildRuntimeToolCallScript(): String {
                                 intermediateCallbackId,
                                 parsed.type || 'default',
                                 parsed.name,
-                                JSON.stringify(nativeParams)
+                                paramsJson
                             ];
                             if (originatingCallId) streamingArgs.unshift(originatingCallId);
                             streamingArgs.unshift(originatingCallId ? originatingContext.__operitStreamingToolMethod : 'callToolAsyncStreaming');
@@ -518,13 +520,16 @@ private fun buildRuntimeToolCallScript(): String {
                                 callbackId,
                                 parsed.type || 'default',
                                 parsed.name,
-                                JSON.stringify(nativeParams)
+                                paramsJson
                             ];
                             if (originatingCallId) asyncArgs.unshift(originatingCallId);
                             asyncArgs.unshift(originatingCallId ? originatingContext.__operitAsyncToolMethod : 'callToolAsync');
                             callNative.apply(null, asyncArgs);
                         }
                     } catch (error) {
+                        // 原生入口同步抛错时没有最终回调，需在当前调用释放两项登记。
+                        if (callbackId) delete windowRef[callbackId];
+                        if (intermediateCallbackId) delete windowRef[intermediateCallbackId];
                         reject(error);
                     }
                 });
