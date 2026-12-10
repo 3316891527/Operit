@@ -560,14 +560,14 @@ class AIForegroundService : Service() {
             }
     }
 
-    private suspend fun applyWakeListeningStateLocked() {
-        val shouldListen =
+    private fun shouldListenForWake(): Boolean =
             wakeListeningEnabled &&
                 !wakeListeningSuspendedForIme &&
                 !wakeListeningSuspendedForExternalRecording &&
                 !wakeListeningSuspendedForFloatingFullscreen
 
-        if (shouldListen) {
+    private suspend fun applyWakeListeningStateLocked() {
+        if (shouldListenForWake()) {
             startWakeListeningLocked()
         } else {
             val shouldRelease = !wakeListeningEnabled || wakeListeningSuspendedForFloatingFullscreen
@@ -1550,7 +1550,7 @@ class AIForegroundService : Service() {
     }
 
     private suspend fun startWakeListeningLocked() {
-        if (!wakeListeningEnabled) return
+        if (!shouldListenForWake()) return
         if (wakeRecognitionMode == WakeWordPreferences.WakeRecognitionMode.STT) {
             if (personalWakeJob?.isActive == true) {
                 AppLogger.d(TAG, "Switching wake listener: stopping personal wake before starting STT")
@@ -1564,6 +1564,11 @@ class AIForegroundService : Service() {
             }
             if (personalWakeJob?.isActive == true) return
         }
+
+        // 取消任务时录音读取或推理可能仍在执行。确认旧会话释放麦克风和 VAD 后再启动。
+        personalWakeJob?.join()
+        personalWakeJob = null
+        if (!shouldListenForWake()) return
 
         if (wakeRecognitionMode == WakeWordPreferences.WakeRecognitionMode.PERSONAL_TEMPLATE) {
             startPersonalWakeListening()
@@ -1771,7 +1776,6 @@ class AIForegroundService : Service() {
         personalWakeListener?.stop()
         personalWakeListener = null
         personalWakeJob?.cancel()
-        personalWakeJob = null
 
         try {
             wakeSpeechProvider?.cancelRecognition()
