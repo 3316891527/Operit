@@ -20,9 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -173,7 +173,7 @@ private fun SqliteObjectRow(reader: WorkspaceSqliteReader, entry: WorkspaceSqlit
         else -> null
     }
     val icon = when (entry.kind) {
-        WorkspaceSqliteKind.TABLE -> Icons.Default.TableChart
+        WorkspaceSqliteKind.TABLE -> Icons.Default.TableRows
         WorkspaceSqliteKind.VIEW -> Icons.Default.Visibility
         WorkspaceSqliteKind.INDEX -> Icons.AutoMirrored.Filled.List
         WorkspaceSqliteKind.TRIGGER -> Icons.Default.Bolt

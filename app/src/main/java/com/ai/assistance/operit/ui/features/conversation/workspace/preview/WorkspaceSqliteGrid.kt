@@ -19,8 +19,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -94,7 +94,7 @@ internal fun WorkspaceSqliteGrid(
                                 style = MaterialTheme.typography.labelLarge)
                             if (sorted) {
                                 val descending = sort?.descending == true
-                                Icon(if (descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                Icon(if (descending) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
                                     stringResource(if (descending) R.string.workspace_sqlite_descending else R.string.workspace_sqlite_ascending),
                                     Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                             }
