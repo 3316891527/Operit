@@ -88,7 +88,8 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.prope
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserSortDialog
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.sortDirectoryEntries
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceBrowserParent
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceParent
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.readWorkspaceBrowserDirectory
 
 // 目录条目数据类
 data class DirectoryEntry(
@@ -243,10 +244,7 @@ internal fun FileBrowser(
         return if (p.endsWith("/")) "$p$child" else "$p/$child"
     }
 
-    val storageRoot = Environment.getExternalStorageDirectory().absolutePath
-    val parentLocation = workspaceBrowserParent(currentLocation, storageRoot)
-    val canNavigateUp = parentLocation != null ||
-        (currentLocation.environment == "android" && currentPath.trimEnd('/') == storageRoot.trimEnd('/'))
+    val parentLocation = workspaceParent(currentLocation)
 
     val linuxInstalled = rememberWorkspaceLinuxInstalled()
     // 入口只依据安装完成标记，浏览文件不创建终端会话。
@@ -301,7 +299,11 @@ internal fun FileBrowser(
         errorMessage = null
     }
 
-    fun loadDirectory(path: String, targetEnvironment: String? = currentEnvironment) {
+    fun loadDirectory(
+        path: String,
+        targetEnvironment: String? = currentEnvironment,
+        onUnreadableParent: (() -> Unit)? = null,
+    ) {
         if (isOperationLoading) return
         // 新导航替换旧读取；旧任务的 finally 不得清除新任务的加载状态。
         val requestVersion = ++directoryLoadVersion
@@ -309,49 +311,59 @@ internal fun FileBrowser(
         isDirectoryLoading = true
         directoryLoadJob = coroutineScope.launch {
             try {
-                val localEntries =
-                    if (targetEnvironment.isNullOrBlank() || targetEnvironment.equals("android", ignoreCase = true)) {
-                        listLocalDirectory(path)
-                    } else {
-                        null
+                val listedEntries = readWorkspaceBrowserDirectory(
+                    onUnreadableParent = onUnreadableParent?.let { exit ->
+                        {
+                            if (requestVersion == directoryLoadVersion) {
+                                AppLogger.d("WorkspaceFileBrowser", "父目录不可浏览，返回工作台 path=$path")
+                                exit()
+                            }
+                        }
                     }
-                if (localEntries != null) {
-                    publishDirectory(localEntries, path, targetEnvironment)
-                    AppLogger.d(
-                        "WorkspaceFileBrowser",
-                        "listed local path=$path directories=${localEntries.count { it.isDirectory }} files=${localEntries.count { !it.isDirectory }}"
-                    )
-                    return@launch
-                }
-
-                val parameters = buildList {
-                    add(ToolParameter("path", path))
-                    targetEnvironment?.let { add(ToolParameter("environment", it)) }
-                }
-                val tool = AITool("list_files", parameters)
-                AppLogger.d("WorkspaceFileBrowser", "execute list_files path=$path env=$currentEnvironment")
-                val result = withContext(Dispatchers.IO) { toolHandler.executeTool(tool) }
-                AppLogger.d("WorkspaceFileBrowser", "result list_files success=${result.success} error=${result.error}")
-                if (result.success && result.result is DirectoryListingData) {
-                    val entries = (result.result as DirectoryListingData).entries
-                    val listedEntries = entries.map {
-                        DirectoryEntry(
-                            name = it.name,
-                            isDirectory = it.isDirectory,
-                            size = it.size,
-                            lastModified = it.lastModified,
-                            permissions = it.permissions
+                ) {
+                    val localEntries =
+                        if (targetEnvironment.isNullOrBlank() || targetEnvironment.equals("android", ignoreCase = true)) {
+                            listLocalDirectory(path)
+                        } else {
+                            null
+                        }
+                    if (localEntries != null) {
+                        AppLogger.d(
+                            "WorkspaceFileBrowser",
+                            "listed local path=$path directories=${localEntries.count { it.isDirectory }} files=${localEntries.count { !it.isDirectory }}"
                         )
+                        localEntries
+                    } else {
+                        val parameters = buildList {
+                            add(ToolParameter("path", path))
+                            targetEnvironment?.let { add(ToolParameter("environment", it)) }
+                        }
+                        val tool = AITool("list_files", parameters)
+                        AppLogger.d("WorkspaceFileBrowser", "execute list_files path=$path env=$targetEnvironment")
+                        val result = withContext(Dispatchers.IO) { toolHandler.executeTool(tool) }
+                        AppLogger.d("WorkspaceFileBrowser", "result list_files success=${result.success} error=${result.error}")
+                        if (!result.success || result.result !is DirectoryListingData) {
+                            throw java.io.IOException(result.error)
+                        }
+                        (result.result as DirectoryListingData).entries.map {
+                            DirectoryEntry(
+                                name = it.name,
+                                isDirectory = it.isDirectory,
+                                size = it.size,
+                                lastModified = it.lastModified,
+                                permissions = it.permissions
+                            )
+                        }
                     }
+                }
+                if (listedEntries != null && requestVersion == directoryLoadVersion) {
                     publishDirectory(listedEntries, path, targetEnvironment)
-                } else {
-                    errorMessage = result.error
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLogger.e("WorkspaceFileBrowser", "读取目录失败", e)
-                errorMessage = e.message
+                if (requestVersion == directoryLoadVersion) errorMessage = e.message
             } finally {
                 if (requestVersion == directoryLoadVersion) isDirectoryLoading = false
             }
@@ -601,10 +613,10 @@ internal fun FileBrowser(
 
     fun navigateUp() {
         val parent = parentLocation
-        if (parent == null) onCancel() else loadDirectory(parent.path, parent.environment)
+        if (parent == null) onCancel()
+        else loadDirectory(parent.path, parent.environment, onUnreadableParent = onCancel)
     }
-    BackHandler(enabled = browserActive && !isOperationLoading &&
-        (swipeInProgress || selectionMode || searchVisible || canNavigateUp)) {
+    BackHandler(enabled = browserActive && !isOperationLoading) {
         when {
             swipeInProgress -> Unit
             selectionMode -> finishSelection()
@@ -1091,15 +1103,13 @@ internal fun FileBrowser(
                 LazyColumn(
                         state = listState, modifier = Modifier.fillMaxSize().weight(1f).padding(horizontal = 8.dp)
                 ) {
-                    if (canNavigateUp) {
-                        item {
-                            WorkspaceFileRow(
-                                    name = "..",
-                                    icon = Icons.Default.FolderOpen,
-                                    isDirectory = true,
-                                    onClick = ::navigateUp
-                            )
-                        }
+                    item {
+                        WorkspaceFileRow(
+                            name = "..",
+                            icon = Icons.Default.FolderOpen,
+                            isDirectory = true,
+                            onClick = ::navigateUp
+                        )
                     }
 
                     if (visibleFiles.isEmpty()) {
