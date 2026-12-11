@@ -118,14 +118,20 @@ export interface SurfaceState {
 }
 /** 只覆盖声明的部件；单个部件以完整局部外观替换公共声明。 */
 export interface AppearanceMode {
-    surfaces?: Partial<Record<SurfaceId, Surface>>;
+    surfaces?: Partial<Record<SurfaceId, Surface>> & {
+        /** @deprecated 仅兼容旧主题数据，页面已移除。 */
+        "page.tokenConfig"?: Surface;
+    };
     icons?: Partial<Record<IconId, IconAsset>>;
     typography?: Typography | null;
     textStyles?: Partial<Record<TextTarget, Typography>>;
 }
 export interface Appearance {
     apiVersion: 1;
-    surfaces?: Partial<Record<SurfaceId, Surface>>;
+    surfaces?: Partial<Record<SurfaceId, Surface>> & {
+        /** @deprecated 仅兼容旧主题数据，页面已移除。 */
+        "page.tokenConfig"?: Surface;
+    };
     icons?: Partial<Record<IconId, IconAsset>>;
     palette?: Palette;
     typography?: Typography;
@@ -246,8 +252,6 @@ export type PageId =
     | "page.updateHistory"
     | "page.workflow"
     | "page.workflowDetail"
-    /** @deprecated 仅兼容旧主题数据，页面已移除。 */
-    | "page.tokenConfig"
     | "page.userPreferencesSettings"
     | "page.toolPermission"
     | "page.modelConfig"

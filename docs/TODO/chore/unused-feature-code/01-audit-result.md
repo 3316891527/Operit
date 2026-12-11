@@ -28,13 +28,13 @@
 
 共享 WebView 配置移至 `ui/common/webview/WebViewConfig.kt`，只修改包声明和四处导入，实现正文与原文件一致，帮助页面、浏览器对话框及 Compose DSL WebView 继续使用它。
 
-旧主题 `page.tokenConfig` 保留结果与 manifest 读取、字段校验和类型声明兼容，包括背景模糊字段；工作室不再提供该页面的编辑与预览。有效页面数从 65 调整为 64，页面集合与预览集合保持相等。既有 `SHERPA_MNN` 配置迁移到 NCNN 的逻辑保留。
+旧主题 `page.tokenConfig` 保留结果与 manifest 读取、字段校验和类型声明兼容，包括背景模糊字段；`PageId` 仅声明有效页面，旧键作为公共层和模式外观的弃用属性单列；工作室不再提供该页面的编辑与预览。有效页面数从 65 调整为 64，页面集合与预览集合保持相等。既有 `SHERPA_MNN` 配置迁移到 NCNN 的逻辑保留。
 
 清理后生产源码 2,464 个，其中主应用 2,001 个。复扫保留七个候选：Sherpa MNN 的 `Vad.kt`、MCP 使用的 `kotlin.uuid` 兼容文件、A2UI 公开函数文件，以及四个 MNN 模块绑定文件。它们分别涉及预编译 JNI、外部 SDK 或模块公开接口；仅凭应用源码引用数不足以删除。MNN 原生实现仍导出对应 JNI 函数，A2UI 文件声明稳定 JVM 名称。保留路径与逐项理由见清单。
 
 ## 验证与局限
 
-已完成删除符号及路由的跨源码复核、专用资源零引用检查、九语资源逐元素对比、共享 WebView 正文比较、64 个有效页面与预览集合核对，以及 `git diff --check`。终端子模块工作树没有改动。
+已完成删除符号及路由的跨源码复核、专用资源零引用检查、九语资源逐元素对比、共享 WebView 正文比较、64 个有效页面与预览集合核对，以及 `git diff --check`。主题声明通过 `node tools/theme_authoring.mjs --check` 与运行时集合严格比对，旧键不计入有效页面集合。终端子模块工作树没有改动。
 
 仓库完整性 `check_repo_hygiene.py --base HEAD^ --candidate HEAD` 与本地化 `check_localizations.py --base HEAD^ --candidate HEAD` 均通过，增量为 0 错误、0 警告；检查使用维护虚拟环境，现有翻译欠缺单列为既有信息。CI 路径分类选择 JVM、本地化、插件示例和文档检查。集中派发一次 `assembleDebug` 构建和一次 Android Tests，后者不生成设备测试 APK；另有自动 PR Candidate checks。确认创建后不轮询。
 
