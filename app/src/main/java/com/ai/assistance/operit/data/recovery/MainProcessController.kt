@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.FileInputStream
 import kotlinx.coroutines.delay
 
@@ -17,6 +18,7 @@ import kotlinx.coroutines.delay
 internal object MainProcessController {
     const val ACTION_STOP_MAIN_PROCESS =
         "com.ai.assistance.operit.action.STOP_MAIN_PROCESS_FOR_RECOVERY"
+    const val EXTRA_MAIN_PROCESS_PID = "main_process_pid"
 
     enum class State {
         RUNNING,
@@ -49,16 +51,15 @@ internal object MainProcessController {
         val activityManager =
             context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                 ?: return Inspection(State.UNKNOWN)
-        val processes = activityManager.runningAppProcesses ?: return Inspection(State.UNKNOWN)
+        val processes = try {
+            activityManager.runningAppProcesses ?: return Inspection(State.UNKNOWN)
+        } catch (error: SecurityException) {
+            AppLogger.w("MainProcessController", "无权查询主应用进程", error)
+            return Inspection(State.UNKNOWN)
+        }
         val mainProcess =
             processes
                 .asSequence()
-                .filter { process ->
-                    process.pid != Process.myPid() &&
-                        process.uid == Process.myUid() &&
-                        process.processName == context.packageName &&
-                        isProcessAlive(process.pid)
-                }
                 .map { process ->
                     ProcessInfo(
                         pid = process.pid,
@@ -67,7 +68,10 @@ internal object MainProcessController {
                         importance = process.importance
                     )
                 }
-                .firstOrNull()
+                .firstOrNull { process ->
+                    isMainProcess(process, context.packageName, Process.myUid(), Process.myPid()) &&
+                        isProcessAlive(process.pid)
+                }
         return if (mainProcess == null) {
             Inspection(State.NOT_RUNNING)
         } else {
@@ -75,11 +79,22 @@ internal object MainProcessController {
         }
     }
 
-    /** 请求默认进程关闭自身，接收器会先释放终端会话和数据库。 */
-    private fun requestStop(context: Context) {
+    /** 仅匹配当前安装的默认进程，后台服务和缓存状态不改变其身份。 */
+    internal fun isMainProcess(
+        process: ProcessInfo,
+        packageName: String,
+        uid: Int,
+        observerPid: Int,
+    ): Boolean = process.pid > 0 && process.pid != observerPid &&
+        process.uid == uid && process.processName == packageName
+
+    /** 请求指定的默认进程关闭自身，接收器会先释放终端会话和数据库。 */
+    private fun requestStop(context: Context, pid: Int) {
         val intent =
             Intent(context, MainProcessShutdownReceiver::class.java)
                 .setAction(ACTION_STOP_MAIN_PROCESS)
+                .putExtra(EXTRA_MAIN_PROCESS_PID, pid)
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         context.sendBroadcast(intent)
     }
 
@@ -91,7 +106,7 @@ internal object MainProcessController {
             State.UNKNOWN -> return false
             State.RUNNING -> Unit
         }
-        requestStop(context)
+        requestStop(context, checkNotNull(initial.process).pid)
 
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {

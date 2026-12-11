@@ -1405,7 +1405,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">升级 Room 数据库</string>
     <string name="data_recovery_database_upgrade_confirm_message">检测到数据库版本为 %1$d，可升级到版本 %2$d。确认后会先关闭主应用及其前台服务，保留当前数据库原件，再执行迁移。</string>
     <string name="data_recovery_database_upgrade_confirm_action">升级</string>
-    <string name="data_recovery_database_main_process_running_details">主应用进程仍在运行：PID %1$d，进程 %2$s，重要性 %3$d。数据库升级会先请求该进程关闭。</string>
+    <string name="data_recovery_database_main_process_running_details">主应用进程仍在运行：PID %1$d，进程 %2$s，重要性 %3$d。可点击「停止主应用」后重新检查。</string>
     <string name="data_recovery_database_main_process_stop_failed">主应用进程未能在限定时间内退出，数据库未被修改</string>
     <string name="data_recovery_database_no_supported_repair">当前检查结果没有可安全执行的修复操作</string>
     <string name="data_recovery_database_summary_healthy">配置和数据库检查通过</string>
@@ -1455,7 +1455,7 @@
     <string name="data_recovery_database_foreign_keys_ok">未发现外键约束问题</string>
     <string name="data_recovery_database_foreign_keys_failed">发现 %1$d 条外键约束问题</string>
     <string name="data_recovery_database_check_process">修复进程边界</string>
-    <string name="data_recovery_database_main_process_running">主应用进程仍在运行，请完全关闭主应用后重新检查</string>
+    <string name="data_recovery_database_main_process_running">主应用进程仍在运行，可点击「停止主应用」后重新检查</string>
     <string name="data_recovery_database_main_process_unknown">无法确认主应用进程状态，已禁止配置和数据库写入</string>
     <string name="data_recovery_database_main_process_stopped">主应用进程未运行，可以安全执行隔离校验和报告中的修复操作</string>
     <string name="data_recovery_database_check_room_schema">Room schema 与迁移</string>
@@ -9736,4 +9736,7 @@
     <string name="permission_grant_virtual_screen_description">在独立的虚拟屏幕中运行和操作应用。</string>
     <string name="permission_grant_write_settings_description">允许 Operit 修改 Android 开放给应用的系统设置，例如屏幕亮度。</string>
     <string name="permission_grant_write_settings_path">特殊应用权限 → 修改系统设置 → Operit</string>
+    <string name="data_recovery_stop_main_process_action">停止主应用</string>
+    <string name="data_recovery_main_process_stopping">正在停止主应用，随后重新检查配置和数据库…</string>
+    <string name="data_recovery_database_summary_incomplete">检查未完成，请先停止主应用后重新检查</string>
 </resources>

@@ -7904,7 +7904,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Atualizar banco de dados de salas</string>
     <string name="data_recovery_database_upgrade_confirm_message">A versão do banco de dados detectada é %1$d e pode ser atualizada para a versão %2$d. Após a confirmação, a aplicação principal e seu serviço front-end serão fechados primeiro, o banco de dados original será retido e, em seguida, será realizada a migração.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Atualizar</string>
-    <string name="data_recovery_database_main_process_running_details">O principal processo de aplicação ainda está em execução: PID %1$d, processo %2$s, importância %3$d. A atualização do banco de dados solicitará primeiro que o processo seja encerrado.</string>
+    <string name="data_recovery_database_main_process_running_details">O processo do app principal está em execução: PID %1$d, processo %2$s, importância %3$d. Toque em “Parar app principal” e verifique novamente.</string>
     <string name="data_recovery_database_main_process_stop_failed">O processo principal do aplicativo não foi encerrado dentro do tempo limitado e o banco de dados não foi modificado.</string>
     <string name="data_recovery_database_no_supported_repair">A verificação atual resulta em nenhuma ação de correção segura a ser executada</string>
     <string name="data_recovery_database_summary_healthy">Verificações de configuração e banco de dados aprovadas</string>
@@ -7954,7 +7954,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Nenhum problema de restrição de chave estrangeira encontrado</string>
     <string name="data_recovery_database_foreign_keys_failed">Foram encontrados problemas de restrição de chave estrangeira %1$d</string>
     <string name="data_recovery_database_check_process">Corrija os limites do processo</string>
-    <string name="data_recovery_database_main_process_running">O processo principal do aplicativo ainda está em execução. Feche o aplicativo principal completamente e verifique novamente.</string>
+    <string name="data_recovery_database_main_process_running">O processo do app principal está em execução. Toque em “Parar app principal” e verifique novamente.</string>
     <string name="data_recovery_database_main_process_unknown">Não foi possível confirmar o status do processo principal do aplicativo, configuração e gravação do banco de dados desabilitadas</string>
     <string name="data_recovery_database_main_process_stopped">O processo principal do aplicativo não está em execução e é seguro realizar operações de reparo no relatório de soma de verificação de isolamento</string>
     <string name="data_recovery_database_check_room_schema">Esquema de sala e migração</string>
@@ -8594,4 +8594,7 @@
     <string name="permission_grant_virtual_screen_description">Execute e use aplicativos em uma tela virtual separada.</string>
     <string name="permission_grant_write_settings_description">Permite ao Operit alterar configurações do sistema disponíveis para apps Android, como o brilho da tela.</string>
     <string name="permission_grant_write_settings_path">Acesso especial a apps → Modificar configurações do sistema → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Parar app principal</string>
+    <string name="data_recovery_main_process_stopping">Parando o app principal para verificar novamente a configuração e os bancos de dados…</string>
+    <string name="data_recovery_database_summary_incomplete">Verificação incompleta. Pare o app principal e verifique novamente.</string>
 </resources>

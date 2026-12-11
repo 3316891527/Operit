@@ -159,7 +159,7 @@
     <string name="data_recovery_database_foreign_keys_ok">外部キー違反はありません</string>
     <string name="data_recovery_database_foreign_keys_failed">外部キー違反が%1$d件見つかりました</string>
     <string name="data_recovery_database_check_process">修復プロセス境界</string>
-    <string name="data_recovery_database_main_process_running">メインアプリのプロセスが実行中です。完全に終了してから再確認してください。</string>
+    <string name="data_recovery_database_main_process_running">メインアプリのプロセスが実行中です。「メインアプリを停止」を押して再確認してください。</string>
     <string name="data_recovery_database_main_process_unknown">メインアプリのプロセス状態を確認できないため、設定とデータベースへの書き込みを無効にしました。</string>
     <string name="data_recovery_database_main_process_stopped">メインアプリのプロセスは実行されていません。隔離検証と報告された修復処理を安全に実行できます。</string>
     <string name="data_recovery_database_check_room_schema">Room schemaと移行</string>
@@ -4417,7 +4417,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Room データベースを更新</string>
     <string name="data_recovery_database_upgrade_confirm_message">データベースのバージョンは %1$d です。バージョン %2$d に更新できます。確認後、メインアプリとフォアグラウンドサービスを終了し、元のデータベースを保存したうえで移行を実行します。</string>
     <string name="data_recovery_database_upgrade_confirm_action">更新</string>
-    <string name="data_recovery_database_main_process_running_details">メインアプリのプロセスが動作しています：PID %1$d、プロセス %2$s、重要度 %3$d。データベースの更新前に、このプロセスの終了を要求します。</string>
+    <string name="data_recovery_database_main_process_running_details">メインアプリのプロセスが実行中です：PID %1$d、プロセス %2$s、重要度 %3$d。「メインアプリを停止」を押して再確認してください。</string>
     <string name="data_recovery_database_main_process_stop_failed">メインアプリが制限時間内に終了しなかったため、データベースは変更されていません</string>
     <string name="data_recovery_configuration_file_domain_issue">設定ファイルの内容が不正です：%1$s。元のファイルを保存したうえで修復できます。</string>
     <string name="crash_report_header">復旧できないエラーが発生しました。アプリを再起動してください。</string>
@@ -8591,4 +8591,7 @@
     <string name="permission_grant_virtual_screen_description">独立した仮想画面でアプリを実行し、操作します。</string>
     <string name="permission_grant_write_settings_description">画面の明るさなど、Android がアプリに変更を許可しているシステム設定を Operit が変更できるようにします。</string>
     <string name="permission_grant_write_settings_path">特別なアプリアクセス → システム設定の変更 → Operit</string>
+    <string name="data_recovery_stop_main_process_action">メインアプリを停止</string>
+    <string name="data_recovery_main_process_stopping">メインアプリを停止してから、設定とデータベースを再確認しています…</string>
+    <string name="data_recovery_database_summary_incomplete">確認が完了していません。メインアプリを停止して再確認してください。</string>
 </resources>

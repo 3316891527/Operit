@@ -64,6 +64,9 @@ internal fun RecoveryHealthCard(
             OutlinedButton(onClick = viewModel::inspectStorage, enabled = !busy) {
                 Text(stringResource(R.string.data_recovery_database_check_action))
             }
+            OutlinedButton(onClick = viewModel::stopMainProcess, enabled = !busy) {
+                Text(stringResource(R.string.data_recovery_stop_main_process_action))
+            }
             if (upgradeFrom != null) {
                 OutlinedButton(onClick = { confirmUpgrade = true }, enabled = !busy) {
                     Text(stringResource(R.string.data_recovery_database_upgrade_action))
@@ -165,14 +168,17 @@ private fun RecoveryHealthReport(
         database?.status == RoomDatabaseHealthManager.Status.MANUAL_RECOVERY_REQUIRED
     val needsRepair = configuration?.status == PreferencesHealthManager.Status.NEEDS_REPAIR ||
         database?.status == RoomDatabaseHealthManager.Status.NEEDS_REPAIR
+    val checkIncomplete = configuration?.status == PreferencesHealthManager.Status.CHECK_INCOMPLETE ||
+        database?.status == RoomDatabaseHealthManager.Status.CHECK_INCOMPLETE
     val colors = MaterialTheme.colorScheme
     val summaryColor = when {
         requiresManualRecovery -> colors.error
-        needsRepair -> colors.tertiary
+        checkIncomplete || needsRepair -> colors.tertiary
         else -> colors.primary
     }
     val summary = when {
         requiresManualRecovery -> R.string.data_recovery_database_summary_manual
+        checkIncomplete -> R.string.data_recovery_database_summary_incomplete
         needsRepair -> R.string.data_recovery_database_summary_repairable
         configuration == null -> R.string.data_recovery_database_details
         else -> R.string.data_recovery_database_summary_healthy

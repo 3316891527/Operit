@@ -1390,7 +1390,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Upgrade Room database</string>
     <string name="data_recovery_database_upgrade_confirm_message">Database version %1$d can be upgraded to version %2$d. The main app and its foreground services will be stopped first; the current database files will be preserved before migration.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Upgrade</string>
-    <string name="data_recovery_database_main_process_running_details">The main application process is still running: PID %1$d, process %2$s, importance %3$d. The upgrade will request this process to stop first.</string>
+    <string name="data_recovery_database_main_process_running_details">The main app process is running: PID %1$d, process %2$s, importance %3$d. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_stop_failed">The main application process did not exit within the time limit; the database was not modified</string>
     <string name="data_recovery_database_no_supported_repair">The current report has no repair operation that can be executed safely</string>
     <string name="data_recovery_database_summary_healthy">Configuration and database checks passed</string>
@@ -1439,7 +1439,7 @@
     <string name="data_recovery_database_foreign_keys_ok">No foreign key violations were found</string>
     <string name="data_recovery_database_foreign_keys_failed">Found %1$d foreign key violations</string>
     <string name="data_recovery_database_check_process">Repair process boundary</string>
-    <string name="data_recovery_database_main_process_running">The main application process is still running. Fully close it and check again.</string>
+    <string name="data_recovery_database_main_process_running">The main app process is running. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_unknown">The main application process state cannot be verified, so configuration and database writes are disabled.</string>
     <string name="data_recovery_database_main_process_stopped">The main application process is not running; isolated validation and the reported repair actions can be executed safely.</string>
     <string name="data_recovery_database_check_room_schema">Room schema and migrations</string>
@@ -9760,4 +9760,7 @@
     <string name="permission_grant_virtual_screen_description">Run and interact with apps on a separate virtual screen.</string>
     <string name="permission_grant_write_settings_description">Allows Operit to change system settings that Android exposes to apps, such as screen brightness.</string>
     <string name="permission_grant_write_settings_path">Special app access → Modify system settings → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Stop main app</string>
+    <string name="data_recovery_main_process_stopping">Stopping the main app, then checking configuration and databases again…</string>
+    <string name="data_recovery_database_summary_incomplete">Check incomplete. Stop the main app and check again.</string>
 </resources>

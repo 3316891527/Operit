@@ -8066,7 +8066,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Naik taraf pangkalan data Bilik</string>
     <string name="data_recovery_database_upgrade_confirm_message">Versi pangkalan data yang dikesan ialah %1$d dan boleh dinaik taraf kepada versi %2$d. Selepas pengesahan, aplikasi utama dan perkhidmatan bahagian hadapannya akan ditutup dahulu, pangkalan data asal akan dikekalkan, dan kemudian pemindahan akan dilakukan.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Naik taraf</string>
-    <string name="data_recovery_database_main_process_running_details">Proses permohonan utama masih berjalan: PID %1$d, proses %2$s, kepentingan %3$d. Naik taraf pangkalan data akan meminta proses itu dimatikan terlebih dahulu.</string>
+    <string name="data_recovery_database_main_process_running_details">Proses aplikasi utama masih berjalan: PID %1$d, proses %2$s, kepentingan %3$d. Ketik “Hentikan aplikasi utama”, kemudian semak semula.</string>
     <string name="data_recovery_database_main_process_stop_failed">Proses permohonan utama gagal untuk keluar dalam masa yang terhad dan pangkalan data tidak diubah suai.</string>
     <string name="data_recovery_database_no_supported_repair">Semakan semasa menyebabkan tiada tindakan pemulihan yang selamat dilakukan</string>
     <string name="data_recovery_database_summary_healthy">Semakan konfigurasi dan pangkalan data diluluskan</string>
@@ -8116,7 +8116,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Tiada isu kekangan kunci asing ditemui</string>
     <string name="data_recovery_database_foreign_keys_failed">Menemui isu kekangan kunci asing %1$d</string>
     <string name="data_recovery_database_check_process">Betulkan sempadan proses</string>
-    <string name="data_recovery_database_main_process_running">Proses permohonan utama masih berjalan. Sila tutup aplikasi utama sepenuhnya dan semak semula.</string>
+    <string name="data_recovery_database_main_process_running">Proses aplikasi utama masih berjalan. Ketik “Hentikan aplikasi utama”, kemudian semak semula.</string>
     <string name="data_recovery_database_main_process_unknown">Tidak dapat mengesahkan status proses aplikasi utama, konfigurasi dan penulisan pangkalan data dilumpuhkan</string>
     <string name="data_recovery_database_main_process_stopped">Proses permohonan utama tidak berjalan dan selamat untuk melakukan operasi pembaikan dalam laporan checksum pengasingan</string>
     <string name="data_recovery_database_check_room_schema">Skema bilik dan migrasi</string>
@@ -8753,4 +8753,7 @@
     <string name="permission_grant_virtual_screen_description">Jalankan dan gunakan aplikasi pada skrin maya berasingan.</string>
     <string name="permission_grant_write_settings_description">Membolehkan Operit mengubah tetapan sistem yang tersedia kepada aplikasi Android, seperti kecerahan skrin.</string>
     <string name="permission_grant_write_settings_path">Akses aplikasi khas → Ubah tetapan sistem → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
+    <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, kemudian menyemak semula konfigurasi dan pangkalan data…</string>
+    <string name="data_recovery_database_summary_incomplete">Semakan belum lengkap. Hentikan aplikasi utama dan semak semula.</string>
 </resources>

@@ -132,7 +132,6 @@ import com.ai.assistance.operit.ui.features.management.databackup.components.Dat
 enum class RoomDatabaseBackupOperation {
     IDLE,
     BACKING_UP,
-    SUCCESS,
     FAILED
 }
 
@@ -146,7 +145,6 @@ enum class RoomDatabaseRestoreOperation {
 enum class RawSnapshotOperation {
     IDLE,
     BACKING_UP,
-    BACKUP_SUCCESS,
     FAILED
 }
 
@@ -543,8 +541,13 @@ internal fun ChatBackupSettingsScreen(
                                                 }
                                             }
                                         )
-                                        rawSnapshotOperationState = RawSnapshotOperation.BACKUP_SUCCESS
-                                        rawSnapshotOperationMessage = outFile.absolutePath
+                                        rawSnapshotOperationState = RawSnapshotOperation.IDLE
+                                        rawSnapshotOperationMessage = ""
+                                        OKToast.success(
+                                            context,
+                                            context.getString(R.string.backup_export_result_success, outFile.absolutePath),
+                                            OKToast.LENGTH_LONG,
+                                        ).show()
                                     } catch (e: Exception) {
                                         rawSnapshotOperationState = RawSnapshotOperation.FAILED
                                         rawSnapshotOperationMessage = e.localizedMessage ?: e.toString()
@@ -591,12 +594,6 @@ internal fun ChatBackupSettingsScreen(
                                         message = rawSnapshotOperationMessage.ifBlank {
                                             stringResource(R.string.backup_raw_snapshot_backing_up)
                                         }
-                                    )
-                                RawSnapshotOperation.BACKUP_SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_export_success),
-                                        message = rawSnapshotOperationMessage,
-                                        icon = Icons.Default.CloudDownload
                                     )
                                 RawSnapshotOperation.FAILED ->
                                     OperationResultCard(
@@ -659,12 +656,16 @@ CharacterCardManagementCard(
                         try {
                             val filePath = characterCardManager.exportAllCharacterCardsToBackupFile()
                             if (filePath != null) {
-                                characterCardOperationState = CharacterCardOperation.EXPORTED
-                                characterCardOperationMessage = context.getString(
-                                    R.string.backup_character_cards_export_result_success,
-                                    totalCharacterCardCount,
-                                    filePath
-                                )
+                                characterCardOperationState = CharacterCardOperation.IDLE
+                                OKToast.success(
+                                    context,
+                                    context.getString(
+                                        R.string.backup_character_cards_export_result_success,
+                                        totalCharacterCardCount,
+                                        filePath,
+                                    ),
+                                    OKToast.LENGTH_LONG,
+                                ).show()
                             } else {
                                 characterCardOperationState = CharacterCardOperation.FAILED
                                 characterCardOperationMessage =
@@ -722,7 +723,7 @@ ModelConfigManagementCard(
                             // 导出成功，显示安全警告对话框
                             exportedModelConfigPath = exportFile.absolutePath
                             showModelConfigExportWarning = true
-                            modelConfigOperationState = ModelConfigOperation.EXPORTED
+                            modelConfigOperationState = ModelConfigOperation.IDLE
                         } catch (e: Exception) {
                             e.printStackTrace()
                             modelConfigOperationState = ModelConfigOperation.FAILED
@@ -876,10 +877,17 @@ ModelConfigManagementCard(
                                         val result = withContext(Dispatchers.IO) {
                                             RoomDatabaseBackupManager.backupIfNeeded(context, force = true)
                                         }
-                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.SUCCESS
-                                        roomDbBackupOperationMessage =
-                                            result.backupFile?.absolutePath
-                                                ?: context.getString(R.string.backup_operation_failed)
+                                        val backupFile = result.backupFile
+                                        check(result.performed && backupFile != null) {
+                                            context.getString(R.string.backup_operation_failed)
+                                        }
+                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.IDLE
+                                        roomDbBackupOperationMessage = ""
+                                        OKToast.success(
+                                            context,
+                                            context.getString(R.string.backup_export_result_success, backupFile.absolutePath),
+                                            OKToast.LENGTH_LONG,
+                                        ).show()
 
                                         isScanning = true
                                         try {
@@ -955,12 +963,6 @@ ModelConfigManagementCard(
                             when (roomDbBackupOperationState) {
                                 RoomDatabaseBackupOperation.BACKING_UP ->
                                     OperationProgressView(message = stringResource(R.string.backup_room_db_backing_up))
-                                RoomDatabaseBackupOperation.SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_export_success),
-                                        message = roomDbBackupOperationMessage,
-                                        icon = Icons.Default.CloudDownload
-                                    )
                                 RoomDatabaseBackupOperation.FAILED ->
                                     OperationResultCard(
                                         title = stringResource(R.string.backup_operation_failed),
@@ -1174,20 +1176,24 @@ ModelConfigManagementCard(
                         val exportRepo = MemoryRepository(context, selectedExportProfileId)
                         val filePath = exportMemories(context, exportRepo)
                         if (filePath != null) {
-                            memoryOperationState = MemoryOperation.EXPORTED
                             val profileName = allProfiles.find { it.id == selectedExportProfileId }?.name
                                 ?: selectedExportProfileId
                             val memories = exportRepo.searchMemories("")
                             val memoryCount = memories.count { !it.isDocumentNode }
                             val graph = exportRepo.getMemoryGraph()
                             val linkCount = graph.edges.size
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_memory_export_result_success,
-                                profileName,
-                                memoryCount,
-                                linkCount,
-                                filePath
-                            )
+                            memoryOperationState = MemoryOperation.IDLE
+                            OKToast.success(
+                                context,
+                                context.getString(
+                                    R.string.backup_memory_export_result_success,
+                                    profileName,
+                                    memoryCount,
+                                    linkCount,
+                                    filePath,
+                                ),
+                                OKToast.LENGTH_LONG,
+                            ).show()
                         } else {
                             memoryOperationState = MemoryOperation.FAILED
                             memoryOperationMessage =
@@ -1264,7 +1270,6 @@ ModelConfigManagementCard(
                             },
                         )
                         if (exportResult != null) {
-                            operationState = ChatHistoryOperation.EXPORTED
                             val formatName = when (selectedExportFormat) {
                                 ExportFormat.JSON -> context.getString(R.string.backup_format_json)
                                 ExportFormat.MARKDOWN -> context.getString(R.string.backup_format_markdown)
@@ -1272,12 +1277,17 @@ ModelConfigManagementCard(
                                 ExportFormat.TXT -> context.getString(R.string.backup_format_txt)
                                 ExportFormat.CSV -> context.getString(R.string.backup_format_csv)
                             }
-                            operationMessage = context.getString(
-                                R.string.backup_chat_export_result_success,
-                                exportResult.chatCount,
-                                formatName,
-                                exportResult.filePath
-                            )
+                            operationState = ChatHistoryOperation.IDLE
+                            OKToast.success(
+                                context,
+                                context.getString(
+                                    R.string.backup_chat_export_result_success,
+                                    exportResult.chatCount,
+                                    formatName,
+                                    exportResult.filePath,
+                                ),
+                                OKToast.LENGTH_LONG,
+                            ).show()
                         } else {
                             operationState = ChatHistoryOperation.FAILED
                             operationMessage =
@@ -1362,10 +1372,11 @@ ModelConfigManagementCard(
             exportPath = exportedModelConfigPath,
             onDismiss = {
                 showModelConfigExportWarning = false
-                modelConfigOperationMessage = context.getString(
-                    R.string.backup_export_result_success,
-                    exportedModelConfigPath
-                )
+                OKToast.success(
+                    context,
+                    context.getString(R.string.backup_export_result_success, exportedModelConfigPath),
+                    OKToast.LENGTH_LONG,
+                ).show()
             }
         )
     }

@@ -48,6 +48,12 @@ internal fun workspaceParent(location: WorkspaceLocation): WorkspaceLocation? {
     if (normalized == "/") return null
     return location.copy(path = normalized.substringBeforeLast('/', "").ifEmpty { "/" })
 }
+/** 共享存储根目录的上一级交给入口处理，避免读取 Android 不可浏览的存储容器。 */
+internal fun workspaceBrowserParent(location: WorkspaceLocation, storageRoot: String): WorkspaceLocation? {
+    if (workspaceEnvironment(location.environment) == "android" &&
+        location.path.trimEnd('/') == storageRoot.trimEnd('/')) return null
+    return workspaceParent(location)
+}
 
 internal fun workspaceChild(parent: WorkspaceLocation, name: String): WorkspaceLocation =
     parent.copy(path = parent.path.trimEnd('/') + "/" + name)

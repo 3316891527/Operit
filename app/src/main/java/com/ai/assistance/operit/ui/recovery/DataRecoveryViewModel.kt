@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.backup.RawSnapshotBackupManager
 import com.ai.assistance.operit.data.db.AppDatabase
+import com.ai.assistance.operit.data.recovery.MainProcessController
 import com.ai.assistance.operit.data.recovery.PreferencesHealthManager
 import com.ai.assistance.operit.data.recovery.RoomDatabaseHealthManager
 import com.ai.assistance.operit.util.android.LocaleUtils
@@ -316,6 +317,43 @@ internal class DataRecoveryViewModel(
         }
     }
 
+    fun stopMainProcess() {
+        if (_state.value.isRunning) return
+        _state.value = _state.value.copy(
+            isRunning = true,
+            error = null,
+            status = context.getString(R.string.data_recovery_main_process_stopping),
+            affectedRows = null,
+            configurationHealthReport = null,
+            databaseHealthReport = null,
+            healthRepairCompleted = false,
+            databaseUpgradeCompleted = false,
+        )
+        viewModelScope.launch {
+            try {
+                check(withContext(Dispatchers.IO) { MainProcessController.stopAndWait(context) }) {
+                    context.getString(R.string.data_recovery_main_process_stop_failed)
+                }
+                val configurationReport = PreferencesHealthManager.inspect(context)
+                val databaseReport = RoomDatabaseHealthManager.inspect(context)
+                _state.value = _state.value.copy(
+                    isRunning = false,
+                    status = healthSummary(configurationReport, databaseReport),
+                    configurationHealthReport = configurationReport,
+                    databaseHealthReport = databaseReport,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "停止主应用并重新检查失败", e)
+                _state.value = _state.value.copy(
+                    isRunning = false,
+                    error = e.message ?: e.javaClass.name,
+                    status = null,
+                )
+            }
+        }
+    }
     fun migrateDatabase() {
         if (_state.value.isRunning) return
         val report = _state.value.databaseHealthReport
@@ -479,6 +517,9 @@ internal class DataRecoveryViewModel(
             configurationReport.status == PreferencesHealthManager.Status.MANUAL_RECOVERY_REQUIRED ||
                 databaseReport.status == RoomDatabaseHealthManager.Status.MANUAL_RECOVERY_REQUIRED ->
                 context.getString(R.string.data_recovery_database_summary_manual)
+            configurationReport.status == PreferencesHealthManager.Status.CHECK_INCOMPLETE ||
+                databaseReport.status == RoomDatabaseHealthManager.Status.CHECK_INCOMPLETE ->
+                context.getString(R.string.data_recovery_database_summary_incomplete)
             configurationReport.status == PreferencesHealthManager.Status.NEEDS_REPAIR ||
                 databaseReport.status == RoomDatabaseHealthManager.Status.NEEDS_REPAIR ->
                 context.getString(R.string.data_recovery_database_summary_repairable)

@@ -8064,7 +8064,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Tingkatkan basis data Kamar</string>
     <string name="data_recovery_database_upgrade_confirm_message">Versi database yang terdeteksi adalah %1$d dan dapat diupgrade ke versi %2$d. Setelah konfirmasi, aplikasi utama dan layanan front-endnya akan ditutup terlebih dahulu, database asli akan dipertahankan, dan kemudian migrasi akan dilakukan.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Tingkatkan</string>
-    <string name="data_recovery_database_main_process_running_details">Proses aplikasi utama masih berjalan: PID %1$d, proses %2$s, pentingnya %3$d. Pemutakhiran basis data pertama-tama akan meminta agar proses dihentikan.</string>
+    <string name="data_recovery_database_main_process_running_details">Proses aplikasi utama masih berjalan: PID %1$d, proses %2$s, prioritas %3$d. Ketuk “Hentikan aplikasi utama”, lalu periksa lagi.</string>
     <string name="data_recovery_database_main_process_stop_failed">Proses aplikasi utama gagal keluar dalam waktu yang terbatas dan database tidak diubah.</string>
     <string name="data_recovery_database_no_supported_repair">Pemeriksaan saat ini tidak menghasilkan tindakan remediasi yang aman untuk dilakukan</string>
     <string name="data_recovery_database_summary_healthy">Konfigurasi dan pemeriksaan database berhasil</string>
@@ -8114,7 +8114,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Tidak ditemukan masalah batasan kunci asing</string>
     <string name="data_recovery_database_foreign_keys_failed">Ditemukan masalah kendala kunci asing %1$d</string>
     <string name="data_recovery_database_check_process">Perbaiki batasan proses</string>
-    <string name="data_recovery_database_main_process_running">Proses aplikasi utama masih berjalan. Silakan tutup aplikasi utama sepenuhnya dan periksa kembali.</string>
+    <string name="data_recovery_database_main_process_running">Proses aplikasi utama masih berjalan. Ketuk “Hentikan aplikasi utama”, lalu periksa lagi.</string>
     <string name="data_recovery_database_main_process_unknown">Tidak dapat mengonfirmasi status proses aplikasi utama, konfigurasi dan penulisan basis data dinonaktifkan</string>
     <string name="data_recovery_database_main_process_stopped">Proses aplikasi utama tidak berjalan dan aman untuk melakukan operasi perbaikan dalam laporan checksum isolasi</string>
     <string name="data_recovery_database_check_room_schema">Skema ruangan dan migrasi</string>
@@ -8754,4 +8754,7 @@
     <string name="permission_grant_virtual_screen_description">Jalankan dan gunakan aplikasi pada layar virtual terpisah.</string>
     <string name="permission_grant_write_settings_description">Mengizinkan Operit mengubah pengaturan sistem yang tersedia bagi aplikasi Android, seperti kecerahan layar.</string>
     <string name="permission_grant_write_settings_path">Akses aplikasi khusus → Ubah pengaturan sistem → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
+    <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, lalu memeriksa ulang konfigurasi dan database…</string>
+    <string name="data_recovery_database_summary_incomplete">Pemeriksaan belum selesai. Hentikan aplikasi utama dan periksa lagi.</string>
 </resources>

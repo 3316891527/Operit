@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 class MainProcessShutdownReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != MainProcessController.ACTION_STOP_MAIN_PROCESS) return
+        // 延迟到达的关闭请求不能结束后来启动的主进程，也不能触及救援进程。
+        if (intent.getIntExtra(MainProcessController.EXTRA_MAIN_PROCESS_PID, -1) != Process.myPid()) return
 
         if (!shutdownInProgress.compareAndSet(false, true)) return
         val appContext = context.applicationContext

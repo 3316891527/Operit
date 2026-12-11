@@ -88,6 +88,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.prope
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserSortDialog
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.sortDirectoryEntries
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceBrowserParent
 
 // 目录条目数据类
 data class DirectoryEntry(
@@ -242,12 +243,10 @@ internal fun FileBrowser(
         return if (p.endsWith("/")) "$p$child" else "$p/$child"
     }
 
-    fun parentPath(path: String): String? {
-        val normalized = path.trimEnd('/').ifBlank { "/" }
-        if (normalized == "/") return null
-        val parent = normalized.substringBeforeLast('/', missingDelimiterValue = "")
-        return if (parent.isBlank()) "/" else parent
-    }
+    val storageRoot = Environment.getExternalStorageDirectory().absolutePath
+    val parentLocation = workspaceBrowserParent(currentLocation, storageRoot)
+    val canNavigateUp = parentLocation != null ||
+        (currentLocation.environment == "android" && currentPath.trimEnd('/') == storageRoot.trimEnd('/'))
 
     val linuxInstalled = rememberWorkspaceLinuxInstalled()
     // 入口只依据安装完成标记，浏览文件不创建终端会话。
@@ -600,13 +599,17 @@ internal fun FileBrowser(
         }
     }
 
+    fun navigateUp() {
+        val parent = parentLocation
+        if (parent == null) onCancel() else loadDirectory(parent.path, parent.environment)
+    }
     BackHandler(enabled = browserActive && !isOperationLoading &&
-        (swipeInProgress || selectionMode || searchVisible || parentPath(currentPath) != null)) {
+        (swipeInProgress || selectionMode || searchVisible || canNavigateUp)) {
         when {
             swipeInProgress -> Unit
             selectionMode -> finishSelection()
             searchVisible -> { searchQuery = ""; searchVisible = false }
-            else -> parentPath(currentPath)?.let { loadDirectory(it) }
+            else -> navigateUp()
         }
     }
     LaunchedEffect(currentPath, currentEnvironment) { listState.scrollToItem(0) }
@@ -1088,24 +1091,13 @@ internal fun FileBrowser(
                 LazyColumn(
                         state = listState, modifier = Modifier.fillMaxSize().weight(1f).padding(horizontal = 8.dp)
                 ) {
-                    // 使用更健壮的方式来判断是否应该显示返回上一级的选项
-                    val canGoUp = if (isSafEnv) parentPath(currentPath) != null else File(currentPath).parent != null
-                    if (canGoUp) {
+                    if (canNavigateUp) {
                         item {
                             WorkspaceFileRow(
                                     name = "..",
                                     icon = Icons.Default.FolderOpen,
                                     isDirectory = true,
-                                    onClick = {
-                                        if (isSafEnv) {
-                                            val p = parentPath(currentPath)
-                                            if (p != null) loadDirectory(p)
-                                        } else {
-                                            File(currentPath).parent?.let { parentPath ->
-                                                loadDirectory(parentPath)
-                                            }
-                                        }
-                                    }
+                                    onClick = ::navigateUp
                             )
                         }
                     }

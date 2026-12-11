@@ -7911,7 +7911,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">룸 데이터베이스 업그레이드</string>
     <string name="data_recovery_database_upgrade_confirm_message">감지된 데이터베이스 버전은 %1$d이며 버전 %2$d로 업그레이드할 수 있습니다. 확인 후 기본 애플리케이션과 해당 프런트엔드 서비스가 먼저 닫히고 원본 데이터베이스는 유지된 후 마이그레이션이 수행됩니다.</string>
     <string name="data_recovery_database_upgrade_confirm_action">업그레이드</string>
-    <string name="data_recovery_database_main_process_running_details">기본 응용 프로그램 프로세스는 여전히 실행 중입니다: PID %1$d, 프로세스 %2$s, 중요도 %3$d. 데이터베이스 업그레이드는 먼저 프로세스 종료를 요청합니다.</string>
+    <string name="data_recovery_database_main_process_running_details">기본 앱 프로세스가 실행 중입니다: PID %1$d, 프로세스 %2$s, 중요도 %3$d. “기본 앱 중지”를 누른 후 다시 검사하세요.</string>
     <string name="data_recovery_database_main_process_stop_failed">제한된 시간 내에 기본 애플리케이션 프로세스가 종료되지 않아 데이터베이스가 수정되지 않았습니다.</string>
     <string name="data_recovery_database_no_supported_repair">현재 검사 결과 수행할 안전한 수정 작업이 없습니다.</string>
     <string name="data_recovery_database_summary_healthy">구성 및 데이터베이스 검사를 통과했습니다.</string>
@@ -7961,7 +7961,7 @@
     <string name="data_recovery_database_foreign_keys_ok">외래 키 제약 조건 문제가 발견되지 않았습니다.</string>
     <string name="data_recovery_database_foreign_keys_failed">%1$d 외래 키 제약 조건 문제 발견</string>
     <string name="data_recovery_database_check_process">프로세스 경계 수정</string>
-    <string name="data_recovery_database_main_process_running">기본 신청 절차가 아직 진행 중입니다. 메인 어플리케이션을 완전히 종료하신 후 다시 확인해 주세요.</string>
+    <string name="data_recovery_database_main_process_running">기본 앱 프로세스가 실행 중입니다. “기본 앱 중지”를 누른 후 다시 검사하세요.</string>
     <string name="data_recovery_database_main_process_unknown">주요 애플리케이션 프로세스 상태를 확인할 수 없으며 구성 및 데이터베이스 쓰기가 비활성화되었습니다.</string>
     <string name="data_recovery_database_main_process_stopped">기본 응용 프로그램 프로세스가 실행되고 있지 않으며 격리 체크섬 보고서에서 복구 작업을 수행하는 것이 안전합니다.</string>
     <string name="data_recovery_database_check_room_schema">룸 스키마 및 마이그레이션</string>
@@ -8601,4 +8601,7 @@
     <string name="permission_grant_virtual_screen_description">별도의 가상 화면에서 앱을 실행하고 조작합니다.</string>
     <string name="permission_grant_write_settings_description">화면 밝기처럼 Android가 앱에 허용하는 시스템 설정을 Operit이 변경하도록 합니다.</string>
     <string name="permission_grant_write_settings_path">특별한 앱 접근 → 시스템 설정 변경 → Operit</string>
+    <string name="data_recovery_stop_main_process_action">기본 앱 중지</string>
+    <string name="data_recovery_main_process_stopping">기본 앱을 중지한 후 설정과 데이터베이스를 다시 확인하는 중…</string>
+    <string name="data_recovery_database_summary_incomplete">검사가 완료되지 않았습니다. 기본 앱을 중지하고 다시 검사하세요.</string>
 </resources>

@@ -5,6 +5,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceDirectoryNavigationTest {
+    private val storageRoot = "/storage/emulated/0"
+    @Test fun sharedStorageRootReturnsToTheCallerWithoutReadingItsContainer() {
+        assertNull(workspaceBrowserParent(WorkspaceLocation(storageRoot), storageRoot))
+        assertNull(workspaceBrowserParent(WorkspaceLocation("$storageRoot/"), storageRoot))
+    }
+    @Test fun sharedStorageChildrenStillNavigateOneDirectoryAtATime() {
+        assertEquals(WorkspaceLocation(storageRoot),
+            workspaceBrowserParent(WorkspaceLocation("$storageRoot/Download"), storageRoot))
+        assertEquals(WorkspaceLocation("$storageRoot/Download"),
+            workspaceBrowserParent(WorkspaceLocation("$storageRoot/Download/example"), storageRoot))
+        assertEquals(WorkspaceLocation("/storage/emulated"),
+            workspaceBrowserParent(WorkspaceLocation("/storage/emulated/01"), storageRoot))
+    }
+    @Test fun storageBoundaryOnlyAppliesToAndroidPaths() {
+        for (environment in listOf("linux", "repo:documents")) {
+            assertEquals(WorkspaceLocation("/storage/emulated", environment),
+                workspaceBrowserParent(WorkspaceLocation(storageRoot, environment), storageRoot))
+            assertNull(workspaceBrowserParent(WorkspaceLocation("/", environment), storageRoot))
+        }
+        assertEquals(WorkspaceLocation("/private"),
+            workspaceBrowserParent(WorkspaceLocation("/private/files"), storageRoot))
+    }
     private val current = WorkspaceLocation("/visible/child")
     private fun entry(location: WorkspaceLocation) = WorkspaceSearchEntry(
         workspaceChild(location, "file.txt"), "file.txt", false, 4L, 100L)

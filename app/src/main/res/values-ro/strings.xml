@@ -8659,7 +8659,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Actualizați baza de date a camerei</string>
     <string name="data_recovery_database_upgrade_confirm_message">Versiunea bazei de date detectată este %1$d și poate fi actualizată la versiunea %2$d. După confirmare, aplicația principală și serviciul său front-end vor fi închise mai întâi, baza de date inițială va fi păstrată, iar apoi va fi efectuată migrarea.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Upgrade</string>
-    <string name="data_recovery_database_main_process_running_details">Procesul principal de aplicare este încă în derulare: PID %1$d, proces %2$s, importanță %3$d. Actualizarea bazei de date va solicita mai întâi oprirea procesului.</string>
+    <string name="data_recovery_database_main_process_running_details">Procesul aplicației principale rulează: PID %1$d, proces %2$s, importanță %3$d. Apasă „Oprește aplicația principală” și verifică din nou.</string>
     <string name="data_recovery_database_main_process_stop_failed">Procesul principal de aplicare nu a reușit să iasă în timpul limitat și baza de date nu a fost modificată.</string>
     <string name="data_recovery_database_no_supported_repair">Verificarea curentă are ca rezultat nicio acțiune de remediere sigură care trebuie efectuată</string>
     <string name="data_recovery_database_summary_healthy">Verificări ale configurației și bazei de date au trecut</string>
@@ -8709,7 +8709,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Nu a fost găsită nicio problemă de constrângere a cheii externe</string>
     <string name="data_recovery_database_foreign_keys_failed">S-au găsit probleme legate de cheia externă %1$d</string>
     <string name="data_recovery_database_check_process">Fixați limitele procesului</string>
-    <string name="data_recovery_database_main_process_running">Procesul principal de aplicare este încă în desfășurare. Închideți complet aplicația principală și verificați din nou.</string>
+    <string name="data_recovery_database_main_process_running">Procesul aplicației principale rulează. Apasă „Oprește aplicația principală” și verifică din nou.</string>
     <string name="data_recovery_database_main_process_unknown">Nu se poate confirma starea procesului principal al aplicației, configurația și scrierea bazei de date sunt dezactivate</string>
     <string name="data_recovery_database_main_process_stopped">Procesul principal al aplicației nu rulează și este sigur să efectuați operațiuni de reparare în raportul sumei de control de izolare</string>
     <string name="data_recovery_database_check_room_schema">Schema camerei și migrarea</string>
@@ -9346,4 +9346,7 @@
     <string name="permission_grant_virtual_screen_description">Rulează și folosește aplicații pe un ecran virtual separat.</string>
     <string name="permission_grant_write_settings_description">Permite aplicației Operit să schimbe setările de sistem pe care Android le oferă aplicațiilor, precum luminozitatea ecranului.</string>
     <string name="permission_grant_write_settings_path">Acces special pentru aplicații → Modificarea setărilor de sistem → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Oprește aplicația principală</string>
+    <string name="data_recovery_main_process_stopping">Se oprește aplicația principală, apoi se verifică din nou configurația și bazele de date…</string>
+    <string name="data_recovery_database_summary_incomplete">Verificare incompletă. Oprește aplicația principală și verifică din nou.</string>
 </resources>
