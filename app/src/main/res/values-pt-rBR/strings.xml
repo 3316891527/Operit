@@ -7490,6 +7490,9 @@
     <string name="data_recovery_snapshot_core_data">Conversas, configurações e dados do app</string>
     <string name="data_recovery_include_terminal">Incluir ambiente do terminal</string>
     <string name="data_recovery_include_terminal_description">Salva o Ubuntu e os arquivos do terminal para migração.</string>
+    <string name="data_recovery_terminal_export_access_denied">Sem permissão para ler o caminho do terminal %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">O caminho do terminal %1$s não foi encontrado durante a exportação</string>
+    <string name="data_recovery_terminal_export_path_error">Não foi possível ler o caminho do terminal %1$s</string>
     <string name="data_recovery_snapshot_terminal_data">Ambiente do terminal</string>
     <string name="data_recovery_snapshot_log_data">Logs de execução</string>
     <string name="data_recovery_snapshot_restore_hint">Selecione um arquivo ZIP e confira o que será restaurado.</string>

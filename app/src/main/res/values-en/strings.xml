@@ -1326,6 +1326,9 @@
     <string name="data_recovery_snapshot_core_data">Chats, settings and app data</string>
     <string name="data_recovery_include_terminal">Include terminal environment</string>
     <string name="data_recovery_include_terminal_description">Save Ubuntu and terminal files for migration.</string>
+    <string name="data_recovery_terminal_export_access_denied">Permission denied while reading terminal path %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Terminal path %1$s was not found during export</string>
+    <string name="data_recovery_terminal_export_path_error">Could not read terminal path %1$s</string>
     <string name="data_recovery_snapshot_terminal_data">Terminal environment</string>
     <string name="data_recovery_snapshot_log_data">Runtime logs</string>
     <string name="data_recovery_snapshot_restore_hint">Select a ZIP file and review what will be restored.</string>

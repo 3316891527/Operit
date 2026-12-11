@@ -54,6 +54,9 @@
     <string name="data_recovery_snapshot_core_data">チャット、設定、アプリデータ</string>
     <string name="data_recovery_include_terminal">端末環境を含める</string>
     <string name="data_recovery_include_terminal_description">移行用に Ubuntu と端末ファイルを保存します。</string>
+    <string name="data_recovery_terminal_export_access_denied">端末のパス「%1$s」を読み取る権限がありません</string>
+    <string name="data_recovery_terminal_export_path_missing">エクスポート中に端末のパス「%1$s」が見つかりませんでした</string>
+    <string name="data_recovery_terminal_export_path_error">端末のパス「%1$s」を読み取れませんでした</string>
     <string name="data_recovery_snapshot_terminal_data">端末環境</string>
     <string name="data_recovery_snapshot_log_data">実行ログ</string>
     <string name="data_recovery_snapshot_restore_hint">ZIP ファイルを選び、復元する内容を確認します。</string>

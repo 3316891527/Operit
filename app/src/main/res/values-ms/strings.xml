@@ -7727,6 +7727,9 @@
     <string name="data_recovery_snapshot_core_data">Sembang, tetapan dan data aplikasi</string>
     <string name="data_recovery_include_terminal">Sertakan persekitaran terminal</string>
     <string name="data_recovery_include_terminal_description">Simpan Ubuntu dan fail terminal untuk migrasi.</string>
+    <string name="data_recovery_terminal_export_access_denied">Tiada kebenaran untuk membaca laluan terminal %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Laluan terminal %1$s tidak ditemui semasa eksport</string>
+    <string name="data_recovery_terminal_export_path_error">Laluan terminal %1$s tidak dapat dibaca</string>
     <string name="data_recovery_snapshot_terminal_data">Persekitaran terminal</string>
     <string name="data_recovery_snapshot_log_data">Log masa jalan</string>
     <string name="data_recovery_snapshot_restore_hint">Pilih fail ZIP dan semak data yang akan dipulihkan.</string>

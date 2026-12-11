@@ -1342,6 +1342,9 @@
     <string name="data_recovery_snapshot_core_data">聊天、设置与应用数据</string>
     <string name="data_recovery_include_terminal">包含终端环境</string>
     <string name="data_recovery_include_terminal_description">保存 Ubuntu 环境和终端文件，方便迁移。</string>
+    <string name="data_recovery_terminal_export_access_denied">没有权限读取终端路径「%1$s」</string>
+    <string name="data_recovery_terminal_export_path_missing">导出时找不到终端路径「%1$s」</string>
+    <string name="data_recovery_terminal_export_path_error">无法读取终端路径「%1$s」</string>
     <string name="data_recovery_snapshot_terminal_data">终端环境</string>
     <string name="data_recovery_snapshot_log_data">运行日志</string>
     <string name="data_recovery_snapshot_restore_hint">选择 ZIP 文件，核对范围后确认恢复。</string>

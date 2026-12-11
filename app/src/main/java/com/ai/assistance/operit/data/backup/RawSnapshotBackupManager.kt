@@ -13,6 +13,7 @@ import com.ai.assistance.operit.data.recovery.SnapshotRestoreStartupState
 import com.ai.assistance.operit.data.stats.TokenUsageRepository
 import com.ai.assistance.operit.data.storage.DirectoryCleanupRequest
 import com.ai.assistance.operit.data.storage.SafeDirectoryCleaner
+import com.ai.assistance.operit.terminal.provider.filesystem.PRootMountMapping
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.files.OperitPaths
 import java.io.BufferedInputStream
@@ -21,9 +22,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.AccessDeniedException
+import java.nio.file.FileSystemException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -396,7 +401,7 @@ object RawSnapshotBackupManager {
                         RawSnapshotTerminalArchive.requireOfflineFiles(context.filesDir)
                         val job = currentCoroutineContext()
                         zos.putNextEntry(ZipEntry(ENTRY_TERMINAL))
-                        RawSnapshotTerminalArchive.write(context.filesDir, context.packageName, zos) { job.ensureActive() }
+                        writeTerminalArchive(context, zos) { job.ensureActive() }
                         zos.closeEntry()
                         check(MainProcessController.inspect(context).state == MainProcessController.State.NOT_RUNNING) {
                             "Main application process restarted during export"
@@ -412,6 +417,33 @@ object RawSnapshotBackupManager {
             } finally {
                 tmpFile.delete()
             }
+        }
+    }
+
+    private fun writeTerminalArchive(context: Context, output: OutputStream, checkpoint: () -> Unit) {
+        val filesDir = context.filesDir
+        val chrootEnabled = context.getSharedPreferences("terminal_settings", Context.MODE_PRIVATE)
+            .getBoolean("chroot_enabled", false)
+        val guestBindTargets = PRootMountMapping.buildRuntimeBindMounts(
+            homeDir = filesDir.absolutePath,
+            appDataDir = context.applicationInfo.dataDir,
+            packageName = context.packageName,
+            chrootEnabled = chrootEnabled,
+        ).map { it.targetPath }
+        try {
+            RawSnapshotTerminalArchive.write(filesDir, context.packageName, guestBindTargets, output, checkpoint)
+        } catch (error: FileSystemException) {
+            val path = error.file?.removePrefix(filesDir.absolutePath + File.separator) ?: throw error
+            val description = context.getString(
+                when (error) {
+                    is AccessDeniedException -> R.string.data_recovery_terminal_export_access_denied
+                    is NoSuchFileException -> R.string.data_recovery_terminal_export_path_missing
+                    else -> R.string.data_recovery_terminal_export_path_error
+                },
+                path,
+            )
+            val reason = error.reason
+            throw IOException(if (reason.isNullOrBlank()) description else "$description ($reason)", error)
         }
     }
 

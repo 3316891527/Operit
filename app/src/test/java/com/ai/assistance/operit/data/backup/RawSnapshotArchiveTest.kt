@@ -61,7 +61,7 @@ class RawSnapshotArchiveTest {
         Files.createSymbolicLink(hostBin.resolve("awk"), hostBin.resolve("busybox"))
         Files.createDirectory(source.resolve("tmp"))
         val tar = ByteArrayOutputStream().also { output ->
-            RawSnapshotTerminalArchive.write(source.toFile(), SOURCE_PACKAGE, output) {}
+            RawSnapshotTerminalArchive.write(source.toFile(), SOURCE_PACKAGE, emptyList(), output) {}
         }.toByteArray()
         val archive = snapshot("terminal.zip", terminalManifest, mapOf("terminal.tar" to tar))
         val workDir = temporary.newFolder("new-install")
@@ -77,6 +77,33 @@ class RawSnapshotArchiveTest {
         assertEquals(Paths.get("busybox"), Files.readSymbolicLink(target.resolve("usr/bin/awk")))
         assertFalse(Files.isSymbolicLink(target.resolve("usr/bin/busybox")))
         assertTrue(Files.isDirectory(target.resolve("tmp")))
+    }
+
+    @Test
+    fun terminalSnapshotSkipsUnreadableSharedStorageMount() {
+        val source = temporary.newFolder("source-with-mount").toPath()
+        assumeTrue(Files.getFileStore(source).supportsFileAttributeView("posix"))
+        val guest = source.resolve("usr/var/lib/proot-distro/installed-rootfs/ubuntu")
+        val mount = Files.createDirectories(guest.resolve("storage/emulated/0"))
+        Files.write(mount.resolve("phone.txt"), "手机共享存储".toByteArray())
+        val guestFile = mount.resolveSibling("guest.txt")
+        Files.write(guestFile, "Ubuntu 文件".toByteArray())
+        val permissions = Files.getPosixFilePermissions(mount)
+        val tar = ByteArrayOutputStream()
+        try {
+            Files.setPosixFilePermissions(mount, emptySet())
+            RawSnapshotTerminalArchive.write(source.toFile(), SOURCE_PACKAGE, listOf("/storage/emulated/0"), tar) {}
+        } finally {
+            Files.setPosixFilePermissions(mount, permissions)
+        }
+        val workDir = temporary.newFolder("restored-without-mount")
+        val archive = snapshot("without-mount.zip", terminalManifest, mapOf("terminal.tar" to tar.toByteArray()))
+
+        extract(archive, workDir)
+
+        val restored = workDir.toPath().resolve("terminal").resolve(source.relativize(guest))
+        assertFalse(Files.exists(restored.resolve("storage/emulated/0")))
+        assertEquals("Ubuntu 文件", restored.resolve(guest.relativize(guestFile)).toFile().readText())
     }
 
     @Test

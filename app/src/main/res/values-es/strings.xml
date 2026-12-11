@@ -7796,6 +7796,9 @@
     <string name="data_recovery_snapshot_core_data">Chats, ajustes y datos de la aplicación</string>
     <string name="data_recovery_include_terminal">Incluir el entorno de terminal</string>
     <string name="data_recovery_include_terminal_description">Guarda Ubuntu y los archivos de terminal para migrarlos.</string>
+    <string name="data_recovery_terminal_export_access_denied">No hay permiso para leer la ruta del terminal %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">No se encontró la ruta del terminal %1$s durante la exportación</string>
+    <string name="data_recovery_terminal_export_path_error">No se pudo leer la ruta del terminal %1$s</string>
     <string name="data_recovery_snapshot_terminal_data">Entorno de terminal</string>
     <string name="data_recovery_snapshot_log_data">Registros de ejecución</string>
     <string name="data_recovery_snapshot_restore_hint">Selecciona un ZIP y revisa qué se restaurará.</string>

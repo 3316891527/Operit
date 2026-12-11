@@ -8320,6 +8320,9 @@
     <string name="data_recovery_snapshot_core_data">Conversații, setări și datele aplicației</string>
     <string name="data_recovery_include_terminal">Include mediul terminalului</string>
     <string name="data_recovery_include_terminal_description">Salvează Ubuntu și fișierele terminalului pentru migrare.</string>
+    <string name="data_recovery_terminal_export_access_denied">Lipsesc permisiunile pentru citirea căii %1$s din terminal</string>
+    <string name="data_recovery_terminal_export_path_missing">Calea %1$s din terminal nu a fost găsită în timpul exportului</string>
+    <string name="data_recovery_terminal_export_path_error">Calea %1$s din terminal nu a putut fi citită</string>
     <string name="data_recovery_snapshot_terminal_data">Mediul terminalului</string>
     <string name="data_recovery_snapshot_log_data">Jurnale de execuție</string>
     <string name="data_recovery_snapshot_restore_hint">Selectează un fișier ZIP și verifică ce va fi restaurat.</string>

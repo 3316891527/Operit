@@ -9,12 +9,11 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.FileVisitResult
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
@@ -58,8 +57,18 @@ internal object RawSnapshotTerminalArchive {
         }
     }
 
-    fun write(filesDir: File, packageName: String, output: OutputStream, checkpoint: () -> Unit) {
+    fun write(
+        filesDir: File,
+        packageName: String,
+        guestBindTargets: List<String>,
+        output: OutputStream,
+        checkpoint: () -> Unit,
+    ) {
         val base = filesDir.toPath()
+        val excludedPaths = (transientDirectories + generatedLinks).toMutableSet()
+        guestBindTargets.mapTo(excludedPaths) { target ->
+            ubuntuRoot.resolve(target.removePrefix("/"))
+        }
         val hostRoots = setOf(base.toAbsolutePath(), base.toRealPath(), Paths.get("/data/data", packageName, "files"))
         val firstPathForInode = mutableMapOf<Any, Path>()
         val buffer = ByteArray(64 * 1024)
@@ -91,36 +100,43 @@ internal object RawSnapshotTerminalArchive {
                 tar.closeArchiveEntry()
             }
 
+            val pending = ArrayDeque<Path>()
             for (name in directoryNames) {
-                val source = base.resolve(name)
-                if (Files.notExists(source, NOFOLLOW_LINKS)) continue
-                require(Files.isDirectory(source, NOFOLLOW_LINKS)) { "Invalid terminal root: $name" }
-                Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
-                    override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                        checkpoint()
-                        if (base.relativize(dir) in transientDirectories) return FileVisitResult.SKIP_SUBTREE
-                        put(dir, attrs, TarConstants.LF_DIR)
-                        return FileVisitResult.CONTINUE
-                    }
-
-                    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                        checkpoint()
-                        val relative = base.relativize(file)
-                        when {
-                            relative in transientDirectories || relative in generatedLinks -> Unit
-                            attrs.isRegularFile -> {
-                                val previous = attrs.fileKey()?.let { firstPathForInode.putIfAbsent(it, relative) }
-                                if (previous == null) put(file, attrs, TarConstants.LF_NORMAL)
-                                else put(file, attrs, TarConstants.LF_LINK, previous)
+                val relative = Paths.get(name)
+                if (!Files.notExists(base.resolve(relative), NOFOLLOW_LINKS)) pending.addLast(relative)
+            }
+            while (pending.isNotEmpty()) {
+                checkpoint()
+                val relative = pending.removeLast()
+                // PRoot 的挂载占位目录可能不可读，需要在访问路径之前排除。
+                if (relative in excludedPaths) continue
+                val path = base.resolve(relative)
+                val attrs = Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+                if (relative.nameCount == 1) require(attrs.isDirectory) { "Invalid terminal root: $relative" }
+                when {
+                    attrs.isDirectory -> {
+                        put(path, attrs, TarConstants.LF_DIR)
+                        try {
+                            Files.newDirectoryStream(path).use { children ->
+                                for (child in children) {
+                                    checkpoint()
+                                    pending.addLast(relative.resolve(child.fileName))
+                                }
                             }
-                            attrs.isSymbolicLink -> {
-                                val target = portableLink(relative, Files.readSymbolicLink(file), hostRoots)
-                                put(file, attrs, TarConstants.LF_SYMLINK, target)
-                            }
+                        } catch (error: DirectoryIteratorException) {
+                            throw checkNotNull(error.cause)
                         }
-                        return FileVisitResult.CONTINUE
                     }
-                })
+                    attrs.isRegularFile -> {
+                        val previous = attrs.fileKey()?.let { firstPathForInode.putIfAbsent(it, relative) }
+                        if (previous == null) put(path, attrs, TarConstants.LF_NORMAL)
+                        else put(path, attrs, TarConstants.LF_LINK, previous)
+                    }
+                    attrs.isSymbolicLink -> {
+                        val target = portableLink(relative, Files.readSymbolicLink(path), hostRoots)
+                        put(path, attrs, TarConstants.LF_SYMLINK, target)
+                    }
+                }
             }
         }
     }

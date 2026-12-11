@@ -7650,6 +7650,9 @@
     <string name="data_recovery_snapshot_core_data">Chat, pengaturan, dan data aplikasi</string>
     <string name="data_recovery_include_terminal">Sertakan lingkungan terminal</string>
     <string name="data_recovery_include_terminal_description">Simpan Ubuntu dan file terminal untuk migrasi.</string>
+    <string name="data_recovery_terminal_export_access_denied">Tidak ada izin untuk membaca jalur terminal %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Jalur terminal %1$s tidak ditemukan saat ekspor</string>
+    <string name="data_recovery_terminal_export_path_error">Tidak dapat membaca jalur terminal %1$s</string>
     <string name="data_recovery_snapshot_terminal_data">Lingkungan terminal</string>
     <string name="data_recovery_snapshot_log_data">Log runtime</string>
     <string name="data_recovery_snapshot_restore_hint">Pilih file ZIP dan periksa data yang akan dipulihkan.</string>

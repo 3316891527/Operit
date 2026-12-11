@@ -174,7 +174,10 @@ internal class DataRecoveryViewModel(
                 _state.value =
                     _state.value.copy(
                         isRunning = false,
-                        error = e.message ?: e.javaClass.name,
+                        error = context.getString(
+                            R.string.backup_export_failed_with_reason,
+                            e.localizedMessage ?: e.javaClass.simpleName,
+                        ),
                         status = null
                     )
             }
