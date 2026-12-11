@@ -3,16 +3,20 @@ package com.ai.assistance.operit.ui.recovery
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.backup.RawSnapshotBackupManager
 import com.ai.assistance.operit.data.db.AppDatabase
 import com.ai.assistance.operit.data.recovery.PreferencesHealthManager
 import com.ai.assistance.operit.data.recovery.RoomDatabaseHealthManager
-import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.android.LocaleUtils
+import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +25,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class DataRecoveryViewModel(private val context: Context) : ViewModel() {
+internal class DataRecoveryViewModel(
+    private val context: Context,
+    private val savedStateHandle: SavedStateHandle,
+) : ViewModel() {
 
     data class QueryResult(
         val columns: List<String>,
         val rows: List<List<String>>
+    )
+
+    data class PendingRestore(
+        val uri: Uri,
+        val manifest: RawSnapshotBackupManager.Manifest,
+        val displayName: String?,
     )
 
     data class State(
@@ -36,18 +49,24 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
         val queryResult: QueryResult? = null,
         val affectedRows: Int? = null,
         val lastSnapshotPath: String? = null,
-        val restoreCompleted: Boolean = false,
+        val pendingRestore: PendingRestore? = null,
+        val restoreNotice: String? = null,
         val configurationHealthReport: PreferencesHealthManager.Report? = null,
         val databaseHealthReport: RoomDatabaseHealthManager.Report? = null,
         val lastConfigurationRepairArchivePath: String? = null,
         val lastDatabaseRepairArchivePath: String? = null,
         val healthRepairCompleted: Boolean = false,
+        val includeTerminalInSnapshot: Boolean = false,
         val includeLogsInSnapshot: Boolean = true,
         val databaseUpgradeCompleted: Boolean = false
     )
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        savedStateHandle.get<Uri>(KEY_PENDING_SNAPSHOT)?.let(::prepareRawSnapshotRestore)
+    }
 
     fun setSqlText(sql: String) {
         _state.value = _state.value.copy(sqlText = sql)
@@ -57,7 +76,12 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
         _state.value = _state.value.copy(includeLogsInSnapshot = enabled)
     }
 
+    fun setIncludeTerminalInSnapshot(enabled: Boolean) {
+        _state.value = _state.value.copy(includeTerminalInSnapshot = enabled)
+    }
+
     fun runSql() {
+        if (_state.value.isRunning) return
         val sql = sanitizeSql(_state.value.sqlText)
         if (sql.isBlank()) {
             _state.value = _state.value.copy(error = context.getString(R.string.data_recovery_sql_empty), status = null, affectedRows = null)
@@ -112,16 +136,25 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
     }
 
     fun exportRawSnapshot() {
+        if (_state.value.isRunning) return
+        val options = RawSnapshotBackupManager.SnapshotOptions(
+            includeTerminalData = _state.value.includeTerminalInSnapshot,
+            includeLogs = _state.value.includeLogsInSnapshot,
+        )
         _state.value =
-            _state.value.copy(isRunning = true, error = null, status = context.getString(R.string.data_recovery_export_running), lastSnapshotPath = null)
+            _state.value.copy(
+                isRunning = true,
+                error = null,
+                status = context.getString(R.string.data_recovery_export_running),
+                affectedRows = null,
+                lastSnapshotPath = null,
+            )
         viewModelScope.launch {
             try {
                 val outFile =
                     RawSnapshotBackupManager.exportToBackupDir(
                         context = context,
-                        options = RawSnapshotBackupManager.SnapshotOptions(
-                            includeLogs = _state.value.includeLogsInSnapshot,
-                        ),
+                        options = options,
                     ) { progress ->
                         _state.value =
                             _state.value.copy(
@@ -134,6 +167,8 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
                         status = context.getString(R.string.data_recovery_export_completed),
                         lastSnapshotPath = outFile.absolutePath
                     )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Raw snapshot export failed", e)
                 _state.value =
@@ -146,33 +181,88 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
         }
     }
 
-    fun restoreRawSnapshot(uri: Uri) {
-        _state.value =
-            _state.value.copy(isRunning = true, error = null, status = context.getString(R.string.data_recovery_restore_running), restoreCompleted = false)
+    fun prepareRawSnapshotRestore(uri: Uri) {
+        if (_state.value.isRunning) return
+        savedStateHandle[KEY_PENDING_SNAPSHOT] = uri
+        _state.value = _state.value.copy(
+            isRunning = true,
+            error = null,
+            status = context.getString(R.string.backup_raw_snapshot_progress_reading_zip),
+            affectedRows = null,
+            pendingRestore = null,
+        )
         viewModelScope.launch {
             try {
-                val restoreResult = RawSnapshotBackupManager.restoreFromBackupUri(
+                val manifest = RawSnapshotBackupManager.inspectRestoreManifest(context, uri)
+                val displayName = withContext(Dispatchers.IO) { readSnapshotDisplayName(uri) }
+                _state.value = _state.value.copy(
+                    isRunning = false,
+                    status = null,
+                    pendingRestore = PendingRestore(uri, manifest, displayName),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLogger.e(TAG, "读取原始快照清单失败", error)
+                savedStateHandle.remove<Uri>(KEY_PENDING_SNAPSHOT)
+                _state.value = _state.value.copy(isRunning = false, status = null, error = error.localizedMessage ?: error.javaClass.name)
+            }
+        }
+    }
+
+    private fun readSnapshotDisplayName(uri: Uri): String? {
+        return context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+        }
+    }
+
+    fun dismissRestoreConfirmation() {
+        savedStateHandle.remove<Uri>(KEY_PENDING_SNAPSHOT)
+        _state.value = _state.value.copy(pendingRestore = null)
+    }
+
+    fun restoreRawSnapshot() {
+        if (_state.value.isRunning) return
+        val pending = _state.value.pendingRestore ?: return
+        savedStateHandle.remove<Uri>(KEY_PENDING_SNAPSHOT)
+        _state.value = _state.value.copy(
+            isRunning = true,
+            error = null,
+            status = context.getString(R.string.data_recovery_restore_running),
+            pendingRestore = null,
+            restoreNotice = null,
+        )
+        viewModelScope.launch {
+            try {
+                val restoreResult = RawSnapshotBackupManager.restoreConfirmedSnapshot(
                     context = context,
-                    uri = uri,
-                    ensureMainProcessStopped = true,
+                    uri = pending.uri,
+                    manifest = pending.manifest,
                     onProgress = { progress ->
                         _state.value = _state.value.copy(status = restoreProgressText(progress))
                     }
                 )
                 val databaseReport = RoomDatabaseHealthManager.inspect(context)
-                _state.value =
-                    _state.value.copy(
-                        isRunning = false,
-                        status = context.getString(
-                            R.string.backup_raw_snapshot_restore_result_message,
-                            restoreResult.restoredResourceCount,
-                            restoreResult.skippedResourceCount,
-                        ),
-                        restoreCompleted = true,
-                        configurationHealthReport = null,
-                        databaseHealthReport = databaseReport,
-                        databaseUpgradeCompleted = false
-                    )
+                val notice = context.getString(
+                    R.string.backup_raw_snapshot_restore_result_message,
+                    restoreResult.restoredResourceCount,
+                    restoreResult.skippedResourceCount,
+                )
+                _state.value = _state.value.copy(
+                    isRunning = false,
+                    status = notice,
+                    restoreNotice = notice,
+                    queryResult = null,
+                    configurationHealthReport = null,
+                    databaseHealthReport = databaseReport,
+                    lastConfigurationRepairArchivePath = null,
+                    lastDatabaseRepairArchivePath = null,
+                    healthRepairCompleted = false,
+                    databaseUpgradeCompleted = false,
+                )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Raw snapshot restore failed", e)
                 _state.value =
@@ -186,6 +276,7 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
     }
 
     fun inspectStorage() {
+        if (_state.value.isRunning) return
         _state.value =
             _state.value.copy(
                 isRunning = true,
@@ -223,6 +314,7 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
     }
 
     fun migrateDatabase() {
+        if (_state.value.isRunning) return
         val report = _state.value.databaseHealthReport
         if (report?.canRunRoomMigrations != true) {
             _state.value =
@@ -280,6 +372,7 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
     }
 
     fun repairStorage() {
+        if (_state.value.isRunning) return
         val repairConfiguration = _state.value.configurationHealthReport?.canRepair == true
         val repairDatabase = _state.value.databaseHealthReport?.canRepair == true
         if (!repairConfiguration && !repairDatabase) {
@@ -462,6 +555,8 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
                 context.getString(R.string.backup_raw_snapshot_progress_zipping_datastore)
             RawSnapshotBackupManager.ExportProgress.ZIPPING_DATABASES ->
                 context.getString(R.string.backup_raw_snapshot_progress_zipping_databases)
+            RawSnapshotBackupManager.ExportProgress.ZIPPING_TERMINAL ->
+                context.getString(R.string.backup_raw_snapshot_progress_zipping_terminal)
             RawSnapshotBackupManager.ExportProgress.FINALIZING ->
                 context.getString(R.string.backup_raw_snapshot_progress_finalizing)
         }
@@ -489,6 +584,8 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
                 context.getString(R.string.backup_raw_snapshot_progress_replacing_datastore)
             RawSnapshotBackupManager.RestoreProgress.REPLACING_DATABASES ->
                 context.getString(R.string.backup_raw_snapshot_progress_replacing_databases)
+            RawSnapshotBackupManager.RestoreProgress.REPLACING_TERMINAL ->
+                context.getString(R.string.backup_raw_snapshot_progress_replacing_terminal)
             RawSnapshotBackupManager.RestoreProgress.FINALIZING ->
                 context.getString(R.string.backup_raw_snapshot_progress_finalizing)
         }
@@ -497,9 +594,12 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             if (modelClass.isAssignableFrom(DataRecoveryViewModel::class.java)) {
-                return DataRecoveryViewModel(LocaleUtils.getLocalizedContext(context.applicationContext)) as T
+                return DataRecoveryViewModel(
+                    LocaleUtils.getLocalizedContext(context.applicationContext),
+                    extras.createSavedStateHandle(),
+                ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
@@ -507,6 +607,7 @@ class DataRecoveryViewModel(private val context: Context) : ViewModel() {
 
     companion object {
         private const val TAG = "DataRecoveryViewModel"
+        private const val KEY_PENDING_SNAPSHOT = "pending_snapshot_uri"
 
         const val SAFE_MESSAGES_QUERY =
             "SELECT messageId, chatId, timestamp, sender, length(CAST(sections AS BLOB)) AS bytes FROM messages ORDER BY bytes DESC LIMIT 50"

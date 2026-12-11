@@ -5,6 +5,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [数据救援界面与终端迁移](data-rescue-blue-gray/index.md)
 
 - [工作区特殊格式预览](workspace-format-previews/index.md)
 - [代码运行器统一入口](code-runner-unified-entry/index.md)

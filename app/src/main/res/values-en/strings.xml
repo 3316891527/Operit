@@ -1320,8 +1320,30 @@
     <string name="shortcut_data_recovery">Data Recovery</string>
     <string name="data_recovery_raw_snapshot_section">Raw snapshot</string>
     <string name="data_recovery_raw_snapshot_description">Export packages internal files, shared_prefs, datastore, databases, and the Android/data package directory. Import replaces the current app data.</string>
+    <string name="data_recovery_tab_backup">Backup &amp; restore</string>
+    <string name="data_recovery_tab_diagnostics">Diagnostics</string>
+    <string name="data_recovery_create_snapshot">Create snapshot</string>
+    <string name="data_recovery_snapshot_core_data">Chats, settings and app data</string>
+    <string name="data_recovery_include_terminal">Include terminal environment</string>
+    <string name="data_recovery_include_terminal_description">Save Ubuntu and terminal files for migration.</string>
+    <string name="data_recovery_snapshot_terminal_data">Terminal environment</string>
+    <string name="data_recovery_snapshot_log_data">Runtime logs</string>
+    <string name="data_recovery_snapshot_restore_hint">Select a ZIP file and review what will be restored.</string>
+    <string name="data_recovery_export_scope_title">Review export scope</string>
+    <string name="data_recovery_export_stops_terminal">Exporting the terminal environment closes the main app and terminal sessions first.</string>
+    <string name="data_recovery_choose_another_snapshot">Choose another snapshot</string>
+    <string name="data_recovery_scope_replace">Replace on device</string>
+    <string name="data_recovery_scope_keep">Keep on device</string>
+    <string name="data_recovery_scope_included">Included</string>
+    <string name="data_recovery_scope_excluded">Excluded</string>
+    <string name="data_recovery_legacy_terminal_warning">Older snapshots do not fully preserve terminal links and permissions. Ubuntu may fail to start after restore.</string>
+    <string name="data_recovery_file_management_hint">See how to access internal app files.</string>
+    <string name="data_recovery_sql_hint">Inspect chat data with preset or custom SQL.</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">Packaging terminal environment…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">Restoring terminal environment…</string>
+    <string name="data_recovery_main_process_stop_failed">The main app did not exit in time. Close terminal sessions and try again.</string>
     <string name="data_recovery_export_snapshot">Export snapshot</string>
-    <string name="data_recovery_import_snapshot">Import snapshot</string>
+    <string name="data_recovery_import_snapshot">Restore from snapshot</string>
     <string name="data_recovery_start_main_app">Launch main app</string>
     <string name="data_recovery_file_management">File management</string>
     <string name="data_recovery_file_management_description">This page does not open a file manager directly. To inspect or export internal files manually, open MT Manager, add a local storage repository, and select the Operit data repository. provider: %1$s</string>
@@ -1331,9 +1353,9 @@
     <string name="data_recovery_chats_fields">chats fields</string>
     <string name="data_recovery_execute">Run</string>
     <string name="data_recovery_sql_label">SQL</string>
-    <string name="data_recovery_import_snapshot_title">Import raw snapshot</string>
-    <string name="data_recovery_import_snapshot_message">Import replaces the current app data. Import this snapshot?</string>
-    <string name="data_recovery_import_action">Import</string>
+    <string name="data_recovery_import_snapshot_title">Review restore scope</string>
+    <string name="data_recovery_import_snapshot_message">Confirm to close the main app and replace the data marked below.</string>
+    <string name="data_recovery_import_action">Restore</string>
     <string name="data_recovery_cancel_action">Cancel</string>
     <string name="data_recovery_started">Recovery process is ready</string>
     <string name="data_recovery_affected_rows">Affected rows: %1$d</string>
@@ -8071,8 +8093,8 @@
     <string name="thinking_config_invalid_json">Invalid Thinking Configuration</string>
     <string name="thinking_option_not_supported">This thinking level is unavailable for the current model configuration. Please choose another level.</string>
     <string name="thinking_option_update_failed">Unable to update the thinking level. Please try again later.</string>
-    <string name="data_recovery_include_logs">Include logs in snapshot</string>
-    <string name="data_recovery_include_logs_description">Logs help diagnose failures but may contain sensitive information. This only changes the export and does not delete device logs.</string>
+    <string name="data_recovery_include_logs">Include runtime logs</string>
+    <string name="data_recovery_include_logs_description">Useful for troubleshooting. May contain sensitive information.</string>
 
 
 <!-- 已移除实验性提示 -->

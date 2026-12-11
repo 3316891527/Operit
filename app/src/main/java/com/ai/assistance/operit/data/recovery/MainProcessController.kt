@@ -1,12 +1,17 @@
 package com.ai.assistance.operit.data.recovery
 
 import android.app.ActivityManager
+import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import java.io.FileInputStream
+import kotlinx.coroutines.delay
 
 /** 负责识别和交接默认应用进程，避免救援进程误操作仍在使用中的数据库。 */
 internal object MainProcessController {
@@ -30,6 +35,15 @@ internal object MainProcessController {
         val state: State,
         val process: ProcessInfo? = null
     )
+
+    fun isRepairProcess(context: Context): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            FileInputStream("/proc/self/cmdline").bufferedReader().use { it.readText().substringBefore('\u0000') }
+        }
+        return processName == "${context.packageName}:repair"
+    }
 
     fun inspect(context: Context): Inspection {
         val activityManager =
@@ -61,8 +75,8 @@ internal object MainProcessController {
         }
     }
 
-    /** 请求默认进程关闭自身，接收器会先释放数据库再结束进程。 */
-    fun requestStop(context: Context) {
+    /** 请求默认进程关闭自身，接收器会先释放终端会话和数据库。 */
+    private fun requestStop(context: Context) {
         val intent =
             Intent(context, MainProcessShutdownReceiver::class.java)
                 .setAction(ACTION_STOP_MAIN_PROCESS)
@@ -70,7 +84,7 @@ internal object MainProcessController {
     }
 
     /** 等待默认进程真正退出，避免只发出关闭请求就替换数据库文件。 */
-    fun stopAndWait(context: Context, timeoutMs: Long = 5_000L): Boolean {
+    suspend fun stopAndWait(context: Context, timeoutMs: Long = 10_000L): Boolean {
         val initial = inspect(context)
         when (initial.state) {
             State.NOT_RUNNING -> return true
@@ -79,10 +93,10 @@ internal object MainProcessController {
         }
         requestStop(context)
 
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
             if (inspect(context).state == State.NOT_RUNNING) return true
-            Thread.sleep(50L)
+            delay(50L)
         }
         return inspect(context).state == State.NOT_RUNNING
     }

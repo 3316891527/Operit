@@ -5,10 +5,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.db.AppDatabase
 import com.ai.assistance.operit.data.db.ObjectBoxManager
 import com.ai.assistance.operit.data.recovery.MainProcessController
+import com.ai.assistance.operit.data.recovery.SnapshotRestoreStartupState
 import com.ai.assistance.operit.data.stats.TokenUsageRepository
+import com.ai.assistance.operit.data.storage.DirectoryCleanupRequest
+import com.ai.assistance.operit.data.storage.SafeDirectoryCleaner
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.files.OperitPaths
 import java.io.BufferedInputStream
@@ -17,14 +21,24 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.zip.CRC32
+import java.util.zip.CheckedInputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -39,10 +53,14 @@ internal fun isSupportedSnapshotPackageName(packageName: String): Boolean =
 object RawSnapshotBackupManager {
 
     private const val TAG = "RawSnapshotBackup"
-    private const val FORMAT_VERSION = 1
+    private const val LEGACY_FORMAT_VERSION = 1
+    private const val TERMINAL_FORMAT_VERSION = 2
     private const val ZIP_PREFIX = "operit_raw_snapshot_"
 
     private const val ENTRY_MANIFEST = "manifest.json"
+    private const val ENTRY_TERMINAL = "terminal.tar"
+    private const val MAX_MANIFEST_BYTES = 512 * 1024
+    private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val ENTRY_PAYLOAD_PREFIX = "payload/"
 
     private const val ENTRY_FILES = "payload/files/"
@@ -51,7 +69,8 @@ object RawSnapshotBackupManager {
     private const val ENTRY_DATASTORE = "payload/datastore/"
     private const val ENTRY_DATABASES = "payload/databases/"
 
-    private val terminalTopLevelDirNames = setOf("usr", "tmp", "bin")
+    private val terminalTopLevelDirNames = RawSnapshotTerminalArchive.directoryNames
+    private val terminalLocalStateNames = RawSnapshotTerminalArchive.localStateNames
     private val logFilesTopLevelDirNames = setOf("logs")
     private val logExternalTopLevelDirNames = setOf("anr_reports")
 
@@ -91,7 +110,9 @@ object RawSnapshotBackupManager {
         val includeTerminalData: Boolean = true,
         val includeLogs: Boolean = true,
         val resources: List<ResourceMapping> = emptyList(),
-    )
+    ) {
+        internal val hasTerminalArchive: Boolean get() = formatVersion == TERMINAL_FORMAT_VERSION
+    }
 
     data class PreparedImageResource(
         val source: File,
@@ -131,6 +152,7 @@ object RawSnapshotBackupManager {
         ZIPPING_SHARED_PREFS,
         ZIPPING_DATASTORE,
         ZIPPING_DATABASES,
+        ZIPPING_TERMINAL,
         FINALIZING
     }
 
@@ -149,6 +171,7 @@ object RawSnapshotBackupManager {
         REPLACING_SHARED_PREFS,
         REPLACING_DATASTORE,
         REPLACING_DATABASES,
+        REPLACING_TERMINAL,
         FINALIZING
     }
 
@@ -167,14 +190,18 @@ object RawSnapshotBackupManager {
         TokenUsageRepository.withDatabaseAccess {
             AppLogger.i(TAG, "export start (includeTerminalData=${options.includeTerminalData})")
             withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.PREPARING)) }
+            if (options.includeTerminalData) {
+                check(MainProcessController.isRepairProcess(context)) {
+                    "Export a terminal snapshot from Data Recovery"
+                }
+                check(MainProcessController.stopAndWait(context)) {
+                    context.getString(R.string.data_recovery_main_process_stop_failed)
+                }
+                RawSnapshotTerminalArchive.requireOfflineFiles(context.filesDir)
+            }
             val exportDir = OperitBackupDirs.rawSnapshotDir()
             val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
             val outFile = File(exportDir, "$ZIP_PREFIX$timestamp.zip")
-            val tmpFile = File(exportDir, "${outFile.name}.tmp")
-
-            if (tmpFile.exists()) {
-                tmpFile.delete()
-            }
 
             val dataDir = context.dataDir
             val externalFilesDir = requireNotNull(context.getExternalFilesDir(null)) {
@@ -198,6 +225,9 @@ object RawSnapshotBackupManager {
             val preparedResources = prepareImageResources(
                 context = context,
                 references = resourceReferences,
+                excludedFilesNames = terminalTopLevelDirNames + terminalLocalStateNames +
+                    if (options.includeLogs) emptySet() else logFilesTopLevelDirNames,
+                excludedExternalNames = if (options.includeLogs) emptySet() else logExternalTopLevelDirNames,
             )
             val referencedImagePaths = preparedResources
                 .mapNotNull { it.source.canonicalFile.path }
@@ -219,343 +249,419 @@ object RawSnapshotBackupManager {
                 RawSnapshotResourceLayout.ROOT,
             )
             val manifest = Manifest(
-                formatVersion = FORMAT_VERSION,
+                formatVersion = if (options.includeTerminalData) TERMINAL_FORMAT_VERSION else LEGACY_FORMAT_VERSION,
                 packageName = context.packageName,
                 createdAt = System.currentTimeMillis(),
-                includes = includes,
+                includes = if (options.includeTerminalData) includes + ENTRY_TERMINAL else includes,
                 includeTerminalData = options.includeTerminalData,
                 includeLogs = options.includeLogs,
                 resources = preparedResources.map { it.mapping },
             )
 
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(tmpFile))).use { zos ->
-                zos.putNextEntry(ZipEntry(ENTRY_MANIFEST))
-                zos.write(json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
-                zos.closeEntry()
+            val tmpFile = File.createTempFile("$ZIP_PREFIX${timestamp}_", ".tmp", exportDir)
+            try {
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(tmpFile))).use { zos ->
+                    zos.putNextEntry(ZipEntry(ENTRY_MANIFEST))
+                    val manifestBytes = json.encodeToString(manifest).toByteArray(Charsets.UTF_8)
+                    require(manifestBytes.size <= MAX_MANIFEST_BYTES) { "Snapshot manifest exceeds $MAX_MANIFEST_BYTES bytes" }
+                    zos.write(manifestBytes)
+                    zos.closeEntry()
 
-                if (preparedResources.isNotEmpty()) {
-                    val writtenResources = HashSet<String>()
-                    val resourcesMs = measureTimeMillis {
-                        preparedResources.forEach { prepared ->
-                            val source = prepared.source
-                            if (!source.isFile) return@forEach
-                            val snapshotPath = prepared.mapping.snapshotPath
-                            if (!writtenResources.add(snapshotPath)) return@forEach
-                            zos.putNextEntry(ZipEntry(snapshotPath))
-                            BufferedInputStream(FileInputStream(source)).use { input ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (true) {
-                                    val read = input.read(buffer)
-                                    if (read <= 0) break
-                                    zos.write(buffer, 0, read)
+                    if (preparedResources.isNotEmpty()) {
+                        val writtenResources = HashSet<String>()
+                        val resourcesMs = measureTimeMillis {
+                            preparedResources.forEach { prepared ->
+                                val source = prepared.source
+                                if (!source.isFile) return@forEach
+                                val snapshotPath = prepared.mapping.snapshotPath
+                                if (!writtenResources.add(snapshotPath)) return@forEach
+                                zos.putNextEntry(ZipEntry(snapshotPath))
+                                BufferedInputStream(FileInputStream(source)).use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read <= 0) break
+                                        zos.write(buffer, 0, read)
+                                    }
                                 }
+                                zos.closeEntry()
                             }
-                            zos.closeEntry()
                         }
+                        AppLogger.i(TAG, "export add resources done in ${resourcesMs}ms (count=${writtenResources.size})")
                     }
-                    AppLogger.i(TAG, "export add resources done in ${resourcesMs}ms (count=${writtenResources.size})")
-                }
 
-                val alwaysExcluded = OperitPaths.rawSnapshotExcludedFilesTopLevelDirNames()
-                val excludedNames = buildSet {
-                    addAll(alwaysExcluded)
-                    if (!options.includeTerminalData) addAll(terminalTopLevelDirNames)
-                    if (!options.includeLogs) addAll(logFilesTopLevelDirNames)
-                }
-                withContext(Dispatchers.Main) {
-                    onProgress?.invoke(ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = 0))
-                }
-                val filesTotalCount = totalFilesForZip(
-                    dir = context.filesDir,
-                    entryPrefix = ENTRY_FILES,
-                    excludedTopLevelDirNames = excludedNames,
-                    referencedResourcePaths = referencedImagePaths,
-                    pruneUnreferencedThemeMedia = resourceReferencesLoaded,
-                    onScannedCountChanged = { scanned ->
-                        if (onProgress != null) {
-                            mainHandler.post {
-                                onProgress.invoke(
-                                    ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = scanned)
-                                )
-                            }
-                        }
+                    val alwaysExcluded = OperitPaths.rawSnapshotExcludedFilesTopLevelDirNames()
+                    val excludedNames = buildSet {
+                        addAll(alwaysExcluded)
+                        addAll(terminalTopLevelDirNames)
+                        addAll(terminalLocalStateNames)
+                        if (!options.includeLogs) addAll(logFilesTopLevelDirNames)
                     }
-                )
-                withContext(Dispatchers.Main) {
-                    onProgress?.invoke(
-                        ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = filesTotalCount)
-                    )
-                }
-                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 0)) }
-                val filesMs = measureTimeMillis {
-                    addDirToZip(
-                        zos = zos,
+                    withContext(Dispatchers.Main) {
+                        onProgress?.invoke(ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = 0))
+                    }
+                    val filesTotalCount = totalFilesForZip(
                         dir = context.filesDir,
                         entryPrefix = ENTRY_FILES,
                         excludedTopLevelDirNames = excludedNames,
                         referencedResourcePaths = referencedImagePaths,
                         pruneUnreferencedThemeMedia = resourceReferencesLoaded,
-                        totalFiles = filesTotalCount,
-                        onPercentChanged = { percent ->
-                            if (onProgress != null) {
-                                mainHandler.post {
-                                    onProgress.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, percent))
-                                }
-                            }
-                        }
-                    )
-                }
-                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 100)) }
-                AppLogger.i(TAG, "export add files done in ${filesMs}ms (excludedTopLevel=${excludedNames.size})")
-
-                val externalFilesTotalCount = totalFilesForZip(
-                    dir = externalFilesDir,
-                    entryPrefix = ENTRY_EXTERNAL_FILES,
-                    excludedTopLevelDirNames = if (options.includeLogs) emptySet() else logExternalTopLevelDirNames,
-                    referencedResourcePaths = referencedImagePaths
-                )
-                withContext(Dispatchers.Main) {
-                    onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, 0))
-                }
-                val externalFilesMs = measureTimeMillis {
-                    addDirToZip(
-                        zos = zos,
-                        dir = externalFilesDir,
-                        entryPrefix = ENTRY_EXTERNAL_FILES,
-                        excludedTopLevelDirNames = if (options.includeLogs) emptySet() else logExternalTopLevelDirNames,
-                        referencedResourcePaths = referencedImagePaths,
-                        totalFiles = externalFilesTotalCount,
-                        onPercentChanged = { percent ->
+                        onScannedCountChanged = { scanned ->
                             if (onProgress != null) {
                                 mainHandler.post {
                                     onProgress.invoke(
-                                        ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, percent)
+                                        ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = scanned)
                                     )
                                 }
                             }
                         }
                     )
+                    withContext(Dispatchers.Main) {
+                        onProgress?.invoke(
+                            ExportProgressInfo(stage = ExportProgress.SCANNING_FILES, scannedFiles = filesTotalCount)
+                        )
+                    }
+                    withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 0)) }
+                    val filesMs = measureTimeMillis {
+                        addDirToZip(
+                            zos = zos,
+                            dir = context.filesDir,
+                            entryPrefix = ENTRY_FILES,
+                            excludedTopLevelDirNames = excludedNames,
+                            referencedResourcePaths = referencedImagePaths,
+                            pruneUnreferencedThemeMedia = resourceReferencesLoaded,
+                            totalFiles = filesTotalCount,
+                            onPercentChanged = { percent ->
+                                if (onProgress != null) {
+                                    mainHandler.post {
+                                        onProgress.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, percent))
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 100)) }
+                    AppLogger.i(TAG, "export add files done in ${filesMs}ms (excludedTopLevel=${excludedNames.size})")
+
+                    val externalFilesTotalCount = totalFilesForZip(
+                        dir = externalFilesDir,
+                        entryPrefix = ENTRY_EXTERNAL_FILES,
+                        excludedTopLevelDirNames = if (options.includeLogs) emptySet() else logExternalTopLevelDirNames,
+                        referencedResourcePaths = referencedImagePaths
+                    )
+                    withContext(Dispatchers.Main) {
+                        onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, 0))
+                    }
+                    val externalFilesMs = measureTimeMillis {
+                        addDirToZip(
+                            zos = zos,
+                            dir = externalFilesDir,
+                            entryPrefix = ENTRY_EXTERNAL_FILES,
+                            excludedTopLevelDirNames = if (options.includeLogs) emptySet() else logExternalTopLevelDirNames,
+                            referencedResourcePaths = referencedImagePaths,
+                            totalFiles = externalFilesTotalCount,
+                            onPercentChanged = { percent ->
+                                if (onProgress != null) {
+                                    mainHandler.post {
+                                        onProgress.invoke(
+                                            ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, percent)
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    withContext(Dispatchers.Main) {
+                        onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, 100))
+                    }
+                    AppLogger.i(TAG, "export add external_files done in ${externalFilesMs}ms")
+
+                    withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_SHARED_PREFS)) }
+                    val sharedPrefsMs = measureTimeMillis { addDirToZip(zos, sharedPrefsDir, ENTRY_SHARED_PREFS) }
+                    AppLogger.i(TAG, "export add shared_prefs done in ${sharedPrefsMs}ms")
+
+                    withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_DATASTORE)) }
+                    val datastoreMs = measureTimeMillis { addDirToZip(zos, datastoreDir, ENTRY_DATASTORE) }
+                    AppLogger.i(TAG, "export add datastore done in ${datastoreMs}ms")
+
+                    withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_DATABASES)) }
+                    val databasesMs = measureTimeMillis { addDirToZip(zos, databasesDir, ENTRY_DATABASES) }
+                    AppLogger.i(TAG, "export add databases done in ${databasesMs}ms")
+
+                    if (options.includeTerminalData) {
+                        withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_TERMINAL)) }
+                        check(MainProcessController.inspect(context).state == MainProcessController.State.NOT_RUNNING) {
+                            "Main application process restarted during export"
+                        }
+                        RawSnapshotTerminalArchive.requireOfflineFiles(context.filesDir)
+                        val job = currentCoroutineContext()
+                        zos.putNextEntry(ZipEntry(ENTRY_TERMINAL))
+                        RawSnapshotTerminalArchive.write(context.filesDir, context.packageName, zos) { job.ensureActive() }
+                        zos.closeEntry()
+                        check(MainProcessController.inspect(context).state == MainProcessController.State.NOT_RUNNING) {
+                            "Main application process restarted during export"
+                        }
+                        RawSnapshotTerminalArchive.requireOfflineFiles(context.filesDir)
+                    }
                 }
-                withContext(Dispatchers.Main) {
-                    onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_EXTERNAL_FILES, 100))
-                }
-                AppLogger.i(TAG, "export add external_files done in ${externalFilesMs}ms")
 
-                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_SHARED_PREFS)) }
-                val sharedPrefsMs = measureTimeMillis { addDirToZip(zos, sharedPrefsDir, ENTRY_SHARED_PREFS) }
-                AppLogger.i(TAG, "export add shared_prefs done in ${sharedPrefsMs}ms")
-
-                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_DATASTORE)) }
-                val datastoreMs = measureTimeMillis { addDirToZip(zos, datastoreDir, ENTRY_DATASTORE) }
-                AppLogger.i(TAG, "export add datastore done in ${datastoreMs}ms")
-
-                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_DATABASES)) }
-                val databasesMs = measureTimeMillis { addDirToZip(zos, databasesDir, ENTRY_DATABASES) }
-                AppLogger.i(TAG, "export add databases done in ${databasesMs}ms")
-            }
-
-            withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.FINALIZING)) }
-            if (outFile.exists()) {
-                outFile.delete()
-            }
-
-            if (!tmpFile.renameTo(outFile)) {
-                tmpFile.copyTo(outFile, overwrite = true)
+                withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.FINALIZING)) }
+                Files.move(tmpFile.toPath(), outFile.toPath(), ATOMIC_MOVE)
+                AppLogger.i(TAG, "export done: ${outFile.absolutePath} (${outFile.length()} bytes)")
+                outFile
+            } finally {
                 tmpFile.delete()
             }
-
-            AppLogger.i(TAG, "export done: ${outFile.absolutePath} (${outFile.length()} bytes)")
-            outFile
         }
+    }
+
+    internal suspend fun inspectRestoreManifest(context: Context, uri: Uri): Manifest = withContext(Dispatchers.IO) {
+        val job = currentCoroutineContext()
+        openSnapshot(context, uri).use { zip ->
+            while (true) {
+                job.ensureActive()
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory && entry.name == ENTRY_MANIFEST) {
+                    return@withContext readManifest(zip, context.packageName)
+                }
+                zip.closeEntry()
+            }
+        }
+        throw IllegalArgumentException("Invalid backup zip: missing $ENTRY_MANIFEST")
     }
 
     suspend fun restoreFromBackupUri(
         context: Context,
         uri: Uri,
         ensureMainProcessStopped: Boolean = false,
-        onProgress: ((RestoreProgress) -> Unit)? = null
-    ) = withContext(Dispatchers.IO) {
+        onProgress: ((RestoreProgress) -> Unit)? = null,
+    ): RestoreResult = restoreSnapshot(context, uri, ensureMainProcessStopped, null, onProgress)
+
+    internal suspend fun restoreConfirmedSnapshot(
+        context: Context,
+        uri: Uri,
+        manifest: Manifest,
+        onProgress: (RestoreProgress) -> Unit,
+    ): RestoreResult {
+        check(MainProcessController.isRepairProcess(context)) { "Snapshot restore requires the recovery process" }
+        return restoreSnapshot(context, uri, true, manifest, onProgress)
+    }
+
+    private suspend fun restoreSnapshot(
+        context: Context,
+        uri: Uri,
+        ensureMainProcessStopped: Boolean,
+        expectedManifest: Manifest?,
+        onProgress: ((RestoreProgress) -> Unit)?,
+    ): RestoreResult = withContext(Dispatchers.IO) {
         TokenUsageRepository.withDatabaseRestore {
-            val cacheZip = File.createTempFile("raw_snapshot_restore_", ".zip", context.cacheDir)
-            val workDir = File(context.cacheDir, "raw_snapshot_restore_work").apply {
-                if (exists()) deleteRecursively()
-                mkdirs()
-            }
-            var restoreResult = RestoreResult(
-                restoredResourceCount = 0,
-                skippedResourceCount = 0,
-            )
+            val workDir = Files.createTempDirectory(context.cacheDir.toPath(), "raw_snapshot_restore_").toFile()
+            val terminalStage = File(workDir, "terminal")
+            val stagedZip = File(workDir, "snapshot.zip")
 
             try {
                 AppLogger.i(TAG, "restore start uri=$uri")
                 withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.PREPARING) }
                 withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.READING_ZIP) }
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(cacheZip).use { output ->
-                        input.copyTo(output)
+                val job = currentCoroutineContext()
+                val checkpoint = { job.ensureActive() }
+                openSnapshotDocument(context, uri).use { input ->
+                    stagedZip.outputStream().buffered().use { output ->
+                        copySnapshotBytes(input, output, ByteArray(COPY_BUFFER_BYTES), checkpoint)
                     }
-                } ?: throw IllegalStateException("Failed to open uri")
-
-                AppLogger.i(TAG, "restore cached zip: ${cacheZip.absolutePath} (${cacheZip.length()} bytes)")
-
-                if (ensureMainProcessStopped && !MainProcessController.stopAndWait(context)) {
-                    throw IllegalStateException("Main application process did not stop")
                 }
-                AppDatabase.closeDatabase()
-                ObjectBoxManager.closeAll()
-
-                AppLogger.i(TAG, "restore closed databases (room + objectbox)")
-
                 withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.EXTRACTING) }
-                val manifest = extractZipToWorkDir(cacheZip, workDir)
+                // 先读取完整 ZIP 的目录，并校验每个待恢复条目的内容，再接触本机数据。
+                val manifest = ZipFile(stagedZip).use { zip ->
+                    extractZipToWorkDir(zip, workDir, terminalStage, context.packageName, expectedManifest, checkpoint)
+                }
+                Files.delete(stagedZip.toPath())
+                if (manifest.includeTerminalData) {
+                    check(ensureMainProcessStopped && MainProcessController.isRepairProcess(context)) {
+                        "Restore a terminal snapshot from Data Recovery"
+                    }
+                }
 
                 val payloadDir = File(workDir, "payload")
+                val filesPayloadDir = File(payloadDir, "files")
                 val externalFilesPayloadDir = File(payloadDir, "external_files")
-
-                val resourcePlanResult = buildResourceRestorePlans(
-                    context = context,
-                    manifest = manifest,
-                    workDir = workDir,
-                )
+                val resourcePlanResult = buildResourceRestorePlans(context, manifest, workDir)
                 val resourceRestorePlans = resourcePlanResult.plans
-                rewriteResourceUrisInExtractedPreferences(
-                    workDir = workDir,
-                    resourceRestorePlans = resourceRestorePlans,
-                )
+                rewriteResourceUrisInExtractedPreferences(workDir, resourceRestorePlans)
 
-                val alwaysExcluded = OperitPaths.rawSnapshotExcludedFilesTopLevelDirNames()
-                val preserveTerminal = !manifest.includeTerminalData
-                val preservedTerminalNames = if (preserveTerminal) terminalTopLevelDirNames else emptySet()
-                val preservedAlwaysExcludedNames = alwaysExcluded.filterNot { dirName ->
-                    File(payloadDir, "files/$dirName").exists()
-                }.toSet()
-                val preservedLogNames = if (!manifest.includeLogs) logFilesTopLevelDirNames else emptySet()
-                val preservedNames = preservedTerminalNames + preservedAlwaysExcludedNames + preservedLogNames
+                val preservedAlwaysExcludedNames = OperitPaths.rawSnapshotExcludedFilesTopLevelDirNames()
+                    .filterNot { File(filesPayloadDir, it).exists() }.toSet()
+                val preservedLogNames = if (manifest.includeLogs) emptySet() else logFilesTopLevelDirNames
+                val preservedNames = terminalTopLevelDirNames + terminalLocalStateNames +
+                    preservedAlwaysExcludedNames + preservedLogNames
+                val externalFilesDir = if (externalFilesPayloadDir.exists()) {
+                    requireNotNull(context.getExternalFilesDir(null)) { "External files dir is unavailable" }
+                } else {
+                    null
+                }
 
-                AppLogger.i(
-                    TAG,
-                    "restore manifest ok (formatVersion=${manifest.formatVersion}, " +
-                        "includeTerminalData=${manifest.includeTerminalData}, " +
-                        "includeLogs=${manifest.includeLogs}, resources=${manifest.resources.size})"
-                )
-
-                AppLogger.i(TAG, "restore replace dirs (preserveTopLevel=${preservedNames.joinToString()})")
-
-                withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_FILES) }
-                replaceDirContents(File(payloadDir, "files"), context.filesDir, preservedTopLevelDirNames = preservedNames)
-                if (externalFilesPayloadDir.exists()) {
-                    val externalFilesDir = requireNotNull(context.getExternalFilesDir(null)) {
-                        "External files dir is unavailable"
+                job.ensureActive()
+                // 用户确认并完成解包后才写入目标目录，页面销毁不能打断覆盖过程。
+                withContext(NonCancellable) {
+                    if (ensureMainProcessStopped && !MainProcessController.stopAndWait(context)) {
+                        throw IllegalStateException(context.getString(R.string.data_recovery_main_process_stop_failed))
                     }
-                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_EXTERNAL_FILES) }
-                    val preservedExternalLogNames = if (!manifest.includeLogs) logExternalTopLevelDirNames else emptySet()
-                    replaceDirContents(
-                        externalFilesPayloadDir,
-                        externalFilesDir,
-                        preservedTopLevelDirNames = preservedExternalLogNames,
+                    if (manifest.includeTerminalData) RawSnapshotTerminalArchive.requireOfflineFiles(context.filesDir)
+                    AppDatabase.closeDatabase()
+                    ObjectBoxManager.closeAll()
+                    SnapshotRestoreStartupState.markLogPreservation(context)
+
+                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_FILES) }
+                    replaceDirContents(filesPayloadDir, context.filesDir, preservedTopLevelDirNames = preservedNames)
+                    if (externalFilesDir != null) {
+                        withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_EXTERNAL_FILES) }
+                        val preserveExternalLogs = if (manifest.includeLogs) emptySet() else logExternalTopLevelDirNames
+                        replaceDirContents(externalFilesPayloadDir, externalFilesDir, preservedTopLevelDirNames = preserveExternalLogs)
+                    }
+                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_SHARED_PREFS) }
+                    replaceDirContents(File(payloadDir, "shared_prefs"), File(context.dataDir, "shared_prefs"))
+                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_DATASTORE) }
+                    replaceDirContents(File(payloadDir, "datastore"), File(context.dataDir, "datastore"))
+                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_DATABASES) }
+                    replaceDirContents(File(payloadDir, "databases"), File(context.dataDir, "databases"))
+
+                    if (manifest.includeTerminalData) {
+                        withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_TERMINAL) }
+                        check(MainProcessController.inspect(context).state == MainProcessController.State.NOT_RUNNING) {
+                            "Main application process restarted during restore"
+                        }
+                        val stagedTerminal = if (manifest.hasTerminalArchive) terminalStage else filesPayloadDir
+                        RawSnapshotTerminalArchive.install(stagedTerminal, context.filesDir, context.noBackupFilesDir)
+                    }
+
+                    val resourceCopyResult = restoreSnapshotResources(resourceRestorePlans)
+                    withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.FINALIZING) }
+                    AppLogger.i(TAG, "restore done: ${manifest.packageName}")
+                    RestoreResult(
+                        restoredResourceCount = resourceCopyResult.restoredCount,
+                        skippedResourceCount = resourcePlanResult.skippedCount + resourceCopyResult.skippedCount,
                     )
                 }
-                withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_SHARED_PREFS) }
-                replaceDirContents(File(payloadDir, "shared_prefs"), File(context.dataDir, "shared_prefs"))
-                withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_DATASTORE) }
-                replaceDirContents(File(payloadDir, "datastore"), File(context.dataDir, "datastore"))
-                withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.REPLACING_DATABASES) }
-                replaceDirContents(File(payloadDir, "databases"), File(context.dataDir, "databases"))
-
-                val resourceCopyResult = restoreSnapshotResources(resourceRestorePlans)
-                restoreResult = RestoreResult(
-                    restoredResourceCount = resourceCopyResult.restoredCount,
-                    skippedResourceCount = resourcePlanResult.skippedCount + resourceCopyResult.skippedCount,
-                )
-
-                withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.FINALIZING) }
-                AppLogger.i(TAG, "restore done: ${manifest.packageName}")
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "restore failed", e)
-                throw e
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLogger.e(TAG, "restore failed", error)
+                throw error
             } finally {
-                try {
-                    cacheZip.delete()
-                } catch (_: Exception) {
-                }
-                try {
-                    workDir.deleteRecursively()
-                } catch (_: Exception) {
-                }
+                withContext(NonCancellable) { RawSnapshotTerminalArchive.cleanStagingDirectory(workDir) }
             }
-            restoreResult
         }
     }
 
-    private fun extractZipToWorkDir(zipFile: File, workDir: File): Manifest {
-        val payloadRoot = File(workDir, "payload")
-        payloadRoot.mkdirs()
+    private fun openSnapshot(context: Context, uri: Uri): ZipInputStream =
+        ZipInputStream(openSnapshotDocument(context, uri))
 
-        var manifestText: String? = null
-        var extractedPayloadFiles = 0
+    private fun openSnapshotDocument(context: Context, uri: Uri): InputStream {
+        val stream = requireNotNull(context.contentResolver.openInputStream(uri)) { "Failed to open snapshot URI" }
+        return BufferedInputStream(stream)
+    }
 
-        val buffer = ByteArray(64 * 1024)
-        val extractMs = measureTimeMillis {
-            ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
-                while (true) {
-                    val entry = zis.nextEntry ?: break
-                    val name = entry.name
+    internal fun readManifest(input: InputStream, targetPackageName: String): Manifest {
+        val bytes = input.readBytesSafely(MAX_MANIFEST_BYTES)
+        val manifest = json.decodeFromString<Manifest>(bytes.toString(Charsets.UTF_8))
+        require(manifest.formatVersion in setOf(LEGACY_FORMAT_VERSION, TERMINAL_FORMAT_VERSION)) {
+            "Unsupported backup version: ${manifest.formatVersion}"
+        }
+        require(manifest.packageName == targetPackageName || isSupportedSnapshotPackageName(manifest.packageName)) {
+            "Backup package mismatch: ${manifest.packageName}"
+        }
+        if (manifest.hasTerminalArchive) {
+            require(manifest.includeTerminalData && ENTRY_TERMINAL in manifest.includes) {
+                "Terminal archive is missing from the snapshot manifest"
+            }
+        }
+        return manifest
+    }
 
-                    if (entry.isDirectory) {
-                        zis.closeEntry()
-                        continue
+    internal fun extractZipToWorkDir(
+        zip: ZipFile,
+        workDir: File,
+        terminalStage: File,
+        targetPackageName: String,
+        expectedManifest: Manifest?,
+        checkpoint: () -> Unit,
+    ): Manifest {
+        val payloadRoot = Files.createDirectory(File(workDir, "payload").toPath())
+        val manifestEntry = requireNotNull(zip.getEntry(ENTRY_MANIFEST)?.takeUnless { it.isDirectory }) {
+            "Invalid backup zip: missing $ENTRY_MANIFEST"
+        }
+        val verified = readCheckedEntry(zip, manifestEntry) { readManifest(it, targetPackageName) }
+        require(expectedManifest == null || verified == expectedManifest) {
+            "Snapshot manifest changed after confirmation"
+        }
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        val entries = mutableSetOf<String>()
+        val iterator = zip.entries()
+        while (iterator.hasMoreElements()) {
+            checkpoint()
+            val entry = iterator.nextElement()
+            val name = entry.name
+            if (entry.isDirectory) continue
+            require(entries.add(name)) { "Duplicate snapshot entry: $name" }
+            when {
+                name == ENTRY_TERMINAL -> {
+                    require(verified.hasTerminalArchive) { "Unexpected terminal archive" }
+                    readCheckedEntry(zip, entry) { input ->
+                        RawSnapshotTerminalArchive.extract(input, terminalStage, checkpoint)
+                        copySnapshotBytes(input, null, buffer, checkpoint)
                     }
-
-                    if (name == ENTRY_MANIFEST) {
-                        val bytes = zis.readBytesSafely(maxBytes = 512 * 1024)
-                        manifestText = bytes.toString(Charsets.UTF_8)
-                        zis.closeEntry()
-                        continue
+                }
+                name.startsWith(ENTRY_PAYLOAD_PREFIX) -> {
+                    val relative = name.removePrefix(ENTRY_PAYLOAD_PREFIX)
+                    require(relative.split('/').none { it.isEmpty() || it == "." || it == ".." }) {
+                        "Invalid snapshot entry: $name"
                     }
-
-                    if (!name.startsWith(ENTRY_PAYLOAD_PREFIX)) {
-                        zis.closeEntry()
-                        continue
-                    }
-
-                    val target = File(workDir, name)
-                    val workCanonical = workDir.canonicalFile
-                    val targetCanonical = target.canonicalFile
-                    if (!targetCanonical.path.startsWith(workCanonical.path + File.separator)) {
-                        zis.closeEntry()
-                        throw IllegalArgumentException("Invalid zip entry path: $name")
-                    }
-
-                    target.parentFile?.mkdirs()
-                    BufferedOutputStream(FileOutputStream(target)).use { output ->
-                        while (true) {
-                            val read = zis.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
+                    val target = payloadRoot.resolve(relative)
+                    Files.createDirectories(target.parent)
+                    Files.createFile(target)
+                    readCheckedEntry(zip, entry) { input ->
+                        Files.newOutputStream(target).buffered().use { output ->
+                            copySnapshotBytes(input, output, buffer, checkpoint)
                         }
                     }
-
-                    extractedPayloadFiles++
-
-                    zis.closeEntry()
+                    require(Files.size(target) == entry.size) { "Incomplete snapshot entry: $name" }
                 }
             }
         }
 
-        AppLogger.i(TAG, "restore extract done in ${extractMs}ms (payloadFiles=$extractedPayloadFiles)")
+        // 空范围在已发布的 ZIP 中没有条目，存在的应用数据根则必须是目录。
+        for (name in listOf("files", "external_files", "shared_prefs", "datastore", "databases")) {
+            val root = payloadRoot.resolve(name)
+            require(!Files.exists(root) || Files.isDirectory(root)) { "Invalid snapshot payload directory: $name" }
+        }
+        if (verified.hasTerminalArchive) {
+            require(ENTRY_TERMINAL in entries) { "Snapshot is missing $ENTRY_TERMINAL" }
+            require(terminalTopLevelDirNames.none { File(workDir, "payload/files/$it").exists() }) {
+                "Terminal files must be stored in $ENTRY_TERMINAL"
+            }
+        } else if (verified.includeTerminalData) {
+            require(terminalTopLevelDirNames.all { name ->
+                val file = File(workDir, "payload/files/$name")
+                !file.exists() || file.isDirectory
+            }) { "Invalid legacy terminal directory" }
+        }
+        return verified
+    }
 
-        val manifest = manifestText?.let { json.decodeFromString(Manifest.serializer(), it) }
-            ?: throw IllegalArgumentException("Invalid backup zip: missing $ENTRY_MANIFEST")
-
-        if (manifest.formatVersion != FORMAT_VERSION) {
-            throw IllegalArgumentException("Unsupported backup version: ${manifest.formatVersion}")
+    private fun <T> readCheckedEntry(zip: ZipFile, entry: ZipEntry, read: (InputStream) -> T): T =
+        CheckedInputStream(zip.getInputStream(entry).buffered(), CRC32()).use { input ->
+            val value = read(input)
+            require(input.checksum.value == entry.crc) { "Invalid snapshot entry checksum: ${entry.name}" }
+            value
         }
 
-        if (!isSupportedSnapshotPackageName(manifest.packageName)) {
-            throw IllegalArgumentException("Backup package mismatch: ${manifest.packageName}")
+    private fun copySnapshotBytes(input: InputStream, output: OutputStream?, buffer: ByteArray, checkpoint: () -> Unit) {
+        while (true) {
+            checkpoint()
+            val count = input.read(buffer)
+            if (count < 0) return
+            output?.write(buffer, 0, count)
         }
-
-        return manifest
     }
 
     private fun addDirToZip(
@@ -635,6 +741,8 @@ object RawSnapshotBackupManager {
     private fun prepareImageResources(
         context: Context,
         references: Set<RawSnapshotResourceReference>,
+        excludedFilesNames: Set<String>,
+        excludedExternalNames: Set<String>,
     ): List<PreparedImageResource> {
         val seenSourcePaths = HashSet<String>()
         val usedSnapshotPaths = HashSet<String>()
@@ -644,6 +752,9 @@ object RawSnapshotBackupManager {
             val source = File(localPath)
             if (!source.isFile) return@forEach
             val canonical = source.canonicalFile
+            if (isInNamedDirectory(context.filesDir, canonical, excludedFilesNames) ||
+                isInNamedDirectory(context.getExternalFilesDir(null), canonical, excludedExternalNames)
+            ) return@forEach
             if (!seenSourcePaths.add(canonical.path)) return@forEach
             val extension = canonical.extension
             val resourceDirectory = RawSnapshotResourceLayout.directoryFor(reference)
@@ -720,7 +831,22 @@ object RawSnapshotBackupManager {
         )
         plans += rawResourceResult.plans
         skippedCount += rawResourceResult.skippedCount
-        return ResourceRestorePlanResult(plans = plans, skippedCount = skippedCount)
+        val protectedNames = terminalTopLevelDirNames + terminalLocalStateNames +
+            if (manifest.includeLogs) emptySet() else logFilesTopLevelDirNames
+        val preservedExternalLogs = if (manifest.includeLogs) emptySet() else logExternalTopLevelDirNames
+        val externalDir = context.getExternalFilesDir(null)
+        val filtered = plans.filterNot {
+            isInNamedDirectory(context.filesDir, it.destination, protectedNames) ||
+                isInNamedDirectory(externalDir, it.destination, preservedExternalLogs)
+        }
+        return ResourceRestorePlanResult(filtered, skippedCount + plans.size - filtered.size)
+    }
+
+    private fun isInNamedDirectory(root: File?, file: File, names: Set<String>): Boolean {
+        if (root == null || names.isEmpty()) return false
+        val rootPath = root.canonicalFile.toPath()
+        val path = file.absoluteFile.toPath().normalize()
+        return names.any { path.startsWith(rootPath.resolve(it)) }
     }
 
     private fun snapshotFileFor(workDir: File, mapping: ResourceMapping): File? {
@@ -1045,23 +1171,16 @@ object RawSnapshotBackupManager {
         return total
     }
 
-    private fun replaceDirContents(
+    private suspend fun replaceDirContents(
         fromDir: File,
         toDir: File,
         preservedTopLevelDirNames: Set<String> = emptySet()
     ) {
-        if (!toDir.exists()) {
-            toDir.mkdirs()
-        }
-
-        // A raw snapshot is a complete restore point. Keeping entries that are absent from the
-        // snapshot leaves newer migration markers behind and changes how restored data is read.
-        toDir.listFiles()?.forEach { existing ->
-            if (!preservedTopLevelDirNames.contains(existing.name)) {
-                if (!existing.deleteRecursively()) {
-                    AppLogger.w(TAG, "restore could not remove stale entry, will overwrite: ${existing.absolutePath}")
-                }
-            }
+        Files.createDirectories(toDir.toPath())
+        // 直接删除符号链接，不能因清理普通文件而进入未选中的终端或日志目录。
+        val cleaned = SafeDirectoryCleaner().clean(listOf(DirectoryCleanupRequest(toDir, preservedTopLevelDirNames)))
+        check(cleaned.failedEntryCount == 0) {
+            "Could not clear the snapshot destination: ${cleaned.firstFailedPath}"
         }
 
         if (!fromDir.exists() || !fromDir.isDirectory) return
@@ -1074,7 +1193,9 @@ object RawSnapshotBackupManager {
         preservedTopLevelDirNames: Set<String>
     ) {
         val baseCanonical = fromDir.canonicalFile
-        fromDir.walkTopDown().forEach { f ->
+        fromDir.walkTopDown().onEnter { dir ->
+            dir == fromDir || dir.parentFile != fromDir || dir.name !in preservedTopLevelDirNames
+        }.forEach { f ->
             val canonical = f.canonicalFile
             if (!canonical.path.startsWith(baseCanonical.path + File.separator) && canonical != baseCanonical) {
                 return@forEach
@@ -1112,7 +1233,7 @@ object RawSnapshotBackupManager {
         }
     }
 
-    private fun ZipInputStream.readBytesSafely(maxBytes: Int): ByteArray {
+    private fun InputStream.readBytesSafely(maxBytes: Int): ByteArray {
         // 此缓冲流用于有大小上限的 ZIP 文本读取，独立于偏好格式重写。
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(16 * 1024)
