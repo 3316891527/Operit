@@ -246,6 +246,7 @@ export type PageId =
     | "page.updateHistory"
     | "page.workflow"
     | "page.workflowDetail"
+    /** @deprecated 仅兼容旧主题数据，页面已移除。 */
     | "page.tokenConfig"
     | "page.userPreferencesSettings"
     | "page.toolPermission"

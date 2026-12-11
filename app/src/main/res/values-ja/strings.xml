@@ -213,10 +213,6 @@
     <string name="token_stats_config_unassigned">未指定の設定</string>
     <string name="provider_opencode">OpenCode (Anomaly Innovations)</string>
     <string name="provider_minimax">MiniMax (MiniMax)</string>
-    <string name="token_activity_title">利用状況</string>
-    <string name="token_activity_current_streak_badge">%1$d日連続</string>
-    <string name="token_activity_longest_streak_badge">最長%1$d日</string>
-    <string name="token_activity_chart_tap_hint">グラフをタップすると詳細を確認できます</string>
     <string name="markdown_link_not_openable">このリンクは文書内の参照先を示しているため、直接開けません</string>
 
     <!-- Keys not yet present in the English resource set -->
@@ -1247,7 +1243,6 @@
     <string name="chathistory_internal_storage">内部ストレージ</string>
     <string name="chathistory_external_storage">外部ストレージ</string>
     <string name="menu">メニュー</string>
-    <string name="token_config">キーの取得</string>
     <string name="package_category_plugin">プラグイン</string>
     <string name="workflow_list_title">ワークフローリスト</string>
     <string name="workflow_create">ワークフローの作成</string>
@@ -1347,15 +1342,6 @@
     <string name="workflow_disabled">障害者</string>
     <string name="memory_analysis_question">質問:</string>
     <string name="memory_analysis_solution">解決策:</string>
-    <string name="url_tab_chat">チャット</string>
-    <string name="url_tab_projects">プロジェクト</string>
-    <string name="url_tab_artifacts">アーティファクト</string>
-    <string name="url_tab_settings">設定</string>
-    <string name="url_tab_account">アカウント</string>
-    <string name="url_tab_history">歴史</string>
-    <string name="url_tab_help">助けて</string>
-    <string name="url_tab_explore">探検する</string>
-    <string name="url_tab_create">作成する</string>
     <string name="workflow_node_dialog_title_add">ノードの追加</string>
     <string name="workflow_node_dialog_title_edit">ノードの編集</string>
     <string name="workflow_node_type_label">ノードの種類</string>
@@ -1518,7 +1504,6 @@
     <string name="shizuku_commands">許可が与えられました</string>
     <string name="about">について</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">DeepSeek トークン構成</string>
     <string name="character_card_change_title">キャラクターカードが変更されました</string>
     <string name="character_card_change_prompt">キャラクターカードが変更になりました。ダイアログ管理インターフェイスに移動して、チャット バインドされたキャラクター カードを処理しますか?</string>
     <string name="go_to_chat_management">会話管理に移動</string>
@@ -1534,7 +1519,6 @@
     <string name="danger_zone">危険区域</string>
     <string name="about_website">&lt;a href=\"https://github.com/AAswordman/Operit\"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="send">送信する</string>
-    <string name="token_info_cancel">キャンセル</string>
     <string name="free_usage_cancel">キャンセル</string>
     <string name="plugin_skip">スキップする</string>
     <string name="plugin_loading_failed">読み込みに失敗しました</string>
@@ -2060,7 +2044,6 @@
     <string name="tool_stream_markdown_demo_desc">リアルタイムのキャラクター フロー エフェクトをサポートする、高性能ストリーミング マークダウン レンダリングのデモ</string>
     <string name="tool_log_viewer">ログビューア</string>
     <string name="tool_log_viewer_desc">Operit アプリケーション ログをエクスポートまたはクリーンアップする</string>
-    <string name="tool_token_config_desc">API キーの取得と構成ページを開いて、モデルへのアクセスをすばやく完了します。</string>
     <string name="tool_process_limit_remover">ファントムプロセス制限を削除する</string>
     <string name="tool_process_limit_remover_desc">Android 12 以降でファントム プロセスの数を管理し、より多くのバックグラウンド子プロセスを許可します</string>
     <string name="process_limit_title">ファントムプロセス制限を削除する</string>
@@ -3367,8 +3350,6 @@
     <string name="color_count_suffix">%dカラー</string>
     <string name="import_color_qr">多次元コードをインポートする</string>
     <string name="scan_color_qr">QRコードをスキャンしてください</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">設定</string>
     <string name="market_tab_artifact">スクリプト</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_category_type_script">スクリプト</string>
@@ -3536,7 +3517,6 @@
     <string name="mcp_retry">もう一度試してください</string>
     <string name="mcp_cancel">キャンセル</string>
     <string name="mcp_ok">OK</string>
-    <string name="pkg_tip">ヒント</string>
     <string name="dialog_confirm">OK</string>
     <string name="dialog_copy">コピー</string>
     <string name="skillmgr_import_failed">インポートに失敗しました: %1$s</string>
@@ -3603,7 +3583,6 @@
     <string name="root_shell_error">エラー: %1$s</string>
     <string name="shizuku_install_unknown">不明</string>
     <string name="skill_import_failed">インポートに失敗しました: %1$s</string>
-    <string name="url_config_api_key">APIキー</string>
     <string name="model_config_default_name">デフォルト設定</string>
     <string name="message_role_user">ユーザー</string>
     <string name="tool_action_send">送信する</string>
@@ -3673,7 +3652,6 @@
     <string name="one_click_config_parse_error">設定情報を解析できませんでした</string>
     <string name="one_click_config_retry">キーを再取得</string>
     <string name="one_click_config_login_prompt">ログインまたは新規登録してください</string>
-    <string name="token_info_confirm">取得する</string>
     <string name="free_usage_title">無料リソースの利用確認</string>
     <string name="free_usage_confirm">利用する</string>
     <string name="free_usage_depleted">本日の利用上限に達しました</string>
@@ -4035,8 +4013,6 @@
     <string name="one_click_config_failed">設定を取得できませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="one_click_config_info_text">先にログインまたは新規登録してください。ログイン後、API キーを自動で取得します。</string>
     <string name="one_click_config_getting_key">API キーを取得しています...</string>
-    <string name="token_info_title">DeepSeek API トークンを取得</string>
-    <string name="token_info_content">DeepSeek API の公式サイトを開きます。アプリから公式サイトにアクセスできるのは、中国国内では性能と価格のバランスが優れていると考えているためです。高い性能に加え、各種割引やディスクキャッシュによって利用料金を抑えられます。\n\nAPI の利用やトークンの設定はアプリ開発者とは関係ありません。これらに関するサービスの提供や料金の受け取りは行っていません。\n\n自分のトークンを初めて使う場合は、まず 1 元だけチャージすることをおすすめします。十分に試せる金額です。</string>
     <string name="free_usage_message_1">無料利用はほどほどに。これ以上だと本当に破産しちゃいます qwq</string>
     <string name="free_usage_message_2">貢献者の無料枠ばかり使わないでね。提供する側も大変なんです...</string>
     <string name="free_usage_message_3">開発者のリソースも残りわずかです。どうかお手柔らかに &gt;_&lt;</string>
@@ -4503,7 +4479,6 @@
     <string name="model_config_name">設定名</string>
     <string name="search">検索</string>
     <string name="character_card_tool_access_tab_skill">Skill</string>
-    <string name="config_name_label">設定名</string>
     <string name="market_tab_skill">Skill</string>
     <string name="market_category_type_skill">Skill</string>
     <string name="market_manage_artifact">パッケージを管理</string>
@@ -5187,11 +5162,6 @@
     <string name="delete_character_card_confirm">キャラクターカード「%1$s」を削除しますか？この操作は元に戻せません。</string>
     <string name="delete_tag">タグを削除</string>
     <string name="delete_tag_confirm">タグ「%1$s」を削除しますか？この操作は元に戻せません。</string>
-    <string name="custom_url_config">カスタム URL 設定</string>
-    <string name="signin_url">ログインページの URL</string>
-    <string name="tab_config">タブの設定</string>
-    <string name="tab_number">タブ %1$d</string>
-    <string name="title_label">タイトル</string>
     <string name="configure_terminal_environment">ターミナル環境を設定</string>
     <string name="nodejs_pip_environment_ready">NodeJS と pip の環境は準備済みです</string>
     <string name="pnpm_installed_need_pip">pnpm はインストール済みです。pip の設定が必要です。</string>
@@ -6613,9 +6583,6 @@
     <string name="memory_weight">重み</string>
     <string name="memory_edit_link">リンクを編集</string>
     <string name="memory_link_nodes">「%1$s」から「%2$s」にリンク</string>
-    <string name="memory_test_ai_tool">AI 記憶ツールを試す</string>
-    <string name="memory_test_tool_hint">検索内容を入力して、AI が知識ライブラリから関連する記憶を取得・添付する動作を確認できます：</string>
-    <string name="memory_test_results">結果</string>
     <string name="memory_search_settings_title">記憶検索の設定</string>
     <string name="memory_search_calc_mode">計算方法</string>
     <string name="memory_search_weight_section">重み</string>
@@ -6842,9 +6809,6 @@
     <string name="mcp_extracting_files">ファイルを展開しています...</string>
     <string name="mcp_operation_complete">%1$s が完了しました！</string>
     <string name="mcp_operation_in_progress">%1$s 中...</string>
-    <string name="pkg_automation_removed">Kotlin UI の自動操作設定機能は削除されました。</string>
-    <string name="pkg_automation_func_removed">Kotlin UI の自動操作実行機能（route/config）は削除されました。</string>
-    <string name="pkg_automation_feature">自動操作機能</string>
     <string name="dialog_copy_failed">コピーできませんでした：%1$s</string>
     <string name="skillmarket_removed_from_market">マーケットから取り下げました</string>
     <string name="skillmarket_remove_failed">掲載を取り下げられませんでした：%1$s</string>
@@ -6969,7 +6933,6 @@
     <string name="pathfinder_target_node_not_exist">終了ノード「%1$s」が存在しません</string>
     <string name="path_simple_start_node_not_exist">開始ノード「%1$s」が存在しません</string>
     <string name="path_simple_end_node_not_exist">終了ノード「%1$s」が存在しません</string>
-    <string name="url_config_usage">使用量</string>
     <string name="default_character_card">既定のキャラクターカード</string>
     <string name="workflow_load_failed">ワークフローを読み込めませんでした</string>
     <string name="workflow_storage_dir_unavailable">ワークフローのフォルダーを作成できません：%1$s</string>
@@ -7736,8 +7699,6 @@
     <string name="a11y_wizard_risk_acknowledgment">ユーザー補助の権限による操作で、他のアプリのアカウント停止や機能制限が起こり得ることを理解し、その結果を自分で負担します</string>
     <string name="a11y_wizard_new_version_detected">新しいバージョンを検出しました</string>
     <string name="a11y_wizard_installed_version">インストール済み：%1$s</string>
-    <string name="url_config_top_up">チャージ</string>
-    <string name="url_config_profile">プロフィール</string>
     <string name="floating_chat_window_title">AI アシスタントのフローティングウィンドウ</string>
     <string name="floating_chat_running_in_background">AI アシスタントはバックグラウンドで動作しています</string>
     <string name="shizuku_ui_listener_started">Shizuku による UI 操作の監視を開始しました</string>
@@ -7990,21 +7951,11 @@
     <string name="token_activity_monthly">月別</string>
     <string name="token_activity_yearly">年別</string>
     <string name="token_activity_cumulative">累計</string>
-    <string name="token_activity_calendar">利用カレンダー</string>
     <string name="token_activity_total_tokens">累計トークン数</string>
     <string name="token_activity_peak_tokens">ピークトークン数</string>
     <string name="token_activity_current_streak">現在の連続日数</string>
     <string name="token_activity_longest_streak">最長連続日数</string>
     <string name="token_activity_days">%1$d 日</string>
-    <string name="token_activity_day_detail">%1$s に %2$s トークンを使用</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 に %3$s トークンを使用</string>
-    <string name="token_activity_week_detail">%1$s～%2$s に %3$s トークンを使用</string>
-    <string name="token_activity_month_detail">%1$s～%2$s に %3$s トークンを使用</string>
-    <string name="token_activity_year_detail">%1$s～%2$s に %3$s トークンを使用</string>
-    <string name="token_activity_cumulative_detail">%1$s までの累計使用量：%2$s トークン</string>
-    <string name="token_activity_tap_hint">マスをタップして詳細を表示</string>
-    <string name="token_activity_less">少ない</string>
-    <string name="token_activity_more">多い</string>
     <string name="token_stats_detail_cost">料金の内訳</string>
     <string name="token_stats_detail_requests">リクエストの内訳</string>
     <string name="token_stats_detail_tokens">トークンの内訳</string>

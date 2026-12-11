@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.ai.assistance.operit.core.chat.reference.AiReference
 import com.ai.assistance.operit.core.chat.runtime.ChatTurnOptions
-import com.ai.assistance.operit.core.tools.system.uiautomator.OperitNodeInfo
 import com.ai.assistance.operit.core.workflow.model.WorkflowExecutionRecord
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.data.embedding.DimensionCount
@@ -261,25 +260,6 @@ class MiscModelTest {
         assertEquals("Default", space.name)
     }
 
-    @Test fun `operit node info creation`() {
-        val info = OperitNodeInfo(
-            className = "android.widget.Button",
-            packageName = "com.example",
-            text = "Submit",
-            contentDescription = null,
-            viewIdResourceName = null,
-            boundsInScreen = "[0,0][100,50]",
-            isClickable = true,
-            isVisibleToUser = true,
-            isFocused = false,
-            isChecked = false,
-        )
-        assertEquals("android.widget.Button", info.className)
-        assertEquals("com.example", info.packageName)
-        assertEquals("Submit", info.text)
-        assertTrue(info.isClickable)
-        assertTrue(info.isVisibleToUser)
-    }
 
     @Test fun `chat turn options creation`() {
         val options = ChatTurnOptions(persistTurn = true, hideUserMessage = false)

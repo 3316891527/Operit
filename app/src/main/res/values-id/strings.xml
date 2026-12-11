@@ -4,15 +4,6 @@
     <string name="workflow_disabled">Dinonaktifkan</string>
     <string name="memory_analysis_question">Masalah:</string>
     <string name="memory_analysis_solution">Solusi:</string>
-    <string name="url_tab_chat">Obrolan</string>
-    <string name="url_tab_projects">Proyek</string>
-    <string name="url_tab_artifacts">Artefak</string>
-    <string name="url_tab_settings">Pengaturan</string>
-    <string name="url_tab_account">Akun</string>
-    <string name="url_tab_history">Riwayat</string>
-    <string name="url_tab_help">Bantuan</string>
-    <string name="url_tab_explore">Jelajahi</string>
-    <string name="url_tab_create">Buat</string>
     <string name="workflow_node_dialog_title_add">Tambahkan Node</string>
     <string name="workflow_node_dialog_title_edit">Edit Node</string>
     <string name="workflow_node_type_label">Tipe Node</string>
@@ -102,7 +93,6 @@
     <string name="nav_group_tools">Alat</string>
     <string name="nav_group_system">Sistem</string>
     <string name="menu">Menu</string>
-    <string name="token_config">Dapatkan kunci</string>
     <string name="package_category_plugin">Plugin</string>
     <string name="workflow_list_title">Daftar alur kerja</string>
     <string name="workflow_create">Buat alur kerja</string>
@@ -270,7 +260,6 @@
     <string name="about">Tentang</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">Konfigurasi Token DeepSeek</string>
     <string name="character_card_change_title">Kartu karakter telah diubah</string>
 
     <string name="workflow_select_date">Pilih Tanggal</string>
@@ -656,10 +645,6 @@
 
     <string name="one_click_config_info_text">Silakan login atau daftar terlebih dahulu, sistem akan otomatis mengambil kunci API setelah login</string>
     <string name="one_click_config_getting_key">Sedang mengambil kunci API...</string>
-    <string name="token_info_title">Dapatkan DeepSeek API Token</string>
-    <string name="token_info_content">Anda akan diarahkan ke situs resmi DeepSeek API. Kami menyertakan akses ke situs resmi DeepSeek karena kami menganggapnya sebagai API dengan harga terbaik untuk penggunaan di dalam negeri, tidak hanya performanya kuat, tetapi juga memiliki berbagai diskon dan cache disk untuk mengurangi biaya penggunaan.\n\nAkses API dan pengaturan Token tidak ada hubungannya dengan pengembang perangkat lunak, kami tidak menyediakan layanan apa pun dalam hal ini, dan tidak akan mengambil keuntungan apa pun.\n\nSaat pertama kali menggunakan token sendiri, disarankan hanya mengisi 1 yuan, sudah cukup untuk digunakan.</string>
-    <string name="token_info_cancel">Batal</string>
-    <string name="token_info_confirm">Pergi untuk Mendapatkan</string>
     <string name="free_usage_title">Konfirmasi Penggunaan Sumber Daya Gratis</string>
     <string name="free_usage_message_1">Jangan terlalu sering mengambil, kalau terus-terusan bisa bangkrut qwq</string>
     <string name="free_usage_cancel">Batal</string>
@@ -3215,14 +3200,6 @@
     <string name="delete_character_card_confirm">Yakin ingin menghapus kartu karakter "%1$s"? Tindakan ini tidak dapat dibatalkan.</string>
     <string name="delete_tag">Hapus tag</string>
     <string name="delete_tag_confirm">Yakin ingin menghapus tag "%1$s"? Tindakan ini tidak dapat dibatalkan.</string>
-    <string name="custom_url_config">Konfigurasi URL kustom</string>
-    <string name="config_name_label">Nama konfigurasi</string>
-    <string name="signin_url">URL halaman login</string>
-    <string name="tab_config">Konfigurasi Tab</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Judul</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Pengaturan</string>
     <string name="configure_terminal_environment">Konfigurasi lingkungan terminal</string>
 
     <string name="create_and_configure">Buat dan Konfigurasi</string>
@@ -4538,9 +4515,6 @@
     <string name="memory_cancel">Batal</string>
     <string name="memory_link_nodes">Hubungkan \'%1$s\' ke \'%2$s\'</string>
     <string name="memory_create_link">Buat Koneksi</string>
-    <string name="memory_test_ai_tool">Uji Alat Memori AI</string>
-    <string name="memory_test_tool_hint">Masukkan kueri untuk mensimulasikan AI mengambil dan melampirkan memori terkait dari basis pengetahuan:</string>
-    <string name="memory_test_results">Hasil</string>
     <string name="memory_search_settings_title">Pengaturan Pencarian Memori</string>
     <string name="memory_search_calc_mode">Mode Perhitungan</string>
     <string name="memory_search_weight_section">Bobot</string>
@@ -5012,10 +4986,6 @@
     <string name="mcp_preparing">Mempersiapkan...</string>
     <string name="mcp_ok">OK</string>
     <string name="mcp_operation_in_progress">%1$s sedang berlangsung...</string>
-    <string name="pkg_tip">Tips</string>
-    <string name="pkg_automation_removed">Fitur konfigurasi otomatisasi UI Kotlin telah dihapus.</string>
-    <string name="pkg_automation_func_removed">Eksekusi fitur otomatisasi UI Kotlin (route/config) telah dihapus.</string>
-    <string name="pkg_automation_feature">Fitur otomatisasi</string>
     <string name="dialog_command_result">Hasil perintah</string>
     <string name="dialog_copied_to_clipboard">Telah disalin ke papan klip</string>
     <string name="dialog_copy_failed">Gagal menyalin: %1$s</string>
@@ -6067,10 +6037,6 @@
     <string name="a11y_wizard_risk_acknowledgment">Saya telah memahami dan menyadari risiko pemblokiran aplikasi lain dan pembatasan fungsi akun yang disebabkan oleh izin aksesibilitas, dan akan menanggung konsekuensinya sendiri</string>
     <string name="a11y_wizard_new_version_detected">Versi baru terdeteksi</string>
     <string name="a11y_wizard_installed_version">Terpasang: %1$s</string>
-    <string name="url_config_api_key">Kunci API</string>
-    <string name="url_config_usage">Penggunaan</string>
-    <string name="url_config_top_up">Isi ulang</string>
-    <string name="url_config_profile">Profil</string>
     <string name="floating_chat_window_title">Jendela mengambang Asisten AI</string>
     <string name="floating_chat_running_in_background">Asisten AI sedang berjalan di latar belakang</string>
     <string name="ocr_cannot_read_image">Tidak dapat membaca file gambar: %1$s</string>
@@ -6341,7 +6307,6 @@
     <string name="tag_count_limit">Jumlah maksimal yang dapat dipilih</string>
     <string name="tag_count_locked_status">Telah dipilih %1$d / batas %2$d</string>
     <string name="chat_hidden_user_message_badge">Dipicu otomatis</string>
-    <string name="tool_token_config_desc">Buka halaman pengambilan dan konfigurasi kunci API untuk memudahkan penyelesaian integrasi model</string>
     <string name="chat_delete_single_variant">Hapus pesan tunggal</string>
     <string name="chat_delete_single_variant_unavailable">Pesan saat ini tidak memiliki kandidat tunggal yang dapat dihapus</string>
     <string name="chat_delete_single_variant_failed">Gagal menghapus pesan tunggal: %1$s</string>
@@ -6922,15 +6887,6 @@
     <string name="token_activity_current_streak">Lari saat ini</string>
     <string name="token_activity_longest_streak">Lari terpanjang</string>
     <string name="token_activity_days">%1$d hari</string>
-    <string name="token_activity_day_detail">%1$s menggunakan %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 menggunakan %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Hingga %1$s total penggunaan %2$s Token</string>
-    <string name="token_activity_tap_hint">Ketuk kotak untuk melihat data detail</string>
-    <string name="token_activity_less">Sedikit</string>
-    <string name="token_activity_more">Banyak</string>
     <string name="token_stats_detail_cost">Rincian Biaya</string>
     <string name="token_stats_detail_requests">Rincian Permintaan</string>
     <string name="token_stats_detail_tokens">Rincian Token</string>
@@ -7098,11 +7054,6 @@
     <string name="token_activity_monthly">Bulanan</string>
     <string name="token_activity_yearly">Tahunan</string>
     <string name="token_activity_cumulative">Kumulatif</string>
-    <string name="token_activity_calendar">Kalender aktivitas</string>
-    <string name="token_activity_title">Catatan aktivitas</string>
-    <string name="token_activity_current_streak_badge">Streak saat ini %1$d hari</string>
-    <string name="token_activity_longest_streak_badge">Streak terpanjang %1$d hari</string>
-    <string name="token_activity_chart_tap_hint">Ketuk grafik untuk melihat data detail</string>
     <string name="token_activity_total_tokens">Total Token</string>
     <string name="token_activity_peak_tokens">Token puncak</string>
 

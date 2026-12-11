@@ -13,7 +13,6 @@
     <string name="nav_item_agreement">Acuerdo de usuario</string>
     <string name="nav_help">Centro de ayuda</string>
     <string name="menu">Menú</string>
-    <string name="token_config">Obtener clave</string>
 
     <!-- Tool Test Names -->
     <string name="write_small_file_test">Escribir archivo pequeño</string>
@@ -31,7 +30,6 @@
     <string name="about">Acerca de</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">Configuración de token DeepSeek</string>
     <string name="chat_history_settings">Gestión del historial de chat</string>
 
     <!-- Attachment Panel -->
@@ -556,7 +554,6 @@
     <string name="tool_stream_markdown_demo_desc">Demo de renderizado de Markdown en streaming de alto rendimiento con efectos de flujo de caracteres en tiempo real</string>
     <string name="tool_log_viewer">Visor de registros</string>
     <string name="tool_log_viewer_desc">Captura y visualización en tiempo real de registros del sistema y aplicaciones con filtrado y búsqueda</string>
-    <string name="tool_token_config_desc">Abrir la página de obtención y configuración de la clave API para completar rápidamente la integración del modelo</string>
 
     <!-- MCP Config Screen -->
     <string name="import_or_connect_mcp_service">Importar o conectar servicio MCP</string>
@@ -1248,15 +1245,6 @@
     <string name="workflow_disabled">Deshabilitado</string>
     <string name="memory_analysis_question">Pregunta:</string>
     <string name="memory_analysis_solution">Solución:</string>
-    <string name="url_tab_chat">Chat</string>
-    <string name="url_tab_projects">Proyectos</string>
-    <string name="url_tab_artifacts">Artefactos</string>
-    <string name="url_tab_settings">Ajustes</string>
-    <string name="url_tab_account">Cuenta</string>
-    <string name="url_tab_history">Historial</string>
-    <string name="url_tab_help">Ayuda</string>
-    <string name="url_tab_explore">Explorar</string>
-    <string name="url_tab_create">Crear</string>
     <string name="workflow_node_dialog_title_add">Agregar nodo</string>
     <string name="workflow_node_dialog_title_edit">Editar nodo</string>
     <string name="workflow_node_type_label">Tipo de nodo</string>
@@ -1620,10 +1608,6 @@
     <string name="one_click_config_login_prompt">Inicie sesión o regístrese</string>
     <string name="one_click_config_info_text">Primero inicie sesión o regístrese. Después de iniciar sesión, el sistema obtendrá automáticamente la clave API.</string>
     <string name="one_click_config_getting_key">Obteniendo clave API...</string>
-    <string name="token_info_title">Obtener Token de API de DeepSeek</string>
-    <string name="token_info_content">Será redirigido al sitio web oficial de la API de DeepSeek. Incorporamos el acceso al sitio oficial de DeepSeek porque consideramos que es la API más rentable para uso doméstico, no solo por su potente rendimiento, sino también por sus diversos descuentos y caché en disco que reducen los costos de uso.\n\nEl acceso a la API y la configuración del Token no están relacionados con el desarrollador del software. No proporcionaremos ningún servicio al respecto ni cobraremos ninguna tarifa.\n\nPara la primera vez que use su propio token, se recomienda recargar solo 1 yuan, que es más que suficiente.</string>
-    <string name="token_info_cancel">Cancelar</string>
-    <string name="token_info_confirm">Ir a obtener</string>
     <string name="free_usage_message_1">No abuses tanto, o realmente quebraremos qwq</string>
     <string name="free_usage_cancel">Cancelar</string>
     <string name="free_usage_message_2">No siempre aproveches a los contribuyentes, el autor también lo pasa mal, uu</string>
@@ -3519,14 +3503,6 @@
     <string name="delete_character_card_confirm">¿Estás seguro de que deseas eliminar la tarjeta de personaje «%1$s»? Esta acción no se puede deshacer.</string>
     <string name="delete_tag">Eliminar etiqueta</string>
     <string name="delete_tag_confirm">¿Estás seguro de que deseas eliminar la etiqueta «%1$s»? Esta acción no se puede deshacer.</string>
-    <string name="custom_url_config">Configuración de URL personalizada</string>
-    <string name="config_name_label">Nombre de la configuración</string>
-    <string name="signin_url">URL de la página de inicio de sesión</string>
-    <string name="tab_config">Configuración de pestañas</string>
-    <string name="tab_number">Pestaña %1$d</string>
-    <string name="title_label">Título</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Ajustes</string>
     <string name="configure_terminal_environment">Configurar entorno de terminal</string>
     <string name="nodejs_pip_environment_ready">Entorno NodeJS y pip listo</string>
     <string name="pnpm_installed_need_pip">pnpm instalado, se necesita configurar pip</string>
@@ -4687,9 +4663,6 @@
     <string name="memory_cancel">Cancelar</string>
     <string name="memory_link_nodes">Enlazar \'%1$s\' a \'%2$s\'</string>
     <string name="memory_create_link">Crear enlace</string>
-    <string name="memory_test_ai_tool">Probar herramienta de recuerdos IA</string>
-    <string name="memory_test_tool_hint">Introduce una consulta para simular que la IA recupera y adjunta recuerdos relevantes de la base de conocimiento:</string>
-    <string name="memory_test_results">Resultados</string>
     <string name="memory_search_settings_title">Configuración de búsqueda de recuerdos</string>
     <string name="memory_search_calc_mode">Modo de cálculo</string>
     <string name="memory_search_weight_section">Pesos</string>
@@ -5013,10 +4986,6 @@
     <string name="mcp_preparing">Preparando...</string>
     <string name="mcp_ok">Aceptar</string>
     <string name="mcp_operation_in_progress">%1$s en curso...</string>
-    <string name="pkg_tip">Consejo</string>
-    <string name="pkg_automation_removed">La función de configuración de automatización de Kotlin UI ha sido eliminada.</string>
-    <string name="pkg_automation_func_removed">La ejecución de la función de automatización de Kotlin UI (route/config) ha sido eliminada.</string>
-    <string name="pkg_automation_feature">Función de automatización</string>
     <string name="dialog_command_result">Resultado del comando</string>
     <string name="dialog_copied_to_clipboard">Copiado al portapapeles</string>
     <string name="dialog_copy_failed">Error al copiar: %1$s</string>
@@ -6126,10 +6095,6 @@
     <string name="a11y_wizard_risk_acknowledgment">He comprendido y acepto los riesgos de suspensión de cuenta o restricción de funciones en otras aplicaciones debido al permiso de accesibilidad, y asumo las consecuencias</string>
     <string name="a11y_wizard_new_version_detected">Nueva versión detectada</string>
     <string name="a11y_wizard_installed_version">Instalado: %1$s</string>
-    <string name="url_config_api_key">Clave API</string>
-    <string name="url_config_usage">Uso</string>
-    <string name="url_config_top_up">Recargar</string>
-    <string name="url_config_profile">Perfil</string>
     <string name="floating_chat_window_title">Ventana flotante de asistente AI</string>
     <string name="floating_chat_running_in_background">El asistente AI se está ejecutando en segundo plano</string>
     <string name="ocr_cannot_read_image">No se puede leer el archivo de imagen: %1$s</string>
@@ -6989,15 +6954,6 @@
     <string name="token_activity_current_streak">Racha actual</string>
     <string name="token_activity_longest_streak">Racha más larga</string>
     <string name="token_activity_days">%1$d días</string>
-    <string name="token_activity_day_detail">%1$s usó %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 usó %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s usó %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s usó %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s usó %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Hasta %1$s, uso acumulado de %2$s Token</string>
-    <string name="token_activity_tap_hint">Toca un cuadrado para ver datos detallados</string>
-    <string name="token_activity_less">Menos</string>
-    <string name="token_activity_more">Más</string>
     <string name="token_stats_detail_cost">Detalle de costos</string>
     <string name="token_stats_detail_requests">Detalle de solicitudes</string>
     <string name="token_stats_detail_tokens">Detalle de Token</string>
@@ -7165,11 +7121,6 @@
     <string name="token_activity_monthly">Mensual</string>
     <string name="token_activity_yearly">Anual</string>
     <string name="token_activity_cumulative">Acumulado</string>
-    <string name="token_activity_calendar">Calendario de actividad</string>
-    <string name="token_activity_title">Registro de actividad</string>
-    <string name="token_activity_current_streak_badge">Racha actual: %1$d días</string>
-    <string name="token_activity_longest_streak_badge">Racha más larga: %1$d días</string>
-    <string name="token_activity_chart_tap_hint">Toca el gráfico para ver datos detallados</string>
     <string name="token_activity_total_tokens">Tokens acumulados</string>
     <string name="token_activity_peak_tokens">Tokens máximos</string>
 

@@ -100,7 +100,6 @@
     <string name="nav_group_tools">ferramenta</string>
     <string name="nav_group_system">sistema</string>
     <string name="menu">menu</string>
-    <string name="token_config">Obter chave</string>
     <string name="package_category_plugin">plug-in</string>
     <string name="workflow_list_title">Lista de fluxo de trabalho</string>
     <string name="workflow_create">Criar fluxo de trabalho</string>
@@ -201,15 +200,6 @@
     <string name="workflow_disabled">Desabilitado</string>
     <string name="memory_analysis_question">pergunta:</string>
     <string name="memory_analysis_solution">Solução:</string>
-    <string name="url_tab_chat">bater papo</string>
-    <string name="url_tab_projects">projeto</string>
-    <string name="url_tab_artifacts">artefato</string>
-    <string name="url_tab_settings">configurar</string>
-    <string name="url_tab_account">Conta</string>
-    <string name="url_tab_history">história</string>
-    <string name="url_tab_help">ajuda</string>
-    <string name="url_tab_explore">explorar</string>
-    <string name="url_tab_create">criar</string>
     <string name="workflow_node_dialog_title_add">Adicionar nó</string>
     <string name="workflow_node_dialog_title_edit">Editar nó</string>
     <string name="workflow_node_type_label">Tipo de nó</string>
@@ -373,7 +363,6 @@
     <string name="about">sobre</string>
     <string name="terminal">terminal</string>
     <string name="mcp">PCM</string>
-    <string name="token_config_title">Configuração do Token DeepSeek</string>
     <string name="character_card_change_title">O cartão de personagem foi alterado</string>
     <string name="character_card_change_prompt">O cartão de personagem foi alterado. Você deseja acessar a interface de gerenciamento de diálogo para processar o cartão de personagem vinculado ao bate-papo?</string>
     <string name="go_to_chat_management">Vá para gerenciamento de conversas</string>
@@ -450,10 +439,6 @@
     <string name="one_click_config_login_prompt">Por favor faça login ou registre uma conta</string>
     <string name="one_click_config_info_text">Por favor, faça login ou registre-se primeiro. Após o login, o sistema obterá automaticamente a chave API.</string>
     <string name="one_click_config_getting_key">Obtendo chave de API...</string>
-    <string name="token_info_title">Obtenha o token da API DeepSeek</string>
-    <string name="token_info_content">Você irá para o site oficial da API DeepSeek. Temos acesso integrado ao site oficial do DeepSeek porque acreditamos que é a API com melhor custo-benefício na China. Ele não só tem um desempenho poderoso, mas também vários descontos e cache de disco para reduzir os custos de uso. \n\nO acesso à API e as configurações de token não têm nada a ver com desenvolvedores de software. Não forneceremos nenhum serviço nesse sentido, nem receberemos quaisquer taxas. \n\nRecomenda-se cobrar apenas 1 yuan ao usar seu próprio token pela primeira vez, o que é suficiente.</string>
-    <string name="token_info_cancel">Cancelar</string>
-    <string name="token_info_confirm">Vá para pegar</string>
     <string name="free_usage_title">Confirme para usar recursos gratuitos</string>
     <string name="free_usage_message_1">Se você arrecadar menos, você realmente irá à falência se arrecadar mais qwq</string>
     <string name="free_usage_cancel">Cancelar</string>
@@ -3254,14 +3239,6 @@
     <string name="delete_character_card_confirm">Tem certeza de que deseja excluir o cartão de personagem "%1$s"? Esta ação não pode ser desfeita.</string>
     <string name="delete_tag">Excluir etiqueta</string>
     <string name="delete_tag_confirm">Tem certeza de que deseja excluir o marcador "%1$s"? Esta ação não pode ser desfeita.</string>
-    <string name="custom_url_config">Configuração de URL personalizada</string>
-    <string name="config_name_label">Nome da configuração</string>
-    <string name="signin_url">URL da página de login</string>
-    <string name="tab_config">Configuração da guia</string>
-    <string name="tab_number">Guia %1$d</string>
-    <string name="title_label">título</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">configurar</string>
     <string name="configure_terminal_environment">Configurar ambiente de terminal</string>
     <string name="nodejs_pip_environment_ready">Os ambientes NodeJS e pip estão prontos</string>
     <string name="pnpm_installed_need_pip">O pnpm foi instalado, o pip precisa ser configurado</string>
@@ -4405,9 +4382,6 @@
     <string name="memory_cancel">Cancelar</string>
     <string name="memory_link_nodes">Conecte \'%1$s\' a \'%2$s\'</string>
     <string name="memory_create_link">Criar conexão</string>
-    <string name="memory_test_ai_tool">Testando ferramentas de memória de IA</string>
-    <string name="memory_test_tool_hint">Insira o conteúdo da consulta e simule a recuperação de IA da base de conhecimento e anexe memórias relevantes:</string>
-    <string name="memory_test_results">resultado</string>
     <string name="memory_search_settings_title">Configurações de pesquisa de memória</string>
     <string name="memory_search_calc_mode">Método de cálculo</string>
     <string name="memory_search_weight_section">peso</string>
@@ -4706,10 +4680,6 @@
     <string name="mcp_preparing">Em preparação...</string>
     <string name="mcp_ok">Claro</string>
     <string name="mcp_operation_in_progress">%1$s em...</string>
-    <string name="pkg_tip">dica</string>
-    <string name="pkg_automation_removed">A funcionalidade de configuração automatizada da IU do Kotlin foi removida.</string>
-    <string name="pkg_automation_func_removed">A execução da função de automação da UI Kotlin (rota/config) foi removida.</string>
-    <string name="pkg_automation_feature">Funções de automação</string>
     <string name="dialog_command_result">resultado do comando</string>
     <string name="dialog_copied_to_clipboard">Copiado para a área de transferência</string>
     <string name="dialog_copy_failed">Falha na cópia: %1$s</string>
@@ -5714,10 +5684,6 @@
     <string name="a11y_wizard_risk_acknowledgment">Deixei claro e ciente dos riscos de banir outros aplicativos e limitar as funções da conta causados ​​pelas permissões de acessibilidade, e eu mesmo suportarei as consequências.</string>
     <string name="a11y_wizard_new_version_detected">Nova versão detectada</string>
     <string name="a11y_wizard_installed_version">Instalado: %1$s</string>
-    <string name="url_config_api_key">Chave de API</string>
-    <string name="url_config_usage">Dosagem</string>
-    <string name="url_config_top_up">recarregar</string>
-    <string name="url_config_profile">informações pessoais</string>
     <string name="floating_chat_window_title">Janela flutuante do assistente de IA</string>
     <string name="floating_chat_running_in_background">O assistente de IA está sendo executado em segundo plano</string>
     <string name="ocr_cannot_read_image">Não foi possível ler o arquivo de imagem: %1$s</string>
@@ -6180,7 +6146,6 @@
     <string name="tag_count_limit">Quantidade máxima selecionável</string>
     <string name="tag_count_locked_status">Selecionados %1$d / Limite %2$d</string>
     <string name="chat_hidden_user_message_badge">Acionamento automático</string>
-    <string name="tool_token_config_desc">Abra a página de obtenção e configuração da chave de API para facilitar a integração rápida do modelo</string>
     <string name="chat_delete_single_variant">Excluir mensagem única</string>
     <string name="chat_delete_single_variant_unavailable">A mensagem atual não possui candidatos únicos para exclusão</string>
     <string name="chat_delete_single_variant_failed">Falha ao excluir mensagem única: %1$s</string>
@@ -6762,15 +6727,6 @@
     <string name="token_activity_current_streak">Sequência atual</string>
     <string name="token_activity_longest_streak">Maior sequência</string>
     <string name="token_activity_days">%1$d dias</string>
-    <string name="token_activity_day_detail">%1$s usou %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 usou %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s usou %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s usou %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s usou %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Até %1$s, uso acumulado de %2$s Token</string>
-    <string name="token_activity_tap_hint">Toque no quadrado para ver dados detalhados</string>
-    <string name="token_activity_less">Menos</string>
-    <string name="token_activity_more">Mais</string>
     <string name="token_stats_detail_cost">Detalhes de custo</string>
     <string name="token_stats_detail_requests">Detalhes de solicitações</string>
     <string name="token_stats_detail_tokens">Detalhes de Token</string>
@@ -6938,11 +6894,6 @@
     <string name="token_activity_monthly">Mensal</string>
     <string name="token_activity_yearly">Anual</string>
     <string name="token_activity_cumulative">Acumulado</string>
-    <string name="token_activity_calendar">Calendário de atividade</string>
-    <string name="token_activity_title">Registro de atividade</string>
-    <string name="token_activity_current_streak_badge">Sequência atual: %1$d dias</string>
-    <string name="token_activity_longest_streak_badge">Maior sequência: %1$d dias</string>
-    <string name="token_activity_chart_tap_hint">Toque no gráfico para ver dados detalhados</string>
     <string name="token_activity_total_tokens">Tokens acumulados</string>
     <string name="token_activity_peak_tokens">Pico de tokens</string>
 
