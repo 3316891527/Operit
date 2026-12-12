@@ -30,7 +30,6 @@ internal val Screen.themePageId: String
         is Screen.UpdateHistory -> "page.updateHistory"
         is Screen.Workflow -> "page.workflow"
         is Screen.WorkflowDetail -> "page.workflowDetail"
-        is Screen.TokenConfig -> "page.tokenConfig"
         is Screen.UserPreferencesSettings -> "page.userPreferencesSettings"
         is Screen.ToolPermission -> "page.toolPermission"
         is Screen.ModelConfig -> "page.modelConfig"

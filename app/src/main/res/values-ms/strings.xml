@@ -103,7 +103,6 @@
     <string name="nav_group_tools">Alatan</string>
     <string name="nav_group_system">Sistem</string>
     <string name="menu">Menu</string>
-    <string name="token_config">Dapatkan Token</string>
     <string name="package_category_plugin">Plugin</string>
     <string name="workflow_list_title">Senarai Aliran Kerja</string>
     <string name="workflow_create">Cipta Aliran Kerja</string>
@@ -206,15 +205,6 @@
     <string name="workflow_disabled">Dinyahdayakan</string>
     <string name="memory_analysis_question">Masalah:</string>
     <string name="memory_analysis_solution">Penyelesaian:</string>
-    <string name="url_tab_chat">Sembang</string>
-    <string name="url_tab_projects">Projek</string>
-    <string name="url_tab_artifacts">Artifak</string>
-    <string name="url_tab_settings">Tetapan</string>
-    <string name="url_tab_account">Akaun</string>
-    <string name="url_tab_history">Sejarah</string>
-    <string name="url_tab_help">Bantuan</string>
-    <string name="url_tab_explore">Teroka</string>
-    <string name="url_tab_create">Cipta</string>
     <string name="workflow_node_dialog_title_add">Tambah nod</string>
     <string name="workflow_node_dialog_title_edit">Edit nod</string>
     <string name="workflow_node_type_label">Jenis nod</string>
@@ -384,7 +374,6 @@
     <string name="about">Tentang</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">Konfigurasi Token DeepSeek</string>
     <string name="character_card_change_title">Kad Watak Telah Diubah</string>
     <string name="character_card_change_prompt">Kad watak telah diubah, adakah anda ingin pergi ke antara muka pengurusan perbualan untuk mengendalikan kad watak yang terikat dengan perbualan?</string>
     <string name="go_to_chat_management">Pergi ke Pengurusan Perbualan</string>
@@ -463,10 +452,6 @@
     <string name="one_click_config_login_prompt">Sila log masuk atau daftar akaun</string>
     <string name="one_click_config_info_text">Sila log masuk atau daftar dahulu, sistem akan mendapatkan kunci API secara automatik selepas log masuk</string>
     <string name="one_click_config_getting_key">Mendapatkan kunci API...</string>
-    <string name="token_info_title">Dapatkan DeepSeek API Token</string>
-    <string name="token_info_content">Anda akan dihantar ke laman web rasmi DeepSeek API. Kami menyediakan akses ke laman web rasmi DeepSeek kerana kami percaya ia adalah API yang paling berpatutan untuk digunakan di negara ini, bukan sahaja berprestasi tinggi, tetapi juga menawarkan pelbagai diskaun dan cache cakera untuk mengurangkan kos penggunaan.\n\nAkses API dan penetapan Token tidak berkaitan dengan pembangun perisian, kami tidak menyediakan sebarang perkhidmatan dalam hal ini, dan tidak akan memperoleh sebarang bayaran.\n\nUntuk penggunaan pertama dengan token sendiri, disyorkan untuk hanya menambah nilai RM1, yang sudah cukup untuk digunakan sepenuhnya.</string>
-    <string name="token_info_cancel">Batal</string>
-    <string name="token_info_confirm">Pergi Dapatkan</string>
     <string name="free_usage_title">Sahkan Penggunaan Sumber Percuma</string>
     <string name="free_usage_message_1">Kurangkan sikit, kalau banyak sangat saya muflis nanti qwq</string>
     <string name="free_usage_cancel">Batal</string>
@@ -1585,7 +1570,6 @@
 
     <string name="tool_log_viewer">Pemerhati Log</string>
     <string name="tool_log_viewer_desc">Tangkap dan lihat log sistem dan aplikasi secara masa nyata, dengan sokongan penapisan dan carian</string>
-    <string name="tool_token_config_desc">Buka halaman mendapatkan dan mengkonfigurasi kunci API untuk menyiapkan integrasi model dengan cepat</string>
     <string name="tool_process_limit_remover">Pembuang Had Proses Hantu</string>
     <string name="tool_process_limit_remover_desc">Urus had bilangan proses hantu Android 12+, benarkan lebih banyak proses latar belakang</string>
     <string name="process_limit_title">Pembuang Had Proses Hantu</string>
@@ -3375,14 +3359,6 @@
     <string name="character_card_tool_access_empty_skills">Tiada Skill yang kelihatan oleh AI buat masa ini</string>
 
     <string name="delete_tag_confirm">Adakah anda pasti mahu memadam tag "%1$s"? Tindakan ini tidak boleh dibatalkan.</string>
-    <string name="custom_url_config">Konfigurasi URL Tersuai</string>
-    <string name="config_name_label">Nama Konfigurasi</string>
-    <string name="signin_url">URL Halaman Log Masuk</string>
-    <string name="tab_config">Konfigurasi Tab</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Tajuk</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Tetapan</string>
     <string name="configure_terminal_environment">Konfigurasi Persekitaran Terminal</string>
     <string name="nodejs_pip_environment_ready">Persekitaran NodeJS dan pip sudah sedia</string>
     <string name="pnpm_installed_need_pip">pnpm telah dipasang, perlu mengkonfigurasi pip</string>
@@ -4578,9 +4554,6 @@
     <string name="memory_cancel">Batal</string>
     <string name="memory_link_nodes">Sambungkan \'%1$s\' ke \'%2$s\'</string>
     <string name="memory_create_link">Cipta Sambungan</string>
-    <string name="memory_test_ai_tool">Uji Alat Memori AI</string>
-    <string name="memory_test_tool_hint">Masukkan kandungan pertanyaan, simulasi AI mengimbas dari pangkalan pengetahuan dan melampirkan memori berkaitan:</string>
-    <string name="memory_test_results">Keputusan</string>
     <string name="memory_search_settings_title">Tetapan Carian Memori</string>
     <string name="memory_search_calc_mode">Kaedah Pengiraan</string>
     <string name="memory_search_weight_section">Pemberat</string>
@@ -5023,10 +4996,6 @@
     <string name="mcp_preparing">Menyediakan...</string>
     <string name="mcp_ok">OK</string>
     <string name="mcp_operation_in_progress">%1$s sedang berjalan...</string>
-    <string name="pkg_tip">Petua</string>
-    <string name="pkg_automation_removed">Fungsi konfigurasi automasi UI Kotlin telah dialih keluar.</string>
-    <string name="pkg_automation_func_removed">Pelaksanaan fungsi automasi UI Kotlin (route/config) telah dialih keluar.</string>
-    <string name="pkg_automation_feature">Fungsi automasi</string>
     <string name="dialog_command_result">Keputusan arahan</string>
     <string name="dialog_copied_to_clipboard">Telah disalin ke papan keratan</string>
     <string name="dialog_copy_failed">Salinan gagal: %1$s</string>
@@ -6048,10 +6017,6 @@
     <string name="a11y_wizard_risk_acknowledgment">Saya telah memahami dan mengetahui risiko sekatan akaun atau had fungsi akaun aplikasi lain yang disebabkan oleh kebenaran aksesibilitas, dan saya akan menanggung akibatnya sendiri</string>
     <string name="a11y_wizard_new_version_detected">Versi baru dikesan</string>
     <string name="a11y_wizard_installed_version">Telah dipasang: %1$s</string>
-    <string name="url_config_api_key">Kunci API</string>
-    <string name="url_config_usage">Penggunaan</string>
-    <string name="url_config_top_up">Isi semula</string>
-    <string name="url_config_profile">Profil</string>
     <string name="floating_chat_window_title">Tetingkap Terapung Pembantu AI</string>
     <string name="floating_chat_running_in_background">Pembantu AI sedang berjalan di latar belakang</string>
     <string name="ocr_cannot_read_image">Tidak dapat membaca fail imej: %1$s</string>
@@ -6920,15 +6885,6 @@
     <string name="token_activity_current_streak">Rentetan semasa</string>
     <string name="token_activity_longest_streak">Rentetan terpanjang</string>
     <string name="token_activity_days">%1$d hari</string>
-    <string name="token_activity_day_detail">%1$s menggunakan %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 menggunakan %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s menggunakan %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Sehingga %1$s, jumlah penggunaan %2$s Token</string>
-    <string name="token_activity_tap_hint">Klik petak untuk melihat data terperinci</string>
-    <string name="token_activity_less">Kurang</string>
-    <string name="token_activity_more">Lebih</string>
     <string name="token_stats_detail_cost">Butiran kos</string>
     <string name="token_stats_detail_requests">Butiran permintaan</string>
     <string name="token_stats_detail_tokens">Butiran Token</string>
@@ -7096,11 +7052,6 @@
     <string name="token_activity_monthly">Bulanan</string>
     <string name="token_activity_yearly">Tahunan</string>
     <string name="token_activity_cumulative">Kumulatif</string>
-    <string name="token_activity_calendar">Kalendar aktiviti</string>
-    <string name="token_activity_title">Rekod Aktiviti</string>
-    <string name="token_activity_current_streak_badge">Rentetan semasa %1$d hari</string>
-    <string name="token_activity_longest_streak_badge">Rentetan terpanjang %1$d hari</string>
-    <string name="token_activity_chart_tap_hint">Klik carta untuk melihat data terperinci</string>
     <string name="token_activity_total_tokens">Jumlah Token</string>
     <string name="token_activity_peak_tokens">Token Puncak</string>
 
@@ -7644,8 +7595,8 @@
     <string name="backup_raw_snapshot_include_logs">Sertakan log dalam petikan</string>
     <string name="backup_raw_snapshot_include_logs_desc">Log membantu mendiagnosis kegagalan, tetapi mungkin mengandungi maklumat sensitif. Pilihan ini hanya mengubah eksport dan tidak memadamkan log pada peranti.</string>
     <string name="backup_raw_snapshot_restore_result_message">Petikan dipulihkan: %1$d sumber dipulihkan, %2$d dilangkau.</string>
-    <string name="data_recovery_include_logs">Sertakan log dalam petikan</string>
-    <string name="data_recovery_include_logs_description">Log membantu mendiagnosis kegagalan, tetapi mungkin mengandungi maklumat sensitif. Pilihan ini hanya mengubah eksport dan tidak memadamkan log pada peranti.</string>
+    <string name="data_recovery_include_logs">Sertakan log masa jalan</string>
+    <string name="data_recovery_include_logs_description">Berguna untuk menyelesaikan masalah dan mungkin mengandungi maklumat sensitif.</string>
 <string name="model_fetch_error_dns">Resolusi domain gagal. Sila periksa ejaan alamat API (cth. akhiran domain) atau rangkaian.</string>
 <string name="model_fetch_error_forbidden">Akses ditolak (HTTP 403). Mungkin dihadkan kawasan atau memerlukan proksi.</string>
 <string name="model_fetch_error_format">Gagal menghuraikan model: format respons tidak dijangka dari endpoint.</string>
@@ -7721,13 +7672,38 @@
 <string name="data_recovery_export_completed">Eksport syot kilat mentah selesai</string>
 <string name="data_recovery_export_progress">Eksport: %1$s</string>
 <string name="data_recovery_export_running">Mengeksport syot kilat mentah</string>
+    <string name="data_recovery_tab_backup">Sandaran dan pemulihan</string>
+    <string name="data_recovery_tab_diagnostics">Diagnostik</string>
+    <string name="data_recovery_create_snapshot">Cipta syot kilat</string>
+    <string name="data_recovery_snapshot_core_data">Sembang, tetapan dan data aplikasi</string>
+    <string name="data_recovery_include_terminal">Sertakan persekitaran terminal</string>
+    <string name="data_recovery_include_terminal_description">Simpan Ubuntu dan fail terminal untuk migrasi.</string>
+    <string name="data_recovery_terminal_export_access_denied">Tiada kebenaran untuk membaca laluan terminal %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Laluan terminal %1$s tidak ditemui semasa eksport</string>
+    <string name="data_recovery_terminal_export_path_error">Laluan terminal %1$s tidak dapat dibaca</string>
+    <string name="data_recovery_snapshot_terminal_data">Persekitaran terminal</string>
+    <string name="data_recovery_snapshot_log_data">Log masa jalan</string>
+    <string name="data_recovery_snapshot_restore_hint">Pilih fail ZIP dan semak data yang akan dipulihkan.</string>
+    <string name="data_recovery_export_scope_title">Semak skop eksport</string>
+    <string name="data_recovery_export_stops_terminal">Aplikasi utama dan sesi terminal akan ditutup sebelum persekitaran terminal dieksport.</string>
+    <string name="data_recovery_choose_another_snapshot">Pilih syot kilat lain</string>
+    <string name="data_recovery_scope_replace">Gantikan pada peranti</string>
+    <string name="data_recovery_scope_keep">Kekalkan pada peranti</string>
+    <string name="data_recovery_scope_included">Disertakan</string>
+    <string name="data_recovery_scope_excluded">Tidak disertakan</string>
+    <string name="data_recovery_legacy_terminal_warning">Syot kilat lama tidak menyimpan semua pautan dan kebenaran terminal. Ubuntu mungkin gagal dimulakan selepas pemulihan.</string>
+    <string name="data_recovery_file_management_hint">Lihat cara mengakses fail dalaman aplikasi.</string>
+    <string name="data_recovery_sql_hint">Semak data sembang dengan SQL pratetap atau tersuai.</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">Membungkus persekitaran terminal…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">Memulihkan persekitaran terminal…</string>
+    <string name="data_recovery_main_process_stop_failed">Aplikasi utama tidak ditutup dalam tempoh yang ditetapkan. Tutup sesi terminal dan cuba lagi.</string>
 <string name="data_recovery_export_snapshot">Eksport syot kilat</string>
 <string name="data_recovery_file_management">Pengurusan fail</string>
 <string name="data_recovery_file_management_description">Halaman ini tidak membuka pengurus fail secara langsung. Untuk melihat atau mengeksport fail dalaman secara manual, buka MT Manager, tambah repositori storan tempatan, pilih repositori data Operit dan uruskannya di sana. provider: %1$s</string>
-<string name="data_recovery_import_action">Import</string>
-<string name="data_recovery_import_snapshot">Import syot kilat</string>
-<string name="data_recovery_import_snapshot_message">Import akan menimpa data aplikasi semasa. Import syot kilat ini?</string>
-<string name="data_recovery_import_snapshot_title">Import syot kilat mentah</string>
+    <string name="data_recovery_import_action">Pulihkan</string>
+    <string name="data_recovery_import_snapshot">Pulihkan daripada syot kilat</string>
+    <string name="data_recovery_import_snapshot_message">Sahkan untuk menutup aplikasi utama dan menggantikan data yang ditandakan di bawah.</string>
+    <string name="data_recovery_import_snapshot_title">Semak skop pemulihan</string>
 <string name="data_recovery_launch_failed">Tidak dapat melancarkan aplikasi utama</string>
 <string name="data_recovery_messages_size">Saiz messages</string>
 <string name="data_recovery_progress_percent"> %1$d%%</string>
@@ -8041,7 +8017,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Naik taraf pangkalan data Bilik</string>
     <string name="data_recovery_database_upgrade_confirm_message">Versi pangkalan data yang dikesan ialah %1$d dan boleh dinaik taraf kepada versi %2$d. Selepas pengesahan, aplikasi utama dan perkhidmatan bahagian hadapannya akan ditutup dahulu, pangkalan data asal akan dikekalkan, dan kemudian pemindahan akan dilakukan.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Naik taraf</string>
-    <string name="data_recovery_database_main_process_running_details">Proses permohonan utama masih berjalan: PID %1$d, proses %2$s, kepentingan %3$d. Naik taraf pangkalan data akan meminta proses itu dimatikan terlebih dahulu.</string>
+    <string name="data_recovery_database_main_process_running_details">Proses aplikasi utama masih berjalan: PID %1$d, proses %2$s, kepentingan %3$d. Ketik “Hentikan aplikasi utama”, kemudian semak semula.</string>
     <string name="data_recovery_database_main_process_stop_failed">Proses permohonan utama gagal untuk keluar dalam masa yang terhad dan pangkalan data tidak diubah suai.</string>
     <string name="data_recovery_database_no_supported_repair">Semakan semasa menyebabkan tiada tindakan pemulihan yang selamat dilakukan</string>
     <string name="data_recovery_database_summary_healthy">Semakan konfigurasi dan pangkalan data diluluskan</string>
@@ -8091,7 +8067,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Tiada isu kekangan kunci asing ditemui</string>
     <string name="data_recovery_database_foreign_keys_failed">Menemui isu kekangan kunci asing %1$d</string>
     <string name="data_recovery_database_check_process">Betulkan sempadan proses</string>
-    <string name="data_recovery_database_main_process_running">Proses permohonan utama masih berjalan. Sila tutup aplikasi utama sepenuhnya dan semak semula.</string>
+    <string name="data_recovery_database_main_process_running">Proses aplikasi utama masih berjalan. Ketik “Hentikan aplikasi utama”, kemudian semak semula.</string>
     <string name="data_recovery_database_main_process_unknown">Tidak dapat mengesahkan status proses aplikasi utama, konfigurasi dan penulisan pangkalan data dilumpuhkan</string>
     <string name="data_recovery_database_main_process_stopped">Proses permohonan utama tidak berjalan dan selamat untuk melakukan operasi pembaikan dalam laporan checksum pengasingan</string>
     <string name="data_recovery_database_check_room_schema">Skema bilik dan migrasi</string>
@@ -8728,4 +8704,7 @@
     <string name="permission_grant_virtual_screen_description">Jalankan dan gunakan aplikasi pada skrin maya berasingan.</string>
     <string name="permission_grant_write_settings_description">Membolehkan Operit mengubah tetapan sistem yang tersedia kepada aplikasi Android, seperti kecerahan skrin.</string>
     <string name="permission_grant_write_settings_path">Akses aplikasi khas → Ubah tetapan sistem → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
+    <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, kemudian menyemak semula konfigurasi dan pangkalan data…</string>
+    <string name="data_recovery_database_summary_incomplete">Semakan belum lengkap. Hentikan aplikasi utama dan semak semula.</string>
 </resources>

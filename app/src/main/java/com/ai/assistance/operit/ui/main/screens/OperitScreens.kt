@@ -75,7 +75,6 @@ import com.ai.assistance.operit.ui.features.management.storage.LocalModelStorage
 import com.ai.assistance.operit.ui.features.management.storage.MemoryLibraryStorageScreen
 import com.ai.assistance.operit.ui.features.management.storage.WorkspaceMediaStorageScreen
 import com.ai.assistance.operit.ui.features.models.tokenstats.TokenUsageStatisticsScreen
-import com.ai.assistance.operit.ui.features.models.token.TokenConfigWebViewScreen
 import com.ai.assistance.operit.ui.features.support.demo.markdown.StreamMarkdownDemoScreen
 import com.ai.assistance.operit.ui.main.screens.TerminalAutoConfigToolScreen
 import com.ai.assistance.operit.ui.features.automation.terminal.EmbeddedTerminalPage
@@ -772,21 +771,6 @@ sealed class Screen(
                 workflowId = workflowId,
                 onNavigateBack = onGoBack
             )
-        }
-    }
-
-    data object TokenConfig : Screen(navItem = NavItem.TokenConfig) {
-        @Composable
-        override fun Content(
-                navController: NavController,
-                navigateTo: ScreenNavigationHandler,
-                onGoBack: () -> Unit,
-                hasBackgroundImage: Boolean,
-                onLoading: (Boolean) -> Unit,
-                onError: (String) -> Unit,
-                onGestureConsumed: (Boolean) -> Unit
-        ) {
-            TokenConfigWebViewScreen(onNavigateBack = onGoBack)
         }
     }
 
