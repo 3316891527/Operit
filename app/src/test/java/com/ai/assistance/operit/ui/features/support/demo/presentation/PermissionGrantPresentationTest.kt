@@ -29,7 +29,7 @@ class PermissionGrantPresentationTest {
 
         assertEquals(R.string.status_not_granted, PermissionService.ROOT.badge(state).label)
         assertTrue(PermissionAbility.entries.filter(PermissionAbility::needsEnhancedMode).none {
-            it.isReady(capabilities, overlayGranted = false)
+            it.isReady(capabilities)
         })
         assertEquals(4, state.readyAbilityCount(capabilities))
     }
@@ -41,11 +41,11 @@ class PermissionGrantPresentationTest {
 
         assertEquals(R.string.status_granted, PermissionService.ROOT.badge(state).label)
         assertTrue(PermissionAbility.entries.filter(PermissionAbility::needsEnhancedMode).all {
-            it.isReady(capabilities, overlayGranted = false)
+            it.isReady(capabilities)
         })
-        assertFalse(PermissionAbility.OVERLAY.isReady(capabilities, overlayGranted = false))
+        assertTrue(PermissionAbility.entries.none { it.name == "OVERLAY" })
         assertEquals(8, state.readyAbilityCount(capabilities))
-        assertFalse(PermissionAbility.APP_DATA.isReady(state.capabilities(AndroidPermissionLevel.ADMIN), false))
+        assertFalse(PermissionAbility.APP_DATA.isReady(state.capabilities(AndroidPermissionLevel.ADMIN)))
     }
 
     @Test
@@ -54,7 +54,7 @@ class PermissionGrantPresentationTest {
         val target = listOf(PermissionSheet.Service(PermissionService.ROOT))
 
         PermissionAbility.entries.filter(PermissionAbility::needsEnhancedMode).forEach { ability ->
-            assertEquals(target, ability.setupTargets(capabilities, overlayGranted = false))
+            assertEquals(target, ability.setupTargets(capabilities))
         }
     }
 
@@ -67,10 +67,10 @@ class PermissionGrantPresentationTest {
             accessibilityAvailable = true,
         )
 
-        assertTrue(PermissionAbility.SCREEN_INPUT.isReady(capabilities, overlayGranted = false))
-        assertTrue(PermissionAbility.ANDROID_DATA.isReady(capabilities, overlayGranted = false))
-        assertTrue(PermissionAbility.SYSTEM_GRANTS.isReady(capabilities, overlayGranted = false))
-        assertFalse(PermissionAbility.APP_DATA.isReady(capabilities, overlayGranted = false))
+        assertTrue(PermissionAbility.SCREEN_INPUT.isReady(capabilities))
+        assertTrue(PermissionAbility.ANDROID_DATA.isReady(capabilities))
+        assertTrue(PermissionAbility.SYSTEM_GRANTS.isReady(capabilities))
+        assertFalse(PermissionAbility.APP_DATA.isReady(capabilities))
     }
 
     @Test
@@ -80,10 +80,10 @@ class PermissionGrantPresentationTest {
         val shizuku = PermissionSheet.Service(PermissionService.SHIZUKU)
         val accessibility = PermissionSheet.Service(PermissionService.ACCESSIBILITY)
 
-        assertEquals(listOf(PermissionSheet.Mode), PermissionAbility.SCREEN_INPUT.setupTargets(standard, false))
-        assertEquals(listOf(accessibility, shizuku), PermissionAbility.SCREEN_INPUT.setupTargets(admin, false))
-        assertEquals(listOf(shizuku), PermissionAbility.ANDROID_DATA.setupTargets(admin, false))
-        assertEquals(listOf(PermissionSheet.Mode), PermissionAbility.APP_DATA.setupTargets(admin, false))
+        assertEquals(listOf(PermissionSheet.Mode), PermissionAbility.SCREEN_INPUT.setupTargets(standard))
+        assertEquals(listOf(accessibility, shizuku), PermissionAbility.SCREEN_INPUT.setupTargets(admin))
+        assertEquals(listOf(shizuku), PermissionAbility.ANDROID_DATA.setupTargets(admin))
+        assertEquals(listOf(PermissionSheet.Mode), PermissionAbility.APP_DATA.setupTargets(admin))
     }
 
     @Test

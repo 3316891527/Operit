@@ -240,6 +240,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- 部分文件提供器没有声明 MIME；必须与带类型的过滤器分开。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

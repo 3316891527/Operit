@@ -49,11 +49,15 @@ class WorkspaceTextAccessAndroidTest {
     }
 
     @Test
-    fun directoryAndOversizedFilesDoNotBecomeDocuments() {
+    fun directoryFailsButLargeTextOpens() {
         assertReason(WorkspaceFileOpenReason.DIRECTORY) { readLocalWorkspaceTextFile(directory.path) }
         val file = File(directory, "large.txt")
-        java.io.RandomAccessFile(file, "rw").use { it.setLength(WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES + 1) }
-        assertReason(WorkspaceFileOpenReason.TOO_LARGE) { readLocalWorkspaceTextFile(file.path) }
+        file.bufferedWriter().use { writer ->
+            val block = "a".repeat(65536)
+            repeat(161) { writer.write(block) }
+            writer.write("中文结尾")
+        }
+        assertTrue(readLocalWorkspaceTextFile(file.path).endsWith("中文结尾"))
     }
 
     @Test

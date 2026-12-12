@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.core.tools.FileContentData
 import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
@@ -19,7 +18,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.archive.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextWithinLimit
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileOpenReason
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenReason
@@ -58,13 +56,7 @@ internal suspend fun readEditorDisk(context: Context, file: OpenFileInfo): Edito
     check(info is FileExistsData)
     if (!info.exists) return@withContext EditorDiskContent(false)
     check(!info.isDirectory)
-    checkNotNull(readWorkspaceTextWithinLimit(info.size) {
-        val read = handler.executeTool(AITool("read_file_full", parameters + ToolParameter("text_only", "true")))
-        check(read.success) { read.error.orEmpty() }
-        val result = read.result
-        check(result is FileContentData)
-        EditorDiskContent(true, result.content)
-    }) { context.getString(R.string.workspace_text_preview_too_large, 10) }
+    EditorDiskContent(true, readWorkspaceTextFile(context, file.path, file.environment))
 }
 
 /** 新文件写入隐藏临时项，完成后复用跨环境改名发布；目标同名拒绝覆盖。 */

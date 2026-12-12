@@ -108,7 +108,7 @@ internal fun PermissionDetailSheet(
                     )
                     is PermissionSheet.Ability -> {
                         PermissionDetailCopy(stringResource(sheet.ability.description()))
-                        val targets = sheet.ability.setupTargets(capabilities, state.device?.overlay == true)
+                        val targets = sheet.ability.setupTargets(capabilities)
                         targets.forEachIndexed { index, target ->
                             val label = when (target) {
                                 PermissionSheet.Mode -> stringResource(R.string.permission_grant_switch_mode)

@@ -12,7 +12,7 @@ import java.util.Base64
 /** 采样和正文共用一个输入流，实际读取上限不依赖目录列表中的旧大小。 */
 internal fun readWorkspaceTextInput(
     input: InputStream,
-    maxBytes: Int = WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES.toInt(),
+    maxBytes: Int = workspaceTextBudget(workspaceAvailableHeap()),
     checkCancelled: () -> Unit = {},
 ): String {
     require(maxBytes in 0 until Int.MAX_VALUE)
@@ -48,7 +48,7 @@ internal fun readWorkspaceTextInput(
 private const val WORKSPACE_TEXT_SHELL_END = "OPERIT_WORKSPACE_TEXT_COMPLETE"
 
 /** 限量读取与编码在同一次高权限进程中完成，管道读取失败必须保留失败状态。 */
-internal fun workspaceTextShellCommand(path: String, maxBytes: Int = WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES.toInt()): String {
+internal fun workspaceTextShellCommand(path: String, maxBytes: Int = workspaceTextBudget(workspaceAvailableHeap(), shell = true)): String {
     require(path.startsWith('/') && '\u0000' !in path)
     require(maxBytes in 0 until Int.MAX_VALUE)
     val quoted = "'" + path.replace("'", "'\"'\"'") + "'"
@@ -75,11 +75,13 @@ internal suspend fun readAndroidWorkspaceText(
     privileged: Boolean,
     readLocal: () -> String,
     executeShell: suspend (String) -> AndroidShellExecutor.CommandResult,
+    shellBudget: Int = workspaceTextBudget(workspaceAvailableHeap(), shell = true),
     checkCancelled: () -> Unit = {},
 ): String {
     checkCancelled()
     if (!privileged) return readLocal()
-    val result = executeShell(workspaceTextShellCommand(path))
+    val budget = shellBudget
+    val result = executeShell(workspaceTextShellCommand(path, budget))
     checkCancelled()
     if (!result.success) {
         if (result.exitCode == 21) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.DIRECTORY, result.stderr)
@@ -90,5 +92,6 @@ internal suspend fun readAndroidWorkspaceText(
     val end = "\n$WORKSPACE_TEXT_SHELL_END"
     if (!output.endsWith(end)) throw IOException("Incomplete file read response")
     val bytes = Base64.getDecoder().decode(output.removeSuffix(end).filterNot { it.isWhitespace() })
-    return bytes.inputStream().use { readWorkspaceTextInput(it, checkCancelled = checkCancelled) }
+    if (bytes.size > budget) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
+    return bytes.inputStream().use { readWorkspaceTextInput(it, budget, checkCancelled) }
 }

@@ -213,6 +213,7 @@ private fun WorkspaceHubContent(
         } else actualViewModel.onWorkspaceHubBack()
     }
 
+    val externalState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val browserMenu = remember { WorkspaceBrowserMenuHost() }
     val header = remember { WorkspaceHeaderHost() }
     CompositionLocalProvider(LocalWorkspaceBrowserMenu provides browserMenu, LocalWorkspaceHeader provides header) {
@@ -225,6 +226,13 @@ private fun WorkspaceHubContent(
         ) {
             WorkspaceSessionTabs(
                 page = page,
+                externalTabs = actualViewModel.externalTabs,
+                selectedExternal = actualViewModel.selectedExternal,
+                onExternal = actualViewModel::openExternalTab,
+                onCloseExternal = { tab ->
+                    externalState.removeState(tab.id)
+                    actualViewModel.closeExternalTab(tab)
+                },
                 hasWorkspace = hasOpenedWorkspace,
                 hasTerminal = sessions.isNotEmpty(),
                 hasChanges = hasOpenedChanges || page == WorkspaceHubPage.CHANGES,
@@ -328,6 +336,13 @@ private fun WorkspaceHubContent(
                                 val placeable = measurables.first().measure(constraints)
                                 layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
                             }
+                        }
+                    }
+                }
+                if (isVisible && page == WorkspaceHubPage.EXTERNAL) {
+                    actualViewModel.selectedExternal?.let { tab ->
+                        externalState.SaveableStateProvider(tab.id) {
+                            ExternalFilePage(tab, actualViewModel, currentChat)
                         }
                     }
                 }
