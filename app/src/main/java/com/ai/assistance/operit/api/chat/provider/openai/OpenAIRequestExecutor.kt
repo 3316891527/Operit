@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -171,7 +172,7 @@ internal class OpenAIRequestExecutor(
         requestTraceId: String,
         stream: Boolean,
         attemptNumber: Int
-    ): Request {
+    ): Pair<Request, AstraClientVideo?> {
         val currentApiKey = apiKeyProvider.getApiKey().trim()
         val endpointUrl = EndpointCompleter.completeEndpoint(apiEndpoint, providerType)
         val traceContext =
@@ -196,9 +197,10 @@ internal class OpenAIRequestExecutor(
         }
 
         val request = builder.post(requestBody).build()
+        var video: AstraClientVideo? = null
         if (useResponsesApi && requestBody is StreamingJsonRequestBody && AstraMedia.matches(modelName)) {
             val interrupt = currentCoroutineContext()[com.ai.assistance.operit.core.chat.SamplingInterrupt]
-            AstraMedia.prepare(requestBody.root, request) { upload ->
+            video = AstraMedia.prepare(requestBody.root, request) { upload ->
                 val call = client.newCall(upload)
                 calls.activeCall = call
                 try {
@@ -211,13 +213,61 @@ internal class OpenAIRequestExecutor(
                 }
             }
         }
+        if (video != null) AppLogger.d("AIService", "Astra Files 返回 404，改用本轮客户端视频读取")
         val bodyBytes = runCatching { requestBody.contentLength() }.getOrDefault(-1L)
         AppLogger.d(
             "AIService",
             "[req=$requestTraceId] Request trace summary: provider=${traceContext.provider}, model=${traceContext.model}, stream=$stream, attempt=$attemptNumber, bodyBytes=$bodyBytes, endpoint=${traceContext.endpointLabel}"
         )
         logLargeString("AIService", "Request headers: \n${HttpLogSanitizer.headersForLog(request.headers)}", "")
-        return request
+        return request to video
+    }
+
+    private suspend fun completeClientVideo(
+        context: Context,
+        video: AstraClientVideo,
+        request: Request,
+        first: String,
+        watchdog: FirstTokenWatchdog,
+        track: (Call) -> Unit,
+    ): String {
+        val execution = currentCoroutineContext()
+        val interrupt = execution[com.ai.assistance.operit.core.chat.SamplingInterrupt]
+        fun checkpoint() {
+            execution.ensureActive()
+            interrupt?.throwIfInterrupted()
+            checkCancellation(context)
+        }
+        watchdog.cancel()
+        return AstraVideoReader(context).use { reader ->
+            video.complete(first, read = { url, command ->
+                reader.read(url, command, ::checkpoint)
+            }, post = { root ->
+                checkpoint()
+                // 每次重放都重新计长，沿用本次已选定的端点、密钥及追踪信息。
+                val body = StreamingJsonRequestBody(root, checkNotNull(request.body?.contentType()))
+                val next = request.newBuilder().removeHeader("Content-Length").post(body).build()
+                val call = client.newCall(next)
+                track(call)
+                calls.activeCall = call
+                try {
+                    interrupt?.bindAbort { call.cancel() }
+                    checkpoint()
+                    watchdog.start(call)
+                    call.execute().use { response ->
+                        calls.activeResponse = response
+                        if (!response.isSuccessful) throw OpenAIProvider.HttpStatusException(
+                            "Astra 视频读取续传失败：HTTP ${response.code}", response.code, parseRetryAfterMs(response))
+                        response.body?.string() ?: throw IOException("Astra 视频读取未返回内容")
+                    }
+                } finally {
+                    watchdog.cancel()
+                    interrupt?.clear()
+                    calls.activeResponse = null
+                    calls.activeCall = null
+                }
+            }).also { checkpoint() }
+        }
     }
 
     suspend fun sendMessage(
@@ -307,7 +357,7 @@ internal class OpenAIRequestExecutor(
                 )
                 val attemptNumber = retryCount + 1
                 val requestTraceId = "llm_${attemptNumber}_${UUID.randomUUID().toString().substring(0, 8)}"
-                val request = createRequest(requestBody, requestTraceId, stream, attemptNumber)
+                val (request, clientVideo) = createRequest(requestBody, requestTraceId, stream, attemptNumber)
                 checkCancellation(context)
                 AppLogger.d(
                     "AIService",
@@ -351,7 +401,8 @@ internal class OpenAIRequestExecutor(
                             )
                             // 状态码错误保留状态码信息，随后进入统一重试循环。
                             throw OpenAIProvider.HttpStatusException(
-                                context.getString(R.string.openai_error_api_request_failed_with_status, response.code, errorBody),
+                                if (clientVideo != null) "Astra Files 返回 404，客户端视频请求失败：HTTP ${response.code}"
+                                else context.getString(R.string.openai_error_api_request_failed_with_status, response.code, errorBody),
                                 statusCode = response.code,
                                 retryAfterMs = parseRetryAfterMs(response),
                             )
@@ -364,7 +415,7 @@ internal class OpenAIRequestExecutor(
                         val responseBody = response.body ?: throw RequestFailureException(RequestFailureCode.RESPONSE_BODY_MISSING, context.getString(R.string.openai_error_response_empty))
 
                         // 根据stream参数处理响应
-                        if (stream) {
+                        if (stream && clientVideo == null) {
                             AppLogger.d("AIService", "[req=$requestTraceId] 【发送消息】开始读取流式响应")
                             val reader = responseBody.charStream().buffered()
                             streamProcessor.processStreamingResponse(
@@ -377,7 +428,10 @@ internal class OpenAIRequestExecutor(
                             )
                         } else {
                             AppLogger.d("AIService", "[req=$requestTraceId] 【发送消息】开始读取非流式响应")
-                            val responseText = responseBody.string()
+                            val first = responseBody.string()
+                            val responseText = if (clientVideo == null) first else {
+                                completeClientVideo(context, clientVideo, tracedRequest, first, watchdog) { attemptCall = it }
+                            }
                             AppLogger.d("AIService", "[req=$requestTraceId] 收到完整响应，长度: ${responseText.length}")
 
                             streamProcessor.processNonStreamingResponse(
