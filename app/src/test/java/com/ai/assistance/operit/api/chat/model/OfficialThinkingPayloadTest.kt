@@ -1,8 +1,8 @@
 package com.ai.assistance.operit.api.chat.model
 
-import com.ai.assistance.operit.api.chat.llmprovider.OpenCodeRouting
-import com.ai.assistance.operit.api.chat.llmprovider.antigravityRequestModel
-import com.ai.assistance.operit.api.chat.llmprovider.applyGeminiThinkingConfiguration
+import com.ai.assistance.operit.api.chat.provider.opencode.OpenCodeRouting
+import com.ai.assistance.operit.api.chat.provider.antigravity.antigravityRequestModel
+import com.ai.assistance.operit.api.chat.protocol.gemini.applyGeminiThinkingConfiguration
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

@@ -24,7 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONException
 import org.json.JSONObject
-import com.ai.assistance.operit.api.chat.llmprovider.OpenCodeRouting
+import com.ai.assistance.operit.api.chat.provider.opencode.OpenCodeRouting
 import com.ai.assistance.operit.api.chat.transport.EndpointCompleter
 import com.ai.assistance.operit.api.chat.transport.UnsafeModelSsl
 
