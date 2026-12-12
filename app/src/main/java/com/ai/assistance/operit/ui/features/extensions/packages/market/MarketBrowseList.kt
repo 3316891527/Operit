@@ -1,8 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -53,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -367,11 +365,7 @@ fun MarketBrowseCard(
         } else {
             Modifier
         }
-    Card(
-        modifier = modifier.fillMaxWidth().then(cardModifier),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth().then(cardModifier)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -449,45 +443,17 @@ private fun MarketBrowseLeadingIcon(
     logoUrl: String?,
     logoPainter: Painter?
 ) {
-    val initial =
-        title
-            .trim()
-            .firstOrNull()
-            ?.uppercaseChar()
-            ?.toString()
-            ?: "?"
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
-    ) {
-        val remoteLogoPainter =
-            rememberRemoteLogoPainter(
-                logoUrl = logoUrl.takeIf { logoPainter == null },
-                size = 48.dp
-            )
-        val resolvedLogoPainter = logoPainter ?: remoteLogoPainter
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (resolvedLogoPainter != null) {
-                Image(
-                    painter = resolvedLogoPainter,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(40.dp)
-                )
-            } else {
-                Text(
-                    text = initial,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
-    }
+    val remoteLogo = rememberRemoteLogoPainter(
+        logoUrl = logoUrl.takeIf { logoPainter == null },
+        size = 48.dp,
+    )
+    ExtensionTitleLogo(
+        title = title,
+        logo = logoPainter ?: remoteLogo,
+        size = 48.dp,
+        style = MaterialTheme.typography.titleMedium,
+        contentDescription = title,
+    )
 }
 
 @Composable

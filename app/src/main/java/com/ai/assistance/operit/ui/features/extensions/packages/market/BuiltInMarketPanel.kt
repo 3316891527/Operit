@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -79,6 +80,7 @@ internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (Stri
                             if (spec.extension!!.kind == "plugin") R.string.extension_detail_plugin else R.string.extension_detail_script),
                         versionLabel = stringResource(R.string.builtin_market_version, spec.version),
                         actionState = state, installProgress = progress, showStats = false),
+                    logoPainter = rememberBuiltInExtensionLogo(spec.extension!!.packageNames.first(), 48.dp),
                     onViewDetails = { onOpenDetail(spec.id) },
                     onInstall = {
                         coroutineScope.launch {

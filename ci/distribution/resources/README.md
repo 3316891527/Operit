@@ -38,3 +38,13 @@ Build 工作流在白名单扩展构建后调用 `prepare_signing.py`，签名�
 仅更新代码执行器等单个沙箱脚本时，先把源码修复同步到 `main`。手动运行 Build，选择 `publishOfflineResources`，填写 `resource_extension=code_runner.js` 和已公开的 `resource_base_tag`。`publish_release` 保持 false，`resource_artifact_id` 留空。此路径不运行 Gradle，不改应用版本或创建应用 Release。
 
 准备器下载并核对基线资源，只重新打包指定脚本，要求其余扩展的源码指纹不变。生成目录、源码快照和总校验清单后执行严格校验，再调用既有不可变资源发布器。代码执行器通过公开入口回归后才进入准备与发布；发布器核对全部附件的大小和 SHA-256。原有固定资源产物入口继续保留。
+
+## 内置市场图标
+
+`syncMainAssets` 使用 `prepare_extension_logos.py` 从 `app/config/builtin-extensions.json` 读取每个扩展的主包名，即 `extension.packageNames[0]`。图标进入应用资产 `extension-logos/`，不需要先下载资源包，也不写入远端目录或修改归档指纹。
+
+- 内置脚本：在 `app/config/builtin-script-logos/` 放入以主包名命名的 SVG，大小写完全匹配，例如 `super_admin.svg`。不解析脚本文件，不新增 `METADATA` 字段。
+- 内置插件：在 `plugins/examples/<source>/manifest.json` 中沿用 `logo` 资源键，指向 `resources` 中唯一的 SVG、PNG、JPEG 或 WebP 文件。工具只复制声明的图片，不复制入口脚本或其他资源。修改插件源码仍按原有资源发行流程处理。
+- 应用端只按主包名查找内置图标。已安装插件声明包内图标时使用安装版本的资源；外部脚本不参与内置匹配。应用内图标随 APK 更新。
+
+使用 `python3 -m unittest ci.test.test_extension_logos` 检查提取规则。设备测试 `ExtensionLogoAndroidTest` 覆盖安装前展示和整行点击，`ExtensionInitialTest` 验证完整字素。

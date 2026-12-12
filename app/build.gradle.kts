@@ -571,6 +571,8 @@ val syncMainAssets by tasks.registering(Sync::class) {
     inputs.file(rootProject.file("ci/distribution/resources/builtin_source_snapshot.py"))
     inputs.file(file("config/offline-pack-sources.json"))
     inputs.file(rootProject.file("ci/distribution/resources/prepare_extension_metadata.py"))
+    inputs.file(rootProject.file("ci/distribution/resources/prepare_extension_logos.py"))
+    inputs.dir(file("config/builtin-script-logos"))
     inputs.dir(rootProject.file("plugins/examples"))
     inputs.file(rootProject.file("plugins/tooling/example_packages/packages_whitelist.txt"))
     inputs.dir(file("src/main/assets/templates"))
@@ -578,6 +580,12 @@ val syncMainAssets by tasks.registering(Sync::class) {
     into(generatedMainAssetsDir)
     doLast {
         runResourceScript("verify_hub_catalog.py")
+        runResourceScript("prepare_extension_logos.py", listOf(
+            "--catalog", file("config/builtin-extensions.json").path,
+            "--examples", rootProject.file("plugins/examples").path,
+            "--scripts", file("config/builtin-script-logos").path,
+            "--output", generatedMainAssetsDir.get().asFile.path,
+        ))
         runResourceScript("prepare_extension_metadata.py", listOf(
             "--catalog", file("config/offline-packs.json").path,
             "--examples", rootProject.file("plugins/examples").path,
