@@ -1,15 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
-import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
-
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -25,9 +22,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
-import com.ai.assistance.operit.util.logging.AppLogger
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -42,7 +39,7 @@ internal fun WorkspaceArchiveBrowser(
     onOpen: (WorkspaceLocation) -> Unit,
     readOnly: Boolean = false,
 ) {
-    var apkInfo by rememberSaveable(source.key) { mutableStateOf(ExternalFilePolicy.isApk(source.path)) }
+    var apkInfo by rememberSaveable(source.key) { mutableStateOf(isWorkspaceApk(source.path)) }
     if (apkInfo) WorkspaceApkInfoDialog(source, onDismiss, onBrowse = { apkInfo = false })
     else WorkspaceArchiveContents(source, onDismiss, onOpen, readOnly)
 }
@@ -100,7 +97,7 @@ private fun WorkspaceArchiveContents(
     var adding by remember { mutableStateOf<List<FileBrowserClipboardItem>?>(null) }
     var nested by rememberSaveable(source.key) { mutableStateOf<String?>(null) }
     val canEdit = session?.kind == WorkspaceArchiveKind.ZIP && !readOnly && !isWorkspaceThemeArchive(source.path)
-    val signedContainer = ExternalFilePolicy.isApk(source.path) || source.path.substringAfterLast('.').lowercase() in setOf("apk", "aab", "jar", "xapk", "apks", "apkm")
+    val signedContainer = isWorkspaceApk(source.path) || source.path.substringAfterLast('.').lowercase() in setOf("apk", "aab", "jar", "xapk", "apks", "apkm")
     val entries = session?.entries.orEmpty()
     val visible = remember(entries, directory, source, settings) { workspaceArchiveVisibleChildren(entries, directory, source, settings) }
     fun finishSelection() { selectionMode = false; selected = emptySet(); anchor = null }

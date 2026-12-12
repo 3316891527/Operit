@@ -296,6 +296,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            SharedFileHandler.externalOpen.value = null
+        }
         // Handle opened and shared files
         when (intent?.action) {
             Intent.ACTION_VIEW -> {
@@ -307,6 +310,11 @@ class MainActivity : ComponentActivity() {
                     } else if (uri.scheme == "content" || uri.scheme == "file") {
                         pendingShortcutNavItem = NavItem.AiChat
                         pendingShortcutRequestId = System.currentTimeMillis()
+                        // 新打开请求不继承上一次尚未选择目标的附件或分享正文。
+                        pendingSharedFileUris = null
+                        pendingSharedText = null
+                        SharedFileHandler.clearSharedFiles()
+                        SharedFileHandler.clearSharedText()
                         SharedFileHandler.externalOpen.value = ExternalFileRequest(uri, intent.type)
                     }
                 }

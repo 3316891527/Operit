@@ -1,36 +1,27 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.imports
 
-import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
-
-import com.ai.assistance.operit.ui.main.SharedFileHandler
-
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -39,13 +30,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.packTool.install.PackageFileImportSupport
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
+import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
+import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SharedFileTargetDialog(
@@ -220,16 +218,20 @@ fun SharedIncomingContentHandler(
     val themeId = androidx.compose.runtime.saveable.rememberSaveable(sharedFiles) { java.util.UUID.randomUUID().toString() }
 
     LaunchedEffect(sharedFiles, sharedFileText) {
-        if (!sharedFiles.isNullOrEmpty()) {
-            val attachmentOnly = SharedFileHandler.attachmentOnly
+        if (sharedFiles.isNullOrEmpty()) {
+            pendingSharedFilesForSelection = null
+            pendingSharedFileTextForSelection = null
+            pendingSharedFilesForPackageChoice = null
+            pendingSharedFileTextForPackageChoice = null
+        } else {
             val names = withContext(Dispatchers.IO) {
                 sharedFiles.map { PackageFileImportSupport.queryDisplayName(context, it).orEmpty() }
             }
-            if (!attachmentOnly && names.singleOrNull()?.endsWith(".oktheme", true) == true) {
+            if (names.singleOrNull()?.let { ExternalFilePolicy.isThemeName(it) } == true) {
                 pendingSharedFilesForSelection = null
                 pendingSharedFilesForPackageChoice = null
                 themeChoice = true
-            } else if (!attachmentOnly && names.all(PackageFileImportSupport::isShareImportableFileName)) {
+            } else if (names.all(PackageFileImportSupport::isShareImportableFileName)) {
                 pendingSharedFilesForPackageChoice = sharedFiles
                 pendingSharedFileTextForPackageChoice = sharedFileText
                 pendingSharedFilesForSelection = null
@@ -244,6 +246,7 @@ fun SharedIncomingContentHandler(
     }
 
     LaunchedEffect(sharedText, pendingSharedFilesForSelection, pendingSharedFilesForPackageChoice) {
+        if (sharedText == null) pendingSharedTextForSelection = null
         if (pendingSharedFilesForSelection != null || pendingSharedFilesForPackageChoice != null) {
             return@LaunchedEffect
         }

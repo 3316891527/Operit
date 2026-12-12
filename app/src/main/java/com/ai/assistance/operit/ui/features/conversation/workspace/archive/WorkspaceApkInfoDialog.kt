@@ -1,7 +1,5 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
-import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
-
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -36,8 +34,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class WorkspaceApkInfo(
     val label: String,
@@ -176,7 +174,7 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
                                         operations.transfer(listOf(FileBrowserClipboardItem(prepared.path, "android", false, false)),
                                             directory.path, "android")
                                         val copied = File(directory, prepared.name)
-                                        val normalized = File(directory, ExternalFilePolicy.apkName(prepared.name))
+                                        val normalized = File(directory, workspaceApkName(prepared.name))
                                         if (copied != normalized) check(copied.renameTo(normalized))
                                         normalized
                                     } catch (failure: Exception) { directory.deleteRecursively(); throw failure }

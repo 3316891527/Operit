@@ -23,11 +23,7 @@ object SharedFileHandler {
     /**
      * Set the shared files to be processed
      */
-    internal var attachmentOnly = false
-        private set
-
-    fun setSharedFiles(uris: List<Uri>, text: String? = null, attachmentOnly: Boolean = false) {
-        this.attachmentOnly = attachmentOnly
+    fun setSharedFiles(uris: List<Uri>, text: String? = null) {
         _sharedFileText.value = text
         _sharedFiles.value = uris
     }
@@ -40,7 +36,6 @@ object SharedFileHandler {
      * Clear the shared files after processing
      */
     fun clearSharedFiles() {
-        attachmentOnly = false
         _sharedFiles.value = null
         _sharedFileText.value = null
     }

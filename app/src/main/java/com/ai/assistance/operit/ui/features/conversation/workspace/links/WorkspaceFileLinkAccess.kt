@@ -65,7 +65,7 @@ internal suspend fun readWorkspaceFileLink(context: Context, target: WorkspaceFi
     val mimeType = when {
         info.isDirectory -> ""
         target.editAsText -> "text/plain"
-        else -> workspaceMimeTypeForFile(context, target.path, target.environment)
+        else -> target.resolvedMime ?: workspaceMimeTypeForFile(context, target.path, target.environment)
     }
     val route = if (target.editAsText && !info.isDirectory) WorkspaceFileRoute.TEXT else workspaceFileRoute(target.path, mimeType)
     if (expectedBackend != null && route == WorkspaceFileRoute.TEXT && info.size !in 0L..WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES)

@@ -26,4 +26,6 @@
     <string name="workspace_transfer_delete_recursive_cancel_note">Anularea oprește ștergerile următoare. Conținutul șters nu va fi restaurat.</string>
     <string name="external_file_copy">Copie temporară · Modificările nu afectează originalul. Salvează o copie înainte de a închide fila.</string>
     <string name="external_file_failed">Fișierul nu poate fi deschis. Verifică permisiunile, dimensiunea și spațiul liber.</string>
+    <string name="external_file_temporary">Copia temporară se șterge la închiderea filei.</string>
+    <string name="external_file_no_preview">Previzualizarea nu este disponibilă. Încearcă editorul de text sau altă aplicație.</string>
 </resources>

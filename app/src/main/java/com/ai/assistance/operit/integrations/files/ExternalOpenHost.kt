@@ -43,15 +43,11 @@ internal fun ExternalOpenHost(model: ChatViewModel) {
         }
         return consumed
     }
-    fun attach() {
-        if (finish()) SharedFileHandler.setSharedFiles(listOf(request.uri), attachmentOnly = true)
-    }
     LaunchedEffect(request) {
         try {
             val item = ExternalFileResolver.resolve(context, request)
             when (item.kind) {
-                ExternalFileKind.ATTACHMENT -> attach()
-                ExternalFileKind.APK, ExternalFileKind.TEXT -> {
+                ExternalFileKind.APK, ExternalFileKind.WORKSPACE -> {
                     if (finish()) model.openExternalTab(item)
                 }
                 else -> choice = item
@@ -70,7 +66,7 @@ internal fun ExternalOpenHost(model: ChatViewModel) {
                 if (!busy) TextButton(onClick = { finish() }) { Text(stringResource(R.string.cancel)) }
             })
     } else if (item.kind == ExternalFileKind.THEME) {
-        ThemeTransferEntry(request.uri, request.id) { finish() }
+        ThemeTransferEntry(item.importUri(context, request.uri), request.id) { finish() }
     } else {
         AlertDialog(onDismissRequest = { finish() },
             title = { Text(stringResource(R.string.import_package)) },
@@ -80,7 +76,6 @@ internal fun ExternalOpenHost(model: ChatViewModel) {
                     Text(stringResource(R.string.package_share_choice_import_hint))
                     if (item.kind == ExternalFileKind.SCRIPT) {
                         TextButton(onClick = { if (finish(retain = true)) model.openExternalTab(item) }) { Text(stringResource(R.string.edit)) }
-                        TextButton(onClick = { attach() }) { Text(stringResource(R.string.package_share_choice_chat)) }
                     }
                 }
             },
@@ -93,9 +88,7 @@ internal fun ExternalOpenHost(model: ChatViewModel) {
                         val message = try {
                             withContext(Dispatchers.IO) {
                                 val manager = PackageManager.getInstance(context, AIToolHandler.getInstance(context))
-                                val source = item.file?.takeIf { item.temporary }?.let {
-                                    androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
-                                } ?: request.uri
+                                val source = item.importUri(context, request.uri)
                                 val result = PackageFileImportSupport.importSharedUris(context, manager, listOf(source))
                                 if (result.successCount == 1) context.getString(R.string.package_share_import_success, 1)
                                 else result.firstError ?: context.getString(R.string.package_share_import_failed)

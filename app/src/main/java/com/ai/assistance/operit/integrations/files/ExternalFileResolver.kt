@@ -1,17 +1,22 @@
 package com.ai.assistance.operit.integrations.files
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
-
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.system.Os
 import com.ai.assistance.operit.core.tools.DirectoryListingData
 import com.ai.assistance.operit.core.tools.packTool.install.PackageFileImportSupport
+import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
+import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
+import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
+import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkName
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
+import com.ai.assistance.operit.util.files.FileUtils
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -31,7 +36,14 @@ internal data class ExternalFile(
     val file: File? = null,
     val directory: File? = null,
     val temporary: Boolean = false,
-)
+    val route: WorkspaceFileRoute = WorkspaceFileRoute.SYSTEM,
+    val mime: String = "application/octet-stream",
+    val size: Long = 0,
+) {
+    fun importUri(context: Context, fallback: Uri): Uri = if (temporary && file != null) {
+        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    } else fallback
+}
 
 internal object ExternalFileResolver {
     private const val reserve = 32L * 1024 * 1024
@@ -63,18 +75,25 @@ internal object ExternalFileResolver {
         val direct = if (uri.scheme == "file") requireNotNull(sharedStorageFile(requireNotNull(uri.path))) else null
         require(direct != null || uri.scheme == "content")
         val name = ExternalFilePolicy.safeName(direct?.name ?: PackageFileImportSupport.queryDisplayName(context, uri))
-        val mime = request.mime?.takeUnless { it == "*/*" || it == "application/octet-stream" }
-            ?: runCatching { resolver.getType(uri) }.getOrNull()
+        val mime = (request.mime?.takeUnless { it == "*/*" || it == "application/octet-stream" }
+            ?: runCatching { resolver.getType(uri) }.getOrNull()).orEmpty().substringBefore(';').trim().lowercase()
         val kind = ExternalFilePolicy.classify(name, mime)
         val result = ExternalFile(request.id, name, kind)
-        if (kind !in setOf(ExternalFileKind.APK, ExternalFileKind.TEXT, ExternalFileKind.SCRIPT)) return@withContext result
+        if (kind == ExternalFileKind.THEME || kind == ExternalFileKind.PACKAGE) return@withContext result
         val apk = kind == ExternalFileKind.APK
-        val limit = if (apk) Long.MAX_VALUE else WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
+        // 无扩展名的文档和媒体保留提供器的类型提示，不用外部名称推导磁盘路径。
+        val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            ?.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,12}")) && it != "bin" }
+        val copyName = when {
+            apk -> workspaceApkName(name)
+            extension != null && !name.contains('.') && ExternalFilePolicy.classify("a.$extension", null) == ExternalFileKind.WORKSPACE -> "$name.$extension"
+            else -> name
+        }
         val root = File(context.cacheDir, "external_files")
         val folder = File(root, UUID.randomUUID().toString())
         try {
             var original = direct
-            val usable = requireNotNull(resolver.openFileDescriptor(uri, "r")).let { descriptor ->
+            var usable = requireNotNull(resolver.openFileDescriptor(uri, "r")).let { descriptor ->
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                     if (original == null) {
                         original = runCatching {
@@ -91,16 +110,15 @@ internal object ExternalFileResolver {
                     val canUsePath = candidate != null && runCatching {
                         WorkspacePropertyAccess(context).requireReadable(candidate)
                     }.isSuccess
-                    if (candidate != null && canUsePath && (direct != null || apk) &&
-                        (!apk || ExternalFilePolicy.isApk(candidate.name)) &&
+                    if (candidate != null && canUsePath && (direct != null && copyName == name || apk) &&
+                        (!apk || isWorkspaceApk(candidate.name)) &&
                         (!apk || readableParent(context, candidate) != null)
                     ) {
-                        require(candidate.length() <= limit)
                         candidate
                     } else {
                         check(folder.mkdirs())
-                        val copy = File(folder, if (apk) ExternalFilePolicy.apkName(name) else name)
-                        val budget = minOf(limit, root.usableSpace - reserve)
+                        val copy = File(folder, copyName)
+                        val budget = root.usableSpace - reserve
                         val buffer = ByteArray(64 * 1024)
                         var size = 0L
                         copy.outputStream().use { output ->
@@ -117,19 +135,46 @@ internal object ExternalFileResolver {
                     }
                 }
             }
-            val script = kind == ExternalFileKind.SCRIPT && usable.bufferedReader().use { reader ->
-                val header = CharArray(128 * 1024)
-                var end = 0
-                while (end < header.size) {
-                    val count = reader.read(header, end, header.size - end)
-                    if (count < 0) break
-                    end += count
+            val temporary = usable.parentFile == folder
+            val size = usable.length()
+            val parent = if (apk && !temporary) usable.parentFile else null
+            if (apk) return@withContext result.copy(file = usable, directory = parent, temporary = temporary,
+                size = size, route = WorkspaceFileRoute.ARCHIVE, mime = "application/vnd.android.package-archive")
+
+            val special = if (kind == ExternalFileKind.WORKSPACE) ExternalFilePolicy.archiveKind(usable) else null
+            if (special != null) {
+                // 清单识别出的工具包要提供正确的导入文件名，不能改名原件。
+                if (special == ExternalFileKind.PACKAGE) {
+                    val normalized = File(folder, "${usable.name.take(48)}.toolpkg")
+                    if (temporary) check(usable.renameTo(normalized)) else {
+                        check(folder.mkdirs())
+                        check(size <= folder.usableSpace - reserve)
+                        usable.copyTo(normalized)
+                    }
+                    usable = normalized
                 }
-                ExternalFilePolicy.isPlugin(String(header, 0, end))
+                return@withContext result.copy(kind = special, file = usable, temporary = usable.parentFile == folder, size = size)
             }
-            val parent = if (apk && usable.parentFile != folder) usable.parentFile else null
-            result.copy(kind = if (kind == ExternalFileKind.SCRIPT && !script) ExternalFileKind.TEXT else kind,
-                file = usable, directory = parent, temporary = usable.parentFile == folder)
+            if (kind == ExternalFileKind.SCRIPT && size <= WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) {
+                val header = usable.bufferedReader().use { reader ->
+                    val buffer = CharArray(4096)
+                    String(buffer, 0, reader.read(buffer).coerceAtLeast(0))
+                }
+                if (ExternalFilePolicy.hasPluginHeader(header) && PackageManager.getInstance(context,
+                        AIToolHandler.getInstance(context)).isExternalScriptPackage(usable.readText())) {
+                    return@withContext result.copy(file = usable, temporary = temporary, size = size,
+                        route = WorkspaceFileRoute.TEXT, mime = "application/javascript")
+                }
+            }
+            val detected = try {
+                workspaceMimeTypeForFile(context, usable.path, "android")
+            } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) {
+                com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath(usable.path)
+            }
+            val effective = if (detected == "application/octet-stream" && mime.isNotBlank()) mime else detected
+            val route = externalWorkspaceRoute(usable.name, effective, size) { FileUtils.isTextLike(usable) }
+            result.copy(kind = ExternalFileKind.WORKSPACE, file = usable, temporary = temporary,
+                size = size, route = route, mime = effective)
         } catch (failure: Exception) {
             folder.listFiles()?.forEach { it.delete() }
             folder.delete()

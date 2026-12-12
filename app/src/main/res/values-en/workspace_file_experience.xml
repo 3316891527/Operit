@@ -26,4 +26,6 @@
     <string name="workspace_transfer_delete_recursive_cancel_note">Cancellation stops further deletions. Deleted content will not be restored.</string>
     <string name="external_file_copy">Temporary copy · Changes do not affect the original. Save a copy before closing this tab.</string>
     <string name="external_file_failed">Cannot open this file. Check read access, file size and free space.</string>
+    <string name="external_file_temporary">Temporary copy. Closing the tab removes it.</string>
+    <string name="external_file_no_preview">No built-in preview. Try the text editor or another app.</string>
 </resources>

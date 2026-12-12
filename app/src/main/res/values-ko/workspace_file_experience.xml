@@ -26,4 +26,6 @@
     <string name="workspace_transfer_delete_recursive_cancel_note">취소하면 이후 삭제가 중지됩니다. 이미 삭제된 내용은 복원되지 않습니다.</string>
     <string name="external_file_copy">임시 사본입니다. 원본은 변경되지 않습니다. 탭을 닫기 전에 다른 이름으로 저장하세요.</string>
     <string name="external_file_failed">파일을 열 수 없습니다. 읽기 권한, 파일 크기와 여유 공간을 확인하세요.</string>
+    <string name="external_file_temporary">탭을 닫으면 임시 사본이 삭제됩니다.</string>
+    <string name="external_file_no_preview">미리보기를 지원하지 않습니다. 텍스트 편집기나 다른 앱을 사용하세요.</string>
 </resources>

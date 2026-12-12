@@ -26,4 +26,6 @@
     <string name="workspace_transfer_delete_recursive_cancel_note">O cancelamento interrompe as próximas exclusões. O conteúdo excluído não será restaurado.</string>
     <string name="external_file_copy">Cópia temporária · As alterações não afetam o original. Salve uma cópia antes de fechar a guia.</string>
     <string name="external_file_failed">Não foi possível abrir o arquivo. Confira o acesso, o tamanho e o espaço livre.</string>
+    <string name="external_file_temporary">A cópia temporária será apagada ao fechar a guia.</string>
+    <string name="external_file_no_preview">Sem visualização. Tente o editor de texto ou outro aplicativo.</string>
 </resources>
