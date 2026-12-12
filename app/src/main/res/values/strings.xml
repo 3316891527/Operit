@@ -116,7 +116,6 @@
     <string name="nav_group_plugins">插件</string>
     <string name="nav_group_system">系统</string>
     <string name="menu">菜单</string>
-    <string name="token_config">获取密钥</string>
     <string name="package_category_plugin">插件</string>
 
     <!-- 工作流相关 -->
@@ -221,15 +220,6 @@
 
     <string name="memory_analysis_question">问题：</string>
     <string name="memory_analysis_solution">解决方案：</string>
-    <string name="url_tab_chat">聊天</string>
-    <string name="url_tab_projects">项目</string>
-    <string name="url_tab_artifacts">工件</string>
-    <string name="url_tab_settings">设置</string>
-    <string name="url_tab_account">账户</string>
-    <string name="url_tab_history">历史</string>
-    <string name="url_tab_help">帮助</string>
-    <string name="url_tab_explore">探索</string>
-    <string name="url_tab_create">创建</string>
     <string name="workflow_node_dialog_title_add">添加节点</string>
     <string name="workflow_node_dialog_title_edit">编辑节点</string>
     <string name="workflow_node_type_label">节点类型</string>
@@ -422,7 +412,6 @@
     <string name="about">关于</string>
     <string name="terminal">终端</string>
     <string name="mcp">模型上下文协议</string>
-    <string name="token_config_title">DeepSeek Token配置</string>
     <string name="character_card_change_title">角色卡已变更</string>
     <string name="character_card_change_prompt">角色卡已变更，是否前往对话管理界面处理聊天绑定的角色卡？</string>
     <string name="go_to_chat_management">前往对话管理</string>
@@ -515,10 +504,6 @@
     <string name="one_click_config_getting_key">正在获取API密钥...</string>
 
     <!-- Token Info Dialog -->
-    <string name="token_info_title">获取 DeepSeek API Token</string>
-    <string name="token_info_content">你将会前往DeepSeek API官网。我们内置DeepSeek官网访问，是因为我们认为其为国内使用性价比最高的API，不仅性能强悍，而且还有各种优惠和磁盘缓存降低使用成本。\n\nAPI的访问和Token的设置与软件开发者无关，我们不会提供这方面的任何服务，也不会赚取任何费用。\n\n第一次使用自己的token建议只充1元，完全够用。</string>
-    <string name="token_info_cancel">取消</string>
-    <string name="token_info_confirm">前往获取</string>
 
     <!-- Free Usage Dialog -->
     <string name="free_usage_title">确认使用免费资源</string>
@@ -1334,10 +1319,35 @@
     <string name="shortcut_data_recovery">数据救援</string>
     <string name="data_recovery_raw_snapshot_section">原始快照</string>
     <string name="data_recovery_raw_snapshot_description">导出会打包内部 files、shared_prefs、datastore、databases 和 Android/data 包目录；导入会覆盖当前数据。</string>
-    <string name="data_recovery_include_logs">在快照中包含日志</string>
-    <string name="data_recovery_include_logs_description">日志有助于故障排查，但可能包含敏感信息；关闭后只影响导出，不删除设备上的日志。</string>
+    <string name="data_recovery_include_logs">包含运行日志</string>
+    <string name="data_recovery_include_logs_description">便于排查故障，可能含敏感信息。</string>
+    <string name="data_recovery_tab_backup">备份与恢复</string>
+    <string name="data_recovery_tab_diagnostics">诊断工具</string>
+    <string name="data_recovery_create_snapshot">创建快照</string>
+    <string name="data_recovery_snapshot_core_data">聊天、设置与应用数据</string>
+    <string name="data_recovery_include_terminal">包含终端环境</string>
+    <string name="data_recovery_include_terminal_description">保存 Ubuntu 环境和终端文件，方便迁移。</string>
+    <string name="data_recovery_terminal_export_access_denied">没有权限读取终端路径「%1$s」</string>
+    <string name="data_recovery_terminal_export_path_missing">导出时找不到终端路径「%1$s」</string>
+    <string name="data_recovery_terminal_export_path_error">无法读取终端路径「%1$s」</string>
+    <string name="data_recovery_snapshot_terminal_data">终端环境</string>
+    <string name="data_recovery_snapshot_log_data">运行日志</string>
+    <string name="data_recovery_snapshot_restore_hint">选择 ZIP 文件，核对范围后确认恢复。</string>
+    <string name="data_recovery_export_scope_title">确认导出范围</string>
+    <string name="data_recovery_export_stops_terminal">导出终端环境前会关闭主应用和终端会话。</string>
+    <string name="data_recovery_choose_another_snapshot">更换快照</string>
+    <string name="data_recovery_scope_replace">覆盖本机</string>
+    <string name="data_recovery_scope_keep">保留本机</string>
+    <string name="data_recovery_scope_included">包含</string>
+    <string name="data_recovery_scope_excluded">不包含</string>
+    <string name="data_recovery_legacy_terminal_warning">旧快照未完整保存终端链接和权限，恢复后 Ubuntu 可能无法启动。</string>
+    <string name="data_recovery_file_management_hint">查看应用内部文件的访问方式。</string>
+    <string name="data_recovery_sql_hint">使用预设或自定义 SQL 检查聊天数据。</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">正在打包终端环境…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">正在恢复终端环境…</string>
+    <string name="data_recovery_main_process_stop_failed">主应用未能在限定时间内退出，请关闭终端会话后重试。</string>
     <string name="data_recovery_export_snapshot">导出快照</string>
-    <string name="data_recovery_import_snapshot">导入快照</string>
+    <string name="data_recovery_import_snapshot">从快照恢复</string>
     <string name="data_recovery_start_main_app">启动主应用</string>
     <string name="data_recovery_file_management">文件管理</string>
     <string name="data_recovery_file_management_description">此页不直接打开文件管理器。需要手动查看或导出内部文件时，可以打开 MT 管理器，添加「本地存储仓库」，选择 Operit 的数据仓库后再管理。provider: %1$s</string>
@@ -1347,9 +1357,9 @@
     <string name="data_recovery_chats_fields">chats 字段</string>
     <string name="data_recovery_sql_label">SQL</string>
     <string name="data_recovery_execute">执行</string>
-    <string name="data_recovery_import_snapshot_title">导入原始快照</string>
-    <string name="data_recovery_import_snapshot_message">导入会覆盖当前应用数据。确认导入这个快照？</string>
-    <string name="data_recovery_import_action">导入</string>
+    <string name="data_recovery_import_snapshot_title">确认恢复范围</string>
+    <string name="data_recovery_import_snapshot_message">确认后会关闭主应用，并覆盖下方标记的本机数据。</string>
+    <string name="data_recovery_import_action">确认恢复</string>
     <string name="data_recovery_cancel_action">取消</string>
     <string name="data_recovery_started">救援进程已启动</string>
     <string name="data_recovery_affected_rows">受影响行数：%1$d</string>
@@ -1380,7 +1390,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">升级 Room 数据库</string>
     <string name="data_recovery_database_upgrade_confirm_message">检测到数据库版本为 %1$d，可升级到版本 %2$d。确认后会先关闭主应用及其前台服务，保留当前数据库原件，再执行迁移。</string>
     <string name="data_recovery_database_upgrade_confirm_action">升级</string>
-    <string name="data_recovery_database_main_process_running_details">主应用进程仍在运行：PID %1$d，进程 %2$s，重要性 %3$d。数据库升级会先请求该进程关闭。</string>
+    <string name="data_recovery_database_main_process_running_details">主应用进程仍在运行：PID %1$d，进程 %2$s，重要性 %3$d。可点击「停止主应用」后重新检查。</string>
     <string name="data_recovery_database_main_process_stop_failed">主应用进程未能在限定时间内退出，数据库未被修改</string>
     <string name="data_recovery_database_no_supported_repair">当前检查结果没有可安全执行的修复操作</string>
     <string name="data_recovery_database_summary_healthy">配置和数据库检查通过</string>
@@ -1430,7 +1440,7 @@
     <string name="data_recovery_database_foreign_keys_ok">未发现外键约束问题</string>
     <string name="data_recovery_database_foreign_keys_failed">发现 %1$d 条外键约束问题</string>
     <string name="data_recovery_database_check_process">修复进程边界</string>
-    <string name="data_recovery_database_main_process_running">主应用进程仍在运行，请完全关闭主应用后重新检查</string>
+    <string name="data_recovery_database_main_process_running">主应用进程仍在运行，可点击「停止主应用」后重新检查</string>
     <string name="data_recovery_database_main_process_unknown">无法确认主应用进程状态，已禁止配置和数据库写入</string>
     <string name="data_recovery_database_main_process_stopped">主应用进程未运行，可以安全执行隔离校验和报告中的修复操作</string>
     <string name="data_recovery_database_check_room_schema">Room schema 与迁移</string>
@@ -2036,7 +2046,6 @@
     <string name="tool_stream_markdown_demo_desc">高性能流式Markdown渲染演示，支持实时字符流动效果</string>
     <string name="tool_log_viewer">日志查看器</string>
     <string name="tool_log_viewer_desc">导出或清理 Operit 应用日志</string>
-    <string name="tool_token_config_desc">打开 API 密钥获取与配置页面，便于快速完成模型接入</string>
     <string name="tool_process_limit_remover">解除幻象进程限制</string>
     <string name="tool_process_limit_remover_desc">管理Android 12+的幻象进程数量限制，允许更多后台子进程</string>
 
@@ -4202,14 +4211,6 @@
     <string name="delete_tag_confirm">确定要删除标签「%1$s」吗？此操作不可撤销。</string>
 
     <!-- Token Config WebView & URL Config Dialog -->
-    <string name="custom_url_config">自定义URL配置</string>
-    <string name="config_name_label">配置名称</string>
-    <string name="signin_url">登录页面URL</string>
-    <string name="tab_config">Tab配置</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">标题</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">设置</string>
 
     <!-- Terminal Environment Wizard -->
     <string name="configure_terminal_environment">配置终端环境</string>
@@ -6015,9 +6016,6 @@
     <string name="memory_cancel">取消</string>
     <string name="memory_link_nodes">连接 \'%1$s\' 到 \'%2$s\'</string>
     <string name="memory_create_link">创建连接</string>
-    <string name="memory_test_ai_tool">测试AI记忆工具</string>
-    <string name="memory_test_tool_hint">输入查询内容，模拟AI从知识库中检索并附着相关记忆：</string>
-    <string name="memory_test_results">结果</string>
     <string name="memory_search_settings_title">记忆搜索设置</string>
     <string name="memory_search_calc_mode">计算方式</string>
     <string name="memory_search_weight_section">权重</string>
@@ -6388,10 +6386,6 @@
     <string name="mcp_preparing">准备中...</string>
     <string name="mcp_ok">确定</string>
     <string name="mcp_operation_in_progress">%1$s中...</string>
-    <string name="pkg_tip">提示</string>
-    <string name="pkg_automation_removed">Kotlin UI 自动化配置功能已移除。</string>
-    <string name="pkg_automation_func_removed">Kotlin UI 自动化功能执行（route/config）已移除。</string>
-    <string name="pkg_automation_feature">自动化功能</string>
     <string name="dialog_command_result">命令结果</string>
     <string name="dialog_copied_to_clipboard">已复制到剪贴板</string>
     <string name="dialog_copy_failed">复制失败: %1$s</string>
@@ -7654,10 +7648,6 @@
     <string name="a11y_wizard_installed_version">已安装: %1$s</string>
 
     <!-- UrlConfig -->
-    <string name="url_config_api_key">API 密钥</string>
-    <string name="url_config_usage">用量</string>
-    <string name="url_config_top_up">充值</string>
-    <string name="url_config_profile">个人资料</string>
 
     <!-- FloatingChatService -->
     <string name="floating_chat_window_title">AI助手悬浮窗</string>
@@ -7989,25 +7979,11 @@
     <string name="token_activity_monthly">每月</string>
     <string name="token_activity_yearly">每年</string>
     <string name="token_activity_cumulative">累计</string>
-    <string name="token_activity_calendar">活跃日历</string>
-    <string name="token_activity_title">活跃记录</string>
-    <string name="token_activity_current_streak_badge">当前连续 %1$d 天</string>
-    <string name="token_activity_longest_streak_badge">最长连续 %1$d 天</string>
-    <string name="token_activity_chart_tap_hint">点击图表查看详细数据</string>
     <string name="token_activity_total_tokens">累计 Token</string>
     <string name="token_activity_peak_tokens">峰值 Token</string>
     <string name="token_activity_current_streak">当前连续</string>
     <string name="token_activity_longest_streak">最长连续</string>
     <string name="token_activity_days">%1$d 天</string>
-    <string name="token_activity_day_detail">%1$s使用了 %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 使用了 %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s 使用了 %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s 使用了 %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s 使用了 %3$s Token</string>
-    <string name="token_activity_cumulative_detail">截至 %1$s 累计使用 %2$s Token</string>
-    <string name="token_activity_tap_hint">点击方格查看详细数据</string>
-    <string name="token_activity_less">少</string>
-    <string name="token_activity_more">多</string>
     <string name="token_stats_detail_cost">费用明细</string>
     <string name="token_stats_detail_requests">请求明细</string>
     <string name="token_stats_detail_tokens">Token 明细</string>
@@ -9284,7 +9260,6 @@
     <string name="studio_page_updatehistory">更新记录</string>
     <string name="studio_page_workflow">工作流</string>
     <string name="studio_page_workflowdetail">工作流详情</string>
-    <string name="studio_page_tokenconfig">令牌配置</string>
     <string name="studio_page_userpreferencessettings">用户与角色</string>
     <string name="studio_page_toolpermission">工具权限</string>
     <string name="studio_page_modelconfig">模型配置</string>
@@ -9711,4 +9686,7 @@
     <string name="permission_grant_virtual_screen_description">在独立的虚拟屏幕中运行和操作应用。</string>
     <string name="permission_grant_write_settings_description">允许 Operit 修改 Android 开放给应用的系统设置，例如屏幕亮度。</string>
     <string name="permission_grant_write_settings_path">特殊应用权限 → 修改系统设置 → Operit</string>
+    <string name="data_recovery_stop_main_process_action">停止主应用</string>
+    <string name="data_recovery_main_process_stopping">正在停止主应用，随后重新检查配置和数据库…</string>
+    <string name="data_recovery_database_summary_incomplete">检查未完成，请先停止主应用后重新检查</string>
 </resources>

@@ -182,7 +182,7 @@ import com.ai.assistance.operit.ui.main.TopBarTitleContent
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
 import com.ai.assistance.operit.ui.main.components.LocalSetScreenSoftInputMode
 import com.ai.assistance.operit.ui.main.components.LocalSetUseScreenImePadding
-import com.ai.assistance.operit.ui.features.models.token.webview.WebViewConfig
+import com.ai.assistance.operit.ui.common.webview.WebViewConfig
 import com.ai.assistance.operit.ui.theme.getSystemFontFamily
 import com.ai.assistance.operit.ui.theme.loadCustomFontFamily
 import com.ai.assistance.operit.util.logging.AppLogger

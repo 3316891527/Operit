@@ -126,7 +126,6 @@
     <string name="nav_group_tools">Tools</string>
     <string name="nav_group_system">System</string>
     <string name="menu">Menu</string>
-    <string name="token_config">Get API Key</string>
     <string name="package_category_plugin">Plugin</string>
 
     <!-- Workflow related -->
@@ -233,15 +232,6 @@
     <string name="workflow_disabled">Disabled</string>
 
     <string name="memory_analysis_question">Question:</string>
-    <string name="url_tab_chat">Chat</string>
-    <string name="url_tab_projects">Projects</string>
-    <string name="url_tab_artifacts">Artifacts</string>
-    <string name="url_tab_settings">Settings</string>
-    <string name="url_tab_account">Account</string>
-    <string name="url_tab_history">History</string>
-    <string name="url_tab_help">Help</string>
-    <string name="url_tab_explore">Explore</string>
-    <string name="url_tab_create">Create</string>
 
     <!-- Workflow Node Dialog -->
     <string name="workflow_node_dialog_title_add">Add Node</string>
@@ -436,7 +426,6 @@
     <string name="about">About</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">DeepSeek Token Configuration</string>
     <string name="character_card_change_title">Character Card Updated</string>
     <string name="character_card_change_prompt">The character card has changed. Do you want to go to Chat Management to handle chats bound to it?</string>
     <string name="go_to_chat_management">Go to Chat Management</string>
@@ -519,10 +508,6 @@
     <string name="one_click_config_getting_key">Getting API key...</string>
 
     <!-- Token Info Dialog -->
-    <string name="token_info_title">Get DeepSeek API Token</string>
-    <string name="token_info_content">You will be directed to the DeepSeek API website. We integrate DeepSeek access because we consider it the most cost-effective API with powerful performance, various discounts, and disk caching to reduce usage costs.\n\nAPI access and token configuration are not related to the app developers, and we do not provide any services in this regard or earn any fees.\n\nFor your first token usage, we recommend starting with a small amount as it\'s usually sufficient.</string>
-    <string name="token_info_cancel">Cancel</string>
-    <string name="token_info_confirm">Get Token</string>
 
     <!-- Free Usage Dialog -->
     <string name="free_usage_title">Confirm Free Resource Usage</string>
@@ -1320,8 +1305,33 @@
     <string name="shortcut_data_recovery">Data Recovery</string>
     <string name="data_recovery_raw_snapshot_section">Raw snapshot</string>
     <string name="data_recovery_raw_snapshot_description">Export packages internal files, shared_prefs, datastore, databases, and the Android/data package directory. Import replaces the current app data.</string>
+    <string name="data_recovery_tab_backup">Backup &amp; restore</string>
+    <string name="data_recovery_tab_diagnostics">Diagnostics</string>
+    <string name="data_recovery_create_snapshot">Create snapshot</string>
+    <string name="data_recovery_snapshot_core_data">Chats, settings and app data</string>
+    <string name="data_recovery_include_terminal">Include terminal environment</string>
+    <string name="data_recovery_include_terminal_description">Save Ubuntu and terminal files for migration.</string>
+    <string name="data_recovery_terminal_export_access_denied">Permission denied while reading terminal path %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Terminal path %1$s was not found during export</string>
+    <string name="data_recovery_terminal_export_path_error">Could not read terminal path %1$s</string>
+    <string name="data_recovery_snapshot_terminal_data">Terminal environment</string>
+    <string name="data_recovery_snapshot_log_data">Runtime logs</string>
+    <string name="data_recovery_snapshot_restore_hint">Select a ZIP file and review what will be restored.</string>
+    <string name="data_recovery_export_scope_title">Review export scope</string>
+    <string name="data_recovery_export_stops_terminal">Exporting the terminal environment closes the main app and terminal sessions first.</string>
+    <string name="data_recovery_choose_another_snapshot">Choose another snapshot</string>
+    <string name="data_recovery_scope_replace">Replace on device</string>
+    <string name="data_recovery_scope_keep">Keep on device</string>
+    <string name="data_recovery_scope_included">Included</string>
+    <string name="data_recovery_scope_excluded">Excluded</string>
+    <string name="data_recovery_legacy_terminal_warning">Older snapshots do not fully preserve terminal links and permissions. Ubuntu may fail to start after restore.</string>
+    <string name="data_recovery_file_management_hint">See how to access internal app files.</string>
+    <string name="data_recovery_sql_hint">Inspect chat data with preset or custom SQL.</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">Packaging terminal environment…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">Restoring terminal environment…</string>
+    <string name="data_recovery_main_process_stop_failed">The main app did not exit in time. Close terminal sessions and try again.</string>
     <string name="data_recovery_export_snapshot">Export snapshot</string>
-    <string name="data_recovery_import_snapshot">Import snapshot</string>
+    <string name="data_recovery_import_snapshot">Restore from snapshot</string>
     <string name="data_recovery_start_main_app">Launch main app</string>
     <string name="data_recovery_file_management">File management</string>
     <string name="data_recovery_file_management_description">This page does not open a file manager directly. To inspect or export internal files manually, open MT Manager, add a local storage repository, and select the Operit data repository. provider: %1$s</string>
@@ -1331,9 +1341,9 @@
     <string name="data_recovery_chats_fields">chats fields</string>
     <string name="data_recovery_execute">Run</string>
     <string name="data_recovery_sql_label">SQL</string>
-    <string name="data_recovery_import_snapshot_title">Import raw snapshot</string>
-    <string name="data_recovery_import_snapshot_message">Import replaces the current app data. Import this snapshot?</string>
-    <string name="data_recovery_import_action">Import</string>
+    <string name="data_recovery_import_snapshot_title">Review restore scope</string>
+    <string name="data_recovery_import_snapshot_message">Confirm to close the main app and replace the data marked below.</string>
+    <string name="data_recovery_import_action">Restore</string>
     <string name="data_recovery_cancel_action">Cancel</string>
     <string name="data_recovery_started">Recovery process is ready</string>
     <string name="data_recovery_affected_rows">Affected rows: %1$d</string>
@@ -1365,7 +1375,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Upgrade Room database</string>
     <string name="data_recovery_database_upgrade_confirm_message">Database version %1$d can be upgraded to version %2$d. The main app and its foreground services will be stopped first; the current database files will be preserved before migration.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Upgrade</string>
-    <string name="data_recovery_database_main_process_running_details">The main application process is still running: PID %1$d, process %2$s, importance %3$d. The upgrade will request this process to stop first.</string>
+    <string name="data_recovery_database_main_process_running_details">The main app process is running: PID %1$d, process %2$s, importance %3$d. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_stop_failed">The main application process did not exit within the time limit; the database was not modified</string>
     <string name="data_recovery_database_no_supported_repair">The current report has no repair operation that can be executed safely</string>
     <string name="data_recovery_database_summary_healthy">Configuration and database checks passed</string>
@@ -1414,7 +1424,7 @@
     <string name="data_recovery_database_foreign_keys_ok">No foreign key violations were found</string>
     <string name="data_recovery_database_foreign_keys_failed">Found %1$d foreign key violations</string>
     <string name="data_recovery_database_check_process">Repair process boundary</string>
-    <string name="data_recovery_database_main_process_running">The main application process is still running. Fully close it and check again.</string>
+    <string name="data_recovery_database_main_process_running">The main app process is running. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_unknown">The main application process state cannot be verified, so configuration and database writes are disabled.</string>
     <string name="data_recovery_database_main_process_stopped">The main application process is not running; isolated validation and the reported repair actions can be executed safely.</string>
     <string name="data_recovery_database_check_room_schema">Room schema and migrations</string>
@@ -1898,7 +1908,6 @@
     <string name="tool_stream_markdown_demo_desc">High-performance streaming Markdown rendering demo with real-time character flow effects</string>
     <string name="tool_log_viewer">Log Viewer</string>
     <string name="tool_log_viewer_desc">Export or clear Operit application logs</string>
-    <string name="tool_token_config_desc">Open the API key acquisition and configuration page for quick model setup</string>
     <string name="tool_process_limit_remover">Phantom Process Limit Remover</string>
     <string name="tool_process_limit_remover_desc">Manage Android 12+ phantom process count limits to allow more background child processes</string>
 
@@ -2775,10 +2784,6 @@
     <string name="no_description">No description</string>
     <string name="builtin">Built-in</string>
     <string name="external">External</string>
-    <string name="pkg_tip">Tip</string>
-    <string name="pkg_automation_removed">Kotlin UI automation configuration feature has been removed.</string>
-    <string name="pkg_automation_func_removed">Kotlin UI automation function execution (route/config) has been removed.</string>
-    <string name="pkg_automation_feature">Automation Feature</string>
     <string name="pkg_close">Close</string>
     <string name="pkg_check_update">Check for updates</string>
     <string name="pkg_check_update_up_to_date">You are on the latest version</string>
@@ -4219,14 +4224,6 @@
     <string name="international_proxy_provider_warning">This service routes requests through an international third-party proxy. Access from mainland China requires a proxy tool. Request data will be relayed by a third party; review your network environment, terms of service, and data compliance requirements.</string>
 
         <!-- Token Config WebView & URL Config Dialog -->
-    <string name="custom_url_config">Custom URL Configuration</string>
-    <string name="config_name_label">Configuration Name</string>
-    <string name="signin_url">Sign-in URL</string>
-    <string name="tab_config">Tab Configuration</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Title</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Settings</string>
 
     <!-- Terminal Environment Wizard -->
     <string name="configure_terminal_environment">Configure Terminal Environment</string>
@@ -5626,9 +5623,6 @@
     <string name="memory_cancel">Cancel</string>
     <string name="memory_link_nodes">Link \'%1$s\' to \'%2$s\'</string>
     <string name="memory_create_link">Create Link</string>
-    <string name="memory_test_ai_tool">Test AI Memory Tool</string>
-    <string name="memory_test_tool_hint">Enter a query to simulate AI retrieving relevant memories from the knowledge base:</string>
-    <string name="memory_test_results">Results</string>
     <string name="memory_search_settings_title">Memory Search Settings</string>
     <string name="memory_search_calc_mode">Scoring Mode</string>
     <string name="memory_search_weight_section">Weights</string>
@@ -7040,10 +7034,6 @@
     <string name="a11y_wizard_installed_version">Installed: %1$s</string>
 
     <!-- UrlConfig -->
-    <string name="url_config_api_key">API Key</string>
-    <string name="url_config_usage">Usage</string>
-    <string name="url_config_top_up">Top Up</string>
-    <string name="url_config_profile">Profile</string>
 
     <!-- FloatingChatService -->
     <string name="floating_chat_window_title">AI Assistant Floating Window</string>
@@ -7977,25 +7967,11 @@
     <string name="token_activity_monthly">Monthly</string>
     <string name="token_activity_yearly">Yearly</string>
     <string name="token_activity_cumulative">Cumulative</string>
-    <string name="token_activity_calendar">Activity calendar</string>
-    <string name="token_activity_title">Activity</string>
-    <string name="token_activity_current_streak_badge">%1$d-day streak</string>
-    <string name="token_activity_longest_streak_badge">Longest %1$d days</string>
-    <string name="token_activity_chart_tap_hint">Tap the chart to view details</string>
     <string name="token_activity_total_tokens">Cumulative consumption</string>
     <string name="token_activity_peak_tokens">Peak tokens</string>
     <string name="token_activity_current_streak">Current streak</string>
     <string name="token_activity_longest_streak">Longest streak</string>
     <string name="token_activity_days">%1$d days</string>
-    <string name="token_activity_day_detail">%1$s used %2$s tokens</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 used %3$s tokens</string>
-    <string name="token_activity_week_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_month_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_year_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_cumulative_detail">%2$s tokens through %1$s</string>
-    <string name="token_activity_tap_hint">Tap a cell to view details</string>
-    <string name="token_activity_less">Less</string>
-    <string name="token_activity_more">More</string>
     <string name="token_stats_detail_cost">Spending breakdown</string>
     <string name="token_stats_detail_requests">Request breakdown</string>
     <string name="token_stats_detail_tokens">Token breakdown</string>
@@ -8071,8 +8047,8 @@
     <string name="thinking_config_invalid_json">Invalid Thinking Configuration</string>
     <string name="thinking_option_not_supported">This thinking level is unavailable for the current model configuration. Please choose another level.</string>
     <string name="thinking_option_update_failed">Unable to update the thinking level. Please try again later.</string>
-    <string name="data_recovery_include_logs">Include logs in snapshot</string>
-    <string name="data_recovery_include_logs_description">Logs help diagnose failures but may contain sensitive information. This only changes the export and does not delete device logs.</string>
+    <string name="data_recovery_include_logs">Include runtime logs</string>
+    <string name="data_recovery_include_logs_description">Useful for troubleshooting. May contain sensitive information.</string>
 
 
 <!-- 已移除实验性提示 -->
@@ -9309,7 +9285,6 @@
     <string name="studio_page_updatehistory">Update History</string>
     <string name="studio_page_workflow">Workflow</string>
     <string name="studio_page_workflowdetail">Workflow Detail</string>
-    <string name="studio_page_tokenconfig">Token Config</string>
     <string name="studio_page_userpreferencessettings">User Preferences Settings</string>
     <string name="studio_page_toolpermission">Tool Permission</string>
     <string name="studio_page_modelconfig">Model Config</string>
@@ -9735,4 +9710,7 @@
     <string name="permission_grant_virtual_screen_description">Run and interact with apps on a separate virtual screen.</string>
     <string name="permission_grant_write_settings_description">Allows Operit to change system settings that Android exposes to apps, such as screen brightness.</string>
     <string name="permission_grant_write_settings_path">Special app access → Modify system settings → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Stop main app</string>
+    <string name="data_recovery_main_process_stopping">Stopping the main app, then checking configuration and databases again…</string>
+    <string name="data_recovery_database_summary_incomplete">Check incomplete. Stop the main app and check again.</string>
 </resources>

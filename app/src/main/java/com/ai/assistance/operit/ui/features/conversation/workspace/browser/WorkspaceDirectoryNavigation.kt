@@ -1,10 +1,26 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/** 只有向上导航读取失败才退出浏览；取消不能被当成不可浏览，普通打开仍抛出原始错误。 */
+internal suspend fun <T : Any> readWorkspaceBrowserDirectory(
+    onUnreadableParent: (() -> Unit)? = null,
+    read: suspend () -> T,
+): T? = try {
+    read().also { currentCoroutineContext().ensureActive() }
+} catch (cancel: CancellationException) {
+    throw cancel
+} catch (failure: Exception) {
+    currentCoroutineContext().ensureActive()
+    if (onUnreadableParent == null) throw failure
+    onUnreadableParent()
+    null
+}
 
 internal data class WorkspaceDirectorySnapshot(
     val location: WorkspaceLocation,

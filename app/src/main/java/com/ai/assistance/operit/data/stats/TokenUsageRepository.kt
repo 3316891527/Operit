@@ -136,20 +136,21 @@ class TokenUsageRepository private constructor(
         }
     }
 
-    /** 请求日志与成功用量只提交一次；清空前开始的请求不再写回。 */
+    /** 请求日志与确认用量只提交一次；清空前开始的请求不再写回。 */
     suspend fun recordRequest(
         log: TokenRequestLogEntity,
-        successFact: TokenUsageRecordEntity?,
+        usageFact: TokenUsageRecordEntity?,
         epoch: Long,
     ): Boolean = withDatabase { database ->
-        require(successFact == null ||
-            (log.status == TokenRequestLogEntity.SUCCESS && successFact.requestId == log.requestId))
+        require(usageFact == null ||
+            ((log.status == TokenRequestLogEntity.SUCCESS || log.status == TokenRequestLogEntity.CANCELLED) &&
+                log.usageSource != TokenRequestLogEntity.LIVE_ESTIMATE && usageFact.requestId == log.requestId))
         database.withTransaction {
             val dao = database.tokenRequestLogDao()
             dao.initializeState(TokenStatsRecordingStateEntity())
             if (dao.recordingEpoch() != epoch) return@withTransaction false
             if (dao.insertLog(log) == -1L) return@withTransaction false
-            if (successFact != null) database.tokenUsageDao().insertRecord(successFact)
+            if (usageFact != null) database.tokenUsageDao().insertRecord(usageFact)
             true
         }
     }

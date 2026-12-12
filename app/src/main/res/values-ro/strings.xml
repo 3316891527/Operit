@@ -117,7 +117,6 @@
     <string name="nav_group_plugins">Plugin</string>
     <string name="nav_group_system">Sistem</string>
     <string name="menu">Meniu</string>
-    <string name="token_config">Obțineți cheia</string>
     <string name="package_category_plugin">Plugin</string>
 
     <!-- 工作流相关 -->
@@ -221,15 +220,6 @@
 
     <string name="memory_analysis_question">Întrebare:</string>
     <string name="memory_analysis_solution">Soluție:</string>
-    <string name="url_tab_chat">Conversație</string>
-    <string name="url_tab_projects">Proiect</string>
-    <string name="url_tab_artifacts">Piesa de prelucrat</string>
-    <string name="url_tab_settings">Setări</string>
-    <string name="url_tab_account">Cont</string>
-    <string name="url_tab_history">Istorie</string>
-    <string name="url_tab_help">Ajutor</string>
-    <string name="url_tab_explore">Explorare</string>
-    <string name="url_tab_create">Creare</string>
     <string name="workflow_node_dialog_title_add">Adăugare nod</string>
     <string name="workflow_node_dialog_title_edit">Editare nod</string>
     <string name="workflow_node_type_label">Tipuri de noduri</string>
@@ -422,7 +412,6 @@
     <string name="about">Despre</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">DeepSeek TokenConfigurație</string>
     <string name="character_card_change_title">Cartea personajului a fost modificată</string>
     <string name="character_card_change_prompt">Cartea de personaj a fost modificată. Doriți să accesați interfața de gestionare a dialogurilor pentru a gestiona cartea de personaj asociată conversației?</string>
     <string name="go_to_chat_management">Accesați gestionarea conversațiilor</string>
@@ -515,10 +504,6 @@
     <string name="one_click_config_getting_key">Se încarcăAPICheie...</string>
 
     <!-- Token Info Dialog -->
-    <string name="token_info_title">Obțineți DeepSeek API Token</string>
-    <string name="token_info_content">Vei merge spreDeepSeek APISite-ul oficial. Am integratDeepSeekAm accesat site-ul oficial deoarece considerăm că acesta oferă cel mai bun raport calitate-preț din țarăAPI, care nu numai că oferă performanțe remarcabile, dar include și diverse oferte promoționale și o memorie cache pe disc, ceea ce reduce costurile de utilizare.\n\nAPIaccesul la șiTokenConfigurarea acestora nu ține de dezvoltatorii de software; nu oferim niciun serviciu în acest sens și nu percepem niciun comision.\n\nPrima dată când l-am folosit pe al meutokenSe recomandă să încărcați doar1Yuan, este mai mult decât suficient.</string>
-    <string name="token_info_cancel">Anulare</string>
-    <string name="token_info_confirm">Accesați pentru a obține</string>
 
     <!-- Free Usage Dialog -->
     <string name="free_usage_title">Confirmarea utilizării resurselor gratuite</string>
@@ -1858,7 +1843,6 @@
     <string name="tool_stream_markdown_demo_desc">Flux de înaltă performanțăMarkdownDemonstrație de randare, cu suport pentru efectul de curgere a caracterelor în timp real</string>
     <string name="tool_log_viewer">Vizualizator de jurnale</string>
     <string name="tool_log_viewer_desc">Captarea și vizualizarea în timp real a jurnalelor de sistem și ale aplicațiilor, cu funcții de filtrare și căutare</string>
-    <string name="tool_token_config_desc">Deschide API Pagina de obținere și configurare a cheilor, care facilitează integrarea rapidă a modelului</string>
     <string name="tool_process_limit_remover">Eliminarea restricțiilor procesului „Illusion”</string>
     <string name="tool_process_limit_remover_desc">AdministrareAndroid 12+Limita numărului de procese fantomă, care permite un număr mai mare de subprocese în fundal</string>
 
@@ -3840,14 +3824,6 @@
     <string name="delete_tag_confirm">Sunteți sigur că doriți să ștergeți eticheta „%1$s„? Această acțiune este ireversibilă.”</string>
 
     <!-- Token Config WebView & URL Config Dialog -->
-    <string name="custom_url_config">PersonalizareURLConfigurație</string>
-    <string name="config_name_label">Denumirea configurației</string>
-    <string name="signin_url">Pagina de autentificareURL</string>
-    <string name="tab_config">TabConfigurație</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Titlu</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Setări</string>
 
     <!-- Terminal Environment Wizard -->
     <string name="configure_terminal_environment">Configurarea mediului terminalului</string>
@@ -5608,9 +5584,6 @@
     <string name="memory_cancel">Anulare</string>
     <string name="memory_link_nodes">Conectare \'%1$s\' până la \'%2$s\'</string>
     <string name="memory_create_link">Crearea conexiunii</string>
-    <string name="memory_test_ai_tool">TestareAIInstrumente de memorare</string>
-    <string name="memory_test_tool_hint">Introduceți conținutul căutării, simulareAIExtragerea și asocierea amintirilor relevante din baza de cunoștințe:</string>
-    <string name="memory_test_results">Rezultate</string>
     <string name="memory_search_settings_title">Setări pentru căutarea în istoric</string>
     <string name="memory_search_calc_mode">Metoda de calcul</string>
     <string name="memory_search_weight_section">Ponderea</string>
@@ -5977,10 +5950,6 @@
     <string name="mcp_preparing">În curs de pregătire...</string>
     <string name="mcp_ok">Confirmare</string>
     <string name="mcp_operation_in_progress">%1$sîn...</string>
-    <string name="pkg_tip">Sfat</string>
-    <string name="pkg_automation_removed">Kotlin UI Funcția de configurare automată a fost eliminată.</string>
-    <string name="pkg_automation_func_removed">Kotlin UI Executarea funcțiilor de automatizare (route/config) a fost eliminat.</string>
-    <string name="pkg_automation_feature">Funcții de automatizare</string>
     <string name="dialog_command_result">Rezultatul comenzii</string>
     <string name="dialog_copied_to_clipboard">A fost copiat în clipboard</string>
     <string name="dialog_copy_failed">Eroare la copiere: %1$s</string>
@@ -7229,10 +7198,6 @@
     <string name="a11y_wizard_installed_version">Instalat: %1$s</string>
 
     <!-- UrlConfig -->
-    <string name="url_config_api_key">API Cheie</string>
-    <string name="url_config_usage">Doza</string>
-    <string name="url_config_top_up">Reîncărcare</string>
-    <string name="url_config_profile">Date personale</string>
 
     <!-- FloatingChatService -->
     <string name="floating_chat_window_title">AIFereastra flotantă a asistentului</string>
@@ -7513,15 +7478,6 @@
     <string name="token_activity_current_streak">Serie curentă</string>
     <string name="token_activity_longest_streak">Cea mai lungă serie</string>
     <string name="token_activity_days">%1$d zile</string>
-    <string name="token_activity_day_detail">%1$s a folosit %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 a folosit %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Până la %1$s, total utilizat %2$s Token</string>
-    <string name="token_activity_tap_hint">Atingeți un pătrat pentru a vedea datele detaliate</string>
-    <string name="token_activity_less">Mai puțin</string>
-    <string name="token_activity_more">Mai mult</string>
     <string name="token_stats_detail_cost">Detalii costuri</string>
     <string name="token_stats_detail_requests">Detalii cereri</string>
     <string name="token_stats_detail_tokens">Detalii Token</string>
@@ -7689,11 +7645,6 @@
     <string name="token_activity_monthly">Lunar</string>
     <string name="token_activity_yearly">Anual</string>
     <string name="token_activity_cumulative">Cumulativ</string>
-    <string name="token_activity_calendar">Calendar de activitate</string>
-    <string name="token_activity_title">Înregistrări de activitate</string>
-    <string name="token_activity_current_streak_badge">Curent: %1$d zile consecutive</string>
-    <string name="token_activity_longest_streak_badge">Cel mai lung: %1$d zile consecutive</string>
-    <string name="token_activity_chart_tap_hint">Atingeți graficul pentru date detaliate</string>
     <string name="token_activity_total_tokens">Total Token</string>
     <string name="token_activity_peak_tokens">Token maxim</string>
 
@@ -8237,8 +8188,8 @@
 <string name="backup_raw_snapshot_include_logs">Include jurnalele în instantaneu</string>
 <string name="backup_raw_snapshot_include_logs_desc">Jurnalele ajută la diagnosticarea erorilor, dar pot conține informații sensibile. Această opțiune modifică doar exportul și nu șterge jurnalele dispozitivului.</string>
 <string name="backup_raw_snapshot_restore_result_message">Instantaneu restaurat: %1$d resurse restaurate, %2$d omise.</string>
-<string name="data_recovery_include_logs">Include jurnalele în instantaneu</string>
-<string name="data_recovery_include_logs_description">Jurnalele ajută la diagnosticarea erorilor, dar pot conține informații sensibile. Această opțiune modifică doar exportul și nu șterge jurnalele dispozitivului.</string>
+    <string name="data_recovery_include_logs">Include jurnalele de execuție</string>
+    <string name="data_recovery_include_logs_description">Utile pentru diagnosticare. Pot conține informații sensibile.</string>
 <string name="model_fetch_error_dns">Eșec la rezolvarea numelui de domeniu. Verificați adresa API (de ex. sufixul domeniului) sau rețeaua.</string>
 <string name="model_fetch_error_forbidden">Acces interzis (HTTP 403). Posibilă restricție regională sau este necesar un proxy.</string>
 <string name="model_fetch_error_format">Eșec la parsarea modelelor: format de răspuns neașteptat de la endpoint.</string>
@@ -8314,13 +8265,38 @@
 <string name="data_recovery_export_completed">Exportul instantaneului brut a fost finalizat</string>
 <string name="data_recovery_export_progress">Export: %1$s</string>
 <string name="data_recovery_export_running">Se exportă instantaneul brut</string>
+    <string name="data_recovery_tab_backup">Copiere de rezervă și restaurare</string>
+    <string name="data_recovery_tab_diagnostics">Diagnosticare</string>
+    <string name="data_recovery_create_snapshot">Creează un instantaneu</string>
+    <string name="data_recovery_snapshot_core_data">Conversații, setări și datele aplicației</string>
+    <string name="data_recovery_include_terminal">Include mediul terminalului</string>
+    <string name="data_recovery_include_terminal_description">Salvează Ubuntu și fișierele terminalului pentru migrare.</string>
+    <string name="data_recovery_terminal_export_access_denied">Lipsesc permisiunile pentru citirea căii %1$s din terminal</string>
+    <string name="data_recovery_terminal_export_path_missing">Calea %1$s din terminal nu a fost găsită în timpul exportului</string>
+    <string name="data_recovery_terminal_export_path_error">Calea %1$s din terminal nu a putut fi citită</string>
+    <string name="data_recovery_snapshot_terminal_data">Mediul terminalului</string>
+    <string name="data_recovery_snapshot_log_data">Jurnale de execuție</string>
+    <string name="data_recovery_snapshot_restore_hint">Selectează un fișier ZIP și verifică ce va fi restaurat.</string>
+    <string name="data_recovery_export_scope_title">Verifică ce se exportă</string>
+    <string name="data_recovery_export_stops_terminal">Aplicația principală și sesiunile terminalului vor fi închise înainte de a exporta mediul.</string>
+    <string name="data_recovery_choose_another_snapshot">Alege alt instantaneu</string>
+    <string name="data_recovery_scope_replace">Înlocuiește pe dispozitiv</string>
+    <string name="data_recovery_scope_keep">Păstrează pe dispozitiv</string>
+    <string name="data_recovery_scope_included">Inclus</string>
+    <string name="data_recovery_scope_excluded">Exclus</string>
+    <string name="data_recovery_legacy_terminal_warning">Instantaneele vechi nu păstrează toate legăturile și permisiunile terminalului. Ubuntu poate să nu pornească după restaurare.</string>
+    <string name="data_recovery_file_management_hint">Află cum poți accesa fișierele interne ale aplicației.</string>
+    <string name="data_recovery_sql_hint">Verifică datele conversațiilor cu interogări SQL predefinite sau personalizate.</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">Se împachetează mediul terminalului…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">Se restaurează mediul terminalului…</string>
+    <string name="data_recovery_main_process_stop_failed">Aplicația principală nu s-a închis la timp. Închide sesiunile terminalului și încearcă din nou.</string>
 <string name="data_recovery_export_snapshot">Exportă instantaneu</string>
 <string name="data_recovery_file_management">Gestionarea fișierelor</string>
 <string name="data_recovery_file_management_description">Această pagină nu deschide direct un manager de fișiere. Pentru a consulta sau exporta manual fișierele interne, deschide MT Manager, adaugă „depozitul de stocare locală”, selectează depozitul de date Operit și gestionează-l acolo. provider: %1$s</string>
-<string name="data_recovery_import_action">Importă</string>
-<string name="data_recovery_import_snapshot">Importă instantaneu</string>
-<string name="data_recovery_import_snapshot_message">Importul va suprascrie datele curente ale aplicației. Importați acest instantaneu?</string>
-<string name="data_recovery_import_snapshot_title">Importă instantaneul brut</string>
+    <string name="data_recovery_import_action">Restaurează</string>
+    <string name="data_recovery_import_snapshot">Restaurează dintr-un instantaneu</string>
+    <string name="data_recovery_import_snapshot_message">Confirmă pentru a închide aplicația principală și a înlocui datele marcate mai jos.</string>
+    <string name="data_recovery_import_snapshot_title">Verifică ce se restaurează</string>
 <string name="data_recovery_launch_failed">Aplicația principală nu poate fi pornită</string>
 <string name="data_recovery_messages_size">dimensiunea messages</string>
 <string name="data_recovery_progress_percent"> %1$d%%</string>
@@ -8634,7 +8610,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Actualizați baza de date a camerei</string>
     <string name="data_recovery_database_upgrade_confirm_message">Versiunea bazei de date detectată este %1$d și poate fi actualizată la versiunea %2$d. După confirmare, aplicația principală și serviciul său front-end vor fi închise mai întâi, baza de date inițială va fi păstrată, iar apoi va fi efectuată migrarea.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Upgrade</string>
-    <string name="data_recovery_database_main_process_running_details">Procesul principal de aplicare este încă în derulare: PID %1$d, proces %2$s, importanță %3$d. Actualizarea bazei de date va solicita mai întâi oprirea procesului.</string>
+    <string name="data_recovery_database_main_process_running_details">Procesul aplicației principale rulează: PID %1$d, proces %2$s, importanță %3$d. Apasă „Oprește aplicația principală” și verifică din nou.</string>
     <string name="data_recovery_database_main_process_stop_failed">Procesul principal de aplicare nu a reușit să iasă în timpul limitat și baza de date nu a fost modificată.</string>
     <string name="data_recovery_database_no_supported_repair">Verificarea curentă are ca rezultat nicio acțiune de remediere sigură care trebuie efectuată</string>
     <string name="data_recovery_database_summary_healthy">Verificări ale configurației și bazei de date au trecut</string>
@@ -8684,7 +8660,7 @@
     <string name="data_recovery_database_foreign_keys_ok">Nu a fost găsită nicio problemă de constrângere a cheii externe</string>
     <string name="data_recovery_database_foreign_keys_failed">S-au găsit probleme legate de cheia externă %1$d</string>
     <string name="data_recovery_database_check_process">Fixați limitele procesului</string>
-    <string name="data_recovery_database_main_process_running">Procesul principal de aplicare este încă în desfășurare. Închideți complet aplicația principală și verificați din nou.</string>
+    <string name="data_recovery_database_main_process_running">Procesul aplicației principale rulează. Apasă „Oprește aplicația principală” și verifică din nou.</string>
     <string name="data_recovery_database_main_process_unknown">Nu se poate confirma starea procesului principal al aplicației, configurația și scrierea bazei de date sunt dezactivate</string>
     <string name="data_recovery_database_main_process_stopped">Procesul principal al aplicației nu rulează și este sigur să efectuați operațiuni de reparare în raportul sumei de control de izolare</string>
     <string name="data_recovery_database_check_room_schema">Schema camerei și migrarea</string>
@@ -9321,4 +9297,7 @@
     <string name="permission_grant_virtual_screen_description">Rulează și folosește aplicații pe un ecran virtual separat.</string>
     <string name="permission_grant_write_settings_description">Permite aplicației Operit să schimbe setările de sistem pe care Android le oferă aplicațiilor, precum luminozitatea ecranului.</string>
     <string name="permission_grant_write_settings_path">Acces special pentru aplicații → Modificarea setărilor de sistem → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Oprește aplicația principală</string>
+    <string name="data_recovery_main_process_stopping">Se oprește aplicația principală, apoi se verifică din nou configurația și bazele de date…</string>
+    <string name="data_recovery_database_summary_incomplete">Verificare incompletă. Oprește aplicația principală și verifică din nou.</string>
 </resources>

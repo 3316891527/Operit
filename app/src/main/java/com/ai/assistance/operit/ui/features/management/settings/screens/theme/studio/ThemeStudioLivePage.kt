@@ -130,7 +130,7 @@ private fun StudioLivePageContent(
                         }
                     }
                 },
-                onToggleSidebar = {}, navigateToTokenConfig = {},
+                onToggleSidebar = {},
                 onError = { error = it }, canGoBack = router.canPop,
                 onGoBack = {
                     if (!readOnly) scope.launch {

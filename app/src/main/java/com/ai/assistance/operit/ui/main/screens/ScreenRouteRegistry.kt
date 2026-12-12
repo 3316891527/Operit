@@ -181,11 +181,6 @@ object ScreenRouteRegistry {
                 launchNavItem = NavItem.Terminal
             ),
             hostEntryDefinition(
-                entryId = "hidden.token_config",
-                screen = Screen.TokenConfig,
-                launchNavItem = NavItem.TokenConfig
-            ),
-            hostEntryDefinition(
                 entryId = "hidden.tool_permissions",
                 screen = Screen.ToolPermission,
                 launchNavItem = NavItem.ToolPermissions

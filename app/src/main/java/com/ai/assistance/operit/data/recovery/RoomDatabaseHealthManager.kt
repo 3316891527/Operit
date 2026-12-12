@@ -33,6 +33,7 @@ object RoomDatabaseHealthManager {
 
     enum class Status {
         HEALTHY,
+        CHECK_INCOMPLETE,
         NEEDS_REPAIR,
         MANUAL_RECOVERY_REQUIRED
     }
@@ -156,7 +157,6 @@ object RoomDatabaseHealthManager {
         var hasBlockingFailure = false
         var hasRepairableIssue = false
         var detectedDatabaseVersion: Int? = null
-        var canRunRoomMigrations = false
 
         try {
             AppDatabase.closeDatabase()
@@ -409,9 +409,6 @@ object RoomDatabaseHealthManager {
                             status = ItemStatus.FAILURE
                         )
                 }
-                canRunRoomMigrations =
-                    detectedDatabaseVersion in 1 until AppDatabase.DATABASE_VERSION &&
-                        !hasBlockingFailure
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Room database health queries failed", e)
@@ -435,7 +432,6 @@ object RoomDatabaseHealthManager {
         val processInspection = MainProcessController.inspect(appContext)
         when (processInspection.state) {
             MainProcessController.State.RUNNING -> {
-                hasBlockingFailure = true
                 val process = processInspection.process
                 val detail =
                     if (process == null) {
@@ -452,17 +448,16 @@ object RoomDatabaseHealthManager {
                     CheckItem(
                         title = context.getString(R.string.data_recovery_database_check_process),
                         detail = detail,
-                        status = ItemStatus.FAILURE
+                        status = ItemStatus.WARNING
                     )
             }
 
             MainProcessController.State.UNKNOWN -> {
-                hasBlockingFailure = true
                 checks +=
                     CheckItem(
                         title = context.getString(R.string.data_recovery_database_check_process),
                         detail = context.getString(R.string.data_recovery_database_main_process_unknown),
-                        status = ItemStatus.FAILURE
+                        status = ItemStatus.WARNING
                     )
             }
 
@@ -482,7 +477,7 @@ object RoomDatabaseHealthManager {
                     CheckItem(
                         title = context.getString(R.string.data_recovery_database_check_room_schema),
                         detail = context.getString(R.string.data_recovery_database_room_schema_process_blocked),
-                        status = ItemStatus.FAILURE
+                        status = ItemStatus.WARNING
                     )
             }
 
@@ -524,14 +519,9 @@ object RoomDatabaseHealthManager {
             }
         }
 
-        val status =
-            when {
-                hasBlockingFailure -> Status.MANUAL_RECOVERY_REQUIRED
-                hasRepairableIssue -> Status.NEEDS_REPAIR
-                else -> Status.HEALTHY
-            }
+        val status = reportStatus(hasBlockingFailure, hasRepairableIssue, processInspection.state)
         val supportedActions =
-            if (hasBlockingFailure) emptyList() else repairActions.toList()
+            if (status == Status.NEEDS_REPAIR) repairActions.toList() else emptyList()
         return Report(
             status = status,
             summary = summaryFor(context, status),
@@ -539,8 +529,20 @@ object RoomDatabaseHealthManager {
             checks = checks,
             repairActions = supportedActions,
             databaseVersion = detectedDatabaseVersion,
-            canRunRoomMigrations = canRunRoomMigrations
+            canRunRoomMigrations = status == Status.NEEDS_REPAIR &&
+                RepairAction.RUN_ROOM_MIGRATIONS in supportedActions
         )
+    }
+    /** 检查被占用阻塞时不宣称健康，也不开放尚未完成隔离验证的写操作。 */
+    internal fun reportStatus(
+        hasBlockingFailure: Boolean,
+        hasRepairableIssue: Boolean,
+        mainProcessState: MainProcessController.State,
+    ): Status = when {
+        hasBlockingFailure -> Status.MANUAL_RECOVERY_REQUIRED
+        mainProcessState != MainProcessController.State.NOT_RUNNING -> Status.CHECK_INCOMPLETE
+        hasRepairableIssue -> Status.NEEDS_REPAIR
+        else -> Status.HEALTHY
     }
 
     private fun failureReport(
@@ -559,6 +561,7 @@ object RoomDatabaseHealthManager {
     private fun summaryFor(context: Context, status: Status): String =
         when (status) {
             Status.HEALTHY -> context.getString(R.string.data_recovery_database_summary_healthy)
+            Status.CHECK_INCOMPLETE -> context.getString(R.string.data_recovery_database_summary_incomplete)
             Status.NEEDS_REPAIR ->
                 context.getString(R.string.data_recovery_database_summary_repairable)
             Status.MANUAL_RECOVERY_REQUIRED ->

@@ -145,6 +145,12 @@ internal fun TokenStatsRequestDialog(
         } else {
             StatsDetailLine(stringResource(R.string.token_insights_source), insightsFunction(row.functionType))
         }
+        if (row.estimatedUsage) {
+            StatsText(stringResource(R.string.token_insights_live_estimate), size = 11, color = p.amber)
+        }
+        if (row.status == "CANCELLED" && row.totalInputTokens != null) {
+            StatsDetailLine(stringResource(R.string.token_stats_design_input), String.format(Locale.getDefault(), "%,d", row.totalInputTokens))
+        }
         val tokens = listOf(R.string.token_insights_uncached to row.uncachedInputTokens,
             R.string.token_insights_cached to row.cachedInputTokens,
             R.string.token_insights_cache_write to row.cacheWriteTokens,
