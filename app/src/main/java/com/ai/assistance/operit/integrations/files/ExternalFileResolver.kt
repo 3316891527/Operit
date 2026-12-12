@@ -15,7 +15,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWor
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkName
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
 import com.ai.assistance.operit.util.files.FileUtils
 import java.io.File
 import java.util.UUID
@@ -46,6 +45,8 @@ internal data class ExternalFile(
 }
 
 internal object ExternalFileResolver {
+    // 插件元数据解析另有内存开销，不影响普通脚本进入编辑器。
+    private const val scriptProbeBytes = 10L * 1024 * 1024
     private const val reserve = 32L * 1024 * 1024
     private const val lifetime = 24L * 60 * 60 * 1000
     private val pruned = java.util.concurrent.atomic.AtomicBoolean()
@@ -155,7 +156,7 @@ internal object ExternalFileResolver {
                 }
                 return@withContext result.copy(kind = special, file = usable, temporary = usable.parentFile == folder, size = size)
             }
-            if (kind == ExternalFileKind.SCRIPT && size <= WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) {
+            if (kind == ExternalFileKind.SCRIPT && size <= scriptProbeBytes) {
                 val header = usable.bufferedReader().use { reader ->
                     val buffer = CharArray(4096)
                     String(buffer, 0, reader.read(buffer).coerceAtLeast(0))
@@ -172,7 +173,7 @@ internal object ExternalFileResolver {
                 com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath(usable.path)
             }
             val effective = if (detected == "application/octet-stream" && mime.isNotBlank()) mime else detected
-            val route = externalWorkspaceRoute(usable.name, effective, size) { FileUtils.isTextLike(usable) }
+            val route = externalWorkspaceRoute(usable.name, effective) { FileUtils.isTextLike(usable) }
             result.copy(kind = ExternalFileKind.WORKSPACE, file = usable, temporary = temporary,
                 size = size, route = route, mime = effective)
         } catch (failure: Exception) {

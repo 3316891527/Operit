@@ -60,6 +60,7 @@ internal fun PermissionDetailSheet(
     onApply: (AndroidPermissionLevel) -> Unit,
     onRequestShizuku: () -> Unit,
     onRequestRoot: () -> Unit,
+    onRequestDirectory: () -> Unit,
     onRequestLocation: () -> Unit,
     onOpenTerminalSetup: () -> Unit,
 ) {
@@ -108,7 +109,12 @@ internal fun PermissionDetailSheet(
                     )
                     is PermissionSheet.Ability -> {
                         PermissionDetailCopy(stringResource(sheet.ability.description()))
-                        val targets = sheet.ability.setupTargets(capabilities, state.device?.overlay == true)
+                        val targets = sheet.ability.setupTargets(capabilities)
+                        if (sheet.ability == PermissionAbility.ANDROID_DATA) {
+                            PermissionSheetAction(stringResource(R.string.permission_tree_title), primary = false) {
+                                onOpen(PermissionSheet.Basic(BasicPermission.DIRECTORY))
+                            }
+                        }
                         targets.forEachIndexed { index, target ->
                             val label = when (target) {
                                 PermissionSheet.Mode -> stringResource(R.string.permission_grant_switch_mode)
@@ -126,6 +132,7 @@ internal fun PermissionDetailSheet(
                     is PermissionSheet.Basic -> PermissionBasicDetails(
                         permission = sheet.permission,
                         state = state,
+                        onRequestDirectory = onRequestDirectory,
                         onRequestLocation = onRequestLocation,
                         onOpenTerminalSetup = onOpenTerminalSetup,
                     )
@@ -226,11 +233,17 @@ private fun PermissionModeDetails(
 private fun PermissionBasicDetails(
     permission: BasicPermission,
     state: PermissionGrantState,
+    onRequestDirectory: () -> Unit,
     onRequestLocation: () -> Unit,
     onOpenTerminalSetup: () -> Unit,
 ) {
     val context = LocalContext.current
     PermissionDetailCopy(stringResource(permission.description()))
+    if (permission == BasicPermission.DIRECTORY) {
+        state.device?.readableTrees?.forEach { name -> PermissionDetailCopy(name) }
+        PermissionSheetAction(stringResource(R.string.permission_tree_choose), onClick = onRequestDirectory)
+        return
+    }
     val path = permission.settingsPath()
     if (path != null) {
         Surface(
@@ -280,7 +293,7 @@ private fun BasicPermission.settingsPath(): Int? = when (this) {
     BasicPermission.USAGE_ACCESS -> R.string.permission_grant_usage_access_path
     BasicPermission.WRITE_SETTINGS -> R.string.permission_grant_write_settings_path
     BasicPermission.LOCATION -> R.string.permission_grant_location_path
-    BasicPermission.TERMINAL -> null
+    BasicPermission.DIRECTORY, BasicPermission.TERMINAL -> null
 }
 
 @Composable

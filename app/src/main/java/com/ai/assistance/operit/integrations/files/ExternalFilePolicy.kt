@@ -3,7 +3,6 @@ package com.ai.assistance.operit.integrations.files
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
 import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
@@ -59,10 +58,9 @@ internal object ExternalFilePolicy {
     }
 }
 
-/** 不支持的二进制、超限文本只展示操作页，不能再次分发 VIEW 或自动附加。 */
-internal fun externalWorkspaceRoute(name: String, mime: String, size: Long, textSample: () -> Boolean): WorkspaceFileRoute {
+/** 不支持的二进制只展示操作页，不能再次分发 VIEW 或自动附加。 */
+internal fun externalWorkspaceRoute(name: String, mime: String, textSample: () -> Boolean): WorkspaceFileRoute {
     val route = workspaceFileRoute(name, mime)
-    if (route == WorkspaceFileRoute.TEXT && (size > WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES ||
-            (name.indexOf('.') <= 0 && !textSample()))) return WorkspaceFileRoute.SYSTEM
+    if (route == WorkspaceFileRoute.TEXT && name.indexOf('.') <= 0 && !textSample()) return WorkspaceFileRoute.SYSTEM
     return route
 }

@@ -32,7 +32,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceMana
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.*
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -87,6 +86,7 @@ internal fun WorkspaceFileLinkDialog(
     onFileOpen: ((OpenFileInfo) -> Unit)? = null,
     prepared: WorkspaceFileLinkContent? = null,
     temporaryCopy: Boolean = false,
+    onOpenResult: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val operations = remember(context) { FileBrowserOperations(context) }
@@ -99,15 +99,14 @@ internal fun WorkspaceFileLinkDialog(
     var archive by remember { mutableStateOf<WorkspaceLocation?>(null) }
     var archiveEntry by remember { mutableStateOf<WorkspaceFileLink?>(null) }
     var fileInfo by remember { mutableStateOf<FileExistsData?>(null) }
-    var fileRoute by remember { mutableStateOf<WorkspaceFileRoute?>(null) }
 
     LaunchedEffect(target) {
         try {
             val (info, openedFile, route) = withContext(Dispatchers.IO) {
                 prepared ?: readWorkspaceFileLink(context, target)
             }
+            onOpenResult(true)
             fileInfo = info
-            fileRoute = route
             if (info.isDirectory) directory = target.path
             else if (route == WorkspaceFileRoute.ARCHIVE) archive = WorkspaceLocation(target.path, target.environment)
             else if (route == WorkspaceFileRoute.SYSTEM) { onDismiss(); return@LaunchedEffect }
@@ -120,8 +119,9 @@ internal fun WorkspaceFileLinkDialog(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            onOpenResult(false)
             AppLogger.w("WorkspaceFileLink", "打开文件链接失败", e)
-            error = e.message ?: context.getString(R.string.file_error_open_failed)
+            error = workspaceFileOpenMessage(context, target.path, e)
         } finally {
             loading = false
         }
@@ -201,11 +201,6 @@ internal fun WorkspaceFileLinkDialog(
                                 val info = fileInfo
                                 if (info != null) {
                                     Text("${stringResource(R.string.ffmpeg_file_size)}: ${info.size}")
-                                    if (fileRoute == WorkspaceFileRoute.TEXT &&
-                                        info.size > WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) {
-                                        Text(stringResource(R.string.workspace_text_preview_too_large,
-                                            (WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES / (1024 * 1024)).toInt()))
-                                    }
                                     fun openExternal(share: Boolean) {
                                         loading = true
                                         scope.launch {

@@ -34,6 +34,7 @@ internal data class DevicePermissionStatus(
     val shizukuRunning: Boolean,
     val shizukuGranted: Boolean,
     val shizukuUpdate: PackageVersionStatus?,
+    val readableTrees: List<String> = emptyList(),
 )
 
 internal data class RootPermissionStatus(val rooted: Boolean, val granted: Boolean)
@@ -62,7 +63,7 @@ internal data class PermissionGrantState(
     )
 
     fun readyAbilityCount(capabilities: PermissionCapabilities): Int =
-        PermissionAbility.entries.count { it.isReady(capabilities, overlayGranted = device?.overlay == true) }
+        PermissionAbility.entries.count { it.isReady(capabilities) }
 }
 
 internal suspend fun readDevicePermissionStatus(context: Context): DevicePermissionStatus {
@@ -82,6 +83,7 @@ internal suspend fun readDevicePermissionStatus(context: Context): DevicePermiss
                 hasPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         },
         overlay = Settings.canDrawOverlays(context),
+        readableTrees = com.ai.assistance.operit.ui.features.support.demo.permissions.readableWorkspaceTrees(context),
         battery = powerManager.isIgnoringBatteryOptimizations(context.packageName),
         location = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) ||
             hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION),

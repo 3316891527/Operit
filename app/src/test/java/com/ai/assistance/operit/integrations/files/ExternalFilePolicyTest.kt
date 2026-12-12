@@ -29,8 +29,8 @@ class ExternalFilePolicyTest {
         }
     }
 
-    private fun route(name: String, mime: String = "", text: Boolean = true, size: Long = 12) =
-        externalWorkspaceRoute(name, mime, size) { text }
+    private fun route(name: String, mime: String = "", text: Boolean = true) =
+        externalWorkspaceRoute(name, mime) { text }
 
     @Test fun textMateOwnsSourceRecognition() {
         for (name in listOf("main.kt", "README", "a.py", "a.json", "a.xml", "a.LOG", "a.HTML", "a.ts", "a.css", "main.zig", "x.clj")) {
@@ -43,7 +43,7 @@ class ExternalFilePolicyTest {
     @Test fun documentsMediaAndArchivesUseWorkspace() {
         for (name in listOf("a.docx", "a.xls", "a.xlsx", "a.pdf", "a.mp3", "a.webm", "a.jpg", "a.ttf", "a.db")) {
             assertEquals(ExternalFileKind.WORKSPACE, policy.classify(name, null))
-            assertEquals(name, WorkspaceFileRoute.PREVIEW, route(name, size = 100_000_000))
+            assertEquals(name, WorkspaceFileRoute.PREVIEW, route(name))
         }
         for (name in listOf("a.7z", "a.zip", "a.rar", "a.tar.gz")) {
             assertEquals(WorkspaceFileRoute.ARCHIVE, route(name))
@@ -51,20 +51,15 @@ class ExternalFilePolicyTest {
         assertEquals(WorkspaceFileRoute.PREVIEW, route("42", "application/pdf"))
     }
 
-    @Test fun unsupportedAndOversizedFilesRemainOnActionPage() {
+    @Test fun unsupportedFilesRemainOnActionPage() {
         assertEquals(WorkspaceFileRoute.SYSTEM, route("a.unknown"))
         assertEquals(WorkspaceFileRoute.SYSTEM, route("42", text = false))
         assertEquals(WorkspaceFileRoute.TEXT, route("42", text = true))
-        assertEquals(WorkspaceFileRoute.SYSTEM, route("a.txt", size = 10485761))
     }
 
     @Test fun unsupportedSlidesDoNotUseTheWordPreview() {
         val mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         assertEquals(WorkspaceFileRoute.SYSTEM, route("slides.pptx", mime))
-    }
-    @Test fun textLimitIsInclusive() {
-        assertEquals(WorkspaceFileRoute.TEXT, route("main.kt", size = 10485760))
-        assertEquals(WorkspaceFileRoute.SYSTEM, route("main.kt", size = 10485761))
     }
     @Test fun dedicatedFormatsTakePriorityOverZip() {
         assertEquals(ExternalFileKind.PACKAGE, policy.classify("a.TOOLPKG", "application/zip"))

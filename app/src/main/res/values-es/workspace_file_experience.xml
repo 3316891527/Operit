@@ -28,4 +28,9 @@
     <string name="external_file_failed">No se puede abrir el archivo. Comprueba los permisos, el tamaño y el espacio disponible.</string>
     <string name="external_file_temporary">Copia temporal. Se elimina al cerrar la pestaña.</string>
     <string name="external_file_no_preview">Sin vista previa. Prueba el editor de texto u otra aplicación.</string>
+    <string name="permission_tree_title">Lectura de carpetas</string>
+    <string name="permission_tree_description">Elige una carpeta para guardar el acceso de lectura y añadir un marcador al espacio de trabajo. Elimina el marcador para revocarlo. Android/data sigue sujeto a restricciones.</string>
+    <string name="permission_tree_choose">Elegir carpeta</string>
+    <string name="permission_tree_failed">No se pudo guardar el acceso o listar la carpeta. Elige otra.</string>
+    <string name="workspace_text_memory_low">No hay suficiente memoria para abrir el texto completo.</string>
 </resources>

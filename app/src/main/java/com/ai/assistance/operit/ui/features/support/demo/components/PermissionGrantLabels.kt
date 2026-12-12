@@ -134,6 +134,7 @@ internal fun PermissionImageVector(vector: ImageVector, size: Dp = 32.dp) {
 
 @StringRes
 internal fun BasicPermission.title(): Int = when (this) {
+    BasicPermission.DIRECTORY -> R.string.permission_tree_title
     BasicPermission.STORAGE -> R.string.storage_permission
     BasicPermission.OVERLAY -> R.string.overlay_permission
     BasicPermission.BATTERY -> R.string.battery_optimization
@@ -146,7 +147,7 @@ internal fun BasicPermission.title(): Int = when (this) {
 }
 
 internal fun BasicPermission.icon(): ImageVector = when (this) {
-    BasicPermission.STORAGE -> Icons.Outlined.Folder
+    BasicPermission.DIRECTORY, BasicPermission.STORAGE -> Icons.Outlined.Folder
     BasicPermission.OVERLAY -> Icons.Default.PictureInPicture
     BasicPermission.BATTERY -> Icons.Default.Bolt
     BasicPermission.NOTIFICATIONS -> Icons.Default.Notifications
@@ -167,6 +168,7 @@ internal fun BasicPermission.badge(state: PermissionGrantState): PermissionBadge
     }
     val device = state.device ?: return pendingRead(state.refreshFailed)
     val granted = when (this) {
+        BasicPermission.DIRECTORY -> device.readableTrees.isNotEmpty()
         BasicPermission.STORAGE -> device.storage
         BasicPermission.OVERLAY -> device.overlay
         BasicPermission.BATTERY -> device.battery
@@ -182,7 +184,6 @@ internal fun PermissionAbility.title(): String = when (this) {
     PermissionAbility.ANDROID_DATA -> "Android/data"
     PermissionAbility.SYSTEM_GRANTS -> stringResource(R.string.feature_system_permission_modification)
     PermissionAbility.APP_DATA -> "data/data"
-    PermissionAbility.OVERLAY -> stringResource(R.string.feature_overlay_window)
     PermissionAbility.FILES -> stringResource(R.string.feature_file_operations)
     PermissionAbility.TERMINAL -> stringResource(R.string.feature_termux_support)
     PermissionAbility.VIRTUAL_SCREEN -> stringResource(R.string.feature_run_js)
@@ -195,7 +196,6 @@ internal fun PermissionAbility.description(): Int = when (this) {
     PermissionAbility.ANDROID_DATA -> R.string.permission_grant_android_data_description
     PermissionAbility.SYSTEM_GRANTS -> R.string.permission_grant_system_grants_description
     PermissionAbility.APP_DATA -> R.string.permission_grant_app_data_description
-    PermissionAbility.OVERLAY -> R.string.permission_grant_overlay_description
     PermissionAbility.FILES -> R.string.permission_grant_files_description
     PermissionAbility.TERMINAL -> R.string.permission_grant_terminal_ability_description
     PermissionAbility.VIRTUAL_SCREEN -> R.string.permission_grant_virtual_screen_description
@@ -204,6 +204,7 @@ internal fun PermissionAbility.description(): Int = when (this) {
 
 @StringRes
 internal fun BasicPermission.description(): Int = when (this) {
+    BasicPermission.DIRECTORY -> R.string.permission_tree_description
     BasicPermission.STORAGE -> R.string.permission_grant_storage_description
     BasicPermission.OVERLAY -> R.string.permission_grant_overlay_description
     BasicPermission.BATTERY -> R.string.permission_grant_battery_description
@@ -220,7 +221,6 @@ internal fun PermissionAbility.icon(): ImageVector = when (this) {
     PermissionAbility.ANDROID_DATA, PermissionAbility.FILES -> Icons.Outlined.Folder
     PermissionAbility.SYSTEM_GRANTS -> Icons.Default.Settings
     PermissionAbility.APP_DATA -> Icons.Default.Lock
-    PermissionAbility.OVERLAY -> Icons.Default.PictureInPicture
     PermissionAbility.TERMINAL -> Icons.Outlined.Terminal
     PermissionAbility.VIRTUAL_SCREEN -> Icons.Default.DesktopWindows
     PermissionAbility.MCP_MARKET -> Icons.Default.Store
@@ -230,8 +230,7 @@ internal fun PermissionAbility.badge(
     capabilities: PermissionCapabilities,
     state: PermissionGrantState,
 ): PermissionBadge = when {
-    isReady(capabilities, state.device?.overlay == true) -> ReadyPermissionBadge
-    this == PermissionAbility.OVERLAY -> if (state.device == null) pendingRead(state.refreshFailed) else PendingPermissionBadge
+    isReady(capabilities) -> ReadyPermissionBadge
     this == PermissionAbility.APP_DATA -> {
         if (capabilities.mode == AndroidPermissionLevel.ROOT && state.root == null) {
             pendingRead(state.rootCheckFailed)

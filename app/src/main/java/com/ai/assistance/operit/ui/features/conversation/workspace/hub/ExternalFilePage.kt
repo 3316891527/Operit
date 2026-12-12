@@ -31,7 +31,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLink
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLinkDialog
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.LocalExternalPreviewFailure
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -50,6 +50,7 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
     val supported = tab.route != WorkspaceFileRoute.SYSTEM
     val editable = tab.route == WorkspaceFileRoute.TEXT
     var opening by rememberSaveable(tab.id) { mutableStateOf(supported) }
+    var openFailed by rememberSaveable(tab.id) { mutableStateOf(false) }
     val operations = remember(context) { FileBrowserOperations(context) }
     fun dispatch(share: Boolean) {
         scope.launch {
@@ -78,7 +79,11 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
             Toast.makeText(context, result, Toast.LENGTH_SHORT).show()
         }
     }
-    CompositionLocalProvider(LocalWorkspaceHeader provides null, LocalWorkspaceBrowserActive provides true) {
+    CompositionLocalProvider(
+        LocalWorkspaceHeader provides null,
+        LocalWorkspaceBrowserActive provides true,
+        LocalExternalPreviewFailure provides { openFailed = true },
+    ) {
         val opened = editor
         val directory = tab.directory
         if (directory != null) {
@@ -100,8 +105,7 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
                         Text(tab.mime, style = MaterialTheme.typography.bodyMedium)
                         if (!supported) Text(stringResource(R.string.external_file_no_preview),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = { opening = true },
-                            enabled = supported || tab.size <= WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) {
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = { opening = true }) {
                             Text(stringResource(if (supported) R.string.open else R.string.workspace_changes_open_editor))
                         }
                     }
@@ -112,7 +116,9 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
                 TextButton(enabled = !saving, onClick = { export.launch(file.name) }) {
                     Text(stringResource(R.string.workspace_editor_save_as))
                 }
-                TextButton(onClick = { dispatch(false) }) { Text(stringResource(R.string.workspace_open_with)) }
+                if (!supported || openFailed) {
+                    TextButton(onClick = { dispatch(false) }) { Text(stringResource(R.string.workspace_open_with)) }
+                }
                 TextButton(onClick = { dispatch(true) }) { Text(stringResource(R.string.share)) }
             }
         }
@@ -124,7 +130,7 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
         } else if (opening) {
             WorkspaceFileLinkDialog(model, chat,
                 WorkspaceFileLink(file.path, "android", editAsText = !supported || editable, resolvedMime = tab.mime),
-                onDismiss = { opening = false }, temporaryCopy = tab.temporary && (editable || !supported))
+                onDismiss = { opening = false }, onOpenResult = { openFailed = !it }, temporaryCopy = tab.temporary && (editable || !supported))
         }
     }
 }

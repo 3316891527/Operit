@@ -69,8 +69,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextWithinLimit
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenMessage
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
@@ -686,9 +684,8 @@ internal fun FileBrowser(
                 try {
                     val fileInfo = withContext(Dispatchers.IO) {
                         val file = browserPreferences.hiddenPathsFile(targetEnvironment)
-                        checkNotNull(readWorkspaceTextWithinLimit(file.length()) {
-                            OpenFileInfo(file.path, file.readText(Charsets.UTF_8), file.lastModified(), mimeType = "text/plain", environment = "android")
-                        }) { context.getString(R.string.workspace_text_preview_too_large, (WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES / (1024 * 1024)).toInt()) }
+                        OpenFileInfo(file.path, readWorkspaceTextFile(context, file.path, "android"),
+                            file.lastModified(), mimeType = "text/plain", environment = "android")
                     }
                     onFileOpen(fileInfo)
                     OKToast.info(context, R.string.workspace_browser_hidden_file_hint, OKToast.LENGTH_LONG).show()

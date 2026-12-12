@@ -6,7 +6,6 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.core.tools.FileContentData
 import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.core.tools.permissions.AndroidPermissionLevel
 import com.ai.assistance.operit.core.tools.protocol.AITool
@@ -19,8 +18,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.archive.works
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES
-import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextWithinLimit
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,8 +65,6 @@ internal suspend fun readWorkspaceFileLink(context: Context, target: WorkspaceFi
         else -> target.resolvedMime ?: workspaceMimeTypeForFile(context, target.path, target.environment)
     }
     val route = if (target.editAsText && !info.isDirectory) WorkspaceFileRoute.TEXT else workspaceFileRoute(target.path, mimeType)
-    if (expectedBackend != null && route == WorkspaceFileRoute.TEXT && info.size !in 0L..WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES)
-        throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
     val openedFile = if (info.isDirectory) null else {
         when {
             route == WorkspaceFileRoute.ARCHIVE -> null
@@ -77,15 +72,7 @@ internal suspend fun readWorkspaceFileLink(context: Context, target: WorkspaceFi
                 OpenFileInfo(target.path, "", System.currentTimeMillis(),
                     mimeType = mimeType, environment = target.environment)
             route == WorkspaceFileRoute.TEXT -> {
-                val content = if (target.environment == "android") readWorkspaceTextFile(context, target.path, target.environment) else {
-                    checkNotNull(readWorkspaceTextWithinLimit(info.size) {
-                        val read = handler.executeTool(AITool("read_file_full", parameters + ToolParameter("text_only", "true")))
-                        check(read.success) { read.error.orEmpty() }
-                        val result = read.result
-                        check(result is FileContentData) { context.getString(R.string.file_error_open_failed) }
-                        result.content
-                    }) { context.getString(R.string.workspace_text_preview_too_large, 10) }
-                }
+                val content = readWorkspaceTextFile(context, target.path, target.environment)
                 val initialLine = if (target.anchor == null) target.line else {
                     checkNotNull(findWorkspaceMarkdownAnchorLine(content, target.anchor)) {
                         context.getString(R.string.workspace_markdown_anchor_not_found, target.anchor)
@@ -114,7 +101,7 @@ internal fun workspaceFileOpenMessage(context: Context, path: String, failure: T
         WorkspaceFileOpenReason.PERMISSION -> R.string.workspace_open_permission
         WorkspaceFileOpenReason.BACKEND -> R.string.workspace_open_backend
         WorkspaceFileOpenReason.DIRECTORY -> R.string.workspace_open_directory
-        WorkspaceFileOpenReason.TOO_LARGE -> R.string.workspace_open_too_large
+        WorkspaceFileOpenReason.TOO_LARGE -> R.string.workspace_text_memory_low
         WorkspaceFileOpenReason.NOT_TEXT -> R.string.workspace_open_not_text
         WorkspaceFileOpenReason.READ_FAILED -> R.string.workspace_open_failed
     })

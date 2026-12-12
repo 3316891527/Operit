@@ -28,4 +28,9 @@
     <string name="external_file_failed">Fișierul nu poate fi deschis. Verifică permisiunile, dimensiunea și spațiul liber.</string>
     <string name="external_file_temporary">Copia temporară se șterge la închiderea filei.</string>
     <string name="external_file_no_preview">Previzualizarea nu este disponibilă. Încearcă editorul de text sau altă aplicație.</string>
+    <string name="permission_tree_title">Acces de citire la dosare</string>
+    <string name="permission_tree_description">Alege un dosar pentru a păstra accesul de citire și a adăuga un marcaj în spațiul de lucru. Șterge marcajul pentru a revoca accesul. Restricțiile Android/data rămân valabile.</string>
+    <string name="permission_tree_choose">Alege dosarul</string>
+    <string name="permission_tree_failed">Nu se poate păstra accesul sau lista dosarul. Alege alt dosar.</string>
+    <string name="workspace_text_memory_low">Memorie insuficientă pentru a deschide tot textul.</string>
 </resources>

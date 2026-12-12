@@ -28,4 +28,9 @@
     <string name="external_file_failed">Cannot open this file. Check read access, file size and free space.</string>
     <string name="external_file_temporary">Temporary copy. Closing the tab removes it.</string>
     <string name="external_file_no_preview">No built-in preview. Try the text editor or another app.</string>
+    <string name="permission_tree_title">Folder read access</string>
+    <string name="permission_tree_description">Choose a folder to keep read access and add a workspace bookmark. Remove the bookmark to revoke access. System restrictions still apply to Android/data.</string>
+    <string name="permission_tree_choose">Choose folder</string>
+    <string name="permission_tree_failed">Cannot retain read access or list this folder. Choose another folder.</string>
+    <string name="workspace_text_memory_low">Not enough available memory to open the full text.</string>
 </resources>

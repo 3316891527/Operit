@@ -130,6 +130,7 @@ private fun WorkspaceArchiveContents(
             } finally { busy = false; job = null }
         }
     }
+    val reportFailure = com.ai.assistance.operit.ui.features.conversation.workspace.preview.LocalExternalPreviewFailure.current
     LaunchedEffect(source, password, revision) {
         val request = revision
         loading = true
@@ -151,7 +152,10 @@ private fun WorkspaceArchiveContents(
                 passwordError = if (password.isEmpty()) null else failure.localizedMessage
                 passwordDialog = true
                 error = context.getString(R.string.workspace_archive_password_required)
-            } else error = failure.localizedMessage ?: failure.javaClass.simpleName
+            } else {
+                reportFailure()
+                error = failure.localizedMessage ?: failure.javaClass.simpleName
+            }
         } finally {
             if (request == revision) { loading = false; refreshing = false }
             if (session === opened) session = null
