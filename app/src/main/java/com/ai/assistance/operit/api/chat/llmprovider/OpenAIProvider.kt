@@ -1772,6 +1772,21 @@ open class OpenAIProvider(
         }
 
         val request = builder.post(requestBody).build()
+        if (useResponsesApi && requestBody is StreamingJsonRequestBody && AstraMedia.matches(modelName)) {
+            val interrupt = currentCoroutineContext()[com.ai.assistance.operit.core.chat.SamplingInterrupt]
+            AstraMedia.prepare(requestBody.root, request) { upload ->
+                val call = client.newCall(upload)
+                activeCall = call
+                try {
+                    interrupt?.bindAbort { call.cancel() }
+                    if (isManuallyCancelled) call.cancel()
+                    AstraMedia.upload(call)
+                } finally {
+                    interrupt?.clear()
+                    activeCall = null
+                }
+            }
+        }
         val bodyBytes = runCatching { requestBody.contentLength() }.getOrDefault(-1L)
         AppLogger.d(
             "AIService",
@@ -3242,6 +3257,7 @@ open class OpenAIProvider(
                 val attemptNumber = retryCount + 1
                 val requestTraceId = "llm_${attemptNumber}_${UUID.randomUUID().toString().substring(0, 8)}"
                 val request = createRequest(requestBody, requestTraceId, stream, attemptNumber)
+                checkCancellation(context)
                 AppLogger.d(
                     "AIService",
                     "[req=$requestTraceId] 【发送消息】请求体构建完成，目标模型: $modelName，API端点: $apiEndpoint"

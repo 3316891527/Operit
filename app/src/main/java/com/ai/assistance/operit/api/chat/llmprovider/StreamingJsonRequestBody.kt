@@ -9,10 +9,11 @@ import org.json.JSONObject
 
 /** 接管本次请求已经定稿的 JSON 树，计长和每次重发都从同一份内容开始。 */
 internal class StreamingJsonRequestBody(
-    private val root: JSONObject,
+    internal val root: JSONObject,
     private val mediaType: MediaType,
 ) : RequestBody() {
-    private val length = JsonUtf8Writer(null).apply { write(root) }.byteCount
+    // 上传引用在发送前才确定，首次计长后不再修改请求树。
+    private val length by lazy { JsonUtf8Writer(null).apply { write(root) }.byteCount }
 
     override fun contentType(): MediaType = mediaType
     override fun contentLength(): Long = length

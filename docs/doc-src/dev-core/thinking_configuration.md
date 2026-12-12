@@ -20,6 +20,14 @@ Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guide
 
 模型配置从版本 7 升级至 8 时只刷新完整匹配旧内置指纹的四类列表。手动编辑过规则时，可从预设添加 GPT-6.3 Astra，并检查规则顺序。
 
+### 原生音视频输入
+
+使用 OpenAI Responses 或对应通用类型，开启模型的音频、视频能力。Chat Completions 不转换为 Responses。参考 [音频理解](https://developers.openai.com/api/docs/guides/audio-understanding) 和 [视频理解](https://developers.openai.com/api/docs/guides/tools-video-understanding)。
+
+- MP3、WAV、M4A、WebM 和 OGG 通过 `input_audio.audio_url` 传入数据 URL。超过 50 MiB（含前缀和编码）时改用 Files 的 `file_id`，上传文件最大 100 MiB。单段最长 20 分钟、上下文解码总量 64 MiB 由服务端检查。裸 PCM 缺少采样率时请先封装成 WAV。
+- 视频原件上传到同一服务的 `/files`，使用 `purpose=user_data`，以 `input_video_reference` 和 `video_read` 的 `server` 模式交给服务端读取。无需启用普通函数调用。不支持客户端视频读取模式。
+- 上传时要求服务端在创建一小时后过期。相同媒体仅在单次请求尝试内去重，重试或重发历史可能再次上传。代理需支持同路径前缀的 Files、过期参数及服务端视频读取；连接测试也会上传测试视频。
+
 ## 保存和兼容
 
 紧凑编辑器以原始规则 JSON 为基础，只更新被编辑的字段。`required`、`reasoningRequired`、`unsupported`、复合匹配、动作覆盖标记、档位中的额外动作和未知扩展字段均予以保留。原始对象外层的 `rules` 包装及元数据也保留。
@@ -40,8 +48,10 @@ Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guide
 
 `unsupported` 表示没有可应用的 JSON 思考控制规则。实际功能调用仍向 Provider 传递用户选择的思考开关，供 MNN、llama.cpp 等原生聊天模板及历史消息处理使用，档位 ID 保持为空。只有连接探测按是否存在思考控制规则决定是否自动启用；规则应用器在没有控制规则时不添加参数。
 
+图片、音频和视频探测收齐回复后剔除思考块和元数据，只要正文包含相应短码就通过。忽略大小写、空白和标点，音频也接受英文数字词。未闭合思考块后面的内容不算正文。
+
 ## 验证边界
 
 回归用例覆盖全部内置规则的编辑保存、未知字段和复合条件、复制、字符串类型、规则顺序、失效档位、端点匹配、最低档连接测试和 Responses 单次请求覆盖。
 
-本次本地仅执行差异、资源和引用静态检查；没有运行 Gradle、Android 构建、JVM 单元测试、设备测试或真实模型请求。参数在服务端是否受支持仍须以对应服务的实际响应为准。
+离线 JVM 测试覆盖 Astra 预设、媒体探测和模拟上传；不能替代 Android 实机或真实模型验证。参数在服务端是否受支持仍须以对应服务的实际响应为准。
