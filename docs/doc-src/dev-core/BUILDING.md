@@ -1,12 +1,6 @@
-# **Android 项目 Operit 编译指南（Linux/Ubuntu）**
+# Operit Kong Android 编译指南
 
-本指南详细介绍了在 Linux 环境下（推荐 Ubuntu/Debian）编译 Android 项目 **Operit** 所需的全部环境配置和步骤。
-
-## **关于 Operit**
-
-**Operit AI** 是移动端首个功能完备的 AI 智能助手应用，它**完全独立运行**于您的 Android 设备上，拥有强大的**工具调用能力**。本项目旨在为开发者提供一个可深度定制和扩展的 AI 助手框架。
-
-在开始编译之前，请确保您已了解本项目的功能和目标。更多信息请参考项目主页的 [README.md](../../../README.md)。
+本指南介绍在 Linux 上编译 Operit Kong 的 Android 应用，示例适用于 Ubuntu 和 Debian。项目功能、APK 下载和安装说明见 [Kong 中文首页](../../../README.zh-CN.md)。
 
 ## **目录**
 
@@ -113,11 +107,17 @@ source ~/.bashrc
 yes | sdkmanager --licenses
 ```
 
-2. 安装平台工具、SDK 平台和构建工具:  
-Operit 项目依赖于 android-34 平台和 34.0.0 构建工具。  
-```bash
-sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-```
+2. 安装平台工具、SDK 平台和构建工具。
+
+   应用使用 Android 36 编译。SDK、Build Tools 和 CMake 版本与 [Build 工作流](../../../.github/workflows/build.yml) 一致。
+
+   ```bash
+   sdkmanager --install \
+     "platform-tools" \
+     "platforms;android-34" "platforms;android-36" \
+     "build-tools;34.0.0" "build-tools;35.0.0" \
+     "cmake;3.22.1"
+   ```
 3. 安装项目指定的 NDK 版本:  
 本项目要求使用 NDK 25.1.8937393。根目录 `build.gradle.kts` 为应用和 Android 库模块统一固定此版本，与 CI 预装工具链及原生 ripgrep 构建保持一致。
 ```bash
@@ -147,20 +147,20 @@ org.gradle.parallel=true
 1. 克隆项目仓库并进入目录:  
 请根据需要选择以下两种克隆方式（项目包含 Git 子模块）：
 **推荐：先 Fork 后克隆你的仓库**  
-在 GitHub 打开上游仓库并点击 Fork： [AAswordman/Operit](https://github.com/AAswordman/Operit)  
+为 Kong 提交改动时，从 [Kong 源码仓库](https://github.com/3316891527/Operit) 创建 Fork。
 克隆你的 Fork，并只初始化公开构建依赖 `terminal`：
 ```bash
 git clone https://github.com/<你的 GitHub 用户名>/Operit.git
 cd Operit
 git submodule update --init --recursive modules/terminal
 ```
-（可选）添加上游仓库以便同步更新：  
+将 Kong 源码仓库加入 `upstream` 远程，可从 `upstream/dev` 开始开发。
 ```bash
-git remote add upstream https://github.com/AAswordman/Operit.git
+git remote add upstream https://github.com/3316891527/Operit.git
 ```
-**备选：不 Fork，直接克隆上游仓库（只读）**  
+**直接构建时可克隆 Kong 源码仓库**
 ```bash
-git clone https://github.com/AAswordman/Operit.git
+git clone https://github.com/3316891527/Operit.git
 cd Operit
 git submodule update --init --recursive modules/terminal
 ```
@@ -179,7 +179,7 @@ cp docs/doc-src/dev-core/local.properties.example local.properties
 MNN 的 Android CMake 配置会在加入 MNN 子项目前，使用 MNN 自带的 FlatBuffers 源码编译一个宿主机 `flatc`，并从同一份 `schema/default/*.fbs` 重新生成 `schema/current/*.h`。因此构建机除了 Android NDK 和 CMake，还必须提供可用的宿主机 C/C++ 编译器；Linux 构建明确使用 `gcc` 和 `g++`，生成器不会使用 Android ABI 编译，也不会依赖工作区外的预生成头文件。
 
 2. **下载并放置非模型依赖库 (关键步骤！):**
-`README.md` 中提到，项目依赖一些需要手动下载的库。请从 [这个 Google Drive 链接](https://drive.google.com/drive/folders/1g-Q_i7cf6Ua4KX9ZM6V282EEZvTVVfF7?usp=sharing) 下载非模型文件，并将它们解压或放置到项目根目录下对应的 `libs` 或有 `.keep` 文件的文件夹中。  **警告：** 如果跳过此步骤，编译将因缺少依赖而失败。当前需要下载并解压这三个压缩包：`subpack.zip`、`jniLibs.zip`、`libs.zip`。默认本地 STT 模型不再通过 `models.zip` 准备，Android 构建会按 `app/config/stt-model-assets.properties` 从固定 Hugging Face 来源自动获取并校验。
+项目依赖一些需要手动下载的库。请从 [这个 Google Drive 链接](https://drive.google.com/drive/folders/1g-Q_i7cf6Ua4KX9ZM6V282EEZvTVVfF7?usp=sharing) 下载非模型文件，并将它们解压或放置到项目根目录下对应的 `libs` 或有 `.keep` 文件的文件夹中。  **警告：** 如果跳过此步骤，编译将因缺少依赖而失败。当前需要下载并解压这三个压缩包：`subpack.zip`、`jniLibs.zip`、`libs.zip`。默认本地 STT 模型不再通过 `models.zip` 准备，Android 构建会按 `app/config/stt-model-assets.properties` 从固定 Hugging Face 来源自动获取并校验。
 ```bash
 ./app/src/main/assets/subpack/.keep  
 ./app/src/main/jniLibs/.keep
@@ -220,21 +220,22 @@ python3 ./plugins/tooling/example_packages/sync_example_packages.py
 chmod +x ./gradlew
 ```
 
-9. 运行 assembleDebug 命令进行编译:  
-首次编译会下载大量依赖，请耐心等待。  
-```bash
-./gradlew assembleDebug
-```
+9. 编译调试 APK。首次编译需要下载依赖。
 
-或者运行 assembleDebugClone 编译共存版:
-```
-./gradlew assembleDebugClone
-```
+   ```bash
+   ./gradlew assembleDebug
+   ```
 
-10. 查找 APK 文件:  
-编译成功后，生成的 APK 文件位于项目目录下的以下路径：  
-app/build/outputs/apk/debug/app-debug.apk
-app/build/outputs/apk/clone/app-clone.apk
+   使用 `:app:assembleClone` 编译共存版。
+
+   ```bash
+   ./gradlew :app:assembleClone
+   ```
+
+10. 在模块目录中查找生成的 APK。
+
+    - 调试版 `app/build/outputs/apk/debug/app-debug.apk`
+    - 共存版 `app/build/outputs/apk/clone/app-clone.apk`
 
 ## **7. 常见问题排查**
 
