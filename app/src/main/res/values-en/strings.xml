@@ -1320,8 +1320,33 @@
     <string name="shortcut_data_recovery">Data Recovery</string>
     <string name="data_recovery_raw_snapshot_section">Raw snapshot</string>
     <string name="data_recovery_raw_snapshot_description">Export packages internal files, shared_prefs, datastore, databases, and the Android/data package directory. Import replaces the current app data.</string>
+    <string name="data_recovery_tab_backup">Backup &amp; restore</string>
+    <string name="data_recovery_tab_diagnostics">Diagnostics</string>
+    <string name="data_recovery_create_snapshot">Create snapshot</string>
+    <string name="data_recovery_snapshot_core_data">Chats, settings and app data</string>
+    <string name="data_recovery_include_terminal">Include terminal environment</string>
+    <string name="data_recovery_include_terminal_description">Save Ubuntu and terminal files for migration.</string>
+    <string name="data_recovery_terminal_export_access_denied">Permission denied while reading terminal path %1$s</string>
+    <string name="data_recovery_terminal_export_path_missing">Terminal path %1$s was not found during export</string>
+    <string name="data_recovery_terminal_export_path_error">Could not read terminal path %1$s</string>
+    <string name="data_recovery_snapshot_terminal_data">Terminal environment</string>
+    <string name="data_recovery_snapshot_log_data">Runtime logs</string>
+    <string name="data_recovery_snapshot_restore_hint">Select a ZIP file and review what will be restored.</string>
+    <string name="data_recovery_export_scope_title">Review export scope</string>
+    <string name="data_recovery_export_stops_terminal">Exporting the terminal environment closes the main app and terminal sessions first.</string>
+    <string name="data_recovery_choose_another_snapshot">Choose another snapshot</string>
+    <string name="data_recovery_scope_replace">Replace on device</string>
+    <string name="data_recovery_scope_keep">Keep on device</string>
+    <string name="data_recovery_scope_included">Included</string>
+    <string name="data_recovery_scope_excluded">Excluded</string>
+    <string name="data_recovery_legacy_terminal_warning">Older snapshots do not fully preserve terminal links and permissions. Ubuntu may fail to start after restore.</string>
+    <string name="data_recovery_file_management_hint">See how to access internal app files.</string>
+    <string name="data_recovery_sql_hint">Inspect chat data with preset or custom SQL.</string>
+    <string name="backup_raw_snapshot_progress_zipping_terminal">Packaging terminal environment…</string>
+    <string name="backup_raw_snapshot_progress_replacing_terminal">Restoring terminal environment…</string>
+    <string name="data_recovery_main_process_stop_failed">The main app did not exit in time. Close terminal sessions and try again.</string>
     <string name="data_recovery_export_snapshot">Export snapshot</string>
-    <string name="data_recovery_import_snapshot">Import snapshot</string>
+    <string name="data_recovery_import_snapshot">Restore from snapshot</string>
     <string name="data_recovery_start_main_app">Launch main app</string>
     <string name="data_recovery_file_management">File management</string>
     <string name="data_recovery_file_management_description">This page does not open a file manager directly. To inspect or export internal files manually, open MT Manager, add a local storage repository, and select the Operit data repository. provider: %1$s</string>
@@ -1331,9 +1356,9 @@
     <string name="data_recovery_chats_fields">chats fields</string>
     <string name="data_recovery_execute">Run</string>
     <string name="data_recovery_sql_label">SQL</string>
-    <string name="data_recovery_import_snapshot_title">Import raw snapshot</string>
-    <string name="data_recovery_import_snapshot_message">Import replaces the current app data. Import this snapshot?</string>
-    <string name="data_recovery_import_action">Import</string>
+    <string name="data_recovery_import_snapshot_title">Review restore scope</string>
+    <string name="data_recovery_import_snapshot_message">Confirm to close the main app and replace the data marked below.</string>
+    <string name="data_recovery_import_action">Restore</string>
     <string name="data_recovery_cancel_action">Cancel</string>
     <string name="data_recovery_started">Recovery process is ready</string>
     <string name="data_recovery_affected_rows">Affected rows: %1$d</string>
@@ -1365,7 +1390,7 @@
     <string name="data_recovery_database_upgrade_confirm_title">Upgrade Room database</string>
     <string name="data_recovery_database_upgrade_confirm_message">Database version %1$d can be upgraded to version %2$d. The main app and its foreground services will be stopped first; the current database files will be preserved before migration.</string>
     <string name="data_recovery_database_upgrade_confirm_action">Upgrade</string>
-    <string name="data_recovery_database_main_process_running_details">The main application process is still running: PID %1$d, process %2$s, importance %3$d. The upgrade will request this process to stop first.</string>
+    <string name="data_recovery_database_main_process_running_details">The main app process is running: PID %1$d, process %2$s, importance %3$d. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_stop_failed">The main application process did not exit within the time limit; the database was not modified</string>
     <string name="data_recovery_database_no_supported_repair">The current report has no repair operation that can be executed safely</string>
     <string name="data_recovery_database_summary_healthy">Configuration and database checks passed</string>
@@ -1414,7 +1439,7 @@
     <string name="data_recovery_database_foreign_keys_ok">No foreign key violations were found</string>
     <string name="data_recovery_database_foreign_keys_failed">Found %1$d foreign key violations</string>
     <string name="data_recovery_database_check_process">Repair process boundary</string>
-    <string name="data_recovery_database_main_process_running">The main application process is still running. Fully close it and check again.</string>
+    <string name="data_recovery_database_main_process_running">The main app process is running. Tap “Stop main app”, then check again.</string>
     <string name="data_recovery_database_main_process_unknown">The main application process state cannot be verified, so configuration and database writes are disabled.</string>
     <string name="data_recovery_database_main_process_stopped">The main application process is not running; isolated validation and the reported repair actions can be executed safely.</string>
     <string name="data_recovery_database_check_room_schema">Room schema and migrations</string>
@@ -8071,8 +8096,8 @@
     <string name="thinking_config_invalid_json">Invalid Thinking Configuration</string>
     <string name="thinking_option_not_supported">This thinking level is unavailable for the current model configuration. Please choose another level.</string>
     <string name="thinking_option_update_failed">Unable to update the thinking level. Please try again later.</string>
-    <string name="data_recovery_include_logs">Include logs in snapshot</string>
-    <string name="data_recovery_include_logs_description">Logs help diagnose failures but may contain sensitive information. This only changes the export and does not delete device logs.</string>
+    <string name="data_recovery_include_logs">Include runtime logs</string>
+    <string name="data_recovery_include_logs_description">Useful for troubleshooting. May contain sensitive information.</string>
 
 
 <!-- 已移除实验性提示 -->
@@ -9735,4 +9760,7 @@
     <string name="permission_grant_virtual_screen_description">Run and interact with apps on a separate virtual screen.</string>
     <string name="permission_grant_write_settings_description">Allows Operit to change system settings that Android exposes to apps, such as screen brightness.</string>
     <string name="permission_grant_write_settings_path">Special app access → Modify system settings → Operit</string>
+    <string name="data_recovery_stop_main_process_action">Stop main app</string>
+    <string name="data_recovery_main_process_stopping">Stopping the main app, then checking configuration and databases again…</string>
+    <string name="data_recovery_database_summary_incomplete">Check incomplete. Stop the main app and check again.</string>
 </resources>

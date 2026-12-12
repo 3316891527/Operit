@@ -301,6 +301,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ui.recovery.SnapshotRestoreActivity"
+            android:exported="false"
+            android:label="@string/title_activity_data_recovery"
+            android:process=":repair"
+            android:theme="@style/Theme.Operit" />
         <receiver
             android:name=".data.recovery.MainProcessShutdownReceiver"
             android:exported="false" />

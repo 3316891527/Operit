@@ -53,6 +53,7 @@ import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.android.LocaleUtils
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import com.ai.assistance.operit.core.diagnostics.CrashRecoveryState
+import com.ai.assistance.operit.data.recovery.SnapshotRestoreStartupState
 import com.ai.assistance.operit.util.files.OperitPaths
 import com.ai.assistance.operit.data.skill.SkillRepoZipPoolManager
 import com.ai.assistance.operit.data.serialization.SerializationSetup
@@ -184,9 +185,10 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
 
         configureOpenMpEnvironment()
 
-        // 每次应用冷启动时重置上一轮日志，避免日志无限增长
+        // 恢复前保留的日志在首轮启动可用，之后仍按原来的冷启动规则轮换。
         val isCrashReportRecoveryStartup = CrashRecoveryState.consumePendingCrashReportLaunch(this)
-        if (!isCrashReportRecoveryStartup && AppLogger.refreshLogWritingEnabled()) {
+        val isSnapshotRestoreStartup = SnapshotRestoreStartupState.consumeLogPreservation(this)
+        if (!isCrashReportRecoveryStartup && !isSnapshotRestoreStartup && AppLogger.refreshLogWritingEnabled()) {
             AppLogger.resetLogFile()
         }
 
