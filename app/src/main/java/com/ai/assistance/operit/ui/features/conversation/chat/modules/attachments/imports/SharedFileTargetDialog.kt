@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.imports
 
+import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
+
+import com.ai.assistance.operit.ui.main.SharedFileHandler
+
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -211,11 +215,21 @@ fun SharedIncomingContentHandler(
     var pendingSharedFilesForPackageChoice by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingSharedFileTextForPackageChoice by remember { mutableStateOf<String?>(null) }
     var packageImportBusy by remember { mutableStateOf(false) }
+    var themeChoice by remember(sharedFiles) { mutableStateOf(false) }
+    var themeImport by androidx.compose.runtime.saveable.rememberSaveable(sharedFiles) { mutableStateOf(false) }
+    val themeId = androidx.compose.runtime.saveable.rememberSaveable(sharedFiles) { java.util.UUID.randomUUID().toString() }
 
     LaunchedEffect(sharedFiles, sharedFileText) {
         if (!sharedFiles.isNullOrEmpty()) {
-            val canImportAsPackage = PackageFileImportSupport.areAllShareImportable(context, sharedFiles)
-            if (canImportAsPackage) {
+            val attachmentOnly = SharedFileHandler.attachmentOnly
+            val names = withContext(Dispatchers.IO) {
+                sharedFiles.map { PackageFileImportSupport.queryDisplayName(context, it).orEmpty() }
+            }
+            if (!attachmentOnly && names.singleOrNull()?.endsWith(".oktheme", true) == true) {
+                pendingSharedFilesForSelection = null
+                pendingSharedFilesForPackageChoice = null
+                themeChoice = true
+            } else if (!attachmentOnly && names.all(PackageFileImportSupport::isShareImportableFileName)) {
                 pendingSharedFilesForPackageChoice = sharedFiles
                 pendingSharedFileTextForPackageChoice = sharedFileText
                 pendingSharedFilesForSelection = null
@@ -320,6 +334,23 @@ fun SharedIncomingContentHandler(
         onHandleSharedText(text, targetChatId)
     }
 
+    sharedFiles?.singleOrNull()?.let { uri ->
+        if (themeImport) ThemeTransferEntry(uri, themeId) { onClearSharedFiles() }
+        else if (themeChoice) com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog(
+            onDismissRequest = onClearSharedFiles,
+            title = { Text(stringResource(R.string.package_share_choice_title)) },
+            confirmButton = {
+                TextButton(onClick = { themeImport = true }) { Text(stringResource(R.string.theme_transfer_import)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    themeChoice = false
+                    pendingSharedFilesForSelection = listOf(uri)
+                    pendingSharedFileTextForSelection = sharedFileText
+                }) { Text(stringResource(R.string.package_share_choice_chat)) }
+            },
+        )
+    }
     pendingSharedFilesForPackageChoice?.let { sharedUris ->
         SharedPackageImportChoiceDialog(
             fileCount = sharedUris.size,

@@ -119,6 +119,7 @@ internal fun FileBrowser(
         entrySequence: Long = 0,
         onUnbindWorkspace: (() -> Unit)? = null,
         onRenameWorkspace: (() -> Unit)? = null,
+        focusFile: String? = null,
         onFileOpen: (OpenFileInfo) -> Unit
 ) {
     val context = LocalContext.current
@@ -138,7 +139,7 @@ internal fun FileBrowser(
     var compressionTargets by remember { mutableStateOf<List<FileBrowserClipboardItem>?>(null) }
     var bookmarkLocation by remember { mutableStateOf<WorkspaceLocation?>(null) }
     var showBookmarks by remember { mutableStateOf(false) }
-    var applyHome by rememberSaveable(initialPath, environment) { mutableStateOf(true) }
+    var applyHome by rememberSaveable(initialPath, environment) { mutableStateOf(focusFile == null) }
     val apiPreferences = remember { ApiPreferences.getInstance(context) }
     val safBookmarks by apiPreferences.safBookmarksFlow.collectAsState(initial = emptyList())
     var currentPath by rememberSaveable(initialPath, environment) { mutableStateOf(initialPath) }
@@ -610,6 +611,16 @@ internal fun FileBrowser(
         }
     }
     LaunchedEffect(currentPath, currentEnvironment) { listState.scrollToItem(0) }
+    var focusPending by rememberSaveable(focusFile) { mutableStateOf(focusFile != null) }
+    LaunchedEffect(focusFile, visibleFiles, isDirectoryLoading, currentPath) {
+        if (focusPending && currentPath == initialPath && !isDirectoryLoading) {
+            val index = visibleFiles.indexOfFirst { it.name == focusFile }
+            if (index >= 0) {
+                listState.scrollToItem(index + if (File(currentPath).parent != null) 1 else 0)
+                focusPending = false
+            }
+        }
+    }
     LaunchedEffect(browserActive) {
         if (!browserActive) {
             showFullSearch = false

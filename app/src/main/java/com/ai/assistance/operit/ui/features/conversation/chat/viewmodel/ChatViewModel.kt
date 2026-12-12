@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.ai.assistance.operit.integrations.files.ExternalFile
+
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
 import com.ai.assistance.operit.ui.common.markdown.ResponseProcessExpansionState
@@ -2590,6 +2594,29 @@ class ChatViewModel(context: Context) : ViewModel() {
         _embeddedTerminalPage.value = page
         _workspaceHubPage.value = WorkspaceHubPage.TERMINAL
     }
+    internal val externalTabs = androidx.compose.runtime.mutableStateListOf<ExternalFile>()
+    internal var selectedExternal by androidx.compose.runtime.mutableStateOf<ExternalFile?>(null)
+        private set
+
+    internal fun openExternalTab(tab: ExternalFile) {
+        cancelWorkspaceOpen()
+        if (externalTabs.none { it.id == tab.id }) externalTabs.add(tab)
+        selectedExternal = tab
+        _workspaceHubPage.value = WorkspaceHubPage.EXTERNAL
+    }
+
+    internal fun closeExternalTab(tab: ExternalFile) {
+        externalTabs.remove(tab)
+        if (selectedExternal == tab) {
+            selectedExternal = null
+            if (_workspaceHubPage.value == WorkspaceHubPage.EXTERNAL) showWorkspaceHubHome()
+        }
+        if (tab.temporary) viewModelScope.launch(Dispatchers.IO) {
+            tab.file?.delete()
+            tab.file?.parentFile?.delete()
+        }
+    }
+
     fun openBrowserFromHub() {
         cancelWorkspaceOpen()
         _workspaceHubPage.value = WorkspaceHubPage.BROWSER

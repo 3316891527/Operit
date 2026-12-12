@@ -86,6 +86,7 @@ internal fun WorkspaceFileLinkDialog(
     onDismiss: () -> Unit,
     onFileOpen: ((OpenFileInfo) -> Unit)? = null,
     prepared: WorkspaceFileLinkContent? = null,
+    temporaryCopy: Boolean = false,
 ) {
     val context = LocalContext.current
     val operations = remember(context) { FileBrowserOperations(context) }
@@ -152,15 +153,19 @@ internal fun WorkspaceFileLinkDialog(
             val openedDirectory = directory
             when {
                 openedFile != null -> CompositionLocalProvider(LocalWorkspaceHeader provides null) {
-                    WorkspaceManager(
-                    actualViewModel = actualViewModel,
-                    currentChat = currentChat,
-                    workspacePath = openedDirectory ?: File(openedFile.path).parent.orEmpty(),
-                    workspaceEnv = openedFile.environment,
-                    isVisible = true,
-                    initialFile = openedFile,
-                    onReturnToBrowser = { if (openedDirectory != null) file = null else onDismiss() },
-                    )
+                    Column(Modifier.fillMaxSize()) {
+                        if (temporaryCopy) Text(stringResource(R.string.external_file_copy),
+                            modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+                        WorkspaceManager(
+                            actualViewModel = actualViewModel,
+                            currentChat = currentChat,
+                            workspacePath = openedDirectory ?: File(openedFile.path).parent.orEmpty(),
+                            workspaceEnv = openedFile.environment,
+                            isVisible = true,
+                            initialFile = openedFile,
+                            onReturnToBrowser = { if (openedDirectory != null) file = null else onDismiss() },
+                        )
+                    }
                 }
                 openedDirectory != null -> browserState.SaveableStateProvider("directory") {
                     FileBrowser(

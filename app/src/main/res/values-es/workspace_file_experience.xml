@@ -24,4 +24,6 @@
     <string name="workspace_transfer_discovered_items">Se encontraron %1$d elementos</string>
     <string name="workspace_transfer_delete_recursive_scope">Incluye los archivos y subdirectorios de las carpetas seleccionadas.</string>
     <string name="workspace_transfer_delete_recursive_cancel_note">La cancelación detiene las siguientes eliminaciones. El contenido eliminado no se restaurará.</string>
+    <string name="external_file_copy">Copia temporal · Los cambios no afectan al original. Guarda una copia antes de cerrar esta pestaña.</string>
+    <string name="external_file_failed">No se puede abrir el archivo. Comprueba los permisos, el tamaño y el espacio disponible.</string>
 </resources>

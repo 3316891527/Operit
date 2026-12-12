@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
+import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
+
 import androidx.annotation.DrawableRes
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceArchiveKind
@@ -18,7 +20,7 @@ internal fun workspaceFileTypeIcon(path: String): Int {
         return R.drawable.workspace_file_settings
     if (name.endsWith(".gradle.kts") || name.endsWith(".gradle")) return R.drawable.workspace_file_gradle
     val extension = name.substringAfterLast('.', "")
-    if (extension == "apk") return R.drawable.workspace_file_android
+    if (ExternalFilePolicy.isApk(name)) return R.drawable.workspace_file_android
     if (workspaceArchiveKind(name) != null) return R.drawable.workspace_file_zip
     return when (extension) {
         "kt", "kts" -> R.drawable.workspace_file_kotlin
@@ -54,8 +56,7 @@ internal fun workspaceFileTypeIcon(path: String): Int {
 }
 
 internal fun workspaceThumbnailKind(path: String): WorkspaceThumbnailKind? =
-    when (path.substringAfterLast('.').lowercase(Locale.ROOT)) {
-        "apk" -> WorkspaceThumbnailKind.APK
+    if (ExternalFilePolicy.isApk(path)) WorkspaceThumbnailKind.APK else when (path.substringAfterLast('.').lowercase(Locale.ROOT)) {
         "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif", "svg" -> WorkspaceThumbnailKind.IMAGE
         else -> null
     }

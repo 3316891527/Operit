@@ -24,4 +24,6 @@
     <string name="workspace_transfer_discovered_items">%1$d item ditemui</string>
     <string name="workspace_transfer_delete_recursive_scope">Termasuk fail dan subdirektori dalam folder yang dipilih.</string>
     <string name="workspace_transfer_delete_recursive_cancel_note">Pembatalan menghentikan pemadaman seterusnya. Kandungan yang dipadam tidak akan dipulihkan.</string>
+    <string name="external_file_copy">Salinan sementara · Perubahan tidak menjejaskan fail asal. Simpan salinan sebelum menutup tab.</string>
+    <string name="external_file_failed">Fail tidak dapat dibuka. Semak kebenaran baca, saiz fail dan ruang kosong.</string>
 </resources>

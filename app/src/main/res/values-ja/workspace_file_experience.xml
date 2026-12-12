@@ -24,4 +24,6 @@
     <string name="workspace_transfer_discovered_items">%1$d 項目を検出</string>
     <string name="workspace_transfer_delete_recursive_scope">選択したフォルダー内のファイルとサブフォルダーを含みます。</string>
     <string name="workspace_transfer_delete_recursive_cancel_note">キャンセルすると以降の削除を停止します。削除済みの内容は復元されません。</string>
+    <string name="external_file_copy">一時コピーです。元のファイルには反映されません。タブを閉じる前に別名で保存してください。</string>
+    <string name="external_file_failed">ファイルを開けません。読み取り権限、サイズ、空き容量を確認してください。</string>
 </resources>

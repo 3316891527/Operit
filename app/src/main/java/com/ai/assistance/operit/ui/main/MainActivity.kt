@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.main
 
+import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.app.ActivityManager
@@ -210,6 +212,9 @@ class MainActivity : ComponentActivity() {
         // 语言设置已在Application中初始化，这里无需重复
 
         initializeComponents()
+        if (savedInstanceState == null) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.ai.assistance.operit.integrations.files.ExternalFileResolver.prune(applicationContext)
+        }
         anrMonitor.start()
         configureDisplaySettings()
         lifecycleScope.launch {
@@ -299,9 +304,10 @@ class MainActivity : ComponentActivity() {
                     if (uri.scheme == "http" || uri.scheme == "https") {
                         pendingSharedText = uri.toString()
                         AppLogger.d(TAG, "Received link to open: $uri")
-                    } else {
-                        pendingSharedFileUris = listOf(uri)
-                        AppLogger.d(TAG, "Received file to open: $uri")
+                    } else if (uri.scheme == "content" || uri.scheme == "file") {
+                        pendingShortcutNavItem = NavItem.AiChat
+                        pendingShortcutRequestId = System.currentTimeMillis()
+                        SharedFileHandler.externalOpen.value = ExternalFileRequest(uri, intent.type)
                     }
                 }
             }
@@ -352,7 +358,8 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun prepareStartupChatIfNeeded() {
         // Android 恢复原界面时继续原聊天，避免“启动新聊天”掩盖已保存的草稿。
-        if (isRestoringActivityState) return
+        if (isRestoringActivityState || (intent?.action == Intent.ACTION_VIEW &&
+                intent?.data?.scheme.orEmpty() in setOf("file", "content"))) return
         try {
             val displayPreferencesManager =
                 DisplayPreferencesManager.getInstance(this@MainActivity)

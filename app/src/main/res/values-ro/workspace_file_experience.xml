@@ -24,4 +24,6 @@
     <string name="workspace_transfer_discovered_items">S-au găsit %1$d elemente</string>
     <string name="workspace_transfer_delete_recursive_scope">Include fișierele și subdirectoarele din folderele selectate.</string>
     <string name="workspace_transfer_delete_recursive_cancel_note">Anularea oprește ștergerile următoare. Conținutul șters nu va fi restaurat.</string>
+    <string name="external_file_copy">Copie temporară · Modificările nu afectează originalul. Salvează o copie înainte de a închide fila.</string>
+    <string name="external_file_failed">Fișierul nu poate fi deschis. Verifică permisiunile, dimensiunea și spațiul liber.</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
+
 import java.util.Locale
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WORKSPACE_SQLITE_MIME
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isWorkspaceSpecialBinaryPreview
@@ -25,7 +27,7 @@ internal fun workspaceArchiveKind(path: String): WorkspaceArchiveKind? {
         name.endsWith(".tar.bz2") || name.endsWith(".tbz2") || name.endsWith(".tbz") -> WorkspaceArchiveKind.TAR_BZIP2
         name.endsWith(".tar.xz") || name.endsWith(".txz") -> WorkspaceArchiveKind.TAR_XZ
         name.endsWith(".tar.zst") || name.endsWith(".tzst") -> WorkspaceArchiveKind.TAR_ZSTD
-        name.substringAfterLast('.', "") in zipContainers -> WorkspaceArchiveKind.ZIP
+        ExternalFilePolicy.isApk(name) || name.substringAfterLast('.', "") in zipContainers -> WorkspaceArchiveKind.ZIP
         name.endsWith(".7z") -> WorkspaceArchiveKind.SEVEN_Z
         name.endsWith(".rar") || name.endsWith(".cbr") -> WorkspaceArchiveKind.RAR
         name.endsWith(".tar") -> WorkspaceArchiveKind.TAR

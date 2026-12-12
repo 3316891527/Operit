@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
+import com.ai.assistance.operit.integrations.files.ExternalFileKind
+
+import com.ai.assistance.operit.integrations.files.ExternalFileResolver
+
+import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -78,6 +84,25 @@ class WorkspaceFileVisualDeviceTest {
         val icon = workspaceReadApkIcon(context, file, 48)
         assertEquals(48, icon.width)
         assertEquals(48, icon.height)
+    }
+
+    @Test fun singleFileUriDoesNotRequireListingTheOriginalDirectory() = runBlocking<Unit> {
+        val source = File(root, "Operit Debug.Apk.1").apply { writeText("fixture") }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", source)
+        val tab = ExternalFileResolver.resolve(context, ExternalFileRequest(uri, null))
+        val copy = requireNotNull(tab.file)
+        try {
+            assertEquals(ExternalFileKind.APK, tab.kind)
+            assertTrue(tab.temporary)
+            assertNull(tab.directory)
+            assertEquals("Operit Debug.apk", copy.name)
+            assertEquals("fixture", copy.readText())
+            assertEquals("fixture", source.readText())
+            assertEquals(WorkspaceThumbnailKind.APK, workspaceThumbnailKind(source.path))
+            assertEquals(workspaceFileTypeIcon("a.apk"), workspaceFileTypeIcon(source.path))
+        } finally {
+            if (tab.temporary) { copy.delete(); copy.parentFile?.delete() }
+        }
     }
 
     @Test fun installerReceivesAReadableContentUriWithExplicitReadPermission() {

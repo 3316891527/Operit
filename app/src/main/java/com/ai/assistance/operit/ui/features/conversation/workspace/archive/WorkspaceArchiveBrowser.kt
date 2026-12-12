@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
+
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import android.text.format.Formatter
@@ -40,7 +42,7 @@ internal fun WorkspaceArchiveBrowser(
     onOpen: (WorkspaceLocation) -> Unit,
     readOnly: Boolean = false,
 ) {
-    var apkInfo by rememberSaveable(source.key) { mutableStateOf(source.path.substringAfterLast('.').equals("apk", true)) }
+    var apkInfo by rememberSaveable(source.key) { mutableStateOf(ExternalFilePolicy.isApk(source.path)) }
     if (apkInfo) WorkspaceApkInfoDialog(source, onDismiss, onBrowse = { apkInfo = false })
     else WorkspaceArchiveContents(source, onDismiss, onOpen, readOnly)
 }
@@ -98,7 +100,7 @@ private fun WorkspaceArchiveContents(
     var adding by remember { mutableStateOf<List<FileBrowserClipboardItem>?>(null) }
     var nested by rememberSaveable(source.key) { mutableStateOf<String?>(null) }
     val canEdit = session?.kind == WorkspaceArchiveKind.ZIP && !readOnly && !isWorkspaceThemeArchive(source.path)
-    val signedContainer = source.path.substringAfterLast('.').lowercase() in setOf("apk", "aab", "jar", "xapk", "apks", "apkm")
+    val signedContainer = ExternalFilePolicy.isApk(source.path) || source.path.substringAfterLast('.').lowercase() in setOf("apk", "aab", "jar", "xapk", "apks", "apkm")
     val entries = session?.entries.orEmpty()
     val visible = remember(entries, directory, source, settings) { workspaceArchiveVisibleChildren(entries, directory, source, settings) }
     fun finishSelection() { selectionMode = false; selected = emptySet(); anchor = null }

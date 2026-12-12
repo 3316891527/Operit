@@ -24,4 +24,6 @@
     <string name="workspace_transfer_discovered_items">%1$d item ditemukan</string>
     <string name="workspace_transfer_delete_recursive_scope">Termasuk berkas dan subdirektori di dalam folder yang dipilih.</string>
     <string name="workspace_transfer_delete_recursive_cancel_note">Pembatalan menghentikan penghapusan berikutnya. Konten yang dihapus tidak akan dipulihkan.</string>
+    <string name="external_file_copy">Salinan sementara · Perubahan tidak memengaruhi berkas asli. Simpan salinan sebelum menutup tab.</string>
+    <string name="external_file_failed">Berkas tidak dapat dibuka. Periksa izin baca, ukuran dan ruang kosong.</string>
 </resources>
