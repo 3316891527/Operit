@@ -12,6 +12,14 @@
 
 升级时会刷新与旧内置模板完全一致的规则列表，保留仍有效的已选档位。手工规则、规则顺序和显式空列表继续按现有配置使用。
 
+## GPT-6.3 Astra
+
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 使用独立必选规则。OpenAI Chat 和 Responses 及各自通用类型提供 low、medium、high、xhigh、max，不包含 Pro。旧型号的十档 Responses 规则不变。
+
+Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guides/persistent-reasoning) 是实验性持续推理，不是 effort 值。请求设置 `reasoning.experimental.persistent.deadline` 为 `24h`，合并 `clock` 和 `reasoning.encrypted_content`，移除互斥的 effort、Pro 模式和 truncation。原有工具不被替换。不会自动切换为后台任务，也不实现跨轮时限续期。代理超时和多轮时间项回放需单独验证。
+
+模型配置从版本 7 升级至 8 时只刷新完整匹配旧内置指纹的四类列表。手动编辑过规则时，可从预设添加 GPT-6.3 Astra，并检查规则顺序。
+
 ## 保存和兼容
 
 紧凑编辑器以原始规则 JSON 为基础，只更新被编辑的字段。`required`、`reasoningRequired`、`unsupported`、复合匹配、动作覆盖标记、档位中的额外动作和未知扩展字段均予以保留。原始对象外层的 `rules` 包装及元数据也保留。

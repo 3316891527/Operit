@@ -6,6 +6,8 @@
 
 ## 计划索引
 
+- [GPT-6.3 Astra 思考预设](astra-thinking/index.md)
+
 - [工作区特殊格式预览](workspace-format-previews/index.md)
 - [代码运行器统一入口](code-runner-unified-entry/index.md)
 - [Token 用量与费用 V2 原生重构](token-statistics-insights/index.md)
