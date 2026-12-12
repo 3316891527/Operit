@@ -150,6 +150,7 @@ open class OpenAIProvider(
 
     private val executor by lazy {
         OpenAIRequestExecutor(
+            useResponsesApi = useResponsesApi,
             calls = calls,
             apiEndpoint = apiEndpoint,
             apiKeyProvider = apiKeyProvider,

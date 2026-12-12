@@ -60,6 +60,20 @@ internal object OfficialThinkingPresets {
                 canDisable = canDisable, proMode = proMode,
             ))
         }
+        // Astra 6.3 不支持 Pro；持续推理是 Responses 独有的模式，不是 effort 枚举值。
+        val astra = dated("gpt-6.3-astra")
+        add(rule(
+            "openai-chat-astra-63", "GPT-6.3 Astra", openAiChat, astra, "reasoning_effort",
+            options = fullEfforts.map(::option), required = true,
+        ))
+        add(rule(
+            "openai-responses-astra-63", "GPT-6.3 Astra", openAiResponses, astra, "reasoning.effort",
+            options = fullEfforts.map(::option) + JSONObject()
+                .put("id", "persistent").put("label", "persistent")
+                .put("path", "reasoning.experimental.persistent.deadline")
+                .put("value", "24h").put("overwrite", true),
+            required = true, enable = responsesOutput,
+        ))
         addModel("latest-required", "GPT-6 Astra / 6.1 Sol / 6.2 Astra / 6.2 Sol", dated(*gptRequiredModels.toTypedArray()), fullEfforts, proMode = true)
         addModel("latest-optional", "GPT-5.6 Luna / Sol / Terra · GPT-6 Luna / Sol · 6.1 Terra", dated(*(gptLunaModels + gptOptionalSolTerraModels).toTypedArray()), fullEfforts, canDisable = true, proMode = true)
         addModel("extra-optional", "GPT-5.2 / 5.4 / 5.5", dated("gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5"), extraEfforts, canDisable = true)
