@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.models.token.webview
+package com.ai.assistance.operit.ui.common.webview
 
 import android.annotation.SuppressLint
 import android.content.Context

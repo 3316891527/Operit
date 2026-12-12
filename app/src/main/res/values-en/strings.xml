@@ -126,7 +126,6 @@
     <string name="nav_group_tools">Tools</string>
     <string name="nav_group_system">System</string>
     <string name="menu">Menu</string>
-    <string name="token_config">Get API Key</string>
     <string name="package_category_plugin">Plugin</string>
 
     <!-- Workflow related -->
@@ -233,15 +232,6 @@
     <string name="workflow_disabled">Disabled</string>
 
     <string name="memory_analysis_question">Question:</string>
-    <string name="url_tab_chat">Chat</string>
-    <string name="url_tab_projects">Projects</string>
-    <string name="url_tab_artifacts">Artifacts</string>
-    <string name="url_tab_settings">Settings</string>
-    <string name="url_tab_account">Account</string>
-    <string name="url_tab_history">History</string>
-    <string name="url_tab_help">Help</string>
-    <string name="url_tab_explore">Explore</string>
-    <string name="url_tab_create">Create</string>
 
     <!-- Workflow Node Dialog -->
     <string name="workflow_node_dialog_title_add">Add Node</string>
@@ -436,7 +426,6 @@
     <string name="about">About</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">DeepSeek Token Configuration</string>
     <string name="character_card_change_title">Character Card Updated</string>
     <string name="character_card_change_prompt">The character card has changed. Do you want to go to Chat Management to handle chats bound to it?</string>
     <string name="go_to_chat_management">Go to Chat Management</string>
@@ -519,10 +508,6 @@
     <string name="one_click_config_getting_key">Getting API key...</string>
 
     <!-- Token Info Dialog -->
-    <string name="token_info_title">Get DeepSeek API Token</string>
-    <string name="token_info_content">You will be directed to the DeepSeek API website. We integrate DeepSeek access because we consider it the most cost-effective API with powerful performance, various discounts, and disk caching to reduce usage costs.\n\nAPI access and token configuration are not related to the app developers, and we do not provide any services in this regard or earn any fees.\n\nFor your first token usage, we recommend starting with a small amount as it\'s usually sufficient.</string>
-    <string name="token_info_cancel">Cancel</string>
-    <string name="token_info_confirm">Get Token</string>
 
     <!-- Free Usage Dialog -->
     <string name="free_usage_title">Confirm Free Resource Usage</string>
@@ -1923,7 +1908,6 @@
     <string name="tool_stream_markdown_demo_desc">High-performance streaming Markdown rendering demo with real-time character flow effects</string>
     <string name="tool_log_viewer">Log Viewer</string>
     <string name="tool_log_viewer_desc">Export or clear Operit application logs</string>
-    <string name="tool_token_config_desc">Open the API key acquisition and configuration page for quick model setup</string>
     <string name="tool_process_limit_remover">Phantom Process Limit Remover</string>
     <string name="tool_process_limit_remover_desc">Manage Android 12+ phantom process count limits to allow more background child processes</string>
 
@@ -2800,10 +2784,6 @@
     <string name="no_description">No description</string>
     <string name="builtin">Built-in</string>
     <string name="external">External</string>
-    <string name="pkg_tip">Tip</string>
-    <string name="pkg_automation_removed">Kotlin UI automation configuration feature has been removed.</string>
-    <string name="pkg_automation_func_removed">Kotlin UI automation function execution (route/config) has been removed.</string>
-    <string name="pkg_automation_feature">Automation Feature</string>
     <string name="pkg_close">Close</string>
     <string name="pkg_check_update">Check for updates</string>
     <string name="pkg_check_update_up_to_date">You are on the latest version</string>
@@ -4244,14 +4224,6 @@
     <string name="international_proxy_provider_warning">This service routes requests through an international third-party proxy. Access from mainland China requires a proxy tool. Request data will be relayed by a third party; review your network environment, terms of service, and data compliance requirements.</string>
 
         <!-- Token Config WebView & URL Config Dialog -->
-    <string name="custom_url_config">Custom URL Configuration</string>
-    <string name="config_name_label">Configuration Name</string>
-    <string name="signin_url">Sign-in URL</string>
-    <string name="tab_config">Tab Configuration</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Title</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Settings</string>
 
     <!-- Terminal Environment Wizard -->
     <string name="configure_terminal_environment">Configure Terminal Environment</string>
@@ -5651,9 +5623,6 @@
     <string name="memory_cancel">Cancel</string>
     <string name="memory_link_nodes">Link \'%1$s\' to \'%2$s\'</string>
     <string name="memory_create_link">Create Link</string>
-    <string name="memory_test_ai_tool">Test AI Memory Tool</string>
-    <string name="memory_test_tool_hint">Enter a query to simulate AI retrieving relevant memories from the knowledge base:</string>
-    <string name="memory_test_results">Results</string>
     <string name="memory_search_settings_title">Memory Search Settings</string>
     <string name="memory_search_calc_mode">Scoring Mode</string>
     <string name="memory_search_weight_section">Weights</string>
@@ -7065,10 +7034,6 @@
     <string name="a11y_wizard_installed_version">Installed: %1$s</string>
 
     <!-- UrlConfig -->
-    <string name="url_config_api_key">API Key</string>
-    <string name="url_config_usage">Usage</string>
-    <string name="url_config_top_up">Top Up</string>
-    <string name="url_config_profile">Profile</string>
 
     <!-- FloatingChatService -->
     <string name="floating_chat_window_title">AI Assistant Floating Window</string>
@@ -8002,25 +7967,11 @@
     <string name="token_activity_monthly">Monthly</string>
     <string name="token_activity_yearly">Yearly</string>
     <string name="token_activity_cumulative">Cumulative</string>
-    <string name="token_activity_calendar">Activity calendar</string>
-    <string name="token_activity_title">Activity</string>
-    <string name="token_activity_current_streak_badge">%1$d-day streak</string>
-    <string name="token_activity_longest_streak_badge">Longest %1$d days</string>
-    <string name="token_activity_chart_tap_hint">Tap the chart to view details</string>
     <string name="token_activity_total_tokens">Cumulative consumption</string>
     <string name="token_activity_peak_tokens">Peak tokens</string>
     <string name="token_activity_current_streak">Current streak</string>
     <string name="token_activity_longest_streak">Longest streak</string>
     <string name="token_activity_days">%1$d days</string>
-    <string name="token_activity_day_detail">%1$s used %2$s tokens</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 used %3$s tokens</string>
-    <string name="token_activity_week_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_month_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_year_detail">%1$s - %2$s used %3$s tokens</string>
-    <string name="token_activity_cumulative_detail">%2$s tokens through %1$s</string>
-    <string name="token_activity_tap_hint">Tap a cell to view details</string>
-    <string name="token_activity_less">Less</string>
-    <string name="token_activity_more">More</string>
     <string name="token_stats_detail_cost">Spending breakdown</string>
     <string name="token_stats_detail_requests">Request breakdown</string>
     <string name="token_stats_detail_tokens">Token breakdown</string>
@@ -9334,7 +9285,6 @@
     <string name="studio_page_updatehistory">Update History</string>
     <string name="studio_page_workflow">Workflow</string>
     <string name="studio_page_workflowdetail">Workflow Detail</string>
-    <string name="studio_page_tokenconfig">Token Config</string>
     <string name="studio_page_userpreferencessettings">User Preferences Settings</string>
     <string name="studio_page_toolpermission">Tool Permission</string>
     <string name="studio_page_modelconfig">Model Config</string>

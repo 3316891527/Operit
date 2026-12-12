@@ -117,7 +117,6 @@
     <string name="nav_group_plugins">Plugin</string>
     <string name="nav_group_system">Sistem</string>
     <string name="menu">Meniu</string>
-    <string name="token_config">Obțineți cheia</string>
     <string name="package_category_plugin">Plugin</string>
 
     <!-- 工作流相关 -->
@@ -221,15 +220,6 @@
 
     <string name="memory_analysis_question">Întrebare:</string>
     <string name="memory_analysis_solution">Soluție:</string>
-    <string name="url_tab_chat">Conversație</string>
-    <string name="url_tab_projects">Proiect</string>
-    <string name="url_tab_artifacts">Piesa de prelucrat</string>
-    <string name="url_tab_settings">Setări</string>
-    <string name="url_tab_account">Cont</string>
-    <string name="url_tab_history">Istorie</string>
-    <string name="url_tab_help">Ajutor</string>
-    <string name="url_tab_explore">Explorare</string>
-    <string name="url_tab_create">Creare</string>
     <string name="workflow_node_dialog_title_add">Adăugare nod</string>
     <string name="workflow_node_dialog_title_edit">Editare nod</string>
     <string name="workflow_node_type_label">Tipuri de noduri</string>
@@ -422,7 +412,6 @@
     <string name="about">Despre</string>
     <string name="terminal">Terminal</string>
     <string name="mcp">MCP</string>
-    <string name="token_config_title">DeepSeek TokenConfigurație</string>
     <string name="character_card_change_title">Cartea personajului a fost modificată</string>
     <string name="character_card_change_prompt">Cartea de personaj a fost modificată. Doriți să accesați interfața de gestionare a dialogurilor pentru a gestiona cartea de personaj asociată conversației?</string>
     <string name="go_to_chat_management">Accesați gestionarea conversațiilor</string>
@@ -515,10 +504,6 @@
     <string name="one_click_config_getting_key">Se încarcăAPICheie...</string>
 
     <!-- Token Info Dialog -->
-    <string name="token_info_title">Obțineți DeepSeek API Token</string>
-    <string name="token_info_content">Vei merge spreDeepSeek APISite-ul oficial. Am integratDeepSeekAm accesat site-ul oficial deoarece considerăm că acesta oferă cel mai bun raport calitate-preț din țarăAPI, care nu numai că oferă performanțe remarcabile, dar include și diverse oferte promoționale și o memorie cache pe disc, ceea ce reduce costurile de utilizare.\n\nAPIaccesul la șiTokenConfigurarea acestora nu ține de dezvoltatorii de software; nu oferim niciun serviciu în acest sens și nu percepem niciun comision.\n\nPrima dată când l-am folosit pe al meutokenSe recomandă să încărcați doar1Yuan, este mai mult decât suficient.</string>
-    <string name="token_info_cancel">Anulare</string>
-    <string name="token_info_confirm">Accesați pentru a obține</string>
 
     <!-- Free Usage Dialog -->
     <string name="free_usage_title">Confirmarea utilizării resurselor gratuite</string>
@@ -1858,7 +1843,6 @@
     <string name="tool_stream_markdown_demo_desc">Flux de înaltă performanțăMarkdownDemonstrație de randare, cu suport pentru efectul de curgere a caracterelor în timp real</string>
     <string name="tool_log_viewer">Vizualizator de jurnale</string>
     <string name="tool_log_viewer_desc">Captarea și vizualizarea în timp real a jurnalelor de sistem și ale aplicațiilor, cu funcții de filtrare și căutare</string>
-    <string name="tool_token_config_desc">Deschide API Pagina de obținere și configurare a cheilor, care facilitează integrarea rapidă a modelului</string>
     <string name="tool_process_limit_remover">Eliminarea restricțiilor procesului „Illusion”</string>
     <string name="tool_process_limit_remover_desc">AdministrareAndroid 12+Limita numărului de procese fantomă, care permite un număr mai mare de subprocese în fundal</string>
 
@@ -3840,14 +3824,6 @@
     <string name="delete_tag_confirm">Sunteți sigur că doriți să ștergeți eticheta „%1$s„? Această acțiune este ireversibilă.”</string>
 
     <!-- Token Config WebView & URL Config Dialog -->
-    <string name="custom_url_config">PersonalizareURLConfigurație</string>
-    <string name="config_name_label">Denumirea configurației</string>
-    <string name="signin_url">Pagina de autentificareURL</string>
-    <string name="tab_config">TabConfigurație</string>
-    <string name="tab_number">Tab %1$d</string>
-    <string name="title_label">Titlu</string>
-    <string name="url_label">URL</string>
-    <string name="settings_config">Setări</string>
 
     <!-- Terminal Environment Wizard -->
     <string name="configure_terminal_environment">Configurarea mediului terminalului</string>
@@ -5608,9 +5584,6 @@
     <string name="memory_cancel">Anulare</string>
     <string name="memory_link_nodes">Conectare \'%1$s\' până la \'%2$s\'</string>
     <string name="memory_create_link">Crearea conexiunii</string>
-    <string name="memory_test_ai_tool">TestareAIInstrumente de memorare</string>
-    <string name="memory_test_tool_hint">Introduceți conținutul căutării, simulareAIExtragerea și asocierea amintirilor relevante din baza de cunoștințe:</string>
-    <string name="memory_test_results">Rezultate</string>
     <string name="memory_search_settings_title">Setări pentru căutarea în istoric</string>
     <string name="memory_search_calc_mode">Metoda de calcul</string>
     <string name="memory_search_weight_section">Ponderea</string>
@@ -5977,10 +5950,6 @@
     <string name="mcp_preparing">În curs de pregătire...</string>
     <string name="mcp_ok">Confirmare</string>
     <string name="mcp_operation_in_progress">%1$sîn...</string>
-    <string name="pkg_tip">Sfat</string>
-    <string name="pkg_automation_removed">Kotlin UI Funcția de configurare automată a fost eliminată.</string>
-    <string name="pkg_automation_func_removed">Kotlin UI Executarea funcțiilor de automatizare (route/config) a fost eliminat.</string>
-    <string name="pkg_automation_feature">Funcții de automatizare</string>
     <string name="dialog_command_result">Rezultatul comenzii</string>
     <string name="dialog_copied_to_clipboard">A fost copiat în clipboard</string>
     <string name="dialog_copy_failed">Eroare la copiere: %1$s</string>
@@ -7229,10 +7198,6 @@
     <string name="a11y_wizard_installed_version">Instalat: %1$s</string>
 
     <!-- UrlConfig -->
-    <string name="url_config_api_key">API Cheie</string>
-    <string name="url_config_usage">Doza</string>
-    <string name="url_config_top_up">Reîncărcare</string>
-    <string name="url_config_profile">Date personale</string>
 
     <!-- FloatingChatService -->
     <string name="floating_chat_window_title">AIFereastra flotantă a asistentului</string>
@@ -7513,15 +7478,6 @@
     <string name="token_activity_current_streak">Serie curentă</string>
     <string name="token_activity_longest_streak">Cea mai lungă serie</string>
     <string name="token_activity_days">%1$d zile</string>
-    <string name="token_activity_day_detail">%1$s a folosit %2$s Token</string>
-    <string name="token_activity_hour_detail">%1$s %2$d:00 a folosit %3$s Token</string>
-    <string name="token_activity_week_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_month_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_year_detail">%1$s - %2$s a folosit %3$s Token</string>
-    <string name="token_activity_cumulative_detail">Până la %1$s, total utilizat %2$s Token</string>
-    <string name="token_activity_tap_hint">Atingeți un pătrat pentru a vedea datele detaliate</string>
-    <string name="token_activity_less">Mai puțin</string>
-    <string name="token_activity_more">Mai mult</string>
     <string name="token_stats_detail_cost">Detalii costuri</string>
     <string name="token_stats_detail_requests">Detalii cereri</string>
     <string name="token_stats_detail_tokens">Detalii Token</string>
@@ -7689,11 +7645,6 @@
     <string name="token_activity_monthly">Lunar</string>
     <string name="token_activity_yearly">Anual</string>
     <string name="token_activity_cumulative">Cumulativ</string>
-    <string name="token_activity_calendar">Calendar de activitate</string>
-    <string name="token_activity_title">Înregistrări de activitate</string>
-    <string name="token_activity_current_streak_badge">Curent: %1$d zile consecutive</string>
-    <string name="token_activity_longest_streak_badge">Cel mai lung: %1$d zile consecutive</string>
-    <string name="token_activity_chart_tap_hint">Atingeți graficul pentru date detaliate</string>
     <string name="token_activity_total_tokens">Total Token</string>
     <string name="token_activity_peak_tokens">Token maxim</string>
 
