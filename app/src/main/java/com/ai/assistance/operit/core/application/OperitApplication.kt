@@ -695,11 +695,17 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         }
     }
 
+    private fun releaseChatCaches() {
+        com.ai.assistance.operit.ui.common.markdown.releaseChatRenderCaches()
+        globalImageLoader.memoryCache?.clear()
+    }
+
     override fun onLowMemory() {
         super.onLowMemory()
         if (!mainApplicationInitialized) {
             return
         }
+        releaseChatCaches()
         AppLifecycleHookPluginRegistry.dispatchAsync(
             event = AppLifecycleEvent.APPLICATION_LOW_MEMORY,
             params = AppLifecycleHookParams(applicationContext)
@@ -710,6 +716,9 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         super.onTrimMemory(level)
         if (!mainApplicationInitialized) {
             return
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            releaseChatCaches()
         }
         AppLifecycleHookPluginRegistry.dispatchAsync(
             event = AppLifecycleEvent.APPLICATION_TRIM_MEMORY,

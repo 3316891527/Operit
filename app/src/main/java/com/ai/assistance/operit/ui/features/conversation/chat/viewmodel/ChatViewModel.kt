@@ -123,7 +123,6 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.files.workspace.WorkspaceRenameResult
 import com.ai.assistance.operit.services.ChatServiceCore
 import com.ai.assistance.operit.services.ChatServiceUiBridge
-import com.ai.assistance.operit.services.EmptyChatServiceUiBridge
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.MessageImageGenerator
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.MessageImageTheme
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.CharacterSelectorTarget
@@ -567,6 +566,11 @@ class ChatViewModel(context: Context) : ViewModel() {
     // 文件选择相关回调
     private var fileChooserCallback: ((Int, Intent?) -> Unit)? = null
 
+    private val onMainServiceReady: (EnhancedAIService) -> Unit = { service ->
+        enhancedAiService = service
+        setupInputProcessingStateListener(service)
+    }
+
     init {
         // Initialize delegates in correct order to avoid circular references
         initializeDelegates()
@@ -622,10 +626,7 @@ class ChatViewModel(context: Context) : ViewModel() {
                 }
         )
         mainChatCore.setSpeakMessageHandler(::speakMessage)
-        mainChatCore.setOnEnhancedAiServiceReady { service ->
-            enhancedAiService = service
-            setupInputProcessingStateListener(service)
-        }
+        mainChatCore.setOnEnhancedAiServiceReady(onMainServiceReady)
 
         floatingWindowDelegate =
                 FloatingWindowDelegate(
@@ -2742,8 +2743,7 @@ class ChatViewModel(context: Context) : ViewModel() {
         floatingWindowDelegate.cleanup()
 
         if (::mainChatCore.isInitialized) {
-            mainChatCore.setUiBridge(EmptyChatServiceUiBridge)
-            mainChatCore.setSpeakMessageHandler { _, _ -> }
+            mainChatCore.detachMainUi(onMainServiceReady)
         }
         
         // 清理语音服务资源

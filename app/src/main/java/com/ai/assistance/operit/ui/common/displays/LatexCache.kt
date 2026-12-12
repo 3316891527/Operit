@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.displays
 
+import com.ai.assistance.operit.ui.common.markdown.ChatRenderBudget
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -15,11 +16,7 @@ object LatexCache {
     // Cache size: 50 entries should be enough for most use cases
     private const val CACHE_SIZE = 50
 
-    // 计算应用可用内存的大小
-    private val maxMemory = (Runtime.getRuntime().maxMemory() / 1024).toInt()
-
-    // 使用可用内存的1/8作为图片缓存
-    private val BITMAP_CACHE_SIZE = maxMemory / 8
+    private val BITMAP_CACHE_SIZE = ChatRenderBudget.formulaKiB(Runtime.getRuntime().maxMemory())
 
     // LRU cache for LaTeX drawables
     private val cache = LruCache<String, JLatexMathDrawable>(CACHE_SIZE)
@@ -28,21 +25,9 @@ object LatexCache {
     private val bitmapCache =
             object : LruCache<String, Bitmap>(BITMAP_CACHE_SIZE) {
                 override fun sizeOf(key: String, bitmap: Bitmap): Int {
-                    // 返回bitmap的大小（KB为单位）
-                    return bitmap.byteCount / 1024
+                    return ChatRenderBudget.bitmapKiB(bitmap.allocationByteCount)
                 }
-
-                override fun entryRemoved(
-                        evicted: Boolean,
-                        key: String,
-                        oldValue: Bitmap,
-                        newValue: Bitmap?
-                ) {
-                    // 如果Bitmap被移出缓存，确保回收内存
-                    if (evicted && newValue == null && !oldValue.isRecycled) {
-                        oldValue.recycle()
-                    }
-                }
+                // 淘汰只解除缓存引用，仍在绘制的位图不能主动回收。
             }
 
     /**
@@ -109,7 +94,9 @@ object LatexCache {
             bitmap = renderToBitmap(drawable)
 
             // Store in bitmap cache
-            bitmapCache.put(cacheKey, bitmap)
+            if (ChatRenderBudget.bitmapKiB(bitmap.allocationByteCount) <= BITMAP_CACHE_SIZE) {
+                bitmapCache.put(cacheKey, bitmap)
+            }
         } else {
             AppLogger.d(
                     "LatexCache",
@@ -150,10 +137,7 @@ object LatexCache {
         cache.evictAll()
 
         // Also clear bitmap cache
-        val bitmapCount = bitmapCache.size()
         bitmapCache.evictAll()
-
-        AppLogger.d("LatexCache", "All caches cleared. Freed ${bitmapCount} bitmaps")
     }
 
     /** Build a cache key that uniquely identifies a formula with its styling parameters */

@@ -64,7 +64,7 @@ import com.ai.assistance.operit.ui.common.image.currentAppImageLoader
 import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
@@ -225,8 +225,11 @@ fun BubbleAiMessageComposable(
             toolCollapseMode = toolCollapseMode,
         )
     }
-    nodeGrouper.executionTimings = rememberMessageToolExecutions(message)
-    nodeGrouper.toolTimingsLive = message.toolTimingState != null
+    // 时间线已经按整条消息设置计时，分片不再重复解析或订阅。
+    if (slice == null) {
+        nodeGrouper.executionTimings = rememberMessageToolExecutions(message)
+        nodeGrouper.toolTimingsLive = message.toolTimingState != null
+    }
     val rememberedOnLinkClick = remember(context, onLinkClick, enableDialogs) {
         if (!enableDialogs) {
             { _: String -> }
@@ -238,17 +241,18 @@ fun BubbleAiMessageComposable(
         }
     }
 
-    val targetAlpha = if (isHidden) 0f else 1f
-    val targetOffsetY = if (isHidden) 100f else 0f
-
-    val alpha by animateFloatAsState(
-        targetValue = targetAlpha,
-        animationSpec = tween(durationMillis = 300)
-    )
-    val offsetY by animateFloatAsState(
-        targetValue = targetOffsetY,
-        animationSpec = tween(durationMillis = 300)
-    )
+    // 静态分片不分配动画；只有显隐切换时才用同一进度驱动透明度和位移。
+    var settledHidden by remember(message.timestamp) { mutableStateOf(isHidden) }
+    val visibilityModifier = if (settledHidden != isHidden) {
+        val progress = remember(message.timestamp) { Animatable(if (settledHidden) 0f else 1f) }
+        LaunchedEffect(message.timestamp, isHidden) {
+            progress.animateTo(if (isHidden) 0f else 1f, tween(durationMillis = 300))
+            settledHidden = isHidden
+        }
+        Modifier.alpha(progress.value).offset(y = ((1f - progress.value) * 100f).dp)
+    } else if (isHidden) {
+        Modifier.alpha(0f).offset(y = 100.dp)
+    } else Modifier
 
     val imageUrl = remember(message.content, message.contentStream) {
         if (message.contentStream == null) {
@@ -327,8 +331,7 @@ fun BubbleAiMessageComposable(
                     bottom = if (slice?.last != false) 4.dp else 0.dp,
                 )
                 .then(sizeTrackingModifier)
-                .alpha(alpha)
-                .offset(y = offsetY.dp),
+                .then(visibilityModifier),
         ) {
             if (headerVisible && slice?.first != false) {
                 Row(
@@ -525,8 +528,7 @@ fun BubbleAiMessageComposable(
         modifier = Modifier
             .padding(top = if (waifuLayout == null && slice?.first != false) 4.dp else 0.dp, bottom = if (slice?.last != false) 4.dp else 0.dp)
             .then(sizeTrackingModifier)
-            .alpha(alpha)
-            .offset(y = offsetY.dp),
+            .then(visibilityModifier),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.Top
     ) {
