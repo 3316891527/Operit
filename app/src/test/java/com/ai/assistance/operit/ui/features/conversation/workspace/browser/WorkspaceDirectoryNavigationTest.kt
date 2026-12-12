@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceDirectoryNavigationTest {
+    @Test fun parentTapUsesDisplayedLocationOnlyOnceAndIgnoresOldCallbacks() {
+        val base = WorkspaceLocation("/data/user/0/example.app")
+        val files = workspaceChild(base, "files")
+        val workspace = workspaceChild(files, "workspace")
+        val opened = mutableListOf<WorkspaceLocation>()
+        fun tap(row: WorkspaceLocation, current: WorkspaceLocation, busy: Boolean = false) {
+            navigateWorkspaceParent(row, current, busy, { fail("不应退出工作台") }) { opened.add(it) }
+        }
+        tap(files, workspace)
+        tap(workspace, workspace)
+        tap(workspace, workspace, true)
+        tap(workspace, files)
+        assertEquals(listOf(files), opened)
+        tap(files, files)
+        assertEquals(listOf(files, base), opened)
+    }
+
     @Test fun parentPathsDoNotDependOnStorageNamesOrSources() {
         for (environment in listOf("android", "linux", "repo:documents")) {
             for (path in listOf("/storage/emulated/0", "/data/user/0/example.app", "/custom/files")) {

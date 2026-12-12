@@ -42,6 +42,24 @@ class WorkspaceFileRowGestureTest {
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { feedback += hapticFeedbackType }
     }
 
+    @Test fun switchingQuickPathBeforeParentTapDoesNotReusePreviousParent() {
+        val files = WorkspaceLocation("/data/user/0/example.app/files")
+        val workspace = workspaceChild(files, "workspace")
+        val current = mutableStateOf(files)
+        compose.setContent {
+            val row = current.value
+            LazyColumn {
+                item(key = "parent:${row.key}") {
+                    WorkspaceFileRow("..", Icons.Default.Folder, true, onClick = {
+                        navigateWorkspaceParent(row, current.value, false, { fail() }) { current.value = it; taps++ }
+                    })
+                }
+            }
+        }
+        compose.runOnIdle { current.value = workspace }
+        compose.onNodeWithText("..").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(files, current.value); assertEquals(1, taps) }
+    }
     private fun showRows() {
         compose.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptic) {

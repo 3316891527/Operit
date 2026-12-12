@@ -23,8 +23,11 @@ internal object AstraMedia {
 
     fun matches(name: String) = model.matches(name.substringAfterLast('/'))
 
-    suspend fun prepare(root: JSONObject, request: Request, upload: suspend (Request) -> String) {
-        val input = root.optJSONArray("input") ?: return
+    internal class FilesNotFound : IOException("Astra Files 上传失败：HTTP 404")
+
+    suspend fun prepare(root: JSONObject, request: Request, upload: suspend (Request) -> String): AstraClientVideo? {
+        val input = root.optJSONArray("input") ?: return null
+        val videos = mutableListOf<Pair<JSONObject, String>>()
         val uploaded = mutableMapOf<String, String>()
         suspend fun file(url: String): String = uploaded.getOrPut(url) { upload(fileRequest(request, url)) }
         for (i in 0 until input.length()) {
@@ -47,26 +50,44 @@ internal object AstraMedia {
                         else part.put("file_id", file(url))
                     }
                     "input_video" -> {
-                        val id = file(part.getString("video_url"))
-                        part.remove("video_url")
-                        part.put("type", "input_video_reference").put("execution", "server").put("file_id", id)
-                        addVideoTool(root)
+                        videos.add(part to part.getString("video_url"))
                     }
                 }
             }
         }
+        if (videos.isEmpty()) return null
+        // 先确定整轮的执行模式，不能把已改写的服务端引用混入客户端重放。
+        val urls = videos.map { it.second }.distinct()
+        val ids = try {
+            urls.associateWith { file(it) }
+        } catch (_: FilesNotFound) {
+            val local = urls.mapIndexed { index, url -> "video_${index + 1}" to url }.toMap()
+            for ((part, url) in videos) {
+                part.remove("video_url")
+                part.put("type", "input_video_reference").put("execution", "client")
+                    .put("video_id", local.entries.first { it.value == url }.key)
+            }
+            addVideoTool(root, "client")
+            return AstraClientVideo(root, local)
+        }
+        for ((part, url) in videos) {
+            part.remove("video_url")
+            part.put("type", "input_video_reference").put("execution", "server").put("file_id", ids.getValue(url))
+        }
+        addVideoTool(root, "server")
+        return null
     }
 
-    private fun addVideoTool(root: JSONObject) {
+    private fun addVideoTool(root: JSONObject, mode: String) {
         val tools = root.optJSONArray("tools") ?: JSONArray().also { root.put("tools", it) }
         for (i in 0 until tools.length()) {
             val tool = tools.optJSONObject(i) ?: continue
             if (tool.optString("type") == "video_read") {
-                tool.put("execution", "server")
+                tool.put("execution", mode)
                 return
             }
         }
-        tools.put(JSONObject().put("type", "video_read").put("execution", "server"))
+        tools.put(JSONObject().put("type", "video_read").put("execution", mode))
     }
 
     private fun fileRequest(request: Request, url: String): Request {
@@ -96,7 +117,7 @@ internal object AstraMedia {
     }
 
     /** 按四字符边界解码，不额外保留一整份视频字节数组。 */
-    private class DecodedMediaBody(private val url: String, mime: String) : RequestBody() {
+    internal class DecodedMediaBody(private val url: String, mime: String) : RequestBody() {
         private val type = mime.toMediaType()
         private val start = url.indexOf(',') + 1
         private val padding = when {
@@ -127,6 +148,7 @@ internal object AstraMedia {
             override fun onResponse(call: Call, response: Response) {
                 val id = try {
                     response.use {
+                        if (it.code == 404) throw FilesNotFound()
                         if (!it.isSuccessful) throw IOException("Astra Files 上传失败：HTTP ${it.code}")
                         (JSONObject(it.body?.string().orEmpty()).opt("id") as? String)?.takeIf(String::isNotBlank)
                             ?: throw IOException("Astra Files 未返回文件 ID")
