@@ -65,21 +65,44 @@ def collect(catalog: dict, examples: Path, scripts: Path) -> dict[str, Path]:
     return logos
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("catalog", "examples", "scripts", "output"):
-        parser.add_argument("--" + arg, type=Path, required=True)
-    args = parser.parse_args()
-    logos = collect(json.loads(args.catalog.read_text(encoding="utf-8")), args.examples, args.scripts)
+def collect_dark(catalog: dict, scripts: Path, logos: dict[str, Path]) -> dict[str, Path]:
+    # 暗色资源只属于已有主稿的内置脚本，插件使用各自清单声明的资源。
+    dark = {}
+    for pack in catalog["packs"]:
+        extension = pack["extension"]
+        if extension["kind"] != "sandbox":
+            continue
+        filename = extension["packageNames"][0] + ".svg"
+        candidate = scripts / "dark" / filename
+        if filename not in logos or not candidate.is_file():
+            continue
+        if not candidate.resolve().is_relative_to(scripts.resolve()):
+            raise ValueError(f"内置暗色图标越界：{filename}")
+        dark[filename] = candidate
+    return dark
+
+
+def sync(target: Path, logos: dict[str, Path]) -> None:
     # 输出位于 Gradle Sync 的独立生成目录，重新运行时移除已经撤下的图标。
-    target = args.output / "extension-logos"
     target.mkdir(parents=True, exist_ok=True)
     for old in target.iterdir():
         if old.is_file() and old.name not in logos:
             old.unlink()
     for filename, source in logos.items():
         shutil.copyfile(source, target / filename)
-    print(json.dumps({"extension_logos": len(logos)}))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("catalog", "examples", "scripts", "output"):
+        parser.add_argument("--" + arg, type=Path, required=True)
+    args = parser.parse_args()
+    catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
+    logos = collect(catalog, args.examples, args.scripts)
+    dark = collect_dark(catalog, args.scripts, logos)
+    sync(args.output / "extension-logos", logos)
+    sync(args.output / "extension-logos-dark", dark)
+    print(json.dumps({"extension_logos": len(logos), "dark_variants": len(dark)}))
 
 
 if __name__ == "__main__":

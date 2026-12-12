@@ -19,7 +19,9 @@
       "entry": "dist/packages/windows_control.js"
     }
   ],
+  "logo": "package_logo",
   "resources": [
+    { "key": "package_logo", "path": "resources/logo.svg", "mime": "image/svg+xml" },
     {
       "key": "pc_agent_zip",
       "path": "resources/pc_agent/operit-pc-agent",

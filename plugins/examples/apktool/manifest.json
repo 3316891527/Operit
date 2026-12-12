@@ -19,7 +19,9 @@
       "entry": "dist/packages/apk_reverse.js"
     }
   ],
+  "logo": "package_logo",
   "resources": [
+    { "key": "package_logo", "path": "resources/logo.svg", "mime": "image/svg+xml" },
     {
       "key": "apktool_runtime_android_jar",
       "path": "resources/apktool/apktool-runtime-android.jar",

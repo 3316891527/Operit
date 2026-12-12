@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -29,31 +30,42 @@ import kotlinx.coroutines.withContext
 
 /** 内置市场与已安装扩展使用同一个主包名；不按显示名或子包名猜测资源路径。 */
 internal object BuiltInExtensionLogos {
-    private const val DIRECTORY = "extension-logos"
-    private var paths: Map<String, String>? = null
+    private val indexes = mutableMapOf<Boolean, Map<String, String>>()
 
     @Synchronized
-    fun path(assets: AssetManager, packageName: String): String? {
-        val index = paths ?: assets.list(DIRECTORY).orEmpty().associate {
-            it.substringBeforeLast('.') to "$DIRECTORY/$it"
-        }.also { paths = it }
+    fun path(assets: AssetManager, packageName: String, dark: Boolean = false): String? {
+        val index = indexes.getOrPut(dark) {
+            val result = mutableMapOf<String, String>()
+            fun include(directory: String) {
+                assets.list(directory).orEmpty().forEach { filename ->
+                    result[filename.substringBeforeLast('.')] = "$directory/$filename"
+                }
+            }
+            include("extension-logos")
+            if (dark) include("extension-logos-dark")
+            result
+        }
         return index[packageName]
     }
 }
 
 @Composable
-internal fun rememberBuiltInExtensionLogo(packageName: String, size: Dp): Painter? = key(packageName) {
-    val assets = LocalContext.current.assets
-    val path by produceState<String?>(initialValue = null, assets) {
-        value = try {
-            withContext(Dispatchers.IO) { BuiltInExtensionLogos.path(assets, packageName) }
-        } catch (error: IOException) {
-            AppLogger.w("ExtensionLogo", "无法读取内置扩展图标目录", error)
-            null
+internal fun rememberBuiltInExtensionLogo(packageName: String, size: Dp): Painter? {
+    // 按应用表面实际亮度选稿，避免跟随系统而忽略手动主题。
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return key(packageName, dark) {
+        val assets = LocalContext.current.assets
+        val path by produceState<String?>(initialValue = null, assets) {
+            value = try {
+                withContext(Dispatchers.IO) { BuiltInExtensionLogos.path(assets, packageName, dark) }
+            } catch (error: IOException) {
+                AppLogger.w("ExtensionLogo", "无法读取内置扩展图标目录", error)
+                null
+            }
         }
+        val asset = path
+        if (asset == null) null else rememberImageAssetPainter(asset, size)
     }
-    val asset = path
-    if (asset == null) null else rememberImageAssetPainter(asset, size)
 }
 
 /** 只保留原布局的占位尺寸，图片自身决定边缘、底色与留白。 */

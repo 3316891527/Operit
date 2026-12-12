@@ -64,6 +64,34 @@ class ExtensionLogosTest(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.collect()
 
+    def test_catalog_has_a_unique_renderable_logo_for_every_top_level_extension(self):
+        catalog = json.loads((ROOT / 'app/config/builtin-extensions.json').read_text())
+        scripts = ROOT / 'app/config/builtin-script-logos'
+        assets = logos.collect(catalog, ROOT / 'plugins/examples', scripts)
+        names = {p['extension']['packageNames'][0] for p in catalog['packs']}
+        self.assertEqual(names, {Path(filename).stem for filename in assets})
+        dark = logos.collect_dark(catalog, scripts, assets)
+        self.assertEqual({p.name for p in (scripts / 'dark').glob('*.svg')}, set(dark))
+        for source in list(assets.values()) + list(dark.values()):
+            with self.subTest(source=source):
+                self.assertEqual('0 0 120 120', ET.parse(source).getroot().get('viewBox'))
+        self.assertNotEqual(assets['github.svg'].read_bytes(), dark['github.svg'].read_bytes())
+
+    def test_dark_variant_only_overrides_matching_scripts_and_sync_removes_stale_files(self):
+        directory = self.scripts / 'dark'
+        directory.mkdir()
+        for name in ('Super_Admin', 'demo.bundle', 'other'):
+            (directory / (name + '.svg')).write_text('<svg/>')
+        self.assertFalse(logos.collect_dark(self.catalog, self.scripts, self.collect()))
+        (self.scripts / 'Super_Admin.svg').write_text('<svg/>')
+        variants = logos.collect_dark(self.catalog, self.scripts, self.collect())
+        self.assertEqual(['Super_Admin.svg'], list(variants))
+        output = self.root / 'generated'
+        logos.sync(output, variants)
+        self.assertTrue((output / 'Super_Admin.svg').is_file())
+        logos.sync(output, {})
+        self.assertFalse(list(output.iterdir()))
+
     def test_real_toolpkg_manifest_uses_its_declared_artwork(self):
         examples = ROOT / 'plugins/examples'
         folder = examples / 'template_try'

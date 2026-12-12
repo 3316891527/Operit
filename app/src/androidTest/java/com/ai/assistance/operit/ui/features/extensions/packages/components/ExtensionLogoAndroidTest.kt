@@ -23,6 +23,27 @@ import org.junit.runner.RunWith
 class ExtensionLogoAndroidTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun catalogArtworkDecodesWithoutDownloadingAnyExtension() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = context.assets
+        val catalog = assets.open("builtin-extensions.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
+        val packs = catalog.getJSONArray("packs")
+        for (index in 0 until packs.length()) {
+            val name = packs.getJSONObject(index).getJSONObject("extension").getJSONArray("packageNames").getString(0)
+            for (dark in listOf(false, true)) {
+                val path = requireNotNull(BuiltInExtensionLogos.path(assets, name, dark)) { name }
+                val image = requireNotNull(com.ai.assistance.operit.ui.common.icons.ImageAssetLoader.load(context, path, 48)) { path }
+                val pixels = IntArray(image.width * image.height)
+                image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+                org.junit.Assert.assertTrue(path, pixels.any { it ushr 24 != 0 })
+                image.recycle()
+            }
+        }
+        assertEquals("extension-logos-dark/github.svg", BuiltInExtensionLogos.path(assets, "github", dark = true))
+        assertEquals("extension-logos/super_admin.svg", BuiltInExtensionLogos.path(assets, "super_admin", dark = true))
+        org.junit.Assert.assertNull(BuiltInExtensionLogos.path(assets, "windows_control"))
+    }
+
     @Test fun superAdminLoadsFromAssetsBeforeInstallationAndOccupiesTheWholeSlot() {
         val name = "super_admin"
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets

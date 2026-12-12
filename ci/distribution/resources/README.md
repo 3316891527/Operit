@@ -48,3 +48,5 @@ Build 工作流在白名单扩展构建后调用 `prepare_signing.py`，签名�
 - 应用端只按主包名查找内置图标。已安装插件声明包内图标时使用安装版本的资源；外部脚本不参与内置匹配。应用内图标随 APK 更新。
 
 使用 `python3 -m unittest ci.test.test_extension_logos` 检查提取规则。设备测试 `ExtensionLogoAndroidTest` 覆盖安装前展示和整行点击，`ExtensionInitialTest` 验证完整字素。
+
+内置脚本在 `app/config/builtin-script-logos/dark/` 中可放入与主稿同名的深色版本。只收集目录中有主稿的脚本，单独输出到 `extension-logos-dark/`；应用按当前主题表面亮度使用对应版本。插件清单仍只使用原有 `logo` 键。设备测试从 APK 读取清单并验证所有主包明暗图标的 Android 解码。
