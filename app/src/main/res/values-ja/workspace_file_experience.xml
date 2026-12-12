@@ -28,9 +28,5 @@
     <string name="external_file_failed">ファイルを開けません。読み取り権限、サイズ、空き容量を確認してください。</string>
     <string name="external_file_temporary">一時コピーはタブを閉じると削除されます。</string>
     <string name="external_file_no_preview">プレビューできません。テキストエディタまたは別のアプリをお試しください。</string>
-    <string name="permission_tree_title">フォルダの読み取り権限</string>
-    <string name="permission_tree_description">フォルダを選んで読み取り権限を保持し、ワークスペースにブックマークを追加します。削除すると権限を解除できます。Android/data の制限は残ります。</string>
-    <string name="permission_tree_choose">フォルダを選択</string>
-    <string name="permission_tree_failed">読み取り権限を保持できないか、一覧を取得できません。別のフォルダを選んでください。</string>
     <string name="workspace_text_memory_low">全文を開くためのメモリが不足しています。</string>
 </resources>

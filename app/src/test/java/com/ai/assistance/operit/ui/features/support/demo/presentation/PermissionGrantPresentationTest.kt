@@ -106,10 +106,6 @@ class PermissionGrantPresentationTest {
 
         assertEquals(R.string.status_granted, BasicPermission.APP_LIST.badge(state).label)
         assertEquals(BasicPermission.STORAGE.badge(state), BasicPermission.APP_LIST.badge(state))
-        assertEquals(R.string.status_not_granted, BasicPermission.DIRECTORY.badge(state).label)
-        val granted = state.copy(device = device.copy(readableTrees = listOf("Android")))
-        assertEquals(R.string.status_granted, BasicPermission.DIRECTORY.badge(granted).label)
-        assertFalse(PermissionAbility.ANDROID_DATA.isReady(granted.capabilities(AndroidPermissionLevel.STANDARD)))
         val limited = state.copy(device = device.copy(system = SystemPermissionStatus(appList = false)))
         assertEquals(R.string.status_not_granted, BasicPermission.APP_LIST.badge(limited).label)
     }

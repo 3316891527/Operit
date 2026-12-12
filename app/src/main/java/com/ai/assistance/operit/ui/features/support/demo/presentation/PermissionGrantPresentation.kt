@@ -41,7 +41,7 @@ internal enum class PermissionAbility(val needsEnhancedMode: Boolean = false) {
 }
 
 internal enum class BasicPermission {
-    STORAGE, DIRECTORY, OVERLAY, BATTERY, NOTIFICATIONS, APP_LIST, USAGE_ACCESS, WRITE_SETTINGS, LOCATION, TERMINAL,
+    STORAGE, OVERLAY, BATTERY, NOTIFICATIONS, APP_LIST, USAGE_ACCESS, WRITE_SETTINGS, LOCATION, TERMINAL,
 }
 
 internal sealed interface PermissionSheet {

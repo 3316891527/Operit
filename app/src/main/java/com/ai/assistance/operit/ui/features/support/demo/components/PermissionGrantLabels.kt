@@ -134,7 +134,6 @@ internal fun PermissionImageVector(vector: ImageVector, size: Dp = 32.dp) {
 
 @StringRes
 internal fun BasicPermission.title(): Int = when (this) {
-    BasicPermission.DIRECTORY -> R.string.permission_tree_title
     BasicPermission.STORAGE -> R.string.storage_permission
     BasicPermission.OVERLAY -> R.string.overlay_permission
     BasicPermission.BATTERY -> R.string.battery_optimization
@@ -147,7 +146,7 @@ internal fun BasicPermission.title(): Int = when (this) {
 }
 
 internal fun BasicPermission.icon(): ImageVector = when (this) {
-    BasicPermission.DIRECTORY, BasicPermission.STORAGE -> Icons.Outlined.Folder
+    BasicPermission.STORAGE -> Icons.Outlined.Folder
     BasicPermission.OVERLAY -> Icons.Default.PictureInPicture
     BasicPermission.BATTERY -> Icons.Default.Bolt
     BasicPermission.NOTIFICATIONS -> Icons.Default.Notifications
@@ -168,7 +167,6 @@ internal fun BasicPermission.badge(state: PermissionGrantState): PermissionBadge
     }
     val device = state.device ?: return pendingRead(state.refreshFailed)
     val granted = when (this) {
-        BasicPermission.DIRECTORY -> device.readableTrees.isNotEmpty()
         BasicPermission.STORAGE -> device.storage
         BasicPermission.OVERLAY -> device.overlay
         BasicPermission.BATTERY -> device.battery
@@ -204,7 +202,6 @@ internal fun PermissionAbility.description(): Int = when (this) {
 
 @StringRes
 internal fun BasicPermission.description(): Int = when (this) {
-    BasicPermission.DIRECTORY -> R.string.permission_tree_description
     BasicPermission.STORAGE -> R.string.permission_grant_storage_description
     BasicPermission.OVERLAY -> R.string.permission_grant_overlay_description
     BasicPermission.BATTERY -> R.string.permission_grant_battery_description

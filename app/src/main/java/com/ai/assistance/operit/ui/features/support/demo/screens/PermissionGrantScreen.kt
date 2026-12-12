@@ -1,13 +1,6 @@
 package com.ai.assistance.operit.ui.features.support.demo.screens
 
 import android.Manifest
-import android.widget.Toast
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.support.demo.permissions.grantWorkspaceTree
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -60,21 +53,6 @@ internal fun PermissionGrantScreen(
     var sheet by remember { mutableStateOf<PermissionSheet?>(null) }
     var standardExpanded by rememberSaveable { mutableStateOf(false) }
     var basicExpanded by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                grantWorkspaceTree(context, uri)
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                Toast.makeText(context, R.string.permission_tree_failed, Toast.LENGTH_LONG).show()
-            } finally {
-                model.refresh()
-            }
-        }
-    }
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { model.refresh() }
@@ -159,13 +137,6 @@ internal fun PermissionGrantScreen(
                 },
                 onRequestShizuku = model::requestShizuku,
                 onRequestRoot = model::requestRoot,
-                onRequestDirectory = {
-                    try {
-                        treeLauncher.launch(null)
-                    } catch (_: RuntimeException) {
-                        Toast.makeText(context, R.string.permission_tree_failed, Toast.LENGTH_LONG).show()
-                    }
-                },
                 onRequestLocation = {
                     locationLauncher.launch(
                         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),

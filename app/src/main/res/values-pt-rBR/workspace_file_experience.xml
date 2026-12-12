@@ -28,9 +28,5 @@
     <string name="external_file_failed">Não foi possível abrir o arquivo. Confira o acesso, o tamanho e o espaço livre.</string>
     <string name="external_file_temporary">A cópia temporária será apagada ao fechar a guia.</string>
     <string name="external_file_no_preview">Sem visualização. Tente o editor de texto ou outro aplicativo.</string>
-    <string name="permission_tree_title">Leitura de pastas</string>
-    <string name="permission_tree_description">Escolha uma pasta para manter o acesso de leitura e adicionar um favorito à área de trabalho. Remova o favorito para revogar o acesso. As restrições de Android/data continuam válidas.</string>
-    <string name="permission_tree_choose">Escolher pasta</string>
-    <string name="permission_tree_failed">Não foi possível manter o acesso ou listar a pasta. Escolha outra.</string>
     <string name="workspace_text_memory_low">Memória insuficiente para abrir o texto completo.</string>
 </resources>
