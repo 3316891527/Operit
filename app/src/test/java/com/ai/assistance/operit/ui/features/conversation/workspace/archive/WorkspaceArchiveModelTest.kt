@@ -17,6 +17,7 @@ class WorkspaceArchiveModelTest {
             "a.tar.zst" to WorkspaceArchiveKind.TAR_ZSTD, "a.7z" to WorkspaceArchiveKind.SEVEN_Z,
             "a.rar" to WorkspaceArchiveKind.RAR, "a.tar" to WorkspaceArchiveKind.TAR,
             "a.toolpkg" to WorkspaceArchiveKind.ZIP, "a.apk" to WorkspaceArchiveKind.ZIP,
+            "a.Apk.1" to WorkspaceArchiveKind.ZIP, "a.APK.22" to WorkspaceArchiveKind.ZIP,
             "a.jar" to WorkspaceArchiveKind.ZIP, "theme.OKTHEME" to WorkspaceArchiveKind.ZIP).forEach { (path, kind) ->
             assertEquals(kind, workspaceArchiveKind(path))
             assertEquals(WorkspaceFileRoute.ARCHIVE, workspaceFileRoute(path, "text/plain"))

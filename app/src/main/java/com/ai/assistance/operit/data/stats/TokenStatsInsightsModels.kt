@@ -51,6 +51,7 @@ data class TokenStatsRequestRow(
     val errorType: String? = null,
     val errorMessage: String? = null,
     val httpStatus: Int? = null,
+    val estimatedUsage: Boolean = false,
 )
 
 data class TokenStatsRequestPage(

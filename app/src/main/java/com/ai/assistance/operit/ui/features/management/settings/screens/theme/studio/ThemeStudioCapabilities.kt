@@ -10,7 +10,7 @@ internal enum class StudioSurfaceControl {
 private val geometryControls = setOf(StudioSurfaceControl.Stroke, StudioSurfaceControl.Shape, StudioSurfaceControl.Padding)
 private val textControls = setOf(StudioSurfaceControl.ContentColor, StudioSurfaceControl.Typography)
 
-internal val ThemeStudioSurfaceControls = ThemeScriptContract.surfaceIds.associateWith { id ->
+internal val ThemeStudioSurfaceControls = ThemeStudioSurfaceIds.associateWith { id ->
     if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) emptySet() else if (id in ThemeScriptContract.actionButtonIds) geometryControls + StudioSurfaceControl.ContentColor else when (id) {
         "background" -> emptySet()
         "statusBar" -> setOf(StudioSurfaceControl.SystemBarIcons)

@@ -69,6 +69,24 @@ internal class ThemeTransferViewModel(application: Application) : AndroidViewMod
         }
     }
 
+    internal var externalId: String? = null
+        private set
+
+    internal fun openExternal(uri: Uri, id: String) {
+        if (mutable.value.busy) return
+        close()
+        externalId = id
+        mutable.value = ThemeTransferUiState(panel = ThemeTransferPanel.IMPORT, method = ThemeTransferMethod.FILE)
+        operation {
+            val targets = withContext(Dispatchers.IO) { repository.targets() }
+            mutable.update { it.copy(targets = targets) }
+            val prepared = withContext(Dispatchers.IO) { repository.readArchive(uri, cache) }
+            mutable.update { it.copy(prepared = prepared) }
+            val values = previewValues(prepared, null)
+            mutable.update { it.copy(previewValues = values, panel = ThemeTransferPanel.PREVIEW) }
+        }
+    }
+
     fun openImport() {
         if (mutable.value.busy) return
         close()

@@ -47,7 +47,7 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 7,
+                currentVersion = 8,
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -61,6 +61,7 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                         enableStreamOutput = !ApiPreferences.getInstance(appContext).readLegacyDisableStreamOutput(),
                     )
                     6 -> ModelConfigManager.migratePreferencesFromVersionSix(preferences)
+                    7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
@@ -337,14 +338,23 @@ class ModelConfigManager internal constructor(
             }
         }
 
-        internal fun migratePreferencesFromVersionSix(preferences: MutablePreferences) {
+        internal fun migratePreferencesFromVersionSix(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacement)
+
+        internal fun migratePreferencesFromVersionSeven(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
+
+        private fun migrateThinkingPresets(
+            preferences: MutablePreferences,
+            replace: (String, String) -> String?,
+        ) {
             val configIds = preferences[CONFIG_LIST_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?: emptyList()
             configIds.forEach { configId ->
                 val key = stringPreferencesKey("config_$configId")
                 val original = preferences[key] ?: return@forEach
                 val config = json.decodeFromString<ModelConfigData>(original)
-                val replacement = LegacyThinkingPresets.replacement(config.apiProviderTypeId, config.thinkingConfigurations)
+                val replacement = replace(config.apiProviderTypeId, config.thinkingConfigurations)
                     ?: return@forEach
                 val updated = config.copy(thinkingConfigurations = replacement)
                 val fields = json.parseToJsonElement(original).jsonObject

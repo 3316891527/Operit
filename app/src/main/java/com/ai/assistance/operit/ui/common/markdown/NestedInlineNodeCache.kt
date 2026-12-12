@@ -12,6 +12,8 @@ internal class NestedInlineNodeCache(
         override fun sizeOf(key: String, value: Entry): Int = value.weight
     }
 
+    fun clear() = cache.evictAll()
+
     fun getOrParse(content: String): List<MarkdownNodeStable> {
         if (content.isEmpty()) return emptyList()
         cache.get(content)?.let { return it.nodes }

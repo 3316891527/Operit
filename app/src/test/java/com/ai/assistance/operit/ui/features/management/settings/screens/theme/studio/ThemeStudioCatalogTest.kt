@@ -25,8 +25,10 @@ class ThemeStudioCatalogTest {
     }
 
     @Test
-    fun catalogCoversAllSurfacesAndOnlyInteractiveTargetsOfferStateEditing() {
-        assertEquals(ThemeScriptContract.surfaceIds, ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.map { it.id }.toSet())
+    fun catalogCoversActiveSurfacesAndOnlyInteractiveTargetsOfferStateEditing() {
+        assertEquals(ThemeScriptContract.surfaceIds - "page.tokenConfig", ThemeStudioSurfaceIds)
+        assertEquals(ThemeStudioSurfaceIds, ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.map { it.id }.toSet())
+        assertEquals(ThemeStudioSurfaceIds, ThemeStudioSurfaceControls.keys)
         assertEquals(ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { it.kind == StudioKind.Icon }.map { it.id }.toSet())
         ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.forEach { assertTrue(it.id, StudioProperty.Layers in it.properties) }
         assertEquals(setOf("button", "iconButton", "navigationItem") + ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { StudioProperty.States in it.properties }.map { it.id }.toSet())
@@ -61,9 +63,11 @@ class ThemeStudioCatalogTest {
     @Test
     fun rootPickerKeepsOneBackgroundEntryWithoutLosingPageEditors() {
         val pages = com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds
-        // 独立 HTML 打包页已移除，目录数量和退役页面检查必须同步更新。
-        assertEquals(65, pages.size)
+        // 已移除的页面不再进入工作室目录和预览。
+        assertEquals(64, pages.size)
         assertFalse("已移除的 HTML 打包页不应继续注册", "page.htmlPackager" in pages)
+        assertFalse("已移除的余额页不应继续注册", "page.tokenConfig" in pages)
+        assertFalse(ThemeStudioTargets.any { it.id == "page.tokenConfig" })
         assertTrue(ThemeStudioRootTargets.none { it.id in pages })
         assertEquals(listOf("background"), ThemeStudioRootTargets.filter { it.isBackground }.map { it.id })
         ThemeStudioTargets.filter { it.id in pages }.forEach {

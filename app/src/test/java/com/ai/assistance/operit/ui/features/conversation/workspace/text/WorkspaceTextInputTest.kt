@@ -68,6 +68,11 @@ class WorkspaceTextInputTest {
     }
 
     @Test
+    fun largeUtf8TextKeepsItsTail() {
+        val text = "a".repeat(12 * 1024 * 1024) + "中文结尾"
+        assertEquals(text, readWorkspaceTextInput(text.byteInputStream()))
+    }
+    @Test
     fun binarySamplesAreRejected() {
         expectReason(WorkspaceFileOpenReason.NOT_TEXT) {
             readWorkspaceTextInput(ByteArray(512).inputStream())
@@ -124,26 +129,37 @@ class WorkspaceTextInputTest {
     }
 
     @Test
-    fun privilegedDirectoryAndOversizedFileReturnSpecificFailures() = runBlocking {
+    fun privilegedDirectoryFailsButLargeTextKeepsItsTail() = runBlocking {
         requireBash()
         val directory = Files.createTempDirectory("workspace-large-text").toFile()
         try {
             val dirResult = execute(workspaceTextShellCommand(directory.path))
             assertEquals(21, dirResult.exitCode)
             val file = File(directory, "large.txt")
-            file.writeText("a".repeat(WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES.toInt() + 1))
-            try {
-                readAndroidWorkspaceText(file.path, true,
-                    readLocal = { error("不能重复读取超限文件") }, executeShell = { execute(it) })
-                fail("实际字节上限不能被绕过")
-            } catch (failure: WorkspaceFileOpenException) {
-                assertEquals(WorkspaceFileOpenReason.TOO_LARGE, failure.reason)
-            }
+            val source = "a".repeat(10 * 1024 * 1024 + 1) + "中文结尾"
+            file.writeText(source)
+            assertEquals(source, readAndroidWorkspaceText(file.path, true,
+                readLocal = { error("不能重复读取") }, executeShell = { execute(it) }))
         } finally {
             directory.deleteRecursively()
         }
     }
 
+    @Test
+    fun shellBudgetDoesNotReturnAPartialDocument() = runBlocking {
+        requireBash()
+        val file = Files.createTempFile("workspace-budget", ".txt").toFile()
+        try {
+            file.writeText("abcdef")
+            try {
+                readAndroidWorkspaceText(file.path, true, readLocal = { error("不能重读") },
+                    executeShell = { execute(it) }, shellBudget = 5)
+                fail("不能返回截断文本")
+            } catch (failure: WorkspaceFileOpenException) {
+                assertEquals(WorkspaceFileOpenReason.TOO_LARGE, failure.reason)
+            }
+        } finally { file.delete() }
+    }
     @Test
     fun truncatedShellOutputIsNeverAccepted() = runBlocking {
         try {

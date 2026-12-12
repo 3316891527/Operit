@@ -24,11 +24,13 @@ object ThemeScriptContract {
         "composer.stop", "composer.fullscreen", "composer.queue", "composer.expand",
         "appBar.back", "appBar.menu", "appBar.workspace", "appBar.floating",
     )
+    // 旧余额页面保留样式读取及背景字段校验，不再对应运行时页面。
+    private val pageBackgroundIds = ThemeStyleTargets.pageIds + setOf("page.tokenConfig")
     val surfaceIds = setOf(
         "background", "userMessage", "assistantMessage", "composer", "userAvatar", "assistantAvatar",
         "statusBar", "appBar", "navigation", "navigationItem", "button", "iconButton", "input",
         "settingsCard", "dialog", "sheet", "menu", "listItem", "status", "toolCard",
-    ) + popupSurfaceIds + actionButtonIds + ThemeStyleTargets.pageIds
+    ) + popupSurfaceIds + actionButtonIds + pageBackgroundIds
     val iconIds = setOf(
         "composer.settings", "composer.attachment", "composer.microphone", "composer.send",
         "composer.stop", "composer.fullscreen", "composer.queue", "composer.expand",
@@ -124,11 +126,11 @@ object ThemeScriptContract {
             ensure(p + "ripple", surface.ripple == null || id in interactiveSurfaceIds, "Ripple requires an interactive surface: ${interactiveSurfaceIds.joinToString()}")
             surface.fillGradient?.let { validateGradient(it, p + "fillGradient") }
             ensure(p + "fillGradient", surface.fillGradient == null || surface.fillColor == null, "fillColor and fillGradient are mutually exclusive")
-            ensure(p + "backgroundBlur", surface.backgroundBlur == 0f || id == "background" || id in ThemeStyleTargets.pageIds, "Background blur requires a global or page background")
+            ensure(p + "backgroundBlur", surface.backgroundBlur == 0f || id == "background" || id in pageBackgroundIds, "Background blur requires a global or page background")
             ensure(p + "size", surface.size == null || id in setOf("userAvatar", "assistantAvatar"), "Size belongs to userAvatar or assistantAvatar")
             ensure(p + "messageWidth", id in setOf("userMessage", "assistantMessage") || surface.messageWidth == 1f, "Width fraction belongs to messages")
             ensure(p + "popupOffset", id in popupSurfaceIds || surface.popupOffset == ThemeScriptPopupOffset(), "Position offset belongs to chat popup menus: ${popupSurfaceIds.joinToString()}")
-            ensure(p + "padding", (id != "background" && id !in ThemeStyleTargets.pageIds) || surface.padding == ThemeScriptInsets(), "Background cannot add content padding")
+            ensure(p + "padding", (id != "background" && id !in pageBackgroundIds) || surface.padding == ThemeScriptInsets(), "Background cannot add content padding")
             surface.layers.forEachIndexed { index, layer ->
                 val l = p + listOf("layers", index.toString())
                 layer.gradient?.let { validateGradient(it, l + "gradient") }

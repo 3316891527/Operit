@@ -1,246 +1,99 @@
-<h1 align="center">
-  <img src="app/src/main/assets/logo.svg" width="48" height="48" align="absmiddle" alt=""> Operit AI
-</h1>
+# <img src="app/src/main/assets/logo.svg" width="40" height="40" align="absmiddle" alt=""> Operit Kong
 
-<div align="center">
-  <a href="README.zh-CN.md">中文</a> | <span>English</span>
-  <br>
-  <img src="https://img.shields.io/github/last-commit/AAswordman/Operit" alt="Last Commit">
-  <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" alt="Platform">
-  <a href="https://github.com/AAswordman/Operit/releases/latest"><img src="https://img.shields.io/github/v/release/AAswordman/Operit" alt="Latest Release"></a>
-  <a href="https://github.com/AAswordman/Operit/stargazers"><img src="https://img.shields.io/github/stars/AAswordman/Operit" alt="GitHub Stars"></a>
-  <br>
-  <a href="https://operit.app/"><img src="https://img.shields.io/badge/📖-User_Guide-blue.svg" alt="User Guide"></a>
-  <a href="docs/doc-src/dev-core/CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg" alt="Contributions Welcome"></a>
-</div>
+[Download APK](https://github.com/3316891527/Operit-Kong-patch/releases/latest/download/app-kong.apk) · [Releases](https://github.com/3316891527/Operit-Kong-patch/releases) · [简体中文](README.zh-CN.md)
 
-<div align="center">
-  <a href="https://trendshift.io/repositories/14027?utm_source=repository-badge&utm_medium=badge&utm_campaign=badge-repository-14027" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/14027" alt="AAswordman/Operit | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/14027?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-14027" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/14027/monthly?language=Kotlin" alt="AAswordman/Operit | Trendshift" width="250" height="55"/></a>
-</div>
+Operit Kong is an open-source AI chat app for Android. Connect a model of your choice to ask questions, read documents, write, or chat with characters. When a conversation calls for research or changes to a project, you can run tools, attach a workspace, or delegate parts of the task to subagents and review the results in the same chat.
 
-<div align="center">
-  <img src="docs/assets/readme/operit-ai-banner-en.webp" width="100%" alt="Operit AI - Android's most powerful, most feature-complete, and longest-running open-source AI Agent">
-</div>
+[Quick start](#quick-start) · [Features](#features) · [Data and permissions](#data-and-permissions) · [Documentation and contributing](#documentation-and-contributing)
 
-## 🚀 Operit 2: Operit's Cross-Platform Successor
+## Quick start
 
-This repository is Operit's Android edition. Operit 2 is a separate second-generation implementation centered on a shared Rust runtime, Flutter clients, and the `operit2` CLI/TUI. It currently includes implementation or build paths for Android, iOS, Windows, macOS, Linux, and Web, with OpenHarmony support under active development. To follow the cross-platform version, visit [Operit 2](https://github.com/AAswordman/Operit2).
+1. Download `app-kong.apk` and install it on a 64-bit ARM device (`arm64-v8a`) running Android 8.0 (API 26) or later.
+2. Open **Settings → Model and parameter settings** and add a model configuration. For a cloud service, pick a provider, enter its endpoint and API key as needed, and select a model. You can also configure MNN or llama.cpp with local model files.
+3. Start a chat, select your model, and send your first message. Standard permissions are sufficient for text chat. Grant additional access when you use the microphone, open files, or automate device actions.
 
-<a href="https://github.com/AAswordman/Operit2">
-  <img src="docs/assets/readme/operit2-matrix-cards-en.png" width="100%" alt="Operit 2 cross-platform open-source AI Agent">
-</a>
+### Upgrades and migration
 
-## Introduction
+Install the full APK with the same signature to upgrade an existing official Kong installation. Use the full APK when moving between base versions as well. To move from upstream Operit, export a backup there, then install Kong, import the backup, and check the results. Kong and upstream Operit can be installed side by side.
 
-**Operit AI** is an open-source AI Agent platform for Android that supports cloud and local models, connecting them to Android system capabilities, terminals, browsers, files, and project workspaces to perform real tasks such as information retrieval, file processing, code development, and device automation through tool calling, workflows, and extensions such as ToolPkg, MCP, and Skills.
+The **Beta Program** under **Settings → About** lets you include patch releases with a `+N` suffix in the in-app update check. Releases provide the full APK and, where available, an incremental package for a specific earlier version. [Installation, upgrade, and migration notes (Chinese)](ci/distribution/updates/releases/2.0.0.md#安装与升级说明)
 
-## Highlights
+## Features
 
-- **A task-oriented agent workspace**: Work with attachments, workspace context, tool execution progress, file changes, and multi-turn tasks
-- **Your choice of models and services**: Connect cloud models, custom compatible endpoints, and key pools, or use MNN models and GGUF models through llama.cpp
-- **Deep Android and web integration**: Use system capabilities after authorization, operate app interfaces, and read or interact with pages through the built-in browser
-- **Mobile development and terminal environment**: Manage projects, edit code, preview web apps, and use an Ubuntu 24.04 user space, SSH, and SFTP on your phone
-- **Long-term memory and characters**: Manage graph-based memory, chat history, character cards, and multi-character conversations, with an independent set of capabilities assigned to each character
-- **Composable extensions and automation**: Combine tools through the unified marketplace, workflows, and system integrations to create repeatable task flows
+### Multimodal chat and voice
 
-## Feature Showcase
+Bring images, audio, video, documents, and workspace files into a conversation. You can attach a photo of your notes and ask about a passage, or go through a document with the model one section at a time. Attachment handling depends on your model and configuration. Replies support Markdown, including code blocks, tables, and supported Mermaid diagrams.
 
-<a href="docs/assets/readme/operit-agent-task-flow-2400x1000-v3-en.png">
-  <img src="docs/assets/readme/operit-agent-task-flow-2400x1000-v3-en.png" width="100%" alt="Agent task execution: from request input and tool execution to live preview, debugging, and delivery">
-</a>
+Organize chats in folders or by character, archive old conversations, and branch from a message to explore a different line of thought. Long conversations can be summarized according to your model settings. While a reply is running, queue the next message with its attachments, or use **Steer turn** to add instructions when the current turn can accept them.
 
-<a href="docs/assets/readme/operit-android-automation-2400x1000-v2-en.png">
-  <img src="docs/assets/readme/operit-android-automation-2400x1000-v2-en.png" width="100%" alt="Android automation demo">
-</a>
+Dictate text, record a playable voice message, or start a voice call inside the chat. Speech recognition and text-to-speech can use local or online services. Wake-word detection is configured separately. With Android's overlay permission, you can also open a floating chat window while using another app.
 
-<a href="docs/assets/readme/operit-memory-multicharacter-chat-2400x1000-v2-en.png">
-  <img src="docs/assets/readme/operit-memory-multicharacter-chat-2400x1000-v2-en.png" width="100%" alt="Memory and multi-character chat demo">
-</a>
+### Cloud and local models
 
-<a href="docs/assets/readme/operit-workspace-ubuntu-workflow-2400x1000-en.png">
-  <img src="docs/assets/readme/operit-workspace-ubuntu-workflow-2400x1000-en.png" width="100%" alt="Workspace and Ubuntu workflow demo">
-</a>
+Connect to OpenAI Chat Completions, OpenAI Responses, Anthropic Claude, Google Gemini, or compatible endpoints. Group configurations, test connections, and set up a pool of API keys for a configuration.
 
-<a href="docs/assets/readme/operit-plugin-ecosystem-agent-creation-2400x1000-v3-en.png">
-  <img src="docs/assets/readme/operit-plugin-ecosystem-agent-creation-2400x1000-v3-en.png" width="100%" alt="Plugin ecosystem and agent creation demo">
-</a>
+Run models on the device with MNN or load GGUF models with llama.cpp. Kong can also connect to an existing Ollama or LM Studio service. On-device inference needs storage for the model files and enough memory to run them.
 
-## Main Features
+Assign suitable models to chat, summarization, and memory retrieval. Subagents have a separate model pool. The usage dashboard shows token counts, time to first token, and costs based on configured rates, with views by model, configuration, and individual request.
 
-<details>
-<summary><b>AI Chat and Models</b></summary>
+### Characters, group chats, and long-term memory
 
-- Add images, audio, video, documents, and workspace files to conversation context
-- Use message branches, chat-history grouping and migration, automatic summaries, context limits, and parallel conversations
-- Connect OpenAI Chat/Responses, Anthropic, Gemini, and many compatible services, with additional providers available through ToolPkg
-- Manage multiple model configurations, parameters, key pools, and connection tests
-- Assign separate models to chat, memory, summarization, UI control, and other tasks
-- Run local inference with built-in MNN support or run GGUF models with llama.cpp
-- Connect to local model services such as Ollama and LM Studio
+Character cards let you set prompts, avatars, speaking behavior, and model settings, and bind a memory space and extensions. Import and export Tavern cards in JSON or PNG format, or bring several characters into a group chat. You can keep separate character setups for an everyday assistant, language practice, and interactive stories.
 
-</details>
+Organize long-term memories into spaces, such as one for everyday chats and another for a long-running project. Browse memories in a list or graph, search and edit entries and their relationships, and import documents as reference material. Once a memory space is bound to a character, later conversations can retrieve relevant memories from it.
 
-<details>
-<summary><b>Tools, Device Automation, and Browser Agent</b></summary>
+### Subagent collaboration
 
-- Use built-in tools for files, networking, search, media, system operations, software management, and development
-- Choose among Allow automatically, Ask every time, and Deny for each tool; the default setting asks for permission
-- Automate Android interfaces through Accessibility, ADB-level debugging access provided by Shizuku, or Root
-- Use PhoneAgent/AutoGLM with visual screen understanding to perform actions; capabilities such as virtual displays require the appropriate permissions and device support
-- Use the built-in browser with tabs, history, bookmarks, downloads, permissions, multiple windows, and user scripts
-- Let the browser agent inspect page structure, click elements, enter text, scroll, send key presses, and capture screenshots
-- Use OCR, image understanding, the camera, FFmpeg, web access, and file transfer tools
+Give subagents their own instructions and model options. The lead agent can break up a task, choose how much context to pass to each subagent, and put their reports together. For example, one subagent can read the requirements while another checks project files, with the lead agent combining their findings.
 
-</details>
+Open the task tree from the chat to see parent and child tasks, progress, tool activity, reports, and separate subagent conversations. Add instructions or stop work in progress. You can also pick up a task from its saved record. Configure subagents and their models under **Model and parameter settings**.
 
-<details>
-<summary><b>Project Workspaces and Terminal</b></summary>
+### Native in-chat forms and A2UI
 
-- Start from Web, Android, Flutter, Node.js, TypeScript, Python, Java, Go, and other project templates
-- Use a file tree, code editor, syntax highlighting, live previews, change tracking, backups, and export tools
-- Bind a workspace to a chat so the AI can read project rules, reference files, and modify code
-- Access app-internal directories, SAF, SFTP, and SSH file systems as workspaces
-- Run an Ubuntu 24.04 ARM64 user space through PRoot by default, with chroot available on supported setups
-- Use multiple terminal sessions, Python, Node.js, vim, SSH, tmux, custom keys, and custom package sources
-- Work with development tools including Logcat, SQLite, Git, APKTool, and HTML packaging
+Kong includes A2UI for interactive messages. A model can create native cards in the chat to collect input through forms or present data in tables, charts, and progress indicators. A study plan can start with one form for subjects and daily study time. When you submit it, the waiting task can continue with your answers. Running tasks can also update the data shown on their cards. [A2UI components and examples (Chinese)](docs/agent/a2ui.md#常用控件显示)
 
-</details>
+### Workspaces, files, and the Ubuntu terminal
 
-<details>
-<summary><b>Memory, Characters, and Chat Management</b></summary>
+The workbench brings together project workspaces, file browsing, the editor, terminals, and browser sessions. Open an existing directory or start with a template such as Web or Python. Preview web pages, Markdown, tables, and SQLite schemas, and edit code with syntax highlighting.
 
-- Manage multiple memory spaces, imported and chunked documents, editable node relationships, and hybrid search
-- Extract information from conversations and attachments, then use temporal, semantic, and relational retrieval for long-term memory
-- Import, export, back up, and share character cards by QR code, including Tavern JSON/PNG formats
-- Bind separate models, memory spaces, tool packages, Skills, and MCP services to each character
-- Run multi-character group chats with mentions, separate histories, and collaboration between characters
-- Import, export, lock, branch, migrate in bulk, back up, and restore chat records
+Bind a chat to a project to bring its files into the conversation. **File changes** can show Git diffs for the workspace, and **Conversation outputs** shows file operations the app has recorded for the chat. Filter by path, review changes one hunk at a time, and open a file to keep editing. [Workspace change review (Chinese)](docs/doc-src/dev-core/workspace-changes.md)
 
-</details>
+Install the Ubuntu user-space environment when you need command-line tools such as Git, Python, or Node.js, or use SSH to work in a remote environment. The terminal supports multiple sessions. Long-running commands have task IDs for checking their output or cancelling them.
 
-<details>
-<summary><b>Extension Marketplace and Workflows</b></summary>
+### Built-in tools, the browser, and Android automation
 
-- Search, install, and manage scripts, ToolPkg, Skills, and MCP services through one unified marketplace
-- Use the separate prompt and tag marketplace, along with project and Artifact management and publishing flows
-- Extend tools, interfaces, model providers, hooks, and runtime behavior through ToolPkg
-- Run local or remote MCP services, including launch methods such as uvx and npx
-- Build visual workflows from trigger, execution, condition, logic, and data extraction nodes
-- Trigger workflows manually, on schedules, through Tasker, intents, voice, or app startup
-- Inspect workflow logs and statistics, cancel runs, and manage workflows in batches
+Built-in tools can search for information, read web pages, and work with files and media. You can see tool calls and results in the conversation. Browse independently in the built-in browser or authorize browser tools to read pages, click, type, and scroll.
 
-</details>
+Kong offers standard, administrator, and root permission modes. Administrator mode can use the accessibility service and Shizuku according to the permissions you grant to each. On a supported setup, PhoneAgent can use visible screen controls to carry out a task, and you can take over when needed. [AI tool permissions (Chinese)](docs/doc-src/feature-protocol/tool_permissions.md)
 
-<details>
-<summary><b>Voice and Interface</b></summary>
+### Theme Studio
 
-- Use local Chinese and English speech recognition or cloud STT interfaces such as OpenAI and Deepgram
-- Use Android system TTS, local ONNX VITS, custom HTTP services, and multiple cloud TTS providers
-- Enable continuous voice conversations, background wake-up, custom wake templates, automatic read-aloud, and music queues
-- Open Operit from a floating window, chat bubble, home-screen widget, or the Android default assistant entry point
-- Customize themes, fonts, chat bubbles, backgrounds, toolbars, Markdown rendering, and layouts
-- Choose Chinese, English, Korean, Spanish, Malay, Indonesian, Brazilian Portuguese, or Romanian, or follow the system language
-- Optionally enable the LAN Web Chat and HTTP API, which are disabled by default; configure a bearer token and assess the risks of LAN exposure before enabling them
+Preview the chat, navigation, and common controls in light and dark mode as you adjust colors, fonts, bubbles, and backgrounds. You can also edit JSON and JavaScript source to add assets and styles that respond to the current appearance mode. Save themes per character and share complete projects as `.oktheme` files. [Theme authoring guide (Chinese)](docs/doc-src/feature-protocol/theme_authoring_guide.md)
 
-</details>
+### Extensions, workflows, and external access
 
-## Quick Start
+Browse and manage plugins, ToolPkg packages, Skills, and MCP in the extension market. A ToolPkg package can provide tools, interfaces, model providers, or runtime extensions. MCP connects to local or remote tool servers. Install and configure the extensions you need and enable them for a chat or character. [ToolPkg developer documentation](plugins/docs/toolpkg_developer_documentation/index.md) · [Script development guide](docs/SCRIPT_DEV_GUIDE.md)
 
-| Item | Description |
-|------|-------------|
-| **System Requirements** | Android 8.0 (API 26) or newer; ARM64 (`arm64-v8a`) devices only |
-| **Resource Usage** | Memory and storage usage depend on the terminal environment, installed tool packages, and local models; reserve space according to each model's documentation |
-| **Download** | Get the latest APK from the [Releases page](https://github.com/AAswordman/Operit/releases) |
-| **User Guide** | Visit the [Operit website](https://operit.app/) for tutorials and examples |
+Visual workflows combine triggers, data processing, and tool calls into repeatable tasks. Run them manually or on a schedule, or connect them to Tasker and Android Intent. For access from another device, you can manage Web Chat and the HTTP API from the app terminal. [Intent triggers (Chinese)](docs/doc-src/feature-protocol/workflow_intent_trigger.md) · [Web Chat and HTTP access (Chinese)](docs/doc-src/feature-protocol/web_chat_cli.md)
 
-> **Security notice:** Only download installation packages from the official [Releases page](https://github.com/AAswordman/Operit/releases) or the [Operit website](https://operit.app/). Packages from unknown sources may be modified and may put your data or device at risk.
+## Data and permissions
 
-Installation: Download the APK → Install and launch → Follow the setup flow to configure models and permissions → Start using Operit
+Chats, characters, memories, and model configurations are stored on your device. When you use a cloud model, the app sends the conversation content and attachments needed for the request to the provider you configured. Extensions, search, online speech services, and image generation connect to their respective services when configured to do so. Web Chat uses a Bearer token to sign in over your local network.
 
-> **Data and network boundaries:** Chats, characters, memories, and model configurations are stored locally by the app. Cloud-model requests are sent from your device to the provider endpoint you configure; Operit does not host chat inference. Marketplace, MCP, Skill, speech, and drawing features may connect to third-party services. Web Chat/HTTP API are disabled by default; review network exposure and bearer-token settings before enabling them, and use Android intent/broadcast integrations only with trusted apps.
+Set conversation tools to allow, ask every time, or block, with exceptions for individual tools. Android manages grants for device capabilities such as the microphone, storage, and accessibility services.
 
-## Project Evolution
+Use the app's backup and restore settings to manage your data. Export chats to formats such as Markdown and HTML for reading or sharing. Choose native JSON chat export to preserve the conversation and its subagent task tree. Use a file snapshot to move assets such as images and fonts that are in use. [Data migration notes (Chinese)](ci/distribution/updates/releases/2.0.0.md#安装与升级说明)
 
-- **April to August 2025 · From AI chat to tool execution**: Added tool calling, MCP, voice, floating windows, web development, and character cards
-- **September to December 2025 · Deeper device and development integration**: Added the Ubuntu terminal, memory system, MNN, SSH workspaces, GUI automation, and the Skill ecosystem
-- **2026 to present · A mobile agent platform**: Expanded workflows, GGUF local inference, the browser agent, character group chat, Web Chat, ToolPkg, and the unified marketplace
+## Documentation and contributing
 
-<details>
-<summary><b>View selected release summaries</b></summary>
+Build the Android app from this repository, report issues, or submit changes. The target branch for development pull requests is `dev`. [Android build guide (Chinese)](docs/doc-src/dev-core/BUILDING.md) · [Contribution guide (Chinese)](docs/doc-src/dev-core/CONTRIBUTING.md) · [Issues](https://github.com/3316891527/Operit/issues)
 
-- **v1.12.0 · 2026-07-01**: Introduced a unified marketplace and Artifact workflows, enhanced project workspaces and the ToolPkg runtime, expanded language, voice, and media support, and improved crash recovery
-- **v1.11.0 · 2026-05-16**: Added Web Chat, the Artifact marketplace, ToolPkg AI providers and hooks, and improvements to memory, context, and browser automation
-- **v1.10.1 · 2026-04-17**: Upgraded the built-in browser and web automation, added FBX avatars, liquid-glass themes, and a local HTTP chat entry point
-- **v1.10.0 · 2026-03-18**: Added character group chat, AI self-configuration, Ollama/NVIDIA/OpenAI Responses modes, and more development tools
-- **v1.9.1 · 2026-02-20**: Focused fixes for terminals, strict tool calling, remote MCP, memory, and workflows
-- **v1.9.0 · 2026-02-17**: Added mobile web automation, Windows terminal control, the SQLite viewer, and Android workspace templates
-- **v1.8.1 · 2026-02-03**: Added llama.cpp GGUF local inference and expanded interface, backup, Skill, and workspace capabilities
-- **v1.8.0 · 2026-01-13**: Introduced workflows, voice wake triggers, parallel conversations, and automatic backups
-- **v1.7.1 · 2025-12-31**: Added Root virtual displays, the Skill protocol and marketplace, region-based screen recognition, and chat locking
-- **v1.7.0 · 2025-12-19**: Introduced AutoGLM GUI automation and virtual displays
-- **v1.6.4 · 2025-12-12**: Integrated AutoGLM and improved automation status indicators, tool-package environment variables, and debug logs
-- **v1.6.3 · 2025-12-07**: Added native tool calling, multi-model configurations, SSH file systems, and workspace project templates
-- **v1.6.2 · 2025-11-22**: Expanded chat branching and migration, context binding, and academic search
-- **v1.6.1 · 2025-11-16**: Refactored UI rendering and added visual understanding, SSH terminals, automatic summaries, and Deep Search
-- **v1.6.0 · 2025-10-21**: Added MNN local models, intelligent memory, Tasker integration, and desktop pets
-- **v1.5.2 · 2025-10-05**: Improved MCP, workspace `.gitignore` support, camera tools, HTML rendering, and regex filters
-- **v1.5.1 · 2025-09-25**: Added the MCP marketplace, key pools, workspace rollback on chat resend, and manual memory refresh
-- **v1.5.0 · 2025-09-20**: Integrated the Ubuntu 24.04 terminal and Deep Search mode
-- **v1.4.0 · 2025-09-01**: Added parallel tool execution, the character card system, and PNG character card import
-- **v1.3.0 · 2025-08-04**: Added web development, the theme selector, and Anthropic Claude support
-- **v1.2.x · 2025-07**: Added voice conversations, the knowledge base, and DragonBones animation
-- **v1.1.x · 2025-05 to 06**: Added MCP, OCR, floating windows, and Gemini support
-- **v1.0.0 · 2025-04-11**: Released basic AI chat, tool calling, and Shizuku/Root integration
+The releases repository hosts Kong APKs and version history. The resources repository hosts optional files for features such as Ubuntu and offline speech. [Kong releases](https://github.com/3316891527/Operit-Kong-patch/releases) · [Kong offline resources](https://github.com/3316891527/Operit-Kong-resources/releases)
 
-</details>
+The release notes detail feature and behavior changes. The update documentation covers Kong's release channels and incremental update protocol. [2.0.0 release notes (Chinese)](ci/distribution/updates/releases/2.0.0.md) · [Release and update protocol (Chinese)](ci/distribution/updates/README.md)
 
-See the [Releases page](https://github.com/AAswordman/Operit/releases) for complete release notes.
+## Credits and license
 
-## Open Source and Collaboration
+Operit Kong builds on the Android version of Operit and has its own releases. Thanks to everyone who contributes code, documentation, or feedback to Operit and Kong. [Upstream Operit project](https://github.com/AAswordman/Operit)
 
-Contributions to Operit's scripts, extensions, documentation, and core features are welcome.
-
-- [Contribution Guide](docs/doc-src/dev-core/CONTRIBUTING.md)
-- [Build Guide](docs/doc-src/dev-core/BUILDING.md)
-- [Script Development Guide (Chinese)](docs/SCRIPT_DEV_GUIDE.md)
-- [ToolPkg Format Guide (Chinese)](docs/TOOLPKG_FORMAT_GUIDE.md)
-- Building requires the external `subpack.zip`, `jniLibs.zip`, and `libs.zip` archives and an initialized `terminal` submodule; the default local STT model is fetched and verified according to `app/config/stt-model-assets.properties`
-- Community: [QQ Group](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/YnV9MWurRF)
-
-### Contributors
-
-<a href="https://github.com/AAswordman/Operit/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AAswordman/Operit" alt="Operit Contributors">
-</a>
-
-## Support Development
-
-If Operit is useful to you, you can voluntarily support ongoing development and basic project operations:
-
-- International support: [Patreon](https://www.patreon.com/c/aaswordsman)
-- Mainland China: [Afdian](https://afdian.com/a/aaswordsman)
-- Support is entirely voluntary and does not unlock features, quotas, updates, answers to questions, or other benefits
-- Choosing not to support does not affect normal use, updates, or access to the source code
-
-## License
-
-The main code in this repository is licensed under [GNU LGPL v3 (LGPL-3.0-only)](https://spdx.org/licenses/LGPL-3.0-only.html). Tools, examples, templates, and third-party dependencies may use other licenses; refer to [LICENSE](LICENSE), the license files in their respective directories, and package metadata for their terms.
-
-## Star History
-
-<div align="center">
-  <a href="https://www.star-history.com/?repos=AAswordman%2FOperit&amp;type=date&amp;legend=top-left">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=AAswordman/Operit&amp;type=date&amp;theme=dark&amp;legend=top-left&amp;sealed_token=x2g4HD_vqrg9vWOmPW-1NFSSSJK2LImmWpVQBambbxIE2pHqGHAzid1rnimOClPo9Xjg6oLM4771kAIr_JgdboIOqdJuFVSozXRgW2w2HOOSCBtWbL1w9w">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=AAswordman%2FOperit&amp;type=date&amp;legend=top-left&amp;sealed_token=x2g4HD_vqrg9vWOmPW-1NFSSSJK2LImmWpVQBambbxIE2pHqGHAzid1rnimOClPo9Xjg6oLM4771kAIr_JgdboIOqdJuFVSozXRgW2w2HOOSCBtWbL1w9w">
-      <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=AAswordman%2FOperit&amp;type=date&amp;legend=top-left&amp;sealed_token=x2g4HD_vqrg9vWOmPW-1NFSSSJK2LImmWpVQBambbxIE2pHqGHAzid1rnimOClPo9Xjg6oLM4771kAIr_JgdboIOqdJuFVSozXRgW2w2HOOSCBtWbL1w9w">
-    </picture>
-  </a>
-</div>
-
----
-
-<div align="center">
-  <sub>Made with ❤️ by the Operit Team</sub>
-</div>
+The main code is licensed under the GNU LGPL v3. See the individual license notices for tools, examples, and third-party components. [LICENSE](LICENSE)

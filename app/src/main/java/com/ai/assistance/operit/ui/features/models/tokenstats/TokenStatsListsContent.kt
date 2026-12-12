@@ -286,7 +286,13 @@ private fun StatsRequestRow(row: TokenStatsRequestRow, state: TokenStatsUiState,
                 if (row.status == "FAILED") {
                     StatsText(insightsRequestError(row), size = 9, color = palette.red, maxLines = 2)
                 }
-                val tokens = row.totalTokens?.let { formatTokenCount(it, state.tokenDisplayUnit) } ?: stringResource(R.string.token_insights_not_recorded)
+                val tokens = when {
+                    row.totalTokens != null -> (if (row.estimatedUsage) "≈" else "") +
+                        formatTokenCount(row.totalTokens, state.tokenDisplayUnit)
+                    row.status == "CANCELLED" && (row.totalInputTokens != null || row.outputTokens != null || row.cachedInputTokens != null || row.uncachedInputTokens != null || row.cacheWriteTokens != null) ->
+                        stringResource(R.string.token_insights_partial_usage)
+                    else -> stringResource(R.string.token_insights_not_recorded)
+                }
                 val source = if (row.executionModel != null) stringResource(R.string.token_insights_execution_model) + " · " + row.executionModel else insightsFunction(row.functionType)
                 StatsText(tokens + " Token · " + source + " · " + insightsStatus(row.status), size = 9, color = palette.muted, maxLines = 2)
             }

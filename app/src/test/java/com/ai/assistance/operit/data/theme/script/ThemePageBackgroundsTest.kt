@@ -51,4 +51,24 @@ class ThemePageBackgroundsTest {
         }
     }
 
+    @Test
+    fun retiredTokenPageRemainsReadableInResultsAndManifests() {
+        val source = """{
+            "apiVersion":1,
+            "surfaces":{"page.tokenConfig":{"fillColor":"#123456","backgroundBlur":6}},
+            "modes":{"dark":{"surfaces":{"page.tokenConfig":{"fillColor":"#654321","backgroundBlur":4}}}}
+        }"""
+        val manifest = ThemeScriptManifest(1, "assets/main.js")
+        val appearance = ThemeScriptContract.decodeResult(source, manifest)
+        val imported = ThemeScriptContract.decodeManifest(
+            """{"apiVersion":1,"entry":"assets/main.js","appearance":$source}"""
+        )
+        assertEquals(appearance, imported.appearance)
+        assertEquals("#123456", appearance.surfaces.getValue("page.tokenConfig").fillColor)
+        assertEquals(6f, appearance.surfaces.getValue("page.tokenConfig").backgroundBlur, 0f)
+        assertEquals(4f, appearance.forMode("dark").surfaces.getValue("page.tokenConfig").backgroundBlur, 0f)
+        val restored = ThemeScriptContract.decodeResult(ThemeScriptContract.json.encodeToString(appearance), manifest)
+        assertEquals(appearance, restored)
+        assertFalse("page.tokenConfig" in ThemeStyleTargets.pageIds)
+    }
 }

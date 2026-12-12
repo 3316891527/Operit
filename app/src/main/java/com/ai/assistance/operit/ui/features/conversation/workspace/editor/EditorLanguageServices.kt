@@ -3,9 +3,10 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** 先验证 JSON，再仅整理字符串之外的空白，保留数值精度、转义和重复键原文。 */
-internal fun formatEditorJson(source: String, indent: String): String {
-    require(indent.isNotEmpty() && indent.all { it == ' ' || it == '\t' })
+/** 先验证 JSON，再仅用空格整理结构缩进，保留字符串转义、数值精度和重复键原文。 */
+internal fun formatEditorJson(source: String, indentWidth: Int): String {
+    require(indentWidth in 1..8)
+    val indent = " ".repeat(indentWidth)
     Json.parseToJsonElement(source)
     validateEditorJsonLiterals(source)
     return buildString(source.length) {

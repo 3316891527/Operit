@@ -47,7 +47,11 @@ import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 /** 单项入口复用其他备份行；抽屉只管理展示，继续调用现有主题导入导出状态。 */
 @Composable
-internal fun ThemeTransferEntry() {
+internal fun ThemeTransferEntry(
+    externalUri: android.net.Uri? = null,
+    requestId: String? = null,
+    onFinished: () -> Unit = {},
+) {
     val context = LocalContext.current
     // 路由容器不提供 AndroidViewModel 工厂，显式传入 Application 创建主题分享状态。
     val factory =
@@ -56,7 +60,7 @@ internal fun ThemeTransferEntry() {
                 context.applicationContext as Application
             )
         }
-    val vm: ThemeTransferViewModel = viewModel(factory = factory)
+    val vm: ThemeTransferViewModel = viewModel(key = if (externalUri == null) null else "external-theme", factory = factory)
     val state by vm.state.collectAsState()
     var launchedArchive by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
@@ -87,7 +91,14 @@ internal fun ThemeTransferEntry() {
             vm.consumeNotification()
         }
     }
-    ImportExportRow(
+    if (externalUri != null && requestId != null) {
+        LaunchedEffect(requestId, state.busy, state.panel, state.notification) {
+            if (!state.busy && !state.notification) {
+                if (vm.externalId != requestId) vm.openExternal(externalUri, requestId)
+                else if (state.panel == ThemeTransferPanel.CLOSED) onFinished()
+            }
+        }
+    } else ImportExportRow(
         title = stringResource(R.string.theme_transfer_title),
         subtitle = stringResource(R.string.theme_transfer_entry_subtitle),
         icon = Icons.Default.Palette,

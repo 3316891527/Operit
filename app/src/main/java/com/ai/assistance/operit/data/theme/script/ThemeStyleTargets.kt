@@ -30,7 +30,6 @@ object ThemeStyleTargets {
         "page.updateHistory",
         "page.workflow",
         "page.workflowDetail",
-        "page.tokenConfig",
         "page.userPreferencesSettings",
         "page.toolPermission",
         "page.modelConfig",
