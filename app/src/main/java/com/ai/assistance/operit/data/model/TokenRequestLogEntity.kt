@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** 请求结束事实独立于成功用量账本；未知字段保持为空。 */
+/** 请求结束事实独立于确认用量账本；未知字段保持为空。 */
 @Entity(
     tableName = "token_request_logs",
     indices = [Index(value = ["startedAtMs"]), Index(value = ["configId", "startedAtMs"])],
@@ -42,6 +42,7 @@ data class TokenRequestLogEntity(
     val httpStatus: Int? = null,
 ) {
     companion object {
+        const val LIVE_ESTIMATE = "operit:live_estimate"
         const val SUCCESS = "SUCCESS"
         const val FAILED = "FAILED"
         const val CANCELLED = "CANCELLED"

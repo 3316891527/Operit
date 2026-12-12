@@ -65,8 +65,8 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.transport.EndpointCompleter
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.api.chat.AIServiceFactory
-import com.ai.assistance.operit.api.chat.llmprovider.CodexModelListFetcher
-import com.ai.assistance.operit.api.chat.llmprovider.LlamaProvider
+import com.ai.assistance.operit.api.chat.provider.codex.CodexModelListFetcher
+import com.ai.assistance.operit.api.chat.provider.local.LlamaProvider
 import com.ai.assistance.operit.api.chat.model.ModelListFetcher
 import com.ai.assistance.operit.api.chat.model.ModelFetchErrorHelper
 import com.ai.assistance.operit.data.api.AntigravityAuthManager

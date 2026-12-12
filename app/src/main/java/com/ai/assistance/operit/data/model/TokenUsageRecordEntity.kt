@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** A successful formal-inference usage fact. */
+/** 正式推理中已上报的用量，包含取消前的确认值，不含本地估算。 */
 @Entity(
     tableName = "token_usage_records",
     indices = [
