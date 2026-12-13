@@ -1,0 +1,33 @@
+<resources>
+    <string name="model_link_endpoint">API endpoint</string>
+    <string name="model_link_endpoint_address">Base URL</string>
+    <string name="model_link_endpoint_autocomplete">Complete path automatically</string>
+    <string name="model_link_endpoint_autocomplete_note">Turn off to use the entered URL as is, equivalent to adding # at the end.</string>
+    <string name="model_link_endpoint_preview">URL preview</string>
+    <string name="model_link_endpoint_invalid">Enter a valid HTTP or HTTPS URL</string>
+    <string name="model_link_remove_assigned">Remove models in use?</string>
+    <string name="model_link_remove_assigned_note">The following models are in use. Check assignments and the subagent pool after removal.</string>
+    <string name="model_link_confirm_removal">Remove</string>
+    <string name="model_link_edit_models">Edit models</string>
+    <string name="model_link_model_query">Search or enter model names</string>
+    <string name="model_link_model_selected">Selected %1$d / %2$d</string>
+    <string name="model_link_deselect_all">Deselect all</string>
+    <string name="model_link_select_all">Select all</string>
+    <string name="model_link_add_models">Add entered models</string>
+    <string name="model_link_no_matching_models">No matching models</string>
+    <string name="model_link_reorder_model">Reorder models</string>
+    <string name="model_link_models_help">Separate names with commas. Change assignments in Function models.</string>
+    <string name="model_link_local_models_help">Only downloaded models can be selected.</string>
+    <string name="model_link_done_models">Done (%1$d)</string>
+    <string name="model_link_group">Group</string>
+    <string name="model_link_service">Provider</string>
+    <string name="model_link_models">Models</string>
+    <string name="model_link_no_models">No models added</string>
+    <string name="model_link_model_settings">Model settings</string>
+    <string name="model_link_switch_service_title">Switch to %1$s?</string>
+    <string name="model_link_switch_service_message">This replaces the endpoint and model list and clears all API keys and custom headers in this profile. Back them up first.</string>
+    <string name="model_link_switch_service">Switch</string>
+    <string name="model_link_sign_in_to_fetch">Sign in to fetch models</string>
+    <string name="model_link_search_providers">Search providers or protocols</string>
+    <string name="model_link_capabilities_note">Saved with this profile. Support depends on the model.</string>
+</resources>

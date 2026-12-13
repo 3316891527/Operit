@@ -29,7 +29,7 @@ internal data class ContextSummaryDraft(
                 contextLength = formatSummaryNumber(config.contextLength),
                 maxContextLength = formatSummaryNumber(config.maxContextLength),
                 enableSummary = config.enableSummary,
-                thresholdPercent = formatSummaryNumber(config.summaryTokenThreshold * 100f),
+                thresholdPercent = summaryThresholdPercent(config.summaryTokenThreshold),
                 byMessageCount = config.enableSummaryByMessageCount,
                 messageCount = config.summaryMessageCountThreshold.toString(),
                 rules = config.summaryCustomRules,
@@ -74,5 +74,10 @@ internal data class ContextSummaryDraft(
 private fun <T> mergeField(local: T, previous: T, incoming: T): T =
     if (local == previous) incoming else local
 
-private fun formatSummaryNumber(value: Float): String =
-    if (value % 1f == 0f) value.toInt().toString() else value.toString()
+internal fun formatSummaryNumber(value: Float): String =
+    if (value.isFinite()) value.toString().toBigDecimal().stripTrailingZeros().toPlainString() else value.toString()
+
+// 百分比只移动十进制小数点，避免对 Float 乘 100 时显示多余的小数尾数。
+internal fun summaryThresholdPercent(value: Float): String = if (value.isFinite()) {
+    value.toString().toBigDecimal().movePointRight(2).stripTrailingZeros().toPlainString()
+} else value.toString()

@@ -30,6 +30,7 @@ internal object SubagentGraphTransfer {
             require(task.schemaVersion == 2 && task.attempt > 0 && !(task.archived && task.status.isActive)) { "Invalid archived execution state" }
             require(task.parentToolCallId.isNotBlank() && task.executionId.isNotBlank() && task.reports.none { it.status.isActive }) { "Invalid execution identity or report state" }
             require(task.executionTimeoutMinutes in 1..120 && SubagentFork.parse(task.forkTurns).parameter == task.forkTurns) { "Invalid archived execution settings" }
+            require(task.model.supplementalPrompt.length <= MAX_SUBAGENT_SUPPLEMENTAL_PROMPT_LENGTH) { "Invalid archived model supplemental prompt" }
             require(task.pendingInputs.size <= 64 && task.letters.size <= 1024 && task.pendingInputs.all { it.executionId.isNotBlank() && it.role == "user" && it.pending && it.content.isNotBlank() && it.content.length <= 10000 }) { "Invalid archived mailbox" }
         }
         val identities = graph.tasks.map { it.id } + graph.tasks.map { it.childChatId } + listOf(root.id) +
@@ -48,7 +49,7 @@ internal object SubagentGraphTransfer {
             require(chat.messages.map { it.baseMessage.timestamp }.toSet().size == chat.messages.size) { "Duplicate message timestamp" }
             require(chat.messages.all { row -> row.variants.map { it.variantIndex }.toSet().size == row.variants.size && row.variants.all { it.variantIndex > 0 } }) { "Invalid message variants" }
         }
-        require(graph.tasks.sumOf { it.goal.length.toLong() + it.title.length + it.preset.systemPrompt.length + it.preset.description.length + it.model.capabilities.length + it.model.limitations.length + it.error.length + it.pendingInputs.sumOf { input -> input.content.length.toLong() } + it.events.sumOf { event -> event.text.length.toLong() } + it.reports.sumOf { report -> report.content.length.toLong() } + it.letters.sumOf { letter -> letter.content.length.toLong() } } +
+        require(graph.tasks.sumOf { it.goal.length.toLong() + it.title.length + it.preset.systemPrompt.length + it.preset.description.length + it.model.capabilities.length + it.model.limitations.length + it.model.supplementalPrompt.length + it.error.length + it.pendingInputs.sumOf { input -> input.content.length.toLong() } + it.events.sumOf { event -> event.text.length.toLong() } + it.reports.sumOf { report -> report.content.length.toLong() } + it.letters.sumOf { letter -> letter.content.length.toLong() } } +
             (listOf(root) + graph.chats).sumOf { chat -> chat.messages.sumOf { row -> row.baseMessage.content.length.toLong() + row.variants.sumOf { MessageSectionCodec.render(it.sections).length.toLong() } } } <= 32_000_000L) { "Subagent graph exceeds the 32000000 character limit" }
     }
 

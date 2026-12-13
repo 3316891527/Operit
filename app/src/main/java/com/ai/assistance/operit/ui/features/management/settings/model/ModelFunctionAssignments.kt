@@ -1,17 +1,11 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -28,147 +22,96 @@ import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigSelection
 import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
-import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.features.management.settings.ModelConfigSaveCoordinator
-import com.ai.assistance.operit.ui.features.management.settings.RegisterModelConfigSaveAction
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
-/** 列表只调整排列，绑定与测试继续使用原功能编辑器。 */
+import com.ai.assistance.operit.ui.common.icons.ProviderLogo
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import androidx.compose.ui.unit.sp
+
 @Composable
-fun ModelFunctionAssignments(currentConfigId: String, saveCoordinator: ModelConfigSaveCoordinator, onOpenSubagentModels: () -> Unit) {
+internal fun ModelFunctionAssignments(
+    selection: ModelConfigSelection,
+    mappings: Map<FunctionType, FunctionConfigMapping>,
+    agentCount: Int,
+    saveCoordinator: ModelConfigSaveCoordinator,
+    onGroup: () -> Unit,
+    onOpenSubagentModels: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val functionalManager = remember { FunctionalConfigManager(context) }
-    val modelManager = remember { ModelConfigManager(context) }
-    val mappings by functionalManager.functionConfigMappingWithIndexFlow.collectAsState(initial = emptyMap())
-    val selection by modelManager.configSelectionFlow.collectAsState(initial = ModelConfigSelection())
-    var onlyCurrent by rememberSaveable { mutableStateOf(false) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
     var editingFunction by remember { mutableStateOf<FunctionType?>(null) }
+    var preferences by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
-    val pendingUpdates = remember { mutableListOf<Job>() }
-    var saveFailure by remember { mutableStateOf<Exception?>(null) }
-    RegisterModelConfigSaveAction(saveCoordinator, "function-assignments") { _ ->
-        pendingUpdates.toList().joinAll()
-        saveFailure?.let { throw it }
+    var resetting by remember { mutableStateOf(false) }
+    val group = selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { WorkspaceGroupButton(group, onGroup) }
+        Text(stringResource(R.string.mw_candidates, selection.availableConfigs.sumOf { it.workspaceModels().size }),
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    fun updateAssignment(action: suspend () -> Unit) {
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                action()
-                saveFailure = null
-                OKToast.success(context, R.string.config_saved, OKToast.LENGTH_SHORT).show()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                saveFailure = e
-                AppLogger.e("ModelFunctionAssignments", "保存功能分配失败", e)
-                OKToast.error(context, R.string.save_failed, OKToast.LENGTH_SHORT).show()
-            }
-        }
-        pendingUpdates.add(job)
-        job.invokeOnCompletion { pendingUpdates.remove(job) }
-        job.start()
-    }
-    val names = FunctionType.values().associateWith { getFunctionDisplayName(it) }
-    val visibleFunctions = FunctionType.values().filter { function ->
+    FunctionType.values().forEach { function ->
         val mapping = mappings[function]
-        val config = selection.allConfigs.find { it.id == mapping?.configId }
-        val boundModel = if (config != null && mapping != null) mapping.resolveModelId(config.modelName) else ""
-        (!onlyCurrent || mapping?.configId == currentConfigId) &&
-            (query.isBlank() || (names.getValue(function) + " " + config?.name.orEmpty() + " " + boundModel).contains(query, ignoreCase = true))
-    }
-    val poolName = stringResource(R.string.subagent_model_pool)
-    val showPool = query.isBlank() || poolName.contains(query, ignoreCase = true) || stringResource(R.string.subagent_model_pool_row_hint).contains(query, ignoreCase = true)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.model_workspace_function_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !onlyCurrent, onClick = { onlyCurrent = false }, label = { Text(stringResource(R.string.model_workspace_all_functions)) })
-            FilterChip(selected = onlyCurrent, onClick = { onlyCurrent = true }, label = { Text(stringResource(R.string.model_workspace_current_functions)) })
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, stringResource(R.string.model_workspace_function_search))
-            }
-        }
-        if (searching) {
-            OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(stringResource(R.string.model_workspace_function_search)) })
-        }
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))) {
-            Column {
-                visibleFunctions.forEachIndexed { index, function ->
-                    val mapping = mappings[function]
-                    val config = selection.allConfigs.find { it.id == mapping?.configId }
-                    val isCurrent = config?.id == currentConfigId
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    Row(
-                        Modifier.fillMaxWidth().background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface)
-                            .clickable { editingFunction = function }.heightIn(min = 76.dp).padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(functionIcon(function), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(names.getValue(function), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(config?.name ?: stringResource(R.string.not_configured), modifier = Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Text(if (config != null && mapping != null) mapping.resolveModelId(config.modelName) else "",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+        val config = selection.visibleBinding(mapping)
+        WorkspaceDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable { preferences = false; editingFunction = function }
+                .heightIn(min = 62.dp).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(functionIcon(function), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(workspaceFunctionName(function), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    val effort = if (config != null && mapping?.enableThinking == true && mapping.thinkingOptionId.isNotBlank()) {
+                        " · ${mapping.thinkingOptionId}"
+                    } else ""
+                    Text(bindingText(selection, mapping) + effort, fontSize = 12.sp, lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                if (visibleFunctions.isEmpty()) {
-                    Text(stringResource(R.string.model_workspace_no_functions), Modifier.padding(18.dp), style = MaterialTheme.typography.bodySmall)
-                }
+                if (config != null) ProviderLogo(config.apiProviderTypeId, size = 19.dp)
+                else Icon(if (mapping?.configId.isNullOrEmpty()) Icons.Default.Add else Icons.Default.Folder,
+                    null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        if (showPool) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))) {
-                Row(Modifier.fillMaxWidth().clickable(onClick = onOpenSubagentModels).heightIn(min = 76.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Default.AccountTree, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(poolName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.subagent_model_pool_row_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            IconButton(onClick = { preferences = true; editingFunction = function }) {
+                Icon(Icons.Default.MoreHoriz, stringResource(R.string.model_workspace_more_actions), Modifier.size(19.dp))
             }
-        }
-        Text(stringResource(R.string.model_workspace_function_count, visibleFunctions.size + if (showPool) 1 else 0, FunctionType.values().size + 1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = { showReset = true }, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.reset_all_functions_to_default))
         }
     }
+    Text(stringResource(R.string.mw_bind_note), Modifier.padding(vertical = 16.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    WorkspaceDivider()
+    WorkspaceLine(stringResource(R.string.subagent_model_pool), stringResource(R.string.mw_models, agentCount),
+        Icons.Default.AccountTree, onOpenSubagentModels)
+    TextButton(onClick = { showReset = true }) { Text(stringResource(R.string.reset_all_functions_to_default)) }
     editingFunction?.let { function ->
-        ModelFunctionAssignmentDialog(function, saveCoordinator) { editingFunction = null }
+        val mapping = mappings[function] ?: return@let
+        ModelFunctionAssignmentDialog(function, selection, mapping, preferences, saveCoordinator, onGroup) { editingFunction = null }
     }
     if (showReset) {
-        AlertDialog(
-            onDismissRequest = { showReset = false },
-            title = { Text(stringResource(R.string.reset_all_functions_to_default)) },
-            text = { Text(stringResource(R.string.model_workspace_reset_functions_hint)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    updateAssignment {
+        val dismiss = { if (!resetting) showReset = false }
+        ModelWorkspaceDialog(stringResource(R.string.reset_all_functions_to_default), dismiss) {
+            Text(stringResource(R.string.mw_reset_note))
+            WorkspaceConfirm(!resetting, dismiss, stringResource(R.string.confirm)) {
+                resetting = true
+                scope.launch {
+                    try {
                         functionalManager.resetAllFunctionConfigs()
-                        com.ai.assistance.operit.data.preferences.SubagentPreferences(context).clearModels()
                         EnhancedAIService.refreshAllServices(context)
                         showReset = false
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLogger.e("ModelFunctionAssignments", "重置功能配置失败", e)
+                        OKToast.error(context, R.string.save_failed, OKToast.LENGTH_SHORT).show()
+                    } finally {
+                        resetting = false
                     }
-                }) { Text(stringResource(R.string.confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { showReset = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+                }
+            }
+        }
     }
 }
 

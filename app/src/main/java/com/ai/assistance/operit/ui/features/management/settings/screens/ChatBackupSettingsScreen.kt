@@ -1,7 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
-
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -9,94 +7,68 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileOpen
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupDialog
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Tune
-import com.ai.assistance.operit.ui.features.management.databackup.DataBackupOverview
-import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
-import com.ai.assistance.operit.ui.features.management.databackup.components.*
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Surface
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.data.backup.*
+import com.ai.assistance.operit.data.converter.ChatFormat
+import com.ai.assistance.operit.data.converter.ExportFormat
 import com.ai.assistance.operit.data.memory.export.ImportStrategy
 import com.ai.assistance.operit.data.memory.profile.MemorySpace
-import com.ai.assistance.operit.data.backup.OperitBackupDirs
-import com.ai.assistance.operit.data.backup.RawSnapshotBackupManager
-import com.ai.assistance.operit.data.backup.RoomDatabaseBackupManager
-import com.ai.assistance.operit.data.backup.RoomDatabaseBackupPreferences
-import com.ai.assistance.operit.data.backup.RoomDatabaseBackupScheduler
-import com.ai.assistance.operit.data.backup.RoomDatabaseRestoreManager
+import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
-import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.data.preferences.SubagentImportChoice
+import com.ai.assistance.operit.data.preferences.SubagentImportOutcome
+import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.data.repository.MemoryRepository
-import com.ai.assistance.operit.data.converter.ExportFormat
-import com.ai.assistance.operit.data.converter.ChatFormat
-import com.ai.assistance.operit.ui.features.management.settings.components.BackupFilesStatisticsCard
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.ui.features.management.databackup.BackupPage
+import com.ai.assistance.operit.ui.features.management.databackup.DataBackupOverview
+import com.ai.assistance.operit.ui.features.management.databackup.DataOverviewCard
+import com.ai.assistance.operit.ui.features.management.databackup.components.*
+import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
 import com.ai.assistance.operit.ui.features.management.settings.components.CharacterCardManagementCard
+import com.ai.assistance.operit.ui.features.management.settings.components.CharacterCardOperation
 import com.ai.assistance.operit.ui.features.management.settings.components.ChatHistoryExportSelectionDialog
 import com.ai.assistance.operit.ui.features.management.settings.components.ChatHistoryOperation
-import com.ai.assistance.operit.ui.features.management.settings.components.DataManagementCard
+import com.ai.assistance.operit.ui.features.management.settings.components.ChatTransferRow
+import com.ai.assistance.operit.ui.features.management.settings.components.ChatTransferState
 import com.ai.assistance.operit.ui.features.management.settings.components.ExportFormatDialog
 import com.ai.assistance.operit.ui.features.management.settings.components.FaqCard
 import com.ai.assistance.operit.ui.features.management.settings.components.ImportFormatDialog
@@ -106,28 +78,27 @@ import com.ai.assistance.operit.ui.features.management.settings.components.Memor
 import com.ai.assistance.operit.ui.features.management.settings.components.ModelConfigExportWarningDialog
 import com.ai.assistance.operit.ui.features.management.settings.components.ModelConfigManagementCard
 import com.ai.assistance.operit.ui.features.management.settings.components.ModelConfigOperation
-import com.ai.assistance.operit.ui.features.management.settings.components.ManagementButton
 import com.ai.assistance.operit.ui.features.management.settings.components.OperationProgressView
 import com.ai.assistance.operit.ui.features.management.settings.components.OperationResultCard
 import com.ai.assistance.operit.ui.features.management.settings.components.ProfileSelectionDialog
-import com.ai.assistance.operit.ui.features.management.settings.components.RoomDbBackupListItem
-import com.ai.assistance.operit.ui.features.management.settings.components.SectionHeader
-import com.ai.assistance.operit.ui.features.management.settings.components.CharacterCardOperation
+import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.main.MainActivity
 import com.ai.assistance.operit.ui.recovery.SnapshotRestoreActivity
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.system.exitProcess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupCard
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupExpandableSection
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupRow
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupSectionHeader
 
 enum class RoomDatabaseBackupOperation {
     IDLE,
@@ -151,8 +122,16 @@ enum class RawSnapshotOperation {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatBackupSettingsScreen(
-    header: @Composable () -> Unit,
-    onOverviewChanged: (DataBackupOverview) -> Unit,
+    page: BackupPage,
+    navigate: (BackupPage) -> Unit,
+    refresh: Int,
+    showOverview: Boolean,
+    dismissOverview: () -> Unit,
+    exportRequest: Int,
+    transfer: ChatTransferState,
+    messages: Int?,
+    recording: Boolean?,
+    onNavigateToTokens: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -170,16 +149,11 @@ internal fun ChatBackupSettingsScreen(
     var totalMemoryCount by remember { mutableStateOf(0) }
     var totalMemoryLinkCount by remember { mutableStateOf(0) }
     var totalModelConfigCount by remember { mutableStateOf(0) }
-    var operationState by remember { mutableStateOf(ChatHistoryOperation.IDLE) }
-    var operationMessage by remember { mutableStateOf("") }
-    var isLongTextExport by remember { mutableStateOf(false) }
-    var longTextExportProgress by remember { mutableStateOf(0f) }
-    var longTextExportProcessedCharacters by remember { mutableStateOf(0L) }
-    var longTextExportTotalCharacters by remember { mutableStateOf(0L) }
     var characterCardOperationState by remember { mutableStateOf(CharacterCardOperation.IDLE) }
     var characterCardOperationMessage by remember { mutableStateOf("") }
     var memoryOperationState by remember { mutableStateOf(MemoryOperation.IDLE) }
     var memoryOperationMessage by remember { mutableStateOf("") }
+    var pendingSubagentImport by remember { mutableStateOf<PendingSubagentImport?>(null) }
     var modelConfigOperationState by remember { mutableStateOf(ModelConfigOperation.IDLE) }
     var modelConfigOperationMessage by remember { mutableStateOf("") }
     var roomDbBackupOperationState by remember { mutableStateOf(RoomDatabaseBackupOperation.IDLE) }
@@ -189,14 +163,12 @@ internal fun ChatBackupSettingsScreen(
     var rawSnapshotOperationState by remember { mutableStateOf(RawSnapshotOperation.IDLE) }
     var rawSnapshotOperationMessage by remember { mutableStateOf("") }
     var includeRawSnapshotLogs by remember { mutableStateOf(false) }
-    var showDatabaseSheet by remember { mutableStateOf(false) }
     var showSnapshotExportSheet by remember { mutableStateOf(false) }
-    var showBackupFilesSheet by remember { mutableStateOf(false) }
     var showBackupHelpSheet by remember { mutableStateOf(false) }
     var showMemoryImportStrategyDialog by remember { mutableStateOf(false) }
     var pendingMemoryImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingRoomDbRestoreUri by remember { mutableStateOf<Uri?>(null) }
-    var pendingRoomDbRestoreFile by remember { mutableStateOf<File?>(null) }
+    var pendingRoomDbRestoreFile by remember { mutableStateOf<BackupArchive?>(null) }
     var showRoomDbRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showRoomDbRestoreRestartDialog by remember { mutableStateOf(false) }
 
@@ -204,14 +176,24 @@ internal fun ChatBackupSettingsScreen(
     var showModelConfigExportWarning by remember { mutableStateOf(false) }
     var exportedModelConfigPath by remember { mutableStateOf("") }
 
-    // Operit 目录备份文件统计
-    var chatBackupFileCount by remember { mutableStateOf(0) }
-    var characterCardBackupFileCount by remember { mutableStateOf(0) }
-    var memoryBackupFileCount by remember { mutableStateOf(0) }
-    var modelConfigBackupFileCount by remember { mutableStateOf(0) }
-    var roomDbBackupFileCount by remember { mutableStateOf(0) }
-    var recentRoomDbBackups by remember { mutableStateOf<List<File>>(emptyList()) }
-    var isScanning by remember { mutableStateOf(false) }
+    var archives by remember { mutableStateOf(ArchiveIndex(emptyList(), false)) }
+    var isScanning by remember { mutableStateOf(true) }
+    var revision by remember { mutableStateOf(0) }
+    var snapshotKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var details by remember { mutableStateOf<BackupArchive?>(null) }
+    val snapshots = remember(archives) { archives.files.filter { it.kind == ArchiveKind.SNAPSHOT } }
+    val databases = remember(archives) { archives.files.filter { it.kind == ArchiveKind.DATABASE } }
+    val selected = selectedSnapshot(snapshots, snapshotKey)
+    val homeScroll = rememberScrollState()
+    val databaseScroll = rememberScrollState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) revision++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     val roomDbBackupPreferences = remember { RoomDatabaseBackupPreferences.getInstance(context) }
     val isRoomDbDailyBackupEnabled by roomDbBackupPreferences.enableDailyBackupFlow.collectAsState(initial = true)
@@ -285,57 +267,25 @@ internal fun ChatBackupSettingsScreen(
         }
     }
 
-    // 扫描 Operit 目录中的备份文件
-    LaunchedEffect(Unit) {
-        scope.launch {
-            isScanning = true
+
+    LaunchedEffect(exportRequest) {
+        if (exportRequest > 0 && !transfer.busy) {
+            selectedExportChatIds = emptySet()
+            showChatExportSelectionDialog = true
+        }
+    }
+    val browsing = page == BackupPage.FILES || page == BackupPage.DATABASE_FILES
+    LaunchedEffect(revision, refresh, browsing) {
+        isScanning = true
+        archives = withContext(Dispatchers.IO) {
             try {
-                val legacyDir = OperitBackupDirs.operitRootDir()
-                val legacyFiles = legacyDir.listFiles()?.toList() ?: emptyList()
-
-                fun mergedFiles(newDir: File): List<File> {
-                    val newFiles = newDir.listFiles()?.toList() ?: emptyList()
-                    return (newFiles + legacyFiles)
-                        .filter { it.isFile }
-                        .distinctBy { it.name }
-                }
-
-                val chatFiles = mergedFiles(OperitBackupDirs.chatDir())
-                val characterCardFiles = mergedFiles(OperitBackupDirs.characterCardsDir())
-                val memoryFiles = mergedFiles(OperitBackupDirs.memoryDir())
-                val modelConfigFiles = mergedFiles(OperitBackupDirs.modelConfigDir())
-                val roomDbFiles = mergedFiles(OperitBackupDirs.roomDbDir())
-
-                chatBackupFileCount = chatFiles.count { file ->
-                    (file.name.startsWith("chat_backup_") &&
-                        file.extension in listOf("json", "zip", "html", "txt", "csv")) ||
-                        (file.name.startsWith("chat_export_") &&
-                            file.extension in listOf("json", "md", "html", "txt", "csv", "zip"))
-                }
-
-                characterCardBackupFileCount = characterCardFiles.count { file ->
-                    file.name.startsWith("character_cards_backup_") && file.extension == "json"
-                }
-
-                memoryBackupFileCount = memoryFiles.count { file ->
-                    file.name.startsWith("memory_backup_") && file.extension == "json"
-                }
-
-                modelConfigBackupFileCount = modelConfigFiles.count { file ->
-                    file.name.startsWith("model_config_backup_") && file.extension == "json"
-                }
-
-                roomDbBackupFileCount = roomDbFiles.count { file ->
-                    RoomDatabaseRestoreManager.isRoomDatabaseBackupFile(file.name)
-                }
-
-                recentRoomDbBackups = RoomDatabaseRestoreManager.listRecentBackups(context, limit = 3)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isScanning = false
+                loadArchiveIndex()
+            } catch (_: SecurityException) {
+                ArchiveIndex(emptyList(), true)
             }
         }
+        if (snapshotKey == null) snapshotKey = selectedSnapshot(archives.files, null)?.key
+        isScanning = false
     }
 
     val characterCardFilePickerLauncher = rememberLauncherForActivityResult(
@@ -345,45 +295,23 @@ internal fun ChatBackupSettingsScreen(
             result.data?.data?.let { uri ->
                 scope.launch {
                     characterCardOperationState = CharacterCardOperation.IMPORTING
-                    characterCardOperationMessage = ""
                     try {
-                        val inputStream = context.contentResolver.openInputStream(uri)
-                        val jsonContent = inputStream?.bufferedReader()?.use { it.readText() }
-                        if (jsonContent != null) {
-                            val importResult = characterCardManager.importAllCharacterCardsFromBackupContent(jsonContent)
-                            if (importResult.total > 0) {
-                                characterCardOperationState = CharacterCardOperation.IMPORTED
-                                val skippedText = if (importResult.skipped > 0) {
-                                    context.getString(
-                                        R.string.backup_character_cards_import_result_skipped,
-                                        importResult.skipped
-                                    )
-                                } else {
-                                    ""
-                                }
-                                characterCardOperationMessage = context.getString(
-                                    R.string.backup_character_cards_import_result_success,
-                                    importResult.new,
-                                    importResult.updated,
-                                    skippedText
-                                )
-                            } else {
-                                characterCardOperationState = CharacterCardOperation.FAILED
-                                characterCardOperationMessage =
-                                    context.getString(R.string.backup_character_cards_import_result_failed)
+                        showImportResult(context) {
+                            val jsonContent = readBackupText(context, uri)
+                                ?: return@showImportResult OKToast.error(context, R.string.backup_import_failed_unreadable_file)
+                            val cards = characterCardManager.importAllCharacterCardsFromBackupContent(jsonContent)
+                            if (cards.total <= 0) {
+                                return@showImportResult OKToast.error(context, R.string.backup_character_cards_import_result_failed)
                             }
-                        } else {
-                            characterCardOperationState = CharacterCardOperation.FAILED
-                            characterCardOperationMessage =
-                                context.getString(R.string.backup_import_failed_unreadable_file)
+                            val message = context.getString(
+                                R.string.backup_character_cards_import_result_success,
+                                cards.new, cards.updated,
+                                context.getString(R.string.backup_character_cards_import_result_skipped, cards.skipped),
+                            )
+                            OKToast.success(context, message, OKToast.LENGTH_LONG)
                         }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        characterCardOperationState = CharacterCardOperation.FAILED
-                        characterCardOperationMessage = context.getString(
-                            R.string.backup_import_failed_with_reason,
-                            e.localizedMessage ?: e.toString()
-                        )
+                    } finally {
+                        characterCardOperationState = CharacterCardOperation.IDLE
                     }
                 }
             }
@@ -416,15 +344,13 @@ internal fun ChatBackupSettingsScreen(
             }
         }
 
+    fun openRescue(uri: Uri) {
+        context.startActivity(Intent(context, SnapshotRestoreActivity::class.java)
+            .setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
     val rawSnapshotRestoreFilePickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                // 只有非导出的入口接收文件 URI，公开的救援入口仍由用户自己选文件。
-                val restoreIntent = Intent(context, SnapshotRestoreActivity::class.java)
-                    .setData(uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(restoreIntent)
-            }
+            if (uri != null) openRescue(uri)
         }
 
     val memoryFilePickerLauncher =
@@ -446,40 +372,44 @@ internal fun ChatBackupSettingsScreen(
             if (result.resultCode == Activity.RESULT_OK) {
                 result.data?.data?.let { uri ->
                     scope.launch {
+                        if (modelConfigOperationState == ModelConfigOperation.IMPORTING ||
+                            modelConfigOperationState == ModelConfigOperation.EXPORTING
+                        ) return@launch
                         modelConfigOperationState = ModelConfigOperation.IMPORTING
                         try {
-                            val inputStream = context.contentResolver.openInputStream(uri)
-                            val jsonContent = inputStream?.bufferedReader()?.use { it.readText() }
-                            if (jsonContent != null) {
-                                val (newCount, updatedCount, skippedCount) =
-                                    modelConfigManager.importConfigs(jsonContent)
-                                modelConfigOperationState = ModelConfigOperation.IMPORTED
-                                val skippedText = if (skippedCount > 0) {
-                                    context.getString(
-                                        R.string.backup_model_config_import_result_skipped,
-                                        skippedCount
-                                    )
-                                } else {
-                                    ""
-                                }
-                                modelConfigOperationMessage = context.getString(
+                            showImportResult(context, R.string.mw_import_error) {
+                                val jsonContent = readBackupText(context, uri)
+                                    ?: return@showImportResult OKToast.error(context, R.string.backup_import_failed_unreadable_file)
+                                val imported = modelConfigManager.importBackup(jsonContent) { snapshot ->
+                                    val request = PendingSubagentImport(snapshot.presets.size, snapshot.models.size)
+                                    pendingSubagentImport = request
+                                    try {
+                                        request.choice.await()
+                                    } finally {
+                                        pendingSubagentImport = null
+                                    }
+                                } ?: return@showImportResult null
+                                val (added, updated, skipped) = imported.counts
+                                val message = context.getString(
                                     R.string.backup_model_config_import_result_success,
-                                    newCount,
-                                    updatedCount,
-                                    skippedText
+                                    added, updated, context.getString(R.string.backup_model_config_import_result_skipped, skipped),
                                 )
-                            } else {
-                                modelConfigOperationState = ModelConfigOperation.FAILED
-                                modelConfigOperationMessage =
-                                    context.getString(R.string.backup_import_failed_unreadable_file)
+                                when (imported.subagent) {
+                                    SubagentImportOutcome.UNCHANGED -> if (added + updated == 0) {
+                                        OKToast.warning(context, message, OKToast.LENGTH_LONG)
+                                    } else {
+                                        OKToast.success(context, message, OKToast.LENGTH_LONG)
+                                    }
+                                    SubagentImportOutcome.RESTORED -> OKToast.success(
+                                        context, context.getString(R.string.backup_subagent_restored, message), OKToast.LENGTH_LONG,
+                                    )
+                                    SubagentImportOutcome.FAILED -> OKToast.error(
+                                        context, R.string.backup_subagent_save_failed, OKToast.LENGTH_LONG,
+                                    )
+                                }
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            modelConfigOperationState = ModelConfigOperation.FAILED
-                            modelConfigOperationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                        } finally {
+                            modelConfigOperationState = ModelConfigOperation.IDLE
                         }
                     }
                 }
@@ -490,142 +420,342 @@ internal fun ChatBackupSettingsScreen(
         allProfiles.find { it.id == activeProfileId }?.name
             ?: stringResource(R.string.default_profile_name)
 
-    LaunchedEffect(totalChatCount, totalCharacterCardCount, totalMemoryCount, totalMemoryLinkCount, activeProfileName) {
-        onOverviewChanged(DataBackupOverview(totalChatCount, totalCharacterCardCount, totalMemoryCount, totalMemoryLinkCount, activeProfileName))
+    if (showOverview) {
+        DataBackupDialog(onDismissRequest = dismissOverview, title = { Text(stringResource(R.string.data_backup_title)) },
+            text = {
+                DataOverviewCard(DataBackupOverview(totalChatCount, totalCharacterCardCount, totalMemoryCount,
+                    totalMemoryLinkCount, activeProfileName)) { dismissOverview(); onNavigateToTokens() }
+            }, confirmButton = { TextButton(onClick = dismissOverview) { Text(stringResource(R.string.data_backup_done)) } })
     }
+    val databaseBusy = roomDbBackupOperationState == RoomDatabaseBackupOperation.BACKING_UP ||
+        roomDbRestoreOperationState == RoomDatabaseRestoreOperation.RESTORING
     val snapshotBusy = rawSnapshotOperationState == RawSnapshotOperation.BACKING_UP
-    val exportSnapshot: () -> Unit = {
-                                scope.launch {
-                                    rawSnapshotOperationState = RawSnapshotOperation.BACKING_UP
-                                    rawSnapshotOperationMessage = context.getString(R.string.backup_raw_snapshot_progress_preparing)
-                                    try {
-                                        val outFile = RawSnapshotBackupManager.exportToBackupDir(
-                                            context = context,
-                                            options = RawSnapshotBackupManager.SnapshotOptions(
-                                                includeLogs = includeRawSnapshotLogs,
-                                            ),
-                                            onProgress = { progress ->
-                                                val suffix = progress.percent?.let { " ${it}%" } ?: ""
-                                                rawSnapshotOperationMessage = when (progress.stage) {
-                                                    RawSnapshotBackupManager.ExportProgress.PREPARING ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_preparing)
-
-                                                    RawSnapshotBackupManager.ExportProgress.SCANNING_FILES ->
-                                                        progress.scannedFiles?.let { scanned ->
-                                                            context.getString(
-                                                                R.string.backup_raw_snapshot_progress_scanning_files_with_count,
-                                                                scanned
-                                                            )
-                                                        } ?: context.getString(R.string.backup_raw_snapshot_progress_scanning_files)
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_FILES ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_files) + suffix
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_EXTERNAL_FILES ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_external_files) + suffix
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_SHARED_PREFS ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_shared_prefs)
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_DATASTORE ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_datastore)
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_DATABASES ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_databases)
-
-                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_TERMINAL ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_terminal)
-
-                                                    RawSnapshotBackupManager.ExportProgress.FINALIZING ->
-                                                        context.getString(R.string.backup_raw_snapshot_progress_finalizing)
-                                                }
-                                            }
-                                        )
-                                        rawSnapshotOperationState = RawSnapshotOperation.IDLE
-                                        rawSnapshotOperationMessage = ""
-                                        OKToast.success(
-                                            context,
-                                            context.getString(R.string.backup_export_result_success, outFile.absolutePath),
-                                            OKToast.LENGTH_LONG,
-                                        ).show()
-                                    } catch (e: Exception) {
-                                        rawSnapshotOperationState = RawSnapshotOperation.FAILED
-                                        rawSnapshotOperationMessage = e.localizedMessage ?: e.toString()
-                                    }
-                                }
-                            }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "header") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { header() } }
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val backupTime = if (roomDbLastSuccessTime > 0L) SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(roomDbLastSuccessTime)) else stringResource(R.string.data_backup_never)
-                Text(stringResource(R.string.data_backup_recent, backupTime), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { showBackupFilesSheet = true }) { Text(stringResource(R.string.data_backup_files)) }
+    var validating by remember { mutableStateOf(false) }
+    var adjustingLimit by remember { mutableStateOf(false) }
+    val busy = databaseBusy || snapshotBusy || validating || adjustingLimit
+    fun requestRestore(archive: BackupArchive) {
+        if (busy) return
+        details = null
+        when (archive.kind) {
+            ArchiveKind.SNAPSHOT -> scope.launch {
+                validating = true
+                try {
+                    val uri = withContext(Dispatchers.IO) {
+                        check(archive.isCurrent())
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archive.file)
+                    }
+                    openRescue(uri)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    revision++
+                    OKToast.error(context, R.string.bw_changed, OKToast.LENGTH_LONG).show()
+                } finally {
+                    validating = false
+                }
             }
+            ArchiveKind.DATABASE -> {
+                pendingRoomDbRestoreFile = archive
+                pendingRoomDbRestoreUri = null
+                showRoomDbRestoreConfirmDialog = true
+            }
+            else -> Unit
         }
-        item {
-            DataBackupCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DataBackupSectionHeader(stringResource(R.string.data_backup_snapshot_title), stringResource(R.string.data_backup_snapshot_desc), Icons.Default.Inventory2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { showSnapshotExportSheet = true }, enabled = !snapshotBusy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
-                            Icon(Icons.Default.CloudDownload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.data_backup_snapshot_export))
-                        }
-                        OutlinedButton(
-                            onClick = { rawSnapshotRestoreFilePickerLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
-                            enabled = !snapshotBusy,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Icon(Icons.Default.CloudUpload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.data_backup_snapshot_restore))
+    }
+    details?.let { file ->
+        ArchiveDetails(file, busy, { details = null }) { requestRestore(file) }
+    }
+    val exportSnapshot: () -> Unit = {
+        scope.launch {
+            rawSnapshotOperationState = RawSnapshotOperation.BACKING_UP
+            rawSnapshotOperationMessage = context.getString(R.string.backup_raw_snapshot_progress_preparing)
+            try {
+                val outFile = RawSnapshotBackupManager.exportToBackupDir(
+                    context = context,
+                    options = RawSnapshotBackupManager.SnapshotOptions(
+                        includeLogs = includeRawSnapshotLogs,
+                    ),
+                    onProgress = { progress ->
+                        val suffix = progress.percent?.let { " ${it}%" } ?: ""
+                        rawSnapshotOperationMessage = when (progress.stage) {
+                            RawSnapshotBackupManager.ExportProgress.PREPARING ->
+                                context.getString(R.string.backup_raw_snapshot_progress_preparing)
+
+                            RawSnapshotBackupManager.ExportProgress.SCANNING_FILES ->
+                                progress.scannedFiles?.let { scanned ->
+                                    context.getString(
+                                        R.string.backup_raw_snapshot_progress_scanning_files_with_count,
+                                        scanned
+                                    )
+                                } ?: context.getString(R.string.backup_raw_snapshot_progress_scanning_files)
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_FILES ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_files) + suffix
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_EXTERNAL_FILES ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_external_files) + suffix
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_SHARED_PREFS ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_shared_prefs)
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_DATASTORE ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_datastore)
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_DATABASES ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_databases)
+
+                            RawSnapshotBackupManager.ExportProgress.ZIPPING_TERMINAL ->
+                                context.getString(R.string.backup_raw_snapshot_progress_zipping_terminal)
+
+                            RawSnapshotBackupManager.ExportProgress.FINALIZING ->
+                                context.getString(R.string.backup_raw_snapshot_progress_finalizing)
                         }
                     }
-                    AnimatedVisibility(visible = rawSnapshotOperationState != RawSnapshotOperation.IDLE) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            when (rawSnapshotOperationState) {
-                                RawSnapshotOperation.BACKING_UP ->
-                                    OperationProgressView(
-                                        message = rawSnapshotOperationMessage.ifBlank {
-                                            stringResource(R.string.backup_raw_snapshot_backing_up)
+                )
+                rawSnapshotOperationState = RawSnapshotOperation.IDLE
+                rawSnapshotOperationMessage = ""
+                // 选择本次刚生成的文件，不按列表顺序猜测新版本。
+                snapshotKey = withContext(Dispatchers.IO) {
+                    BackupArchive(outFile, ArchiveKind.SNAPSHOT, outFile.lastModified(), outFile.length()).key
+                }
+                revision++
+                OKToast.success(
+                    context,
+                    context.getString(R.string.backup_export_result_success, outFile.absolutePath),
+                    OKToast.LENGTH_LONG,
+                ).show()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (e: Exception) {
+                rawSnapshotOperationState = RawSnapshotOperation.FAILED
+                rawSnapshotOperationMessage = e.localizedMessage ?: e.toString()
+            }
+        }
+    }
+
+    val lastDatabase = databases.firstOrNull()
+    val backupTime = if (lastDatabase != null) archiveDate(lastDatabase.modified, "MM.dd HH:mm")
+        else stringResource(R.string.data_backup_never)
+    when {
+        browsing -> ArchivePage(archives, isScanning, page == BackupPage.DATABASE_FILES) { details = it }
+        page == BackupPage.DATABASE -> {
+            Column(Modifier.fillMaxSize().verticalScroll(databaseScroll).padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BackupHeading(stringResource(R.string.bw_db_title)) {
+                    TextButton(onClick = { showBackupHelpSheet = true }) { Text(stringResource(R.string.data_backup_help)) }
+                }
+                DataBackupCard {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BackupCaption(stringResource(R.string.bw_last), Modifier.weight(1f))
+                            BackupCaption("${stringResource(R.string.data_backup_file_count, databases.size)} · ${archiveSize(databases.sumOf { it.bytes })}")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(backupTime, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            if (lastDatabase != null) BackupCaption(archiveSize(lastDatabase.bytes))
+                        }
+                        ArchiveActions(stringResource(R.string.bw_now), stringResource(R.string.bw_from_file),
+                            onPrimary = {
+                                scope.launch {
+                                    roomDbBackupOperationState = RoomDatabaseBackupOperation.BACKING_UP
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            RoomDatabaseBackupManager.backupIfNeeded(context, force = true)
                                         }
-                                    )
-                                RawSnapshotOperation.FAILED ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_operation_failed),
-                                        message = rawSnapshotOperationMessage,
-                                        icon = Icons.Default.Info,
-                                        isError = true
-                                    )
-                                else -> {}
-                            }
+                                        val backupFile = result.backupFile
+                                        check(result.performed && backupFile != null) { context.getString(R.string.backup_operation_failed) }
+                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.IDLE
+                                        roomDbBackupOperationMessage = ""
+                                        revision++
+                                        OKToast.success(context, context.getString(R.string.backup_export_result_success,
+                                            backupFile.absolutePath), OKToast.LENGTH_LONG).show()
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (error: Exception) {
+                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.FAILED
+                                        roomDbBackupOperationMessage = error.localizedMessage ?: error.toString()
+                                        try {
+                                            roomDbBackupPreferences.markFailure(roomDbBackupOperationMessage)
+                                        } catch (_: java.io.IOException) {
+                                            OKToast.error(context, R.string.backup_operation_failed, OKToast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            }, onSecondary = {
+                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    type = "*/*"
+                                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip"))
+                                }
+                                roomDbRestoreFilePickerLauncher.launch(intent)
+                            }, enabled = !busy)
+                    }
+                }
+                AnimatedVisibility(visible = roomDbBackupOperationState != RoomDatabaseBackupOperation.IDLE) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (roomDbBackupOperationState) {
+                            RoomDatabaseBackupOperation.BACKING_UP ->
+                                OperationProgressView(message = stringResource(R.string.backup_room_db_backing_up))
+                            RoomDatabaseBackupOperation.FAILED ->
+                                OperationResultCard(
+                                    title = stringResource(R.string.backup_operation_failed),
+                                    message = roomDbBackupOperationMessage,
+                                    icon = Icons.Default.Info,
+                                    isError = true
+                                )
+                            else -> {}
                         }
                     }
                 }
+
+                AnimatedVisibility(visible = roomDbRestoreOperationState != RoomDatabaseRestoreOperation.IDLE) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (roomDbRestoreOperationState) {
+                            RoomDatabaseRestoreOperation.RESTORING ->
+                                OperationProgressView(message = stringResource(R.string.backup_room_db_restoring))
+                            RoomDatabaseRestoreOperation.SUCCESS ->
+                                OperationResultCard(
+                                    title = stringResource(R.string.backup_room_db_restore_success),
+                                    message = roomDbRestoreOperationMessage,
+                                    icon = Icons.Default.Restore
+                                )
+                            RoomDatabaseRestoreOperation.FAILED ->
+                                OperationResultCard(
+                                    title = stringResource(R.string.backup_room_db_restore_failed),
+                                    message = roomDbRestoreOperationMessage,
+                                    icon = Icons.Default.Info,
+                                    isError = true
+                                )
+                            else -> {}
+                        }
+                    }
+                }
+                BackupCaption(stringResource(R.string.bw_policy), Modifier.padding(top = 10.dp))
+                BackupRule()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.backup_room_db_enable_daily),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_room_db_enable_daily_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isRoomDbDailyBackupEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                roomDbBackupPreferences.setDailyBackupEnabled(enabled)
+                                if (enabled) {
+                                    RoomDatabaseBackupScheduler.ensureScheduled(context)
+                                } else {
+                                    RoomDatabaseBackupScheduler.cancelScheduled(context)
+                                }
+                            }
+                        }
+                    )
+                }
+                BackupRule()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.bw_limit), style = MaterialTheme.typography.bodyMedium)
+                        BackupCaption(stringResource(R.string.bw_limit_hint))
+                    }
+                    fun adjust(next: Int) {
+                        scope.launch {
+                            if (adjustingLimit) return@launch
+                            adjustingLimit = true
+                            try {
+                                val pruning = next < roomDbMaxBackupCount
+                                roomDbBackupPreferences.setMaxBackupCount(next)
+                                if (pruning) {
+                                    withContext(Dispatchers.IO) { RoomDatabaseBackupManager.pruneExcessBackups(context) }
+                                    revision++
+                                }
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                revision++
+                                OKToast.error(context, R.string.backup_operation_failed, OKToast.LENGTH_LONG).show()
+                            } finally {
+                                adjustingLimit = false
+                            }
+                        }
+                    }
+                    TextButton(onClick = { adjust(roomDbMaxBackupCount - 1) }, enabled = !busy && roomDbMaxBackupCount > 1,
+                        modifier = Modifier.width(48.dp)) { Text("−") }
+                    Text(roomDbMaxBackupCount.toString())
+                    TextButton(onClick = { adjust(roomDbMaxBackupCount + 1) }, enabled = !busy && roomDbMaxBackupCount < 100,
+                        modifier = Modifier.width(48.dp)) { Text("+") }
+                }
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BackupCaption(stringResource(R.string.bw_recent), Modifier.weight(1f))
+                        TextButton(onClick = { navigate(BackupPage.DATABASE_FILES) }) { Text(stringResource(R.string.bw_view_all)) }
+                    }
+                    BackupRule()
+                    databases.take(3).forEach { file -> ArchiveListRow(file) { details = file } }
+                }
+                BackupCaption(stringResource(R.string.backup_room_db_low_level_desc))
+                val timeText = remember(roomDbLastSuccessTime) {
+                    if (roomDbLastSuccessTime <= 0L) {
+                        "-"
+                    } else {
+                        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(roomDbLastSuccessTime))
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.backup_room_db_last_success, timeText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (roomDbLastError.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.backup_room_db_last_error, roomDbLastError),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
-        item {
-            DataBackupCard {
-                val schedule = stringResource(if (isRoomDbDailyBackupEnabled) R.string.data_backup_daily_on else R.string.data_backup_daily_off)
-                DataBackupRow(stringResource(R.string.backup_room_db_title), stringResource(R.string.data_backup_db_summary, schedule, roomDbMaxBackupCount), Icons.Default.Storage, onClick = { showDatabaseSheet = true }, trailing = stringResource(R.string.data_backup_file_count, roomDbBackupFileCount))
+        else -> Column(Modifier.fillMaxSize().verticalScroll(homeScroll).padding(horizontal = 20.dp, vertical = 14.dp)) {
+            BackupHeading(stringResource(R.string.data_backup_title)) {
+                OutlinedButton(onClick = { navigate(BackupPage.FILES) }, shape = RoundedCornerShape(9.dp),
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)) {
+                    Icon(Icons.Default.FolderOpen, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.data_backup_files), fontSize = 13.sp)
+                }
             }
-        }
-        item {
-            DataBackupCard {
-                DataBackupExpandableSection(stringResource(R.string.data_backup_individual), stringResource(R.string.data_backup_individual_desc), Icons.Default.Tune) {
-                    DataManagementCard(
+            SnapshotPanel(snapshots, selected, isScanning, busy,
+                onSelect = { snapshotKey = it.key }, onDetails = { details = it },
+                onCreate = { showSnapshotExportSheet = true },
+                onPick = { rawSnapshotRestoreFilePickerLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                onRestore = ::requestRestore) {
+                when (rawSnapshotOperationState) {
+                    RawSnapshotOperation.BACKING_UP -> OperationProgressView(rawSnapshotOperationMessage)
+                    RawSnapshotOperation.FAILED -> OperationResultCard(stringResource(R.string.backup_operation_failed),
+                        rawSnapshotOperationMessage, Icons.Default.Info, isError = true)
+                    else -> Unit
+                }
+                if (archives.incomplete) BackupCaption(stringResource(R.string.bw_incomplete))
+            }
+            WorkspaceLink(stringResource(R.string.bw_db_title), Icons.Default.Storage,
+                stringResource(if (isRoomDbDailyBackupEnabled) R.string.bw_daily else R.string.bw_manual_only),
+                stringResource(R.string.bw_db_summary, backupTime, roomDbMaxBackupCount)) { navigate(BackupPage.DATABASE) }
+            TransferHeading(activeProfileName)
+            ChatTransferRow(
                 totalChatCount = totalChatCount,
-                operationState = operationState,
-                operationMessage = operationMessage,
-                isLongTextExport = isLongTextExport,
-                longTextExportProgress = longTextExportProgress,
-                longTextExportProcessedCharacters = longTextExportProcessedCharacters,
-                longTextExportTotalCharacters = longTextExportTotalCharacters,
+                state = transfer,
                 onExport = {
                     selectedExportChatIds = emptySet()
                     showChatExportSelectionDialog = true
@@ -644,8 +774,8 @@ internal fun ChatBackupSettingsScreen(
                     chatFilePickerLauncher.launch(intent)
                 },
             )
-HorizontalDivider()
-CharacterCardManagementCard(
+            BackupRule()
+            CharacterCardManagementCard(
                 totalCharacterCardCount = totalCharacterCardCount,
                 operationState = characterCardOperationState,
                 operationMessage = characterCardOperationMessage,
@@ -656,6 +786,7 @@ CharacterCardManagementCard(
                         try {
                             val filePath = characterCardManager.exportAllCharacterCardsToBackupFile()
                             if (filePath != null) {
+                                revision++
                                 characterCardOperationState = CharacterCardOperation.IDLE
                                 OKToast.success(
                                     context,
@@ -689,8 +820,8 @@ CharacterCardManagementCard(
                     characterCardFilePickerLauncher.launch(intent)
                 }
             )
-HorizontalDivider()
-MemoryManagementCard(
+            BackupRule()
+            MemoryManagementCard(
                 totalMemoryCount = totalMemoryCount,
                 totalLinkCount = totalMemoryLinkCount,
                 operationState = memoryOperationState,
@@ -704,33 +835,33 @@ MemoryManagementCard(
                     memoryFilePickerLauncher.launch(intent)
                 }
             )
-HorizontalDivider()
-ModelConfigManagementCard(
+            BackupRule()
+            ModelConfigManagementCard(
                 totalConfigCount = totalModelConfigCount,
                 operationState = modelConfigOperationState,
                 operationMessage = modelConfigOperationMessage,
                 onExport = {
                     scope.launch {
+                        if (modelConfigOperationState == ModelConfigOperation.IMPORTING ||
+                            modelConfigOperationState == ModelConfigOperation.EXPORTING
+                        ) return@launch
                         modelConfigOperationState = ModelConfigOperation.EXPORTING
                         try {
-                            val jsonContent = modelConfigManager.exportAllConfigs()
-                            val exportDir = OperitBackupDirs.modelConfigDir()
-                            val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
-                            val timestamp = dateFormat.format(Date())
-                            val exportFile = File(exportDir, "model_config_backup_$timestamp.json")
-                            exportFile.writeText(jsonContent)
-
-                            // 导出成功，显示安全警告对话框
-                            exportedModelConfigPath = exportFile.absolutePath
+                            exportedModelConfigPath = withContext(Dispatchers.IO) {
+                                val jsonContent = modelConfigManager.exportAllConfigs()
+                                val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
+                                val file = File(OperitBackupDirs.modelConfigDir(), "model_config_backup_$timestamp.json")
+                                file.writeText(jsonContent)
+                                file.absolutePath
+                            }
                             showModelConfigExportWarning = true
+                            revision++
                             modelConfigOperationState = ModelConfigOperation.IDLE
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
                             modelConfigOperationState = ModelConfigOperation.FAILED
-                            modelConfigOperationMessage = context.getString(
-                                R.string.backup_export_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                            modelConfigOperationMessage = context.getString(R.string.backup_model_config_export_failed)
                         }
                     }
                 },
@@ -742,284 +873,26 @@ ModelConfigManagementCard(
                     modelConfigFilePickerLauncher.launch(intent)
                 }
             )
-                    HorizontalDivider()
-                    ThemeTransferEntry()
-                }
-            }
-        }
-        item {
+            BackupRule()
+            ThemeTransferEntry()
+            BackupCaption(stringResource(R.string.bw_manage), Modifier.padding(top = 18.dp, bottom = 9.dp))
+            BackupRule()
+            WorkspaceLink(stringResource(R.string.data_backup_tab_chats), Icons.Default.ChatBubbleOutline,
+                messages?.let { stringResource(R.string.bw_messages, it) }.orEmpty()) { navigate(BackupPage.CHATS) }
+            BackupRule()
+            WorkspaceLink(
+                stringResource(R.string.data_backup_tab_logs), Icons.Default.Terminal,
+                detail = recording?.let { stringResource(if (it) R.string.bw_on else R.string.bw_off) }.orEmpty(),
+                showStatusDot = recording == true,
+            ) { navigate(BackupPage.LOGS) }
+            BackupRule()
+            WorkspaceLink(stringResource(R.string.settings_token_usage_stats), Icons.Default.Analytics, onClick = onNavigateToTokens)
+            BackupRule()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.data_backup_export_directory), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { showBackupHelpSheet = true }) { Text(stringResource(R.string.data_backup_help)) }
             }
         }
-    }
-    if (showDatabaseSheet && !showRoomDbRestoreConfirmDialog && !showRoomDbRestoreRestartDialog) {
-        DataBackupDialog(
-            onDismissRequest = { showDatabaseSheet = false },
-            title = { Text(stringResource(R.string.backup_room_db_title)) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-
-
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = stringResource(R.string.backup_room_db_low_level_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.backup_room_db_enable_daily),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = stringResource(R.string.backup_room_db_enable_daily_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = isRoomDbDailyBackupEnabled,
-                            onCheckedChange = { enabled ->
-                                scope.launch {
-                                    roomDbBackupPreferences.setDailyBackupEnabled(enabled)
-                                    if (enabled) {
-                                        RoomDatabaseBackupScheduler.ensureScheduled(context)
-                                    } else {
-                                        RoomDatabaseBackupScheduler.cancelScheduled(context)
-                                    }
-                                }
-                            }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.backup_room_db_max_backup_count),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = stringResource(R.string.backup_room_db_max_backup_count_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    val next = (roomDbMaxBackupCount - 1).coerceAtLeast(1)
-                                    scope.launch {
-                                        roomDbBackupPreferences.setMaxBackupCount(next)
-                                        RoomDatabaseBackupManager.pruneExcessBackups(context)
-                                        isScanning = true
-                                        try {
-                                            val legacyDir = OperitBackupDirs.operitRootDir()
-                                            val legacyFiles = legacyDir.listFiles()?.toList() ?: emptyList()
-                                            val newFiles = OperitBackupDirs.roomDbDir().listFiles()?.toList() ?: emptyList()
-                                            val roomDbFiles = (newFiles + legacyFiles)
-                                                .filter { it.isFile }
-                                                .distinctBy { it.name }
-                                            roomDbBackupFileCount = roomDbFiles.count { file ->
-                                                RoomDatabaseRestoreManager.isRoomDatabaseBackupFile(file.name)
-                                            }
-                                            recentRoomDbBackups = RoomDatabaseRestoreManager.listRecentBackups(context, limit = 3)
-                                        } finally {
-                                            isScanning = false
-                                        }
-                                    }
-                                },
-                                enabled = roomDbMaxBackupCount > 1
-                            ) { Text("-") }
-
-                            Text(text = roomDbMaxBackupCount.toString())
-
-                            TextButton(
-                                onClick = {
-                                    val next = (roomDbMaxBackupCount + 1).coerceAtMost(100)
-                                    scope.launch {
-                                        roomDbBackupPreferences.setMaxBackupCount(next)
-                                    }
-                                },
-                                enabled = roomDbMaxBackupCount < 100
-                            ) { Text("+") }
-                        }
-                    }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ManagementButton(
-                            text = stringResource(R.string.backup_room_db_backup_now),
-                            icon = Icons.Default.CloudDownload,
-                            onClick = {
-                                scope.launch {
-                                    roomDbBackupOperationState = RoomDatabaseBackupOperation.BACKING_UP
-                                    try {
-                                        val result = withContext(Dispatchers.IO) {
-                                            RoomDatabaseBackupManager.backupIfNeeded(context, force = true)
-                                        }
-                                        val backupFile = result.backupFile
-                                        check(result.performed && backupFile != null) {
-                                            context.getString(R.string.backup_operation_failed)
-                                        }
-                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.IDLE
-                                        roomDbBackupOperationMessage = ""
-                                        OKToast.success(
-                                            context,
-                                            context.getString(R.string.backup_export_result_success, backupFile.absolutePath),
-                                            OKToast.LENGTH_LONG,
-                                        ).show()
-
-                                        isScanning = true
-                                        try {
-                                            val legacyDir = OperitBackupDirs.operitRootDir()
-                                            val legacyFiles = legacyDir.listFiles()?.toList() ?: emptyList()
-                                            val newFiles = OperitBackupDirs.roomDbDir().listFiles()?.toList() ?: emptyList()
-                                            val roomDbFiles = (newFiles + legacyFiles)
-                                                .filter { it.isFile }
-                                                .distinctBy { it.name }
-
-                                            roomDbBackupFileCount = roomDbFiles.count { file ->
-                                                RoomDatabaseRestoreManager.isRoomDatabaseBackupFile(file.name)
-                                            }
-
-                                            recentRoomDbBackups = RoomDatabaseRestoreManager.listRecentBackups(context, limit = 3)
-                                        } finally {
-                                            isScanning = false
-                                        }
-                                    } catch (e: Exception) {
-                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.FAILED
-                                        roomDbBackupOperationMessage = e.localizedMessage ?: e.toString()
-                                        try {
-                                            roomDbBackupPreferences.markFailure(roomDbBackupOperationMessage)
-                                        } catch (_: Exception) {
-
-                                        }
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        ManagementButton(
-                            text = stringResource(R.string.backup_room_db_restore_from_file),
-                            icon = Icons.Default.FileOpen,
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                    addCategory(Intent.CATEGORY_OPENABLE)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    type = "*/*"
-                                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip"))
-                                }
-                                roomDbRestoreFilePickerLauncher.launch(intent)
-                            },
-                            modifier = Modifier.weight(1f, fill = false),
-                            isWarning = true
-                        )
-                    }
-
-                    AnimatedVisibility(visible = recentRoomDbBackups.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.backup_room_db_recent_auto_backups),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            recentRoomDbBackups.forEach { file ->
-                                RoomDbBackupListItem(
-                                    file = file,
-                                    onRestoreClick = {
-                                        pendingRoomDbRestoreFile = file
-                                        pendingRoomDbRestoreUri = null
-                                        showRoomDbRestoreConfirmDialog = true
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(visible = roomDbBackupOperationState != RoomDatabaseBackupOperation.IDLE) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            when (roomDbBackupOperationState) {
-                                RoomDatabaseBackupOperation.BACKING_UP ->
-                                    OperationProgressView(message = stringResource(R.string.backup_room_db_backing_up))
-                                RoomDatabaseBackupOperation.FAILED ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_operation_failed),
-                                        message = roomDbBackupOperationMessage,
-                                        icon = Icons.Default.Info,
-                                        isError = true
-                                    )
-                                else -> {}
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(visible = roomDbRestoreOperationState != RoomDatabaseRestoreOperation.IDLE) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            when (roomDbRestoreOperationState) {
-                                RoomDatabaseRestoreOperation.RESTORING ->
-                                    OperationProgressView(message = stringResource(R.string.backup_room_db_restoring))
-                                RoomDatabaseRestoreOperation.SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_room_db_restore_success),
-                                        message = roomDbRestoreOperationMessage,
-                                        icon = Icons.Default.Restore
-                                    )
-                                RoomDatabaseRestoreOperation.FAILED ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_room_db_restore_failed),
-                                        message = roomDbRestoreOperationMessage,
-                                        icon = Icons.Default.Info,
-                                        isError = true
-                                    )
-                                else -> {}
-                            }
-                        }
-                    }
-
-                    val timeText = remember(roomDbLastSuccessTime) {
-                        if (roomDbLastSuccessTime <= 0L) {
-                            "-"
-                        } else {
-                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(roomDbLastSuccessTime))
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.backup_room_db_last_success, timeText),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (roomDbLastError.isNotBlank()) {
-                        Text(
-                            text = stringResource(R.string.backup_room_db_last_error, roomDbLastError),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                 } },
-            confirmButton = { TextButton(onClick = { showDatabaseSheet = false }) { Text(stringResource(R.string.data_backup_done)) } },
-        )
     }
     if (showSnapshotExportSheet) {
         DataBackupDialog(
@@ -1040,67 +913,6 @@ ModelConfigManagementCard(
             dismissButton = { TextButton(onClick = { showSnapshotExportSheet = false }) { Text(stringResource(R.string.cancel)) } },
             confirmButton = { Button(onClick = { showSnapshotExportSheet = false; exportSnapshot() }) { Text(stringResource(R.string.data_backup_start_export)) } },
         )
-    }
-    if (showBackupFilesSheet) {
-        DataBackupDialog(onDismissRequest = { showBackupFilesSheet = false }, title = { Text(stringResource(R.string.data_backup_files)) }, text = { BackupFilesStatisticsCard(
-                chatBackupCount = chatBackupFileCount,
-                characterCardBackupCount = characterCardBackupFileCount,
-                memoryBackupCount = memoryBackupFileCount,
-                modelConfigBackupCount = modelConfigBackupFileCount,
-                roomDbBackupCount = roomDbBackupFileCount,
-                isScanning = isScanning,
-                onRefresh = {
-                    scope.launch {
-                        isScanning = true
-                        try {
-                            val legacyDir = OperitBackupDirs.operitRootDir()
-                            val legacyFiles = legacyDir.listFiles()?.toList() ?: emptyList()
-
-                            fun mergedFiles(newDir: File): List<File> {
-                                val newFiles = newDir.listFiles()?.toList() ?: emptyList()
-                                return (newFiles + legacyFiles)
-                                    .filter { it.isFile }
-                                    .distinctBy { it.name }
-                            }
-
-                            val chatFiles = mergedFiles(OperitBackupDirs.chatDir())
-                            val characterCardFiles = mergedFiles(OperitBackupDirs.characterCardsDir())
-                            val memoryFiles = mergedFiles(OperitBackupDirs.memoryDir())
-                            val modelConfigFiles = mergedFiles(OperitBackupDirs.modelConfigDir())
-                            val roomDbFiles = mergedFiles(OperitBackupDirs.roomDbDir())
-
-                            chatBackupFileCount = chatFiles.count { file ->
-                                (file.name.startsWith("chat_backup_") &&
-                                    file.extension in listOf("json", "zip", "html", "txt", "csv")) ||
-                                    (file.name.startsWith("chat_export_") &&
-                                        file.extension in listOf("json", "md", "html", "txt", "csv", "zip"))
-                            }
-
-                            characterCardBackupFileCount = characterCardFiles.count { file ->
-                                file.name.startsWith("character_cards_backup_") && file.extension == "json"
-                            }
-
-                            memoryBackupFileCount = memoryFiles.count { file ->
-                                file.name.startsWith("memory_backup_") && file.extension == "json"
-                            }
-
-                            modelConfigBackupFileCount = modelConfigFiles.count { file ->
-                                file.name.startsWith("model_config_backup_") && file.extension == "json"
-                            }
-
-                            roomDbBackupFileCount = roomDbFiles.count { file ->
-                                RoomDatabaseRestoreManager.isRoomDatabaseBackupFile(file.name)
-                            }
-
-                            recentRoomDbBackups = RoomDatabaseRestoreManager.listRecentBackups(context, limit = 3)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        } finally {
-                            isScanning = false
-                        }
-                    }
-                }
-            ) }, confirmButton = { TextButton(onClick = { showBackupFilesSheet = false }) { Text(stringResource(R.string.data_backup_done)) } })
     }
     if (showBackupHelpSheet) {
         DataBackupDialog(onDismissRequest = { showBackupHelpSheet = false }, title = { Text(stringResource(R.string.data_backup_help)) }, text = { FaqCard() }, confirmButton = { TextButton(onClick = { showBackupHelpSheet = false }) { Text(stringResource(R.string.data_backup_done)) } })
@@ -1124,36 +936,36 @@ ModelConfigManagementCard(
                     scope.launch {
                         memoryOperationState = MemoryOperation.IMPORTING
                         try {
-                            val importRepo = MemoryRepository(context, selectedImportProfileId)
-                            val result = importMemoriesFromUri(context, importRepo, uri, strategy)
-                            memoryOperationState = MemoryOperation.IMPORTED
-                            val profileName = allProfiles.find { it.id == selectedImportProfileId }?.name
-                                ?: selectedImportProfileId
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_memory_import_result_success,
-                                profileName,
-                                result.newMemories,
-                                result.updatedMemories,
-                                result.skippedMemories,
-                                result.newLinks
-                            )
-
-                            if (selectedImportProfileId == activeProfileId) {
-                                val repo = memoryRepo
-                                if (repo != null) {
-                                    val memories = repo.searchMemories("")
-                                    totalMemoryCount = memories.count { !it.isDocumentNode }
-                                    val graph = repo.getMemoryGraph()
-                                    totalMemoryLinkCount = graph.edges.size
+                            showImportResult(context) {
+                                val profileId = selectedImportProfileId
+                                val importRepo = MemoryRepository(context, profileId)
+                                val result = importMemoriesFromUri(context, importRepo, uri, strategy)
+                                val profileName = allProfiles.find { it.id == profileId }?.name ?: profileId
+                                val message = context.getString(
+                                    R.string.backup_memory_import_result_success,
+                                    profileName, result.newMemories, result.updatedMemories,
+                                    result.skippedMemories, result.newLinks,
+                                )
+                                if (profileId == activeProfileId) {
+                                    try {
+                                        val count = importRepo.searchMemories("*").count { !it.isDocumentNode }
+                                        val links = importRepo.getMemoryGraph().edges.size
+                                        if (profileId == activeProfileId) {
+                                            totalMemoryCount = count
+                                            totalMemoryLinkCount = links
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        return@showImportResult OKToast.warning(
+                                            context, R.string.backup_memory_refresh_failed, OKToast.LENGTH_LONG,
+                                        )
+                                    }
                                 }
+                                OKToast.success(context, message, OKToast.LENGTH_LONG)
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            memoryOperationState = MemoryOperation.FAILED
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                        } finally {
+                            memoryOperationState = MemoryOperation.IDLE
                         }
                     }
                 }
@@ -1176,6 +988,7 @@ ModelConfigManagementCard(
                         val exportRepo = MemoryRepository(context, selectedExportProfileId)
                         val filePath = exportMemories(context, exportRepo)
                         if (filePath != null) {
+                            revision++
                             val profileName = allProfiles.find { it.id == selectedExportProfileId }?.name
                                 ?: selectedExportProfileId
                             val memories = exportRepo.searchMemories("")
@@ -1253,23 +1066,24 @@ ModelConfigManagementCard(
             onConfirm = {
                 showExportFormatDialog = false
                 scope.launch {
-                    operationState = ChatHistoryOperation.EXPORTING
-                    isLongTextExport = false
-                    longTextExportProgress = 0f
-                    longTextExportProcessedCharacters = 0L
-                    longTextExportTotalCharacters = 0L
+                    transfer.operation = ChatHistoryOperation.EXPORTING
+                    transfer.longText = false
+                    transfer.progress = 0f
+                    transfer.processed = 0L
+                    transfer.total = 0L
                     try {
                         val exportResult = chatHistoryManager.exportChatHistoriesToDownloads(
                             selectedChatIds = selectedExportChatIds,
                             format = selectedExportFormat,
                             onProgress = { progress ->
-                                isLongTextExport = progress.isLongText
-                                longTextExportProgress = progress.progress
-                                longTextExportProcessedCharacters = progress.processedCharacters
-                                longTextExportTotalCharacters = progress.totalCharacters
+                                transfer.longText = progress.isLongText
+                                transfer.progress = progress.progress
+                                transfer.processed = progress.processedCharacters
+                                transfer.total = progress.totalCharacters
                             },
                         )
                         if (exportResult != null) {
+                            revision++
                             val formatName = when (selectedExportFormat) {
                                 ExportFormat.JSON -> context.getString(R.string.backup_format_json)
                                 ExportFormat.MARKDOWN -> context.getString(R.string.backup_format_markdown)
@@ -1277,7 +1091,7 @@ ModelConfigManagementCard(
                                 ExportFormat.TXT -> context.getString(R.string.backup_format_txt)
                                 ExportFormat.CSV -> context.getString(R.string.backup_format_csv)
                             }
-                            operationState = ChatHistoryOperation.IDLE
+                            transfer.operation = ChatHistoryOperation.IDLE
                             OKToast.success(
                                 context,
                                 context.getString(
@@ -1289,14 +1103,14 @@ ModelConfigManagementCard(
                                 OKToast.LENGTH_LONG,
                             ).show()
                         } else {
-                            operationState = ChatHistoryOperation.FAILED
-                            operationMessage =
+                            transfer.operation = ChatHistoryOperation.FAILED
+                            transfer.message =
                                 context.getString(R.string.backup_export_failed_create_file)
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        operationState = ChatHistoryOperation.FAILED
-                        operationMessage = context.getString(
+                        transfer.operation = ChatHistoryOperation.FAILED
+                        transfer.message = context.getString(
                             R.string.backup_export_failed_with_reason,
                             e.localizedMessage ?: e.toString()
                         )
@@ -1318,12 +1132,15 @@ ModelConfigManagementCard(
                 showImportFormatDialog = false
                 pendingImportUri?.let { uri ->
                     scope.launch {
-                        operationState = ChatHistoryOperation.IMPORTING
+                        transfer.operation = ChatHistoryOperation.IMPORTING
                         try {
-                            val importResult = chatHistoryManager.importChatHistoriesFromUri(uri, selectedImportFormat)
-                            operationMessage = if (importResult.total > 0) {
-                                operationState = ChatHistoryOperation.IMPORTED
-                                val formatName = when (selectedImportFormat) {
+                            showImportResult(context) {
+                                val format = selectedImportFormat
+                                val result = chatHistoryManager.importChatHistoriesFromUri(uri, format)
+                                if (result.total <= 0) {
+                                    return@showImportResult OKToast.error(context, R.string.backup_import_result_failed)
+                                }
+                                val formatName = when (format) {
                                     ChatFormat.OPERIT -> context.getString(R.string.backup_format_operit)
                                     ChatFormat.MARKDOWN -> context.getString(R.string.backup_format_markdown)
                                     ChatFormat.CSV -> context.getString(R.string.backup_format_csv)
@@ -1331,39 +1148,45 @@ ModelConfigManagementCard(
                                     ChatFormat.CLAUDE -> context.getString(R.string.backup_format_claude)
                                     else -> context.getString(R.string.backup_format_unknown)
                                 }
-                                val skippedText = if (importResult.skipped > 0) {
-                                    context.getString(
-                                        R.string.backup_import_result_skipped,
-                                        importResult.skipped
-                                    )
-                                } else {
-                                    ""
-                                }
-                                context.getString(
+                                val message = context.getString(
                                     R.string.backup_import_result_success,
-                                    formatName,
-                                    importResult.new,
-                                    importResult.updated,
-                                    skippedText
+                                    formatName, result.new, result.updated,
+                                    context.getString(R.string.backup_import_result_skipped, result.skipped),
                                 )
-                            } else {
-                                operationState = ChatHistoryOperation.FAILED
-                                context.getString(R.string.backup_import_result_failed)
+                                OKToast.success(context, message, OKToast.LENGTH_LONG)
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            operationState = ChatHistoryOperation.FAILED
-                            operationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
                         } finally {
+                            transfer.operation = ChatHistoryOperation.IDLE
                             pendingImportUri = null
                         }
                     }
                 }
             }
         )
+    }
+
+    pendingSubagentImport?.let { request ->
+        ModelWorkspaceDialog(
+            title = stringResource(R.string.backup_subagent_import_title),
+            onDismiss = { request.choice.complete(SubagentImportChoice.CANCEL) },
+        ) {
+            Text(
+                stringResource(R.string.backup_subagent_import_detail, request.presetCount, request.modelCount),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onClick = { request.choice.complete(SubagentImportChoice.KEEP) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.backup_subagent_keep)) }
+            OutlinedButton(
+                onClick = { request.choice.complete(SubagentImportChoice.REPLACE) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.backup_subagent_replace), color = MaterialTheme.colorScheme.error) }
+            TextButton(
+                onClick = { request.choice.complete(SubagentImportChoice.CANCEL) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.cancel)) }
+        }
     }
 
     // 模型配置导出安全警告对话框
@@ -1382,7 +1205,7 @@ ModelConfigManagementCard(
     }
 
     if (showRoomDbRestoreConfirmDialog) {
-        val targetName = pendingRoomDbRestoreFile?.name
+        val targetName = pendingRoomDbRestoreFile?.file?.absolutePath
             ?: pendingRoomDbRestoreUri?.lastPathSegment
             ?: "-"
 
@@ -1403,13 +1226,15 @@ ModelConfigManagementCard(
                         pendingRoomDbRestoreUri = null
                         pendingRoomDbRestoreFile = null
 
+                        navigate(BackupPage.DATABASE)
                         scope.launch {
                             roomDbRestoreOperationState = RoomDatabaseRestoreOperation.RESTORING
                             roomDbRestoreOperationMessage = ""
                             try {
                                 withContext(Dispatchers.IO) {
                                     if (file != null) {
-                                        RoomDatabaseRestoreManager.restoreFromBackupFile(context, file)
+                                        check(file.isCurrent()) { context.getString(R.string.bw_changed) }
+                                        RoomDatabaseRestoreManager.restoreFromBackupFile(context, file.file)
                                     } else if (uri != null) {
                                         try {
                                             context.contentResolver.takePersistableUriPermission(
@@ -1478,6 +1303,32 @@ ModelConfigManagementCard(
         )
     }
 
+}
+
+// 选择弹窗只持有数量，不把带有密钥和提示词的备份内容写进可保存的界面状态。
+private class PendingSubagentImport(val presetCount: Int, val modelCount: Int) {
+    val choice = CompletableDeferred<SubagentImportChoice>()
+}
+
+private suspend fun readBackupText(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    }
+
+private suspend fun showImportResult(
+    context: Context,
+    errorMessage: Int = R.string.backup_import_failed_generic,
+    importBackup: suspend () -> OKToast.Notice?,
+) {
+    val notice = try {
+        importBackup()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // 解析异常可能包含密钥或提示词原文，不直接展示或输出异常内容。
+        OKToast.error(context, errorMessage, OKToast.LENGTH_LONG)
+    }
+    notice?.show()
 }
 
 private suspend fun exportMemories(_context: Context, memoryRepository: MemoryRepository): String? =

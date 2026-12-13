@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.util.stream
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class TextStreamRevisionCoordinatesTest {
@@ -31,5 +32,18 @@ class TextStreamRevisionCoordinatesTest {
         assertEquals("abef", tracker.applyEventHistory(history).toString())
         tracker.append("g")
         assertEquals("abefg", tracker.currentContent().toString())
+    }
+
+    @Test fun incrementalProjectionOnlyCopiesClippedChunksAndKeepsProducerLength() {
+        val revisions = StreamingTextRevisions()
+        revisions.savepoint("retry", 2)
+        revisions.rollback("retry", 2, 3)
+        assertEquals("abf", revisions.appendDelta("abcdef"))
+        val tail = "尾部".repeat(32)
+        assertSame(tail, revisions.appendDelta(tail))
+        assertEquals(6 + tail.length, revisions.rawContentLength)
+        revisions.savepoint("overlap", 4)
+        revisions.rollback("overlap", 4, 3)
+        assertEquals("ab" + tail.drop(1), revisions.visibleBuffer.toString())
     }
 }

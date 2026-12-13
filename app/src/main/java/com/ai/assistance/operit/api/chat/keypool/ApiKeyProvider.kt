@@ -38,29 +38,35 @@ suspend fun <T> ApiKeyProvider.withRequestSession(
 }
 
 /**
- * 单个API Key的简单提供程序，用于兼容旧配置。
+ * 单密钥保留原条目身份；未设置或不可用时不提供凭据。
  */
-class SingleApiKeyProvider(private val apiKey: String) : ApiKeyProvider {
+class SingleApiKeyProvider private constructor(
+    private val apiKey: String,
+    private val keyId: String,
+    private val keyName: String,
+) : ApiKeyProvider {
+    constructor(apiKey: String) : this(apiKey, "single", "")
+    internal constructor(key: ApiKeyInfo?) : this(key?.key.orEmpty(), key?.id.orEmpty(), key?.name.orEmpty())
+
     override suspend fun getApiKey(): String {
         val session = currentApiKeySession()
         if (session != null) {
             return session.nextKey().key
         }
-        AppLogger.d("ApiKeyProvider", "Using single API key: ${apiKey.take(4)}...${apiKey.takeLast(4)}")
         return apiKey
     }
 
     override suspend fun getCandidateKeyCount(): Int = if (apiKey.isNotBlank()) 1 else 0
 
     override fun createRequestSession(model: String, stream: Boolean): ApiKeyRequestSession {
-        return SingleApiKeyRequestSession(apiKey = apiKey, model = model, stream = stream)
+        return SingleApiKeyRequestSession(apiKey = apiKey, keyId = keyId, keyName = keyName)
     }
 }
 
 private class SingleApiKeyRequestSession(
     private val apiKey: String,
-    private val model: String,
-    private val stream: Boolean,
+    private val keyId: String,
+    private val keyName: String,
 ) : ApiKeyRequestSession {
     private var summary = ApiKeyTriedSummary()
     private var httpAttempts = 0
@@ -68,11 +74,10 @@ private class SingleApiKeyRequestSession(
     private val maxAttempts = ApiKeyRetryPlanner.maxHttpAttempts(candidateCount = 1, poolMode = false)
 
     override suspend fun nextKey(): ApiKeySelection {
-        AppLogger.d("ApiKeyProvider", "Using single API key: ${apiKey.take(4)}...${apiKey.takeLast(4)}")
         return ApiKeySelection(
             key = apiKey,
-            keyId = SINGLE_KEY_ID,
-            name = "",
+            keyId = keyId,
+            name = keyName,
             candidateCount = if (apiKey.isNotBlank()) 1 else 0,
         )
     }
@@ -102,9 +107,6 @@ private class SingleApiKeyRequestSession(
         )
     }
 
-    companion object {
-        const val SINGLE_KEY_ID = "single"
-    }
 }
 
 /**
@@ -112,10 +114,28 @@ private class SingleApiKeyRequestSession(
  * @param configId 配置ID
  * @param modelConfigManager 用于读取和更新模型配置的管理器
  */
-class MultiApiKeyProvider(
+class MultiApiKeyProvider private constructor(
     private val configId: String,
-    private val modelConfigManager: ModelConfigManager
+    private val modelConfigManager: ModelConfigManager,
+    private val providerId: String?,
+    private val endpoint: String?,
 ) : ApiKeyProvider {
+    constructor(configId: String, modelConfigManager: ModelConfigManager) :
+        this(configId, modelConfigManager, null, null)
+
+    internal constructor(config: ModelConfigData, manager: ModelConfigManager) :
+        this(config.id, manager, config.apiProviderTypeId, config.apiEndpoint.trim())
+
+    internal fun matches(config: ModelConfigData): Boolean =
+        configId == config.id && providerId == config.apiProviderTypeId && endpoint == config.apiEndpoint.trim()
+
+    // 旧服务保留创建时的目标。配置被替换后，旧请求及其重试不得取走新目标的密钥。
+    private suspend fun readSource(): ModelConfigData {
+        val current = modelConfigManager.requireModelConfig(configId)
+        check(providerId == null || matches(current)) { "Model connection changed" }
+        return current
+    }
+
     private val mutex = Mutex()
     private val attemptRepository by lazy {
         ApiKeyAttemptRepository.getInstance(modelConfigManager.appContext)
@@ -135,10 +155,9 @@ class MultiApiKeyProvider(
             return session.maxAttempts().coerceAtLeast(0)
         }
         return mutex.withLock {
-            val config = modelConfigManager.getModelConfig(configId)
-                ?: throw IllegalStateException("Config with ID $configId not found")
+            val config = readSource()
             ApiKeyPoolSelector.candidateCount(
-                pool = config.apiKeyPool,
+                pool = config.apiKeys,
                 excludedIds = emptySet(),
                 nowMs = System.currentTimeMillis(),
                 model = "",
@@ -155,19 +174,18 @@ class MultiApiKeyProvider(
             model = model,
             stream = stream,
             modelConfigManager = modelConfigManager,
+            readSource = ::readSource,
             mutex = mutex,
             attemptRepository = attemptRepository,
         )
     }
 
     private suspend fun pickWithoutSession(): ApiKeySelection {
-        val config = modelConfigManager.getModelConfig(configId)
-            ?: throw IllegalStateException("Config with ID $configId not found")
+        val config = readSource()
         return when (
             val pick =
                 ApiKeyPoolSelector.select(
-                    pool = config.apiKeyPool,
-                    fallbackSingleKey = config.apiKey,
+                    pool = config.apiKeys,
                     currentIndex = config.currentKeyIndex,
                     excludedIds = emptySet(),
                     nowMs = System.currentTimeMillis(),
@@ -178,16 +196,8 @@ class MultiApiKeyProvider(
                 )
         ) {
             is ApiKeyPick.Selected -> {
-                modelConfigManager.updateConfigKeyIndex(configId, pick.nextIndex)
-                AppLogger.d(
-                    "ApiKeyProvider",
-                    "Config ${config.name}: Using key '${pick.name}' (sk-...${pick.key.takeLast(4)})"
-                )
+                modelConfigManager.advanceKeyIndex(config, pick.nextIndex)
                 ApiKeySelection(pick.key, pick.id, pick.name, pick.candidateCount)
-            }
-            is ApiKeyPick.FallbackSingle -> {
-                AppLogger.d("ApiKeyProvider", "Config ${config.name}: Falling back to single API key")
-                ApiKeySelection(pick.key, SingleApiKeyRequestSession.SINGLE_KEY_ID, "", 1)
             }
             is ApiKeyPick.Exhausted -> throw exhausted(
                 pick.reason, config, modelConfigManager.appContext,
@@ -206,7 +216,7 @@ class MultiApiKeyProvider(
         ): ApiKeyPoolExhaustedException {
             val earliestRetryAt = if (reason == "all_cooling_or_excluded") {
                 ApiKeyPoolSelector.earliestCooldownUntilMs(
-                    pool = config.apiKeyPool,
+                    pool = config.apiKeys,
                     excludedIds = excludedIds,
                     nowMs = System.currentTimeMillis(),
                     model = model,
@@ -237,6 +247,7 @@ private class MultiApiKeyRequestSession(
     private val model: String,
     private val stream: Boolean,
     private val modelConfigManager: ModelConfigManager,
+    private val readSource: suspend () -> ModelConfigData,
     private val mutex: Mutex,
     private val attemptRepository: ApiKeyAttemptRepository,
 ) : ApiKeyRequestSession {
@@ -252,25 +263,24 @@ private class MultiApiKeyRequestSession(
 
     override suspend fun nextKey(): ApiKeySelection {
         return mutex.withLock {
+            val config = readSource()
             val keepCurrent = current?.takeIf { selection ->
                 selection.keyId.isNotBlank() &&
                     selection.keyId !in excludedIds &&
-                    sameKeyAttempts in 1 until 2
+                    sameKeyAttempts in 1 until 2 &&
+                    ApiKeyFormatValidator.usableKeys(config).any { it.id == selection.keyId && it.key == selection.key }
             }
             if (keepCurrent != null) {
                 return@withLock keepCurrent
             }
 
-            val config = modelConfigManager.getModelConfig(configId)
-                ?: throw IllegalStateException("Config with ID $configId not found")
             hydrateWindowIfNeeded()
             val nowMs = System.currentTimeMillis()
             val failover = excludedIds.isNotEmpty()
             val scores = scoreMap(config, nowMs)
             val pick =
                 ApiKeyPoolSelector.select(
-                    pool = config.apiKeyPool,
-                    fallbackSingleKey = config.apiKey,
+                    pool = config.apiKeys,
                     currentIndex = config.currentKeyIndex,
                     excludedIds = excludedIds,
                     nowMs = nowMs,
@@ -285,11 +295,7 @@ private class MultiApiKeyRequestSession(
             val selection =
                 when (pick) {
                     is ApiKeyPick.Selected -> {
-                        modelConfigManager.updateConfigKeyIndex(configId, pick.nextIndex)
-                        AppLogger.d(
-                            "ApiKeyProvider",
-                            "Config ${config.name}: Using key ${pick.name.ifBlank { pick.id }} (sk-...${pick.key.takeLast(4)}), candidates=${pick.candidateCount}, sticky=${pick.stickyHit}, failover=$failover"
-                        )
+                        modelConfigManager.advanceKeyIndex(config, pick.nextIndex)
                         ApiKeySelection(
                             key = pick.key,
                             keyId = pick.id,
@@ -298,10 +304,6 @@ private class MultiApiKeyRequestSession(
                             stickyHit = pick.stickyHit,
                         )
                     }
-                    is ApiKeyPick.FallbackSingle -> {
-                        AppLogger.d("ApiKeyProvider", "Config ${config.name}: Falling back to single API key")
-                        ApiKeySelection(pick.key, SingleApiKeyRequestSession.SINGLE_KEY_ID, "", 1)
-                    }
                     is ApiKeyPick.Exhausted -> {
                         throw MultiApiKeyProvider.exhausted(
                             pick.reason, config, modelConfigManager.appContext,
@@ -309,8 +311,7 @@ private class MultiApiKeyRequestSession(
                         )
                     }
                 }
-            // 兼容现有的单密钥选择分支，不能仅凭提供者类型把请求标成池模式。
-            poolMode = pick is ApiKeyPick.Selected
+            poolMode = config.usesApiKeyPool
             resolveAttemptBudgetLocked(config)
             current = selection
             sameKeyAttempts = 0
@@ -380,8 +381,7 @@ private class MultiApiKeyRequestSession(
 
     override suspend fun maxAttempts(): Int {
         return mutex.withLock {
-            val config = modelConfigManager.getModelConfig(configId)
-                ?: throw IllegalStateException("Config with ID $configId not found")
+            val config = readSource()
             resolveAttemptBudgetLocked(config)
         }
     }
@@ -411,7 +411,7 @@ private class MultiApiKeyRequestSession(
         val nowMs = System.currentTimeMillis()
         val count =
             ApiKeyPoolSelector.candidateCount(
-                pool = config.apiKeyPool,
+                pool = config.apiKeys,
                 excludedIds = excludedIds,
                 nowMs = nowMs,
                 model = model,
@@ -420,7 +420,7 @@ private class MultiApiKeyRequestSession(
                 },
             ).coerceAtLeast(1)
         initialCandidateCount = count
-        val attempts = ApiKeyRetryPlanner.maxHttpAttempts(count, poolMode = true)
+        val attempts = ApiKeyRetryPlanner.maxHttpAttempts(count, poolMode = config.usesApiKeyPool)
         cachedMaxAttempts = attempts
         AppLogger.d(
             "ApiKeyProvider",
@@ -447,7 +447,7 @@ private class MultiApiKeyRequestSession(
         config: com.ai.assistance.operit.data.config.model.ModelConfigData,
         nowMs: Long,
     ): Map<String, ApiKeyScore> {
-        val keyIds = config.apiKeyPool.map { it.id }.filter { it.isNotBlank() }
+        val keyIds = config.apiKeys.map { it.id }.filter { it.isNotBlank() }
         if (keyIds.isEmpty()) return emptyMap()
         return ApiKeyScoreCalculator.scores(
             ApiKeyWindowStore.stats(configId, model, keyIds, nowMs)

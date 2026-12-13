@@ -303,4 +303,35 @@ class RevisionEventRelayTest {
         assertEquals("alphabeta", completedContent)
         assertEquals(emptyList<TextStreamEvent>(), relayed.replayCache)
     }
+
+    @Test
+    fun callbackFailureStillAppliesQueuedRevisionsWithoutCallingItAgain() = runTest {
+        val events = MutableSharedStream<TextStreamEvent>(replay = Int.MAX_VALUE)
+        val relayed = MutableSharedStream<TextStreamEvent>(replay = Int.MAX_VALUE)
+        val expected = IOException("回滚回调失败")
+        var completed: String? = null
+        var calls = 0
+        val source = stream {
+            emit("keepbadlost")
+            events.emit(TextStreamEvent(TextStreamEventType.SAVEPOINT, "retry", 4))
+            events.emit(TextStreamEvent(TextStreamEventType.ROLLBACK, "retry", 4, 3))
+            events.emit(TextStreamEvent(TextStreamEventType.ROLLBACK, "retry", 7, 4))
+        }.withEventChannel(events)
+        try {
+            source.collectWithRevisionRelay(
+                eventChannel = relayed,
+                roundStartLength = 2,
+                onRollback = { calls++; throw expected },
+                onCompletion = { completed = it },
+                onChunk = {},
+            )
+            fail("回调异常必须向上传播")
+        } catch (actual: IOException) {
+            assertPropagatedException(expected, actual)
+        }
+        assertEquals(1, calls)
+        assertEquals("keep", completed)
+        assertEquals(events.replayCache.map { it.shiftedBy(2) }, relayed.replayCache)
+        assertEquals(0, events.subscriptionCount)
+    }
 }

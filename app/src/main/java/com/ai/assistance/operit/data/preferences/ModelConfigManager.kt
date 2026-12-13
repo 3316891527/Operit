@@ -1,6 +1,16 @@
 package com.ai.assistance.operit.data.preferences
 
 import android.content.Context
+import com.ai.assistance.operit.core.agent.SubagentConfiguration
+import com.ai.assistance.operit.core.agent.validateBackup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyCooldownRecovery
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
@@ -10,6 +20,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ai.assistance.operit.data.collects.ApiProviderConfigs
 import com.ai.assistance.operit.data.collects.LegacyThinkingPresets
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
 import com.ai.assistance.operit.data.config.model.CustomParameterData
@@ -47,7 +58,7 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 8,
+                currentVersion = 9,
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -62,24 +73,35 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                     )
                     6 -> ModelConfigManager.migratePreferencesFromVersionSix(preferences)
                     7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+                    8 -> ModelConfigManager.migratePreferencesFromVersionEight(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
         }
 
+internal enum class SubagentImportChoice { KEEP, REPLACE, CANCEL }
+internal enum class SubagentImportOutcome { UNCHANGED, RESTORED, FAILED }
+
+internal data class ModelBackupImportResult(
+    val counts: Triple<Int, Int, Int>,
+    val subagent: SubagentImportOutcome,
+)
+
 class ModelConfigManager internal constructor(
         private val context: Context,
         configDataStore: DataStore<Preferences>,
-        private val prepareModelBindings: suspend () -> Unit,
+        subagentProvider: () -> SubagentPreferences = { SubagentPreferences(context) },
+    private val prepareModelBindings: suspend () -> Unit,
 ) {
     constructor(
         context: Context,
         configDataStore: DataStore<Preferences> = context.modelConfigDataStore,
-    ) : this(context, configDataStore, {
+    ) : this(context, configDataStore, prepareModelBindings = {
         FunctionalConfigManager(context).functionConfigMappingWithIndexFlow.first()
         context.characterCardDataStore.data.first()
     })
 
+    private val subagents by lazy(subagentProvider)
     private val configDataStore = configDataStore
     private val tokenUsageRepository = TokenUsageRepository.getInstance(context.applicationContext)
 
@@ -362,6 +384,25 @@ class ModelConfigManager internal constructor(
                     "thinkingConfigurations" to JsonPrimitive(replacement),
                     "thinkingOptionId" to JsonPrimitive(resolveThinkingOptionIdForModels(updated)),
                 )).toString()
+            }
+        }
+
+        internal fun migratePreferencesFromVersionEight(preferences: MutablePreferences) {
+            // 预览版曾把统一密钥标记为版本 8，仍需识别未经编辑的原版思考预设。
+            // 已升级的预设不匹配旧指纹，不会再写入，更不会覆盖自定义规则。
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
+            val configIds = readConfigIdsForStreamMigration(preferences) + DEFAULT_CONFIG_ID
+            configIds.distinct().forEach { configId ->
+                val key = stringPreferencesKey("config_$configId")
+                val original = preferences[key] ?: return@forEach
+                val fields = json.parseToJsonElement(original).jsonObject
+                if ("apiKeys" in fields) return@forEach
+                val config = json.decodeFromString<ModelConfigData>(RetiredProviderMigration.rewriteConfig(original))
+                val unified = config.withApiKeys(config.apiKeys)
+                // 仅改密钥字段，保留其它字段（包括此版本无法识别的字段）。
+                val keyFields = setOf("apiKey", "useMultipleApiKeys", "apiKeyPool", "apiKeys")
+                val projected = json.parseToJsonElement(json.encodeToString(unified)).jsonObject
+                preferences[key] = JsonObject(fields - keyFields + projected.filterKeys { it in keyFields }).toString()
             }
         }
 
@@ -660,7 +701,9 @@ class ModelConfigManager internal constructor(
                     apiProviderType = config.apiProviderType,
                     apiProviderTypeId = config.apiProviderTypeId,
                     thinkingConfigurations = config.thinkingConfigurations,
-                    thinkingOptionId = config.thinkingOptionId
+                    thinkingOptionId = config.thinkingOptionId,
+                    hasSavedKeys = config.apiKeys.isNotEmpty(),
+                    modelOrder = config.modelOrder,
             )
         }
     }
@@ -670,7 +713,7 @@ class ModelConfigManager internal constructor(
     }
 
     private fun normalizeConfig(config: ModelConfigData): ModelConfigData {
-        return config.copy(groupId = normalizeConfigGroupId(config.groupId))
+        return config.withApiKeys(config.apiKeys).copy(groupId = normalizeConfigGroupId(config.groupId))
     }
 
     private fun fallbackConfigFor(configId: String): ModelConfigData {
@@ -728,6 +771,7 @@ class ModelConfigManager internal constructor(
     private suspend fun updateConfigInternal(
             configId: String,
             writesModelList: Boolean = false,
+            requireExisting: Boolean = false,
             transform: (ModelConfigData) -> ModelConfigData
     ): ModelConfigData {
         // 迁移需要读旧模型列表，须在开启配置写入事务前完成。
@@ -736,29 +780,30 @@ class ModelConfigManager internal constructor(
         var updated: ModelConfigData? = null
         var previous: ModelConfigData? = null
         configDataStore.edit { preferences ->
-            val current =
-                    run {
-                        val configJson = preferences[configKey]
-                        if (configJson != null) {
-                            try {
-                                json.decodeFromString<ModelConfigData>(RetiredProviderMigration.rewriteConfig(configJson))
-                            } catch (e: Exception) {
-                                if (configId == DEFAULT_CONFIG_ID) {
-                                    createFreshDefaultConfig()
-                                } else {
-                                    ModelConfigData(id = configId, name = context.getString(R.string.model_config_config_id, configId))
-                                }
-                            }
+            val current = if (requireExisting) {
+                requireStoredConfig(preferences, configId)
+            } else {
+                val configJson = preferences[configKey]
+                if (configJson != null) {
+                    try {
+                        json.decodeFromString<ModelConfigData>(RetiredProviderMigration.rewriteConfig(configJson))
+                    } catch (e: Exception) {
+                        if (configId == DEFAULT_CONFIG_ID) {
+                            createFreshDefaultConfig()
                         } else {
-                            if (configId == DEFAULT_CONFIG_ID) {
-                                createFreshDefaultConfig()
-                            } else {
-                                ModelConfigData(id = configId, name = context.getString(R.string.model_config_config_id, configId))
-                            }
+                            ModelConfigData(id = configId, name = context.getString(R.string.model_config_config_id, configId))
                         }
                     }
+                } else {
+                    if (configId == DEFAULT_CONFIG_ID) {
+                        createFreshDefaultConfig()
+                    } else {
+                        ModelConfigData(id = configId, name = context.getString(R.string.model_config_config_id, configId))
+                    }
+                }
+            }
 
-            val transformed = normalizeConfig(transform(current))
+            val transformed = normalizeConfig(transform(normalizeConfig(current)))
             val thinkingChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
                 current.apiEndpoint != transformed.apiEndpoint || current.modelName != transformed.modelName ||
                 current.thinkingConfigurations != transformed.thinkingConfigurations
@@ -786,8 +831,15 @@ class ModelConfigManager internal constructor(
     // 获取指定ID的配置的非Flow版本
     /** 委派模型只接受实际存在且可解码的配置，不生成默认配置。 */
     suspend fun requireModelConfig(configId: String): ModelConfigData {
-        val preferences = configDataStore.data.first()
+        return requireStoredConfig(configDataStore.data.first(), configId)
+    }
+
+    private fun requireStoredConfig(preferences: Preferences, configId: String): ModelConfigData {
         require(configId in readConfigListFromPrefs(preferences)) { "Model profile was deleted" }
+        return decodeStoredConfig(preferences, configId)
+    }
+
+    private fun decodeStoredConfig(preferences: Preferences, configId: String): ModelConfigData {
         val raw = requireNotNull(preferences[stringPreferencesKey("config_$configId")]) { "Model profile data is missing" }
         val config = normalizeConfig(json.decodeFromString<ModelConfigData>(RetiredProviderMigration.rewriteConfig(raw)))
         require(config.id == configId) { "Model profile identity does not match" }
@@ -804,10 +856,37 @@ class ModelConfigManager internal constructor(
     }
 
     suspend fun updateSingleApiKey(configId: String, apiKey: String): ModelConfigData {
-        return updateConfigInternal(configId) {
-            it.copy(apiKey = apiKey, useMultipleApiKeys = false)
+        return updateConfigInternal(configId) { it.withLegacyApiKey(apiKey, selectSingle = true) }
+    }
+
+    // 草稿不能跨服务、端点或导入版本写回。轮转位置变化不影响编辑。
+    private fun requireCredentialSource(current: ModelConfigData, source: ModelConfigData) {
+        require(current.id == source.id && current.apiProviderTypeId == source.apiProviderTypeId &&
+            current.apiEndpoint == source.apiEndpoint && current.customHeaders == source.customHeaders &&
+            current.apiKeys == source.apiKeys) { "Model connection changed during editing" }
+    }
+
+    internal suspend fun advanceKeyIndex(source: ModelConfigData, index: Int) {
+        updateConfigInternal(source.id, requireExisting = true) {
+            requireCredentialSource(it, source)
+            it.copy(currentKeyIndex = index)
         }
     }
+
+    internal suspend fun requireKeyEditorSource(source: ModelConfigData): ModelConfigData =
+        requireModelConfig(source.id).also { requireCredentialSource(it, source) }
+
+    internal suspend fun updateApiKeys(source: ModelConfigData, apiKeys: List<ApiKeyInfo>): ModelConfigData =
+        updateConfigInternal(source.id, requireExisting = true) {
+            requireCredentialSource(it, source)
+            it.withApiKeys(apiKeys)
+        }
+
+    internal suspend fun updateWorkspaceHeaders(source: ModelConfigData, headers: String): ModelConfigData =
+        updateConfigInternal(source.id, requireExisting = true) {
+            requireCredentialSource(it, source)
+            it.copy(customHeaders = headers)
+        }
 
     // 获取所有配置的摘要信息
     suspend fun getAllConfigSummaries(): List<ModelConfigSummary> {
@@ -830,17 +909,55 @@ class ModelConfigManager internal constructor(
                         enableToolCall = ModelConfigDefaults.DEFAULT_ENABLE_TOOL_CALL
                 )
 
+        return insertConfig(newConfig)
+    }
+
+    // 新建和复制都只写一次，不能先写入空模板再异步修改提供商或密钥。
+    internal suspend fun createWorkspaceConfig(name: String, groupId: String?, providerId: String): String {
+        val provider = ApiProviderType.fromProviderTypeId(providerId)
+        val endpoint = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
+        val models = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
+        return insertConfig(ModelConfigData(
+            id = UUID.randomUUID().toString(), name = name, groupId = groupId,
+            apiProviderType = provider ?: ApiProviderType.OTHER, apiProviderTypeId = providerId,
+            apiEndpoint = endpoint, modelName = models,
+            thinkingConfigurations = thinkingRulesForProvider(providerId),
+            thinkingOptionId = firstThinkingOptionIdForModel(providerId, models, endpoint),
+        ))
+    }
+
+    internal suspend fun copyWorkspaceConfig(sourceId: String, name: String): String {
+        val source = requireModelConfig(sourceId)
+        val keys = source.apiKeys.map { key ->
+            key.copy(id = UUID.randomUUID().toString(), usageCount = 0, lastUsed = 0, errorCount = 0)
+        }
+        return insertConfig(source.copy(id = UUID.randomUUID().toString(), name = name, currentKeyIndex = 0).withApiKeys(keys))
+    }
+
+    private suspend fun insertConfig(newConfig: ModelConfigData): String {
+        val configId = newConfig.id
+        val normalizedGroupId = newConfig.groupId
         configDataStore.edit { preferences ->
             val validGroupIds = readGroups(preferences).mapTo(mutableSetOf()) { it.id }
             require(normalizedGroupId == null || normalizedGroupId in validGroupIds) {
-                "Unknown config group ID: $groupId"
+                "Unknown config group ID: $normalizedGroupId"
             }
             val configList = readConfigListFromPrefs(preferences)
-            preferences[stringPreferencesKey("config_${configId}")] = json.encodeToString(newConfig)
+            preferences[stringPreferencesKey("config_${configId}")] = json.encodeToString(normalizeConfig(newConfig))
             preferences[CONFIG_LIST_KEY] = json.encodeToString(configList + configId)
         }
 
         return configId
+    }
+
+    internal suspend fun updateWorkspaceIdentity(configId: String, name: String, groupId: String?) {
+        configDataStore.edit { preferences ->
+            require(configId in readConfigListFromPrefs(preferences))
+            require(groupId == null || readGroups(preferences).any { it.id == groupId })
+            val current = requireStoredConfig(preferences, configId)
+            preferences[stringPreferencesKey("config_${configId}")] =
+                json.encodeToString(current.copy(name = name, groupId = groupId))
+        }
     }
 
     suspend fun reorderConfigs(configIds: List<String>) {
@@ -944,6 +1061,8 @@ class ModelConfigManager internal constructor(
 
     suspend fun deleteConfigGroup(groupId: String) {
         configDataStore.edit { preferences ->
+            val occupied = readConfigSummariesFromPrefs(preferences).filter { it.groupId == null }
+                .mapTo(mutableSetOf()) { it.name }
             preferences[CONFIG_GROUPS_KEY] =
                     json.encodeToString(readGroups(preferences).filterNot { it.id == groupId })
             if (preferences[SELECTED_CONFIG_GROUP_KEY] == groupId) {
@@ -952,8 +1071,11 @@ class ModelConfigManager internal constructor(
             readConfigListFromPrefs(preferences).forEach { configId ->
                 val config = readConfig(preferences, configId)
                 if (config.groupId == groupId) {
+                    var name = config.name
+                    var index = 2
+                    while (!occupied.add(name)) name = "${config.name} ${index++}"
                     preferences[stringPreferencesKey("config_${configId}")] =
-                            json.encodeToString(config.copy(groupId = null))
+                            json.encodeToString(config.copy(groupId = null, name = name))
                 }
             }
         }
@@ -968,10 +1090,33 @@ class ModelConfigManager internal constructor(
     private fun decodeImportedConfigs(jsonContent: String): ModelConfigExport {
         val trimmed = RetiredProviderMigration.rewriteExport(jsonContent.trim())
         if (trimmed.startsWith("{")) {
-            return json.decodeFromString<ModelConfigExport>(trimmed)
+            val root = json.parseToJsonElement(trimmed).jsonObject
+            require("configs" in root || "groups" in root || "subagent" in root)
+            // 只接受完整快照，不能让缺字段的对象或缺失的 ID 经默认值变成清空或新增操作。
+            root["subagent"]?.jsonObject?.let { section ->
+                require("autoArchiveCompleted" in section)
+                val limits = section.getValue("limits").jsonObject
+                require(limits.keys.containsAll(listOf("maxRunning", "maxPerChat", "maxDepth", "executionTimeoutMinutes")))
+                val presets = section.getValue("presets").jsonArray
+                val models = section.getValue("models").jsonArray
+                require(presets.all { "id" in it.jsonObject && "enabled" in it.jsonObject })
+                require(models.all {
+                    val fields = it.jsonObject
+                    "id" in fields && "enabled" in fields && "supplementalPrompt" in fields && "limitations" in fields
+                })
+            }
+            return json.decodeFromJsonElement<ModelConfigExport>(root).also { it.validateSubagentReferences() }
         }
         // 旧导出只有配置数组，不会带分组定义。
         return ModelConfigExport(configs = json.decodeFromString<List<ModelConfigData>>(trimmed))
+    }
+
+    private fun ModelConfigExport.validateSubagentReferences() {
+        val snapshot = subagent ?: return
+        snapshot.validateBackup()
+        // 允许保留暂时不可用的型号及其提示词，但不能把池条目绑到备份外的本机配置。
+        val byId = configs.filter { it.id.isNotBlank() && it.name.isNotBlank() }.groupBy { it.id.trim() }
+        require(snapshot.models.all { byId[it.configId]?.size == 1 })
     }
 
     private fun mergeImportedGroups(
@@ -1058,7 +1203,7 @@ class ModelConfigManager internal constructor(
             modelName: String
     ): ModelConfigData {
         return updateConfigInternal(configId, writesModelList = true) {
-            it.copy(apiKey = apiKey, apiEndpoint = apiEndpoint, modelName = modelName)
+            it.withLegacyApiKey(apiKey).copy(apiEndpoint = apiEndpoint, modelName = modelName)
         }
     }
 
@@ -1072,8 +1217,7 @@ class ModelConfigManager internal constructor(
             apiProviderTypeId: String = apiProviderType.name
     ): ModelConfigData {
         return updateConfigInternal(configId, writesModelList = true) {
-            it.copy(
-                    apiKey = apiKey,
+            it.withLegacyProviderKey(apiProviderTypeId, apiKey).copy(
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
                     apiProviderType = apiProviderType,
@@ -1096,8 +1240,7 @@ class ModelConfigManager internal constructor(
             mnnThreadCount: Int
     ): ModelConfigData {
         return updateConfigInternal(configId, writesModelList = true) {
-            it.copy(
-                    apiKey = apiKey,
+            it.withLegacyProviderKey(apiProviderTypeId, apiKey).copy(
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
                     apiProviderType = apiProviderType,
@@ -1130,10 +1273,64 @@ class ModelConfigManager internal constructor(
             enableClaude1hPromptCache: Boolean,
             enableToolCall: Boolean,
             enableStreamOutput: Boolean,
+    ): ModelConfigData = updateApiSettingsFull(
+        configId = configId,
+        apiEndpoint = apiEndpoint,
+        modelName = modelName,
+        apiProviderType = apiProviderType,
+        apiProviderTypeId = apiProviderTypeId,
+        mnnForwardType = mnnForwardType,
+        mnnThreadCount = mnnThreadCount,
+        llamaThreadCount = llamaThreadCount,
+        llamaContextSize = llamaContextSize,
+        llamaGpuLayers = llamaGpuLayers,
+        enableDirectImageProcessing = enableDirectImageProcessing,
+        enableDirectAudioProcessing = enableDirectAudioProcessing,
+        enableDirectVideoProcessing = enableDirectVideoProcessing,
+        enableGoogleSearch = enableGoogleSearch,
+        enableCodexWebSearch = enableCodexWebSearch,
+        enableClaude1hPromptCache = enableClaude1hPromptCache,
+        enableToolCall = enableToolCall,
+        enableStreamOutput = enableStreamOutput,
+        legacyApiKey = apiKey,
+    )
+
+    internal suspend fun updateApiSettingsFull(
+            configId: String,
+            apiEndpoint: String,
+            modelName: String,
+            apiProviderType: ApiProviderType,
+            apiProviderTypeId: String = apiProviderType.name,
+            mnnForwardType: Int,
+            mnnThreadCount: Int,
+            llamaThreadCount: Int,
+            llamaContextSize: Int,
+            llamaGpuLayers: Int,
+            enableDirectImageProcessing: Boolean,
+            enableDirectAudioProcessing: Boolean,
+            enableDirectVideoProcessing: Boolean,
+            enableGoogleSearch: Boolean,
+            enableCodexWebSearch: Boolean,
+            enableClaude1hPromptCache: Boolean,
+            enableToolCall: Boolean,
+            enableStreamOutput: Boolean,
+            clearApiKeys: Boolean = false,
+            expectedProviderId: String? = null,
+            expectedEndpoint: String? = null,
+            legacyApiKey: String? = null,
+            modelOrder: List<String>? = null,
     ): ModelConfigData {
-        return updateConfigInternal(configId, writesModelList = true) {
-            it.copy(
-                    apiKey = apiKey,
+        return updateConfigInternal(configId, writesModelList = true, requireExisting = expectedProviderId != null) {
+            // 在同一事务内校验来源，避免导入或另一编辑器切换服务后覆盖新凭据。
+            require(expectedProviderId == null || it.apiProviderTypeId == expectedProviderId)
+            require(expectedEndpoint == null || it.apiEndpoint == expectedEndpoint)
+            val configWithKeys = when {
+                clearApiKeys -> it.withApiKeys(emptyList()).copy(customHeaders = "{}")
+                legacyApiKey != null -> it.withLegacyProviderKey(apiProviderTypeId, legacyApiKey)
+                else -> it
+            }
+            configWithKeys.copy(
+                    modelOrder = modelOrder?.map(String::trim)?.filter(String::isNotEmpty)?.distinct() ?: it.modelOrder,
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
                     apiProviderType = apiProviderType,
@@ -1195,10 +1392,12 @@ class ModelConfigManager internal constructor(
             apiKeyPool: List<ApiKeyInfo>
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(
-                    useMultipleApiKeys = useMultipleApiKeys,
-                    apiKeyPool = apiKeyPool
-            )
+            val legacySingle = it.apiKeys.singleOrNull()
+            val oldPool = if (useMultipleApiKeys) apiKeyPool else apiKeyPool.map { key -> key.copy(isEnabled = false) }
+            val single = legacySingle?.copy(isEnabled = legacySingle.isEnabled && !useMultipleApiKeys)
+            val keys = if (single == null || oldPool.any { key -> key.id == single.id }) oldPool
+                else listOf(single) + oldPool
+            it.withApiKeys(keys)
         }
     }
 
@@ -1563,84 +1762,114 @@ class ModelConfigManager internal constructor(
      * 导出所有模型配置为JSON字符串
      * @return JSON格式的所有配置数据
      */
-    suspend fun exportAllConfigs(): String {
-        val configList = configListFlow.first()
-        val allConfigs = mutableListOf<ModelConfigData>()
-        
-        for (configId in configList) {
-            val config = getModelConfigFlow(configId).first()
-            allConfigs.add(config)
-        }
-        val groups = configGroupsFlow.first()
-        
-        val json = Json {
+    suspend fun exportAllConfigs(): String = withContext(Dispatchers.IO) {
+        val preferences = configDataStore.data.first()
+        val backup = ModelConfigExport(
+            groups = preferences[CONFIG_GROUPS_KEY]?.let { json.decodeFromString<List<ModelConfigGroup>>(it) }.orEmpty(),
+            configs = readConfigListFromPrefs(preferences).map { decodeStoredConfig(preferences, it) },
+            subagent = subagents.configuration.first(),
+        )
+        backup.validateSubagentReferences()
+        Json {
             prettyPrint = true
-            ignoreUnknownKeys = true
-        }
-        
-        return json.encodeToString(ModelConfigExport(groups = groups, configs = allConfigs))
+            encodeDefaults = true
+        }.encodeToString(backup)
     }
-    
-    /**
-     * 从JSON字符串导入模型配置
-     * @param jsonContent JSON格式的配置数据
-     * @return 导入结果统计 (新增数量, 更新数量, 跳过数量)
-     */
-    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> {
+
+    /** 旧调用没有确认替换的交互，只导入模型与分组。 */
+    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> =
+        requireNotNull(importBackup(jsonContent) { SubagentImportChoice.KEEP }).counts
+
+    /** 选择发生在任何写入前。取消返回空，旧格式不读取或创建子代理偏好。 */
+    internal suspend fun importBackup(
+        jsonContent: String,
+        choose: suspend (SubagentConfiguration) -> SubagentImportChoice,
+    ): ModelBackupImportResult? {
         try {
-            val imported = decodeImportedConfigs(jsonContent)
-            val importedConfigs = imported.configs
+            val imported = withContext(Dispatchers.Default) { decodeImportedConfigs(jsonContent) }
+            val snapshot = imported.subagent
+            val choice = if (snapshot == null) SubagentImportChoice.KEEP else choose(snapshot)
+            if (choice == SubagentImportChoice.CANCEL) return null
             prepareModelBindings()
-            var newCount = 0
-            var updatedCount = 0
-            var skippedCount = 0
-
-            configDataStore.edit { preferences ->
-                val existingConfigList = readConfigListFromPrefs(preferences).toMutableList()
-                val existingConfigIds = existingConfigList.toMutableSet()
-                val mergedGroups = mergeImportedGroups(readGroups(preferences), imported.groups)
-                preferences[CONFIG_GROUPS_KEY] = json.encodeToString(mergedGroups)
-                val validGroupIds = mergedGroups.mapTo(mutableSetOf()) { it.id }
-
-                importedConfigs.forEach { rawConfig ->
-                    val configId = rawConfig.id.trim()
-                    val configName = rawConfig.name.trim()
-                    if (configId.isEmpty() || configName.isEmpty()) {
-                        skippedCount++
-                        return@forEach
+            currentCoroutineContext().ensureActive()
+            // 两个存储没有共享事务。开始写入后不因页面退出而中断第二步，磁盘错误则明确返回部分成功。
+            return withContext(NonCancellable + Dispatchers.IO) {
+                val counts = saveImportedConfigs(imported)
+                val outcome = if (choice == SubagentImportChoice.REPLACE) {
+                    try {
+                        subagents.replaceFromBackup(requireNotNull(snapshot))
+                        SubagentImportOutcome.RESTORED
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        SubagentImportOutcome.FAILED
                     }
+                } else {
+                    SubagentImportOutcome.UNCHANGED
+                }
+                ModelBackupImportResult(counts, outcome)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 序列化异常可能带有输入片段，日志和上层提示都不传递原始消息。
+            AppLogger.e("ModelConfigManager", "导入配置失败：${e.javaClass.simpleName}")
+            throw IllegalArgumentException(context.getString(R.string.mw_import_error))
+        }
+    }
 
-                    // Old exports do not have groupId. Empty or unknown IDs must remain visible as ungrouped.
-                    val groupId =
-                            normalizeConfigGroupId(rawConfig.groupId)
-                                    ?.takeIf { it in validGroupIds }
-                    val config = normalizeConfig(
-                            rawConfig.copy(
-                                    id = configId,
-                                    name = configName,
-                                    groupId = groupId
-                            )
-                    )
-                    preferences[stringPreferencesKey("config_${config.id}")] =
-                            json.encodeToString(config)
+    private suspend fun saveImportedConfigs(imported: ModelConfigExport): Triple<Int, Int, Int> {
+        var newCount = 0
+        var updatedCount = 0
+        var skippedCount = 0
+        val keyChanges = mutableListOf<Pair<ModelConfigData, ModelConfigData>>()
 
-                    if (existingConfigIds.add(config.id)) {
-                        existingConfigList.add(config.id)
-                        newCount++
-                    } else {
-                        updatedCount++
-                    }
+        configDataStore.edit { preferences ->
+            val existingConfigList = readConfigListFromPrefs(preferences).toMutableList()
+            val existingConfigIds = existingConfigList.toMutableSet()
+            val mergedGroups = mergeImportedGroups(readGroups(preferences), imported.groups)
+            preferences[CONFIG_GROUPS_KEY] = json.encodeToString(mergedGroups)
+            val validGroupIds = mergedGroups.mapTo(mutableSetOf()) { it.id }
+
+            imported.configs.forEach { rawConfig ->
+                val configId = rawConfig.id.trim()
+                val configName = rawConfig.name.trim()
+                if (configId.isEmpty() || configName.isEmpty()) {
+                    skippedCount++
+                    return@forEach
                 }
 
-                // Always rewrite the list in the same transaction as the config records.
-                preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
+                // 旧备份缺少分组，未知分组统一归入未分组。
+                val groupId =
+                        normalizeConfigGroupId(rawConfig.groupId)
+                                ?.takeIf { it in validGroupIds }
+                val config = normalizeConfig(
+                        rawConfig.copy(
+                                id = configId,
+                                name = configName,
+                                groupId = groupId
+                        )
+                )
+                // 新增项没有旧冷却状态，不生成虚构的默认配置参与比较。
+                val previous = if (config.id in existingConfigIds) readConfig(preferences, config.id) else null
+                preferences[stringPreferencesKey("config_${config.id}")] =
+                        json.encodeToString(config)
+                if (previous != null) keyChanges.add(previous to config)
+
+                if (existingConfigIds.add(config.id)) {
+                    existingConfigList.add(config.id)
+                    newCount++
+                } else {
+                    updatedCount++
+                }
             }
 
-            return Triple(newCount, updatedCount, skippedCount)
-        } catch (e: Exception) {
-            AppLogger.e("ModelConfigManager", "导入配置失败", e)
-            throw Exception(context.getString(R.string.model_config_import_failed, e.localizedMessage ?: e.message))
+            // 配置列表与记录在同一次事务中写入。
+            preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
         }
+
+        keyChanges.forEach { (previous, config) -> ApiKeyCooldownRecovery.onConfigSaved(previous, config) }
+        return Triple(newCount, updatedCount, skippedCount)
     }
 }
 

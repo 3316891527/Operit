@@ -71,6 +71,26 @@ object LogcatExportHelper {
         }
     }
 
+    /** 先按实际导出规则过滤整条记录，再限制预览长度，不创建临时文件。 */
+    internal suspend fun preview(context: Context, options: LogExportOptions): String = withContext(Dispatchers.IO) {
+        val file = AppLogger.getLogFile()
+        if (file == null || !file.isFile || file.length() == 0L) {
+            return@withContext context.getString(R.string.logcat_no_logs_to_save)
+        }
+        val prepared = prepareExportLines(file, options)
+            ?: return@withContext context.getString(if (options.errorContextOnly) R.string.logcat_no_error_logs
+                else R.string.logcat_no_logs_to_save)
+        previewBody(prepared.lines)
+    }
+
+    internal fun previewBody(lines: List<String>): String = buildString {
+        for (line in lines.take(80)) {
+            if (length >= 12000) break
+            if (isNotEmpty()) append('\n')
+            append(line.take(12000 - length))
+        }
+    }
+
     private fun prepareExportLines(
         logFile: File,
         options: LogExportOptions

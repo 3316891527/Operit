@@ -56,4 +56,20 @@ class ModelConfigPreviewTest {
         assertEquals(2, preview.getValue("requestQueue").jsonObject.getValue("maxConcurrentRequests").jsonPrimitive.int)
         assertEquals("high", preview.getValue("thinkingOptionId").jsonPrimitive.content)
     }
+
+    @Test
+    fun previewUsesSavedCountButNeverSerializesUnifiedEntries() {
+        val config = ModelConfigData(id = "preview", name = "Preview",
+            apiEndpoint = "https://fake-user:fake-password@example.invalid/v1?key=fake-query#fake-fragment",
+        ).withApiKeys(listOf(
+            ApiKeyInfo("not-in-preview-a", "fake-enabled"),
+            ApiKeyInfo("not-in-preview-b", "fake-disabled", isEnabled = false),
+        ))
+        val preview = buildModelConfigPreview(config)
+        listOf("fake-user", "fake-password", "fake-query", "fake-fragment").forEach { assertFalse(preview.contains(it)) }
+        config.apiKeys.forEach { assertFalse(preview.contains(it.key) || preview.contains(it.id)) }
+        val auth = Json.parseToJsonElement(preview).jsonObject.getValue("authentication").jsonObject
+        assertEquals(2, auth.getValue("savedKeyCount").jsonPrimitive.int)
+        assertTrue(auth.getValue("useMultipleApiKeys").jsonPrimitive.boolean)
+    }
 }

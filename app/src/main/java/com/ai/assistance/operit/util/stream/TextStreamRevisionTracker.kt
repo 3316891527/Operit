@@ -6,18 +6,49 @@ import com.ai.assistance.operit.util.markdown.SmartString
 class TextStreamRevisionTracker(initialContent: String = "") {
     private val rawBuffer = SmartString(initialContent)
     private val visibleBuffer = SmartString(initialContent)
+    private val revisions = StreamingTextRevisions(visibleBuffer)
+
+    internal val rawContentLength: Int get() = revisions.rawContentLength
+    internal fun contentRange(start: Int, end: Int): String = visibleBuffer.substring(start, end)
+    internal fun visibleOffsetAt(rawOffset: Int): Int = revisions.visibleOffsetAt(rawOffset)
+    fun currentContent(): SmartString = visibleBuffer
+
+    fun append(chunk: String): SmartString {
+        rawBuffer.append(chunk)
+        revisions.append(chunk)
+        return visibleBuffer
+    }
+
+    fun savepoint(id: String, contentLength: Int) = revisions.savepoint(id, contentLength)
+
+    fun rollback(id: String, contentLength: Int, discardedLength: Int): SmartString? =
+        revisions.rollback(id, contentLength, discardedLength)
+
+    fun replace(content: String) {
+        rawBuffer.replace(content)
+        revisions.replace(content)
+    }
+
+    fun applyEventHistory(events: List<TextStreamEvent>): SmartString {
+        revisions.replay(rawBuffer, events)
+        return visibleBuffer
+    }
+}
+
+/** 按序消费修订时只需要原始长度和区间；已丢弃的原文不再驻留。 */
+internal class StreamingTextRevisions(val visibleBuffer: SmartString = SmartString()) {
     private val savepoints = linkedMapOf<String, Int>()
     private val discardedRanges = mutableListOf<DiscardedRange>()
 
     private data class DiscardedRange(val start: Int, val end: Int)
 
-    internal val rawContentLength: Int get() = rawBuffer.length
+    var rawContentLength: Int = visibleBuffer.length
+        private set
 
-    internal fun contentRange(start: Int, end: Int): String = visibleBuffer.substring(start, end)
 
-    /** Converts producer offsets to retained text offsets, merging overlapping discarded ranges. */
+    /** 将原始偏移投影到保留文本，重叠的丢弃区间只计算一次。 */
     internal fun visibleOffsetAt(rawOffset: Int): Int {
-        val limit = rawOffset.coerceIn(0, rawBuffer.length)
+        val limit = rawOffset.coerceIn(0, rawContentLength)
         var removed = 0
         var consumed = 0
         for (range in discardedRanges) {
@@ -30,12 +61,23 @@ class TextStreamRevisionTracker(initialContent: String = "") {
         return limit - removed
     }
 
-    fun currentContent(): SmartString = visibleBuffer
 
-    fun append(chunk: String): SmartString {
-        val start = rawBuffer.length
-        rawBuffer.append(chunk)
+    /** 未裁剪时沿用上游字符串，尤其不要复制大块协议数据。 */
+    fun appendDelta(chunk: String): String {
+        val previousLength = visibleBuffer.length
+        append(chunk)
+        if (visibleBuffer.length - previousLength == chunk.length) return chunk
+        return visibleBuffer.substring(previousLength)
+    }
+
+    fun append(chunk: String) {
+        val start = rawContentLength
         val end = start + chunk.length
+        rawContentLength = end
+        if (discardedRanges.isEmpty()) {
+            visibleBuffer.append(chunk)
+            return
+        }
         var cursor = start
         for (range in discardedRanges) {
             if (range.end <= cursor) continue
@@ -45,7 +87,6 @@ class TextStreamRevisionTracker(initialContent: String = "") {
             cursor = maxOf(cursor, minOf(end, range.end))
         }
         if (cursor < end) visibleBuffer.append(chunk.substring(cursor - start))
-        return visibleBuffer
     }
     fun savepoint(id: String, contentLength: Int) {
         savepoints[id] = contentLength
@@ -54,8 +95,7 @@ class TextStreamRevisionTracker(initialContent: String = "") {
     fun rollback(id: String, contentLength: Int, discardedLength: Int): SmartString? {
         if (savepoints[id] == null) return null
         if (discardedLength > 0) {
-            // Map against the existing ranges before adding this interval; overlapping retries
-            // must only remove characters still present in the retained buffer.
+            // 先按旧区间映射坐标，再登记本次回滚，避免重复删除重叠区间。
             val start = visibleOffsetAt(contentLength)
             val end = visibleOffsetAt(contentLength + discardedLength)
             visibleBuffer.removeRange(start, end)
@@ -66,13 +106,15 @@ class TextStreamRevisionTracker(initialContent: String = "") {
         return visibleBuffer
     }
     fun replace(content: String) {
-        rawBuffer.replace(content)
         visibleBuffer.replace(content)
+        rawContentLength = content.length
         discardedRanges.clear()
         savepoints.entries.removeAll { it.value > content.length }
     }
 
-    fun applyEventHistory(events: List<TextStreamEvent>): SmartString {
+    /** 只有允许替换整段历史的跟踪器持有原文。 */
+    fun replay(rawBuffer: SmartString, events: List<TextStreamEvent>) {
+        val previouslyDiscarded = discardedRanges.isNotEmpty()
         discardedRanges.clear()
         savepoints.clear()
         events.forEach { event ->
@@ -87,26 +129,10 @@ class TextStreamRevisionTracker(initialContent: String = "") {
             }
         }
         discardedRanges.sortBy { it.start }
-        rebuildVisibleContent()
-        return visibleBuffer
-    }
-
-    private fun rebuildVisibleContent() {
+        if (!previouslyDiscarded && discardedRanges.isEmpty()) return
         val raw = rawBuffer.toString()
-        val rawLength = raw.length
-        val visible = StringBuilder(rawLength)
-        var consumed = 0
-        discardedRanges.forEach { range ->
-            if (range.end <= consumed || range.start >= rawLength) return@forEach
-            val start = maxOf(range.start, consumed)
-            if (start > consumed) {
-                visible.append(raw, consumed, start)
-            }
-            consumed = maxOf(consumed, range.end.coerceAtMost(rawLength))
-        }
-        if (consumed < rawLength) {
-            visible.append(raw, consumed, rawLength)
-        }
-        visibleBuffer.replace(visible.toString())
+        visibleBuffer.clear()
+        rawContentLength = 0
+        append(raw)
     }
 }

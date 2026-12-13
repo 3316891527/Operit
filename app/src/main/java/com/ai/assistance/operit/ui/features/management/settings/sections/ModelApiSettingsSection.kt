@@ -1,45 +1,32 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import com.ai.assistance.operit.util.logging.AppLogger
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ai.assistance.operit.ui.theme.script.text.ThemeBasicTextField as BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Api
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Search
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,28 +34,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.window.Dialog
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.api.chat.transport.EndpointCompleter
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.api.chat.AIServiceFactory
 import com.ai.assistance.operit.api.chat.provider.codex.CodexModelListFetcher
 import com.ai.assistance.operit.api.chat.provider.local.LlamaProvider
 import com.ai.assistance.operit.api.chat.model.ModelListFetcher
-import com.ai.assistance.operit.api.chat.model.ModelFetchErrorHelper
 import com.ai.assistance.operit.data.api.AntigravityAuthManager
 import com.ai.assistance.operit.data.api.AntigravityQuotaGroup
 import com.ai.assistance.operit.data.api.CodexAuthManager
@@ -77,7 +61,7 @@ import com.ai.assistance.operit.data.api.CodexUsageWindow
 import com.ai.assistance.operit.data.collects.ApiProviderConfigs
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
-import com.ai.assistance.operit.data.config.model.applySavedModelOrder
+import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.config.model.ModelOption
 import com.ai.assistance.operit.data.preferences.AntigravityAuthState
 import com.ai.assistance.operit.data.preferences.CodexAuthState
@@ -86,23 +70,23 @@ import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
 import com.ai.assistance.operit.ui.common.input.bringIntoViewOnImeFocus
 import com.ai.assistance.operit.ui.features.management.settings.DebouncedModelConfigAutoSaveEffect
 import com.ai.assistance.operit.ui.features.management.settings.ModelConfigSaveCoordinator
-import com.ai.assistance.operit.ui.common.icons.rememberProviderLogoPainter
 import com.ai.assistance.operit.ui.features.management.settings.RegisterModelConfigSaveAction
+import com.ai.assistance.operit.ui.features.management.settings.model.ModelRequestCapabilities
+import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
+import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceModelRow
+import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceProperty
+import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceSectionLabel
 import com.ai.assistance.operit.ui.features.models.antigravity.AntigravityLoginDialog
 import com.ai.assistance.operit.ui.features.models.codex.CodexLoginDialog
 import com.ai.assistance.operit.util.android.LocationUtils
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 val TAG = "ModelApiSettings"
 
@@ -145,6 +129,10 @@ fun ModelApiSettingsSection(
         showNotification: (String, OKToast.Kind) -> Unit,
         navigateToMnnModelDownload: (() -> Unit)? = null,
         keyPoolContent: @Composable () -> Unit = {},
+        groupName: String,
+        onGroupClick: () -> Unit,
+        modelSettingsContent: @Composable () -> Unit,
+        modelUsage: Map<String, List<String>>,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -166,29 +154,10 @@ fun ModelApiSettingsSection(
     // 区域告警类型；null 表示当前无需显示。
     var regionWarningType by remember(config.id) { mutableStateOf<ProviderRegionWarningType?>(null) }
 
-    fun getDefaultModelName(providerTypeId: String): String {
-        val providerType = ApiProviderType.fromProviderTypeId(providerTypeId) ?: return ""
-        return ApiProviderConfigs.getDefaultModelName(providerType)
-    }
-
-    fun getEndpointOptions(providerTypeId: String): List<Pair<String, String>>? {
-        val providerType = ApiProviderType.fromProviderTypeId(providerTypeId) ?: return null
-        return ApiProviderConfigs.getEndpointOptions(providerType)
-            ?.map { it.endpoint to it.label }
-    }
-
-    // 检查当前模型名称是否是某个提供商的默认值
-    fun isDefaultModelName(modelName: String): Boolean {
-        return ApiProviderConfigs.isDefaultModelName(modelName)
-    }
-
-    // API编辑状态
     var apiEndpointInput by remember(config.id) { mutableStateOf(config.apiEndpoint) }
-    var apiKeyInput by remember(config.id) { mutableStateOf(config.apiKey) }
     var modelNameInput by remember(config.id) { mutableStateOf(config.modelName) }
+    var modelOrderInput by remember(config.id) { mutableStateOf(config.modelOrder) }
     var selectedProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
-    var hasInitializedProviderEndpointSync by remember(config.id) { mutableStateOf(false) }
-    var previousProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
     val selectedApiProvider = ApiProviderType.fromProviderTypeId(selectedProviderTypeId)
     val isCodexProvider = selectedApiProvider == ApiProviderType.OPENAI_CODEX
     val isAntigravityProvider = selectedApiProvider == ApiProviderType.ANTIGRAVITY
@@ -264,7 +233,7 @@ fun ModelApiSettingsSection(
     var enableDirectAudioProcessingInput by remember(config.id) { mutableStateOf(config.enableDirectAudioProcessing) }
 
     var enableDirectVideoProcessingInput by remember(config.id) { mutableStateOf(config.enableDirectVideoProcessing) }
-    
+
     // Google Search Grounding 配置状态 (仅Gemini)
     var enableGoogleSearchInput by remember(config.id) { mutableStateOf(config.enableGoogleSearch) }
 
@@ -276,24 +245,15 @@ fun ModelApiSettingsSection(
     var enableClaude1hPromptCacheInput by remember(config.id) {
         mutableStateOf(config.enableClaude1hPromptCache)
     }
-    
+
     // Tool Call配置状态
     var enableToolCallInput by remember(config.id) { mutableStateOf(config.enableToolCall) }
     var enableStreamOutputInput by remember(config.id) { mutableStateOf(config.enableStreamOutput) }
 
-    LaunchedEffect(selectedProviderTypeId) {
-        if (isCodexProvider || isAntigravityProvider) {
-            enableDirectImageProcessingInput = true
-            enableDirectAudioProcessingInput = false
-            enableDirectVideoProcessingInput = false
-            enableToolCallInput = true
-        }
-    }
-
     data class ApiAutoSaveState(
         val apiEndpoint: String,
-        val apiKey: String,
         val modelName: String,
+        val modelOrder: List<String>,
         val providerTypeId: String,
         val provider: ApiProviderType,
         val mnnForwardType: Int,
@@ -311,13 +271,40 @@ fun ModelApiSettingsSection(
         val enableStreamOutput: Boolean,
     )
 
+    fun buildAutoSaveState(): ApiAutoSaveState {
+        return ApiAutoSaveState(
+            apiEndpoint = apiEndpointInput,
+            modelName = modelNameInput,
+            modelOrder = modelOrderInput,
+            providerTypeId = selectedProviderTypeId,
+            provider = ApiProviderType.fromProviderTypeId(selectedProviderTypeId) ?: ApiProviderType.OTHER,
+            mnnForwardType = mnnForwardTypeInput,
+            mnnThreadCount = mnnThreadCountInput.toIntOrNull() ?: 4,
+            llamaThreadCount = llamaThreadCountInput.toIntOrNull()?.coerceAtLeast(1) ?: 4,
+            llamaContextSize = llamaContextSizeInput.toIntOrNull()?.coerceAtLeast(1) ?: 2048,
+            llamaGpuLayers = llamaGpuLayersInput.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            enableDirectImageProcessing = enableDirectImageProcessingInput,
+            enableDirectAudioProcessing = enableDirectAudioProcessingInput,
+            enableDirectVideoProcessing = enableDirectVideoProcessingInput,
+            enableGoogleSearch = enableGoogleSearchInput,
+            enableCodexWebSearch = enableCodexWebSearchInput,
+            enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
+            enableToolCall = enableToolCallInput,
+            enableStreamOutput = enableStreamOutputInput,
+        )
+    }
+
+    // 退出页面、打开预览会触发保存；没有修改时不要重写配置或中断正在运行的会话。
+    var lastSaved by remember(config.id) { mutableStateOf(buildAutoSaveState()) }
     // 保存设置的通用函数
     suspend fun persist(state: ApiAutoSaveState) {
         modelApiSettingsSaveMutex.withLock {
+            // 等待锁期间若已切换服务，不再将上一服务的快照写回。
+            if (state != buildAutoSaveState() || state == lastSaved) return@withLock
             withContext(Dispatchers.IO) {
+                val savedProviderId = lastSaved.providerTypeId
                 configManager.updateApiSettingsFull(
                     configId = config.id,
-                    apiKey = state.apiKey,
                     apiEndpoint = state.apiEndpoint,
                     modelName = state.modelName,
                     apiProviderType = state.provider,
@@ -335,50 +322,27 @@ fun ModelApiSettingsSection(
                     enableClaude1hPromptCache = state.enableClaude1hPromptCache,
                     enableToolCall = state.enableToolCall,
                     enableStreamOutput = state.enableStreamOutput,
+                    expectedProviderId = savedProviderId,
+                    expectedEndpoint = lastSaved.apiEndpoint,
+                    clearApiKeys = !savedProviderId.equals(state.providerTypeId, ignoreCase = true),
+                    modelOrder = state.modelOrder,
                 )
 
-                EnhancedAIService.refreshAllServices(
-                    configManager.appContext
-                )
+                lastSaved = state
             }
         }
-    }
-
-    fun buildAutoSaveState(): ApiAutoSaveState {
-        return ApiAutoSaveState(
-            apiEndpoint = apiEndpointInput,
-            apiKey = apiKeyInput,
-            modelName = modelNameInput,
-            providerTypeId = selectedProviderTypeId,
-            provider = selectedApiProvider ?: ApiProviderType.OTHER,
-            mnnForwardType = mnnForwardTypeInput,
-            mnnThreadCount = mnnThreadCountInput.toIntOrNull() ?: 4,
-            llamaThreadCount = llamaThreadCountInput.toIntOrNull()?.coerceAtLeast(1) ?: 4,
-            llamaContextSize = llamaContextSizeInput.toIntOrNull()?.coerceAtLeast(1) ?: 2048,
-            llamaGpuLayers = llamaGpuLayersInput.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-            enableDirectImageProcessing = enableDirectImageProcessingInput,
-            enableDirectAudioProcessing = enableDirectAudioProcessingInput,
-            enableDirectVideoProcessing = enableDirectVideoProcessingInput,
-            enableGoogleSearch = enableGoogleSearchInput,
-            enableCodexWebSearch = enableCodexWebSearchInput,
-            enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
-            enableToolCall = enableToolCallInput,
-            enableStreamOutput = enableStreamOutputInput,
-        )
     }
 
     suspend fun flushSettings(showSuccess: Boolean) {
         val state = buildAutoSaveState()
         try {
-            AppLogger.d(
-                TAG,
-                "保存API设置: apiKey=${state.apiKey.take(5)}..., endpoint=${state.apiEndpoint}, model=${state.modelName}, providerType=${state.provider.name}"
-            )
             persist(state)
-            AppLogger.d(TAG, "API设置保存完成并刷新服务")
+            AppLogger.d(TAG, "API设置保存完成")
             if (showSuccess) {
                 showNotification(context.getString(R.string.api_settings_saved), OKToast.Kind.Success)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (showSuccess) {
                 showNotification((e.message ?: context.getString(R.string.save_failed)), OKToast.Kind.Error)
@@ -404,159 +368,61 @@ fun ModelApiSettingsSection(
         }
     )
 
-    // 根据API提供商获取默认的API端点URL
-    fun getDefaultApiEndpoint(providerType: ApiProviderType): String {
-        return ApiProviderConfigs.getDefaultApiEndpoint(providerType)
-    }
-
-    // 添加一个函数检查当前API端点是否为某个提供商的默认端点
-    fun isDefaultApiEndpoint(endpoint: String): Boolean {
-        return ApiProviderConfigs.isDefaultApiEndpoint(endpoint)
-    }
-
-    fun syncMoonshotModelForEndpoint(endpoint: String) {
-        if (selectedApiProvider != ApiProviderType.MOONSHOT) {
-            return
-        }
-
-        val moonshotDefaultModel = getDefaultModelName(ApiProviderType.MOONSHOT.name)
-        val isKimiCodeEndpoint = endpoint.contains("api.kimi.com/coding/v1", ignoreCase = true)
-
-        if (isKimiCodeEndpoint) {
-            if (modelNameInput.isEmpty() || modelNameInput == moonshotDefaultModel) {
-                modelNameInput = "kimi-for-coding"
-            }
+    val endpointOptions = selectedApiProvider?.let { provider ->
+        ApiProviderConfigs.getEndpointOptions(provider)?.map { it.endpoint to it.label }
+            ?: listOf(ApiProviderConfigs.getDefaultApiEndpoint(provider))
+                .filter(String::isNotBlank).map { it to it }
+    }.orEmpty()
+    fun updateEndpoint(endpoint: String) {
+        apiEndpointInput = endpoint
+        if (selectedApiProvider != ApiProviderType.MOONSHOT) return
+        val defaultModel = ApiProviderConfigs.getDefaultModelName(ApiProviderType.MOONSHOT)
+        if (endpoint.contains("api.kimi.com/coding/v1", ignoreCase = true)) {
+            if (modelNameInput.isEmpty() || modelNameInput == defaultModel) modelNameInput = "kimi-for-coding"
         } else if (modelNameInput == "kimi-for-coding") {
-            modelNameInput = moonshotDefaultModel
+            modelNameInput = defaultModel
         }
     }
-
-    // 当API提供商改变时更新端点
-    LaunchedEffect(selectedProviderTypeId) {
-        AppLogger.d("ModelApiSettingsSection", "API提供商改变")
-        // 仅对明确归类的海外官方服务或国际中转服务进行地域提醒。
-        val warningType = providerRegionWarningType(selectedApiProvider)
-        if (warningType != null) {
-            val inChina = LocationUtils.isDeviceInMainlandChina(context)
-            regionWarningType = warningType.takeIf { inChina }
-            if (inChina) {
-                AppLogger.d(
-                    "ModelApiSettingsSection",
-                    "检测到位于中国大陆，显示 ${warningType.name} 提醒"
-                )
-            } else {
-                AppLogger.d("ModelApiSettingsSection", "检测到位于海外")
-            }
-        } else {
-            regionWarningType = null
-        }
-
-        val shouldSyncEndpointByProviderChange = hasInitializedProviderEndpointSync
-        hasInitializedProviderEndpointSync = true
-        if (!shouldSyncEndpointByProviderChange) {
-            // 首次进入页面时保留持久化配置，避免把用户已选择的端点覆盖成默认值。
-            selectedApiProvider?.let { provider ->
-                if (provider == ApiProviderType.OPENAI_CODEX ||
-                    provider == ApiProviderType.ANTIGRAVITY
-                ) {
-                    apiEndpointInput = getDefaultApiEndpoint(provider)
-                }
-            }
-            return@LaunchedEffect
-        }
-
-        if (selectedApiProvider == null) {
-            previousProviderTypeId = selectedProviderTypeId
-            return@LaunchedEffect
-        }
-
-        val previousProvider = ApiProviderType.fromProviderTypeId(previousProviderTypeId)
-        val previousDefaultEndpoint =
-            previousProvider?.let { getDefaultApiEndpoint(it) }.orEmpty()
-        val shouldApplyNewProviderDefault =
-            selectedApiProvider == ApiProviderType.OPENAI_CODEX ||
-            selectedApiProvider == ApiProviderType.ANTIGRAVITY ||
-            apiEndpointInput.isEmpty() ||
-                isDefaultApiEndpoint(apiEndpointInput) ||
-                (previousDefaultEndpoint.isNotEmpty() && apiEndpointInput == previousDefaultEndpoint)
-
-        if (shouldApplyNewProviderDefault) {
-            apiEndpointInput = getDefaultApiEndpoint(selectedApiProvider)
-        }
-        previousProviderTypeId = selectedProviderTypeId
-    }
-
-    // 模型列表状态
-    var isLoadingModels by remember { mutableStateOf(false) }
-    var showModelsDialog by remember { mutableStateOf(false) }
-    var modelsList by remember(config.id) { mutableStateOf<List<ModelOption>>(emptyList()) }
-    fun orderedModels(models: List<ModelOption>): List<ModelOption> {
-        val modelsById = models.associateBy { it.id }
-        return applySavedModelOrder(models.map { it.id }, config.modelOrder)
-            .mapNotNull(modelsById::get)
-    }
-    var modelLoadError by remember { mutableStateOf<String?>(null) }
-    var showEndpointDialog by remember(config.id) { mutableStateOf(false) }
-    var fetchModelsJob by remember { mutableStateOf<Job?>(null) }
-    var fetchModelsGeneration by remember { mutableStateOf(0) }
-
     LaunchedEffect(config.id, selectedProviderTypeId) {
-        fetchModelsGeneration += 1
-        fetchModelsJob?.cancel()
-        fetchModelsJob = null
-        isLoadingModels = false
+        val warningType = providerRegionWarningType(selectedApiProvider)
+        regionWarningType = warningType?.takeIf { LocationUtils.isDeviceInMainlandChina(context) }
     }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            fetchModelsGeneration += 1
-            fetchModelsJob?.cancel()
-            fetchModelsJob = null
-            isLoadingModels = false
+    var showApiProviderDialog by remember(config.id) { mutableStateOf(false) }
+    var pendingProviderId by remember(config.id) { mutableStateOf<String?>(null) }
+    fun changeProvider(providerId: String) {
+        val provider = ApiProviderType.fromProviderTypeId(providerId)
+        selectedProviderTypeId = providerId
+        apiEndpointInput = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
+        modelNameInput = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
+        modelOrderInput = emptyList()
+        if (provider == ApiProviderType.OPENAI_CODEX || provider == ApiProviderType.ANTIGRAVITY) {
+            enableDirectImageProcessingInput = true
+            enableDirectAudioProcessingInput = false
+            enableDirectVideoProcessingInput = false
+            enableToolCallInput = true
         }
     }
-
-    // 检查是否未填写API密钥（仅用于UI显示）
-    val isUsingDefaultApiKey = apiKeyInput.isBlank()
-    val providerRequiresApiKey =
-        ApiProviderConfigs.requiresApiKey(selectedProviderTypeId, apiEndpointInput)
     val isMnnProvider = selectedApiProvider == ApiProviderType.MNN
     val isLlamaProvider = selectedApiProvider == ApiProviderType.LLAMA_CPP
     val isEmbeddedLocalProvider = isMnnProvider || isLlamaProvider
-    val isOptionalApiKeyProvider =
-        selectedApiProvider == ApiProviderType.LMSTUDIO ||
-            selectedApiProvider == ApiProviderType.OLLAMA ||
-            selectedApiProvider == ApiProviderType.OPENAI_LOCAL
     val isToolPkgProvider = selectedApiProvider == null
-    val canUseKeylessModelUi = isToolPkgProvider || !providerRequiresApiKey
-    val canEditModelName =
-        !isMnnProvider &&
-            !isLlamaProvider &&
-            (canUseKeylessModelUi || !isUsingDefaultApiKey)
-    val canRequestModelList = when {
+    val providerSaved = selectedProviderTypeId.equals(config.apiProviderTypeId, ignoreCase = true)
+    // 目录只使用已经确认并写入的目标，避免导入新配置后将凭据带到旧表单地址。
+    val targetSaved = providerSaved && apiEndpointInput == config.apiEndpoint
+    val modelListKey = if (targetSaved) ApiKeyFormatValidator.usableKeys(config).firstOrNull()?.key else null
+    val providerRequiresApiKey = ApiProviderConfigs.requiresApiKey(selectedProviderTypeId, apiEndpointInput)
+    val canRequestModelList = targetSaved && when {
         isCodexProvider -> codexAuthState != null && apiEndpointInput.isNotBlank()
         isAntigravityProvider -> antigravityAuthState != null && apiEndpointInput.isNotBlank()
-        isToolPkgProvider || isMnnProvider || isLlamaProvider -> true
-        else ->
-            apiEndpointInput.isNotBlank() &&
-                (!providerRequiresApiKey || (!isUsingDefaultApiKey && apiKeyInput.isNotBlank()))
+        isToolPkgProvider || isEmbeddedLocalProvider -> true
+        else -> apiEndpointInput.isNotBlank() && (!providerRequiresApiKey || modelListKey != null)
     }
-    val endpointOptions = getEndpointOptions(selectedProviderTypeId)
-    val selectableEndpointOptions =
-        when {
-            endpointOptions != null -> endpointOptions
-            selectedApiProvider != null -> {
-                val defaultEndpoint = getDefaultApiEndpoint(selectedApiProvider)
-                if (defaultEndpoint.isNotBlank()) {
-                    listOf(defaultEndpoint to defaultEndpoint)
-                } else {
-                    emptyList()
-                }
-            }
-            else -> emptyList()
-        }
-
+    var showEndpointDialog by remember(config.id) { mutableStateOf(false) }
+    var showModelsDialog by remember(config.id) { mutableStateOf(false) }
     suspend fun fetchAvailableModels(): Result<List<ModelOption>> {
+        check(canRequestModelList)
+        configManager.requireKeyEditorSource(config)
+        check(selectedProviderTypeId == config.apiProviderTypeId && apiEndpointInput == config.apiEndpoint)
         return when {
             isCodexProvider -> CodexModelListFetcher.getModelsList()
             isAntigravityProvider -> antigravityAuthManager.fetchModels()
@@ -579,8 +445,7 @@ fun ModelApiSettingsSection(
                 AIServiceFactory.listToolPkgModels(
                     config =
                         config.copy(
-                            apiKey = apiKeyInput,
-                            apiEndpoint = apiEndpointInput,
+                            apiEndpoint = config.apiEndpoint,
                             modelName = modelNameInput,
                             apiProviderType = ApiProviderType.OTHER,
                             apiProviderTypeId = selectedProviderTypeId,
@@ -599,473 +464,181 @@ fun ModelApiSettingsSection(
             else ->
                 ModelListFetcher.getModelsList(
                     context,
-                    apiKeyInput,
-                    apiEndpointInput,
-                    selectedApiProvider ?: ApiProviderType.OPENAI_GENERIC
+                    modelListKey.orEmpty(),
+                    config.apiEndpoint,
+                    checkNotNull(selectedApiProvider)
                 )
         }
     }
-    // 移除了强制锁定模型名称的逻辑，允许用户自由修改
-
-    Card(
-            modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SettingsSectionHeader(
-                    icon = Icons.Default.Api,
-                    title = stringResource(R.string.api_settings)
-            )
-
-            var showApiProviderDialog by remember { mutableStateOf(false) }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { showApiProviderDialog = true }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val logo = rememberProviderLogoPainter(selectedProviderTypeId, 32.dp)
-                if (logo != null) {
-                    androidx.compose.foundation.Image(painter = logo, contentDescription = null, modifier = Modifier.size(32.dp))
-                } else {
-                    Icon(Icons.Default.Api, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+    WorkspaceProperty(
+        label = stringResource(R.string.model_link_group),
+        value = groupName,
+        onClick = onGroupClick,
+    )
+    WorkspaceProperty(
+        label = stringResource(R.string.model_link_service),
+        value = providerShortName(getProviderDisplayName(selectedProviderTypeId, context)),
+        onClick = { showApiProviderDialog = true },
+    )
+    if (!isEmbeddedLocalProvider) {
+        WorkspaceProperty(
+            label = stringResource(R.string.model_link_endpoint),
+            value = resolvedModelEndpoint(apiEndpointInput, selectedApiProvider)
+                .ifBlank { stringResource(R.string.not_set) },
+            trailingIcon = Icons.Outlined.Edit,
+            onClick = { showEndpointDialog = true },
+        )
+    }
+    if (providerSaved) keyPoolContent()
+    regionWarningType?.let { warningType ->
+        Text(
+            text = stringResource(warningType.messageResource()),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+    }
+    if (isMnnProvider) {
+        MnnSettingsBlock(
+                mnnForwardTypeInput = mnnForwardTypeInput,
+                onForwardTypeSelected = { mnnForwardTypeInput = it },
+                mnnThreadCountInput = mnnThreadCountInput,
+                onThreadCountChange = { input ->
+                    if (input.isEmpty() || input.toIntOrNull() != null) {
+                        mnnThreadCountInput = input
+                    }
+                },
+                navigateToMnnModelDownload = navigateToMnnModelDownload
+        )
+    } else if (isLlamaProvider) {
+        LlamaSettingsBlock(
+            llamaThreadCountInput = llamaThreadCountInput,
+            onThreadCountChange = { input ->
+                if (input.isEmpty() || input.toIntOrNull() != null) {
+                    llamaThreadCountInput = input
                 }
-                Text(
-                    stringResource(R.string.model_workspace_service, getProviderDisplayName(selectedProviderTypeId, context)),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            if (showApiProviderDialog) {
-                ApiProviderDialog(
-                        selectedProviderTypeId = selectedProviderTypeId,
-                        onDismissRequest = { showApiProviderDialog = false },
-                        onProviderSelected = { providerId ->
-                            selectedProviderTypeId = providerId
-
-                            // 对有默认模型名的供应商，视为“有强制内容”：切换时总是重置为该供应商默认模型名
-                            val hasForcedModelName = getDefaultModelName(providerId).isNotEmpty()
-                            if (hasForcedModelName) {
-                                modelNameInput = getDefaultModelName(providerId)
-                            } else if (modelNameInput.isEmpty() || isDefaultModelName(modelNameInput)) {
-                                // 通用/无默认模型名的供应商仍沿用旧逻辑
-                                modelNameInput = getDefaultModelName(providerId)
-                            }
-
-                            showApiProviderDialog = false
-                        }
-                )
-            }
-
-            regionWarningType?.let { warningType ->
-                Text(
-                    text = stringResource(warningType.messageResource()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            // 请求地址紧邻端点标题，输入框下方仅保留填写或固定端点说明。
-            val completedEndpoint =
-                selectedApiProvider?.let {
-                    EndpointCompleter.completeEndpoint(apiEndpointInput, it)
-                } ?: apiEndpointInput
-
-            if (isMnnProvider) {
-                MnnSettingsBlock(
-                        mnnForwardTypeInput = mnnForwardTypeInput,
-                        onForwardTypeSelected = { mnnForwardTypeInput = it },
-                        mnnThreadCountInput = mnnThreadCountInput,
-                        onThreadCountChange = { input ->
-                            if (input.isEmpty() || input.toIntOrNull() != null) {
-                                mnnThreadCountInput = input
-                            }
-                        },
-                        navigateToMnnModelDownload = navigateToMnnModelDownload
-                )
-            } else if (isLlamaProvider) {
-                LlamaSettingsBlock(
-                    llamaThreadCountInput = llamaThreadCountInput,
-                    onThreadCountChange = { input ->
-                        if (input.isEmpty() || input.toIntOrNull() != null) {
-                            llamaThreadCountInput = input
-                        }
-                    },
-                    llamaContextSizeInput = llamaContextSizeInput,
-                    onContextSizeChange = { input ->
-                        if (input.isEmpty() || input.toIntOrNull() != null) {
-                            llamaContextSizeInput = input
-                        }
-                    },
-                    llamaGpuLayersInput = llamaGpuLayersInput,
-                    onGpuLayersChange = { input ->
-                        if (input.isEmpty() || input.toIntOrNull() != null) {
-                            llamaGpuLayersInput = input
-                        }
-                    }
-                )
-            } else if (isAntigravityProvider) {
-                AntigravityAuthSettingsBlock(
-                    authState = antigravityAuthState,
-                    groups = antigravityQuota?.groups.orEmpty(),
-                    planLabel = antigravityQuota?.planLabel,
-                    quotaLoading = antigravityQuotaLoading,
-                    quotaError = antigravityQuotaError,
-                    quotaNowMillis = antigravityQuotaNow,
-                    onLogin = { showAntigravityLoginDialog = true },
-                    onRefreshQuota = ::refreshAntigravityQuota,
-                    onLogout = {
-                        scope.launch {
-                            antigravityAuthManager.logout()
-                            antigravityQuotaError = false
-                            EnhancedAIService.refreshAllServices(configManager.appContext)
-                            showNotification(context.getString(R.string.antigravity_logout_success), OKToast.Kind.Success)
-                        }
-                    },
-                )
-                SettingsTextField(
-                    title = stringResource(R.string.api_endpoint),
-                    subtitle = stringResource(R.string.actual_request_url, completedEndpoint),
-                    value = apiEndpointInput,
-                    onValueChange = {},
-                    enabled = false,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-            } else if (isCodexProvider) {
-                CodexAuthSettingsBlock(
-                     authState = codexAuthState,
-                     usage = codexUsage,
-                     usageLoading = codexUsageLoading,
-                     usageError = codexUsageError,
-                     usageNowEpochSeconds = codexUsageNow,
-                     onLogin = { showCodexLoginDialog = true },
-                     onRefreshUsage = ::refreshCodexUsage,
-                     onLogout = {
-                         scope.launch {
-                             codexAuthManager.logout()
-                             codexUsageError = false
-                             EnhancedAIService.refreshAllServices(configManager.appContext)
-                             showNotification(context.getString(R.string.codex_logout_success), OKToast.Kind.Success)
-                         }
-                    },
-                )
-                SettingsTextField(
-                    title = stringResource(R.string.api_endpoint),
-                    subtitle = stringResource(R.string.actual_request_url, completedEndpoint),
-                    value = apiEndpointInput,
-                    onValueChange = {},
-                    enabled = false,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-            } else if (!isEmbeddedLocalProvider) {
-                SettingsTextField(
-                        title = stringResource(R.string.api_endpoint),
-                        subtitle = stringResource(R.string.actual_request_url, completedEndpoint),
-                        value = apiEndpointInput,
-                        onValueChange = {
-                            apiEndpointInput = it.replace("\n", "").replace("\r", "").replace(" ", "")
-                        },
-                        enabled = true,
-                        keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next
-                        ),
-                        trailingContent =
-                                if (selectableEndpointOptions.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { showEndpointDialog = true }) {
-                                            Icon(
-                                                imageVector = Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                }
-                )
-
-                if (showEndpointDialog && selectableEndpointOptions.isNotEmpty()) {
-                    Dialog(onDismissRequest = { showEndpointDialog = false }) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.api_endpoint),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                selectableEndpointOptions.forEach { (endpoint, label) ->
-                                    val isSelected = apiEndpointInput == endpoint
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable {
-                                                    apiEndpointInput = endpoint
-                                                    syncMoonshotModelForEndpoint(endpoint)
-                                                    showEndpointDialog = false
-                                                }
-                                                .background(
-                                                    if (isSelected) {
-                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                                    } else {
-                                                        MaterialTheme.colorScheme.surface
-                                                    }
-                                                )
-                                                .padding(vertical = 10.dp, horizontal = 12.dp)
-                                    ) {
-                                        Text(
-                                            text = endpoint,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        if (label.isNotBlank() && label != endpoint) {
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                }
-                            }
-                        }
-                    }
+            },
+            llamaContextSizeInput = llamaContextSizeInput,
+            onContextSizeChange = { input ->
+                if (input.isEmpty() || input.toIntOrNull() != null) {
+                    llamaContextSizeInput = input
+                }
+            },
+            llamaGpuLayersInput = llamaGpuLayersInput,
+            onGpuLayersChange = { input ->
+                if (input.isEmpty() || input.toIntOrNull() != null) {
+                    llamaGpuLayersInput = input
                 }
             }
-
-            if (!isEmbeddedLocalProvider) {
-                Text(
-                    text = when {
-                        isAntigravityProvider -> stringResource(R.string.antigravity_endpoint_fixed)
-                        isCodexProvider -> stringResource(R.string.codex_endpoint_fixed)
-                        else -> stringResource(R.string.endpoint_completion_hint)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            var showKeyPoolDialog by remember(config.id) { mutableStateOf(false) }
-            var savingKeyPoolDialog by remember(config.id) { mutableStateOf(false) }
-            fun changeKeyPoolDialog(visible: Boolean) {
-                if (savingKeyPoolDialog) return
-                savingKeyPoolDialog = true
+        )
+    } else if (isAntigravityProvider) {
+        AntigravityAuthSettingsBlock(
+            authState = antigravityAuthState,
+            groups = antigravityQuota?.groups.orEmpty(),
+            planLabel = antigravityQuota?.planLabel,
+            quotaLoading = antigravityQuotaLoading,
+            quotaError = antigravityQuotaError,
+            quotaNowMillis = antigravityQuotaNow,
+            onLogin = { showAntigravityLoginDialog = true },
+            onRefreshQuota = ::refreshAntigravityQuota,
+            onLogout = {
                 scope.launch {
-                    try {
-                        // 打开密钥池前先保存内联输入，避免池窗口使用旧的单密钥。
-                        saveCoordinator.flushAll(showSuccess = false)
-                        showKeyPoolDialog = visible
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "保存密钥管理窗口失败", e)
-                        showNotification(context.getString(R.string.save_failed) + ": " + e.message.orEmpty(), OKToast.Kind.Error)
-                    } finally {
-                        savingKeyPoolDialog = false
-                    }
+                    antigravityAuthManager.logout()
+                    antigravityQuotaError = false
+                    EnhancedAIService.refreshAllServices(configManager.appContext)
+                    showNotification(context.getString(R.string.antigravity_logout_success), OKToast.Kind.Success)
                 }
-            }
-            if (!isEmbeddedLocalProvider && !isAntigravityProvider) {
-                SettingsTextField(
-                    title = stringResource(R.string.api_key),
-                    subtitle = when {
-                        isOptionalApiKeyProvider -> stringResource(R.string.api_key_optional_local)
-                        isUsingDefaultApiKey -> stringResource(R.string.api_key_placeholder_default)
-                        else -> stringResource(R.string.api_key_placeholder_custom)
-                    },
-                    value = apiKeyInput,
-                    onValueChange = {
-                        if (!isOptionalApiKeyProvider) apiKeyInput = it.replace("\n", "").replace("\r", "").replace(" ", "")
-                    },
-                    enabled = !isOptionalApiKeyProvider,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                    visualTransformation = PasswordVisualTransformation(),
-                    trailingContent = {
-                        if (selectedApiProvider?.supportsApiKeyPool() != false) {
-                            IconButton(onClick = { changeKeyPoolDialog(true) }, enabled = !savingKeyPoolDialog) {
-                                Icon(Icons.Default.ExpandMore, stringResource(R.string.model_workspace_open_key_pool))
-                            }
-                        }
-                    },
-                )
-                if (showKeyPoolDialog) {
-                    com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog(
-                        title = stringResource(R.string.model_workspace_open_key_pool),
-                        onDismiss = { changeKeyPoolDialog(false) },
-                    ) { keyPoolContent() }
-                }
-            }
-            SettingsTextField(
-                    title = stringResource(R.string.model_name),
-                    subtitle = when {
-                        isMnnProvider -> stringResource(R.string.mnn_select_downloaded_model)
-                        isLlamaProvider -> stringResource(R.string.llama_select_downloaded_model)
-                        else -> stringResource(R.string.model_name_placeholder) + stringResource(R.string.model_name_multiple_hint)
-                    },
-                        value = modelNameInput,
-                        onValueChange = {
-                        if (canEditModelName) {
-                                modelNameInput = it.replace("\n", "").replace("\r", "")
-                            }
-                        },
-                    enabled = !isMnnProvider && !isLlamaProvider && canEditModelName,
-                    trailingContent = {
-                IconButton(
-                        onClick = {
-                            AppLogger.d(
-                                TAG,
-                                "模型列表按钮被点击 - API端点: $apiEndpointInput, API类型: $selectedProviderTypeId"
-                            )
-                            if (isLoadingModels) return@IconButton
-
-                            val defaultConfigNoModelsText = context.getString(R.string.default_config_no_models_list)
-                            val fillEndpointKeyText = context.getString(R.string.fill_endpoint_and_key)
-                            val modelsListSuccessText = context.getString(R.string.models_list_success)
-                            if (!canRequestModelList) {
-                                val message =
-                                    if (!isToolPkgProvider && isUsingDefaultApiKey && providerRequiresApiKey) {
-                                        defaultConfigNoModelsText
-                                    } else {
-                                        fillEndpointKeyText
-                                    }
-                                OKToast.warning(context, message, OKToast.LENGTH_SHORT).show()
-                                return@IconButton
-                            }
-
-                            val requestGeneration = ++fetchModelsGeneration
-                            fetchModelsJob?.cancel()
-                            OKToast.info(
-                                context,
-                                context.getString(R.string.getting_models_list),
-                                OKToast.LENGTH_SHORT
-                            ).show()
-                            fetchModelsJob = scope.launch {
-                                isLoadingModels = true
-                                modelLoadError = null
-                                try {
-                                    val result = fetchAvailableModels()
-                                    if (result.isSuccess) {
-                                        val models = result.getOrThrow()
-                                        modelsList = orderedModels(models)
-                                        showModelsDialog = true
-                                        OKToast.success(
-                                            context,
-                                            modelsListSuccessText.format(models.size),
-                                            OKToast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        val error = result.exceptionOrNull()
-                                        val message = ModelFetchErrorHelper.formatError(context, error)
-                                        modelLoadError = message
-                                        OKToast.error(context, message, OKToast.LENGTH_LONG).show()
-                                    }
-                                } catch (e: CancellationException) {
-                                    AppLogger.d(TAG, "获取模型列表任务被取消")
-                                } catch (e: Exception) {
-                                    val message = ModelFetchErrorHelper.formatError(context, e)
-                                    modelLoadError = message
-                                    OKToast.error(context, message, OKToast.LENGTH_LONG).show()
-                                } finally {
-                                    if (requestGeneration == fetchModelsGeneration) {
-                                        isLoadingModels = false
-                                        fetchModelsJob = null
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.size(48.dp),
-                        colors =
-                                IconButtonDefaults.iconButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                ),
-                                enabled = !isLoadingModels
-                ) {
-                    if (isLoadingModels) {
-                        CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                                imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
-                                contentDescription = stringResource(R.string.get_models_list),
-                                tint =
-                                                if (!canRequestModelList && !isToolPkgProvider)
-                                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                                else MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
+            },
+        )
+    } else if (isCodexProvider) {
+        CodexAuthSettingsBlock(
+             authState = codexAuthState,
+             usage = codexUsage,
+             usageLoading = codexUsageLoading,
+             usageError = codexUsageError,
+             usageNowEpochSeconds = codexUsageNow,
+             onLogin = { showCodexLoginDialog = true },
+             onRefreshUsage = ::refreshCodexUsage,
+             onLogout = {
+                 scope.launch {
+                     codexAuthManager.logout()
+                     codexUsageError = false
+                     EnhancedAIService.refreshAllServices(configManager.appContext)
+                     showNotification(context.getString(R.string.codex_logout_success), OKToast.Kind.Success)
+                 }
+            },
+        )
+    }
+    if (isCodexProvider) {
+        SettingsSwitchRow(
+            title = stringResource(R.string.enable_codex_web_search),
+            subtitle = stringResource(R.string.enable_codex_web_search_desc),
+            checked = enableCodexWebSearchInput,
+            onCheckedChange = { enableCodexWebSearchInput = it },
+        )
+    }
+    if (selectedApiProvider == ApiProviderType.DEEPSEEK) {
+        Text(
+            text = stringResource(R.string.deepseek_files_api_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    // Google Search Grounding 开关 (仅Gemini支持)
+    if (selectedApiProvider == ApiProviderType.GOOGLE ||
+        selectedApiProvider == ApiProviderType.GEMINI_GENERIC) {
+        SettingsSwitchRow(
+                title = stringResource(R.string.enable_google_search),
+                subtitle = stringResource(R.string.enable_google_search_desc),
+                    checked = enableGoogleSearchInput,
+                    onCheckedChange = { enableGoogleSearchInput = it }
             )
-
-            if (isCodexProvider) {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.enable_codex_web_search),
-                    subtitle = stringResource(R.string.enable_codex_web_search_desc),
-                    checked = enableCodexWebSearchInput,
-                    onCheckedChange = { enableCodexWebSearchInput = it },
-                )
-            }
-            if (selectedApiProvider == ApiProviderType.DEEPSEEK) {
-                Text(
-                    text = stringResource(R.string.deepseek_files_api_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // Google Search Grounding 开关 (仅Gemini支持)
-            if (selectedApiProvider == ApiProviderType.GOOGLE ||
-                selectedApiProvider == ApiProviderType.GEMINI_GENERIC) {
-                SettingsSwitchRow(
-                        title = stringResource(R.string.enable_google_search),
-                        subtitle = stringResource(R.string.enable_google_search_desc),
-                            checked = enableGoogleSearchInput,
-                            onCheckedChange = { enableGoogleSearchInput = it }
-                    )
-            }
-
-            // Claude 1小时提示缓存开关 (仅Claude支持)
-            if (selectedApiProvider == ApiProviderType.ANTHROPIC ||
-                selectedApiProvider == ApiProviderType.ANTHROPIC_GENERIC) {
-                SettingsSwitchRow(
-                        title = stringResource(R.string.enable_claude_1h_prompt_cache),
-                        subtitle = stringResource(R.string.enable_claude_1h_prompt_cache_desc),
-                        checked = enableClaude1hPromptCacheInput,
-                        onCheckedChange = { enableClaude1hPromptCacheInput = it }
-                    )
-            }
-            
-
-        }
     }
 
-    com.ai.assistance.operit.ui.features.management.settings.model.ModelRequestCapabilities(
+    // Claude 1小时提示缓存开关 (仅Claude支持)
+    if (selectedApiProvider == ApiProviderType.ANTHROPIC ||
+        selectedApiProvider == ApiProviderType.ANTHROPIC_GENERIC) {
+        SettingsSwitchRow(
+                title = stringResource(R.string.enable_claude_1h_prompt_cache),
+                subtitle = stringResource(R.string.enable_claude_1h_prompt_cache_desc),
+                checked = enableClaude1hPromptCacheInput,
+                onCheckedChange = { enableClaude1hPromptCacheInput = it }
+            )
+    }
+
+
+
+    val modelNames = com.ai.assistance.operit.data.config.model.applySavedModelOrder(getModelList(modelNameInput), modelOrderInput)
+    ModelDetailDivider()
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.model_link_models), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(modelNames.size.toString(), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { showModelsDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(5.dp))
+            Text(stringResource(R.string.edit), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (modelNames.isEmpty()) {
+        Text(stringResource(R.string.model_link_no_models), Modifier.padding(vertical = 12.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    modelNames.forEachIndexed { index, model ->
+        if (index > 0) HorizontalDivider(thickness = .6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .56f))
+        WorkspaceModelRow(name = model, usage = modelUsage[model].orEmpty())
+    }
+    ModelDetailDivider()
+    WorkspaceSectionLabel(text = stringResource(R.string.model_link_model_settings))
+    if (providerSaved) modelSettingsContent()
+    ModelDetailDivider()
+    ModelRequestCapabilities(
         streaming = enableStreamOutputInput,
         onStreamingChange = { enableStreamOutputInput = it },
         toolCall = enableToolCallInput,
@@ -1078,7 +651,50 @@ fun ModelApiSettingsSection(
         onVideoChange = { enableDirectVideoProcessingInput = it },
         supportsAudioVideo = !isCodexProvider && !isAntigravityProvider,
     )
-
+    if (showApiProviderDialog) {
+        ApiProviderDialog(
+            selectedProviderTypeId = selectedProviderTypeId,
+            onDismissRequest = { showApiProviderDialog = false },
+            onProviderSelected = { providerId ->
+                showApiProviderDialog = false
+                if (!providerId.equals(selectedProviderTypeId, ignoreCase = true)) pendingProviderId = providerId
+            },
+        )
+    }
+    pendingProviderId?.let { providerId ->
+        ModelWorkspaceDialog(
+            title = stringResource(R.string.model_link_switch_service_title, providerShortName(getProviderDisplayName(providerId, context))),
+            onDismiss = { pendingProviderId = null },
+        ) {
+            Text(stringResource(R.string.model_link_switch_service_message), style = MaterialTheme.typography.bodyMedium)
+            ModelConnectActions(
+                confirmLabel = stringResource(R.string.model_link_switch_service),
+                onDismiss = { pendingProviderId = null },
+                onConfirm = {
+                    changeProvider(providerId)
+                    pendingProviderId = null
+                    scope.launch { runCatching { flushSettings(showSuccess = false) }.onFailure { e ->
+                        if (e is CancellationException) throw e
+                        showNotification(context.getString(R.string.save_failed), OKToast.Kind.Error)
+                    } }
+                },
+            )
+        }
+    }
+    if (showEndpointDialog) {
+        ModelEndpointEditor(
+            endpoint = apiEndpointInput,
+            provider = selectedApiProvider,
+            presets = endpointOptions,
+            fixedNote = when {
+                isCodexProvider -> stringResource(R.string.codex_endpoint_fixed)
+                isAntigravityProvider -> stringResource(R.string.antigravity_endpoint_fixed)
+                else -> null
+            },
+            onDismiss = { showEndpointDialog = false },
+            onApply = { endpoint -> updateEndpoint(endpoint); showEndpointDialog = false },
+        )
+    }
     if (showAntigravityLoginDialog) {
         AntigravityLoginDialog(
             onDismissRequest = { showAntigravityLoginDialog = false },
@@ -1106,330 +722,37 @@ fun ModelApiSettingsSection(
         )
     }
 
-    // 模型列表对话框
     if (showModelsDialog) {
-        var searchQuery by remember { mutableStateOf("") }
-        // 维护已选中的模型集合
-        val selectedModels = remember {
-            mutableStateOf(
-                modelNameInput.split(",")
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .toSet()
+        key(config.id, selectedProviderTypeId, apiEndpointInput) {
+            ModelListEditor(
+                providerId = selectedProviderTypeId,
+                initialModels = modelNames,
+                initialOrder = modelOrderInput,
+                manualAllowed = !isEmbeddedLocalProvider,
+                modelUsage = modelUsage,
+                fetchBlocked = when {
+                    canRequestModelList -> null
+                    isCodexProvider || isAntigravityProvider -> stringResource(R.string.model_link_sign_in_to_fetch)
+                    else -> stringResource(R.string.fill_endpoint_and_key)
+                },
+                onFetch = { fetchAvailableModels() },
+                onDismiss = { showModelsDialog = false },
+                onApply = { selection, order ->
+                    modelNameInput = selection.joinToString(",")
+                    modelOrderInput = order
+                    showModelsDialog = false
+                },
             )
         }
-        val filteredModelsList =
-                remember(searchQuery, modelsList) {
-                    if (searchQuery.isEmpty()) modelsList
-                    else modelsList.filter { it.id.contains(searchQuery, ignoreCase = true) }
-                }
-        val modelsLazyListState = rememberLazyListState()
-        val modelsReorderableState =
-            rememberReorderableLazyListState(modelsLazyListState) { from, to ->
-                if (searchQuery.isEmpty()) {
-                    modelsList = modelsList.toMutableList().apply {
-                        add(to.index, removeAt(from.index))
-                    }
-                    scope.launch {
-                        configManager.updateModelOrder(config.id, modelsList.map { it.id })
-                    }
-                }
-            }
-
-        Dialog(onDismissRequest = { showModelsDialog = false }) {
-            Surface(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 8.dp
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    // 标题栏
-                    Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                                stringResource(R.string.available_models_list),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                        )
-
-                        FilledIconButton(
-                                onClick = {
-                                    if (isLoadingModels) return@FilledIconButton
-                                    if (!canRequestModelList) {
-                                        val message =
-                                            if (!isToolPkgProvider && isUsingDefaultApiKey && providerRequiresApiKey) {
-                                                context.getString(R.string.default_config_no_models_list)
-                                            } else {
-                                                context.getString(R.string.fill_endpoint_and_key)
-                                            }
-                                        OKToast.warning(context, message, OKToast.LENGTH_SHORT).show()
-                                        return@FilledIconButton
-                                    }
-
-                                    val requestGeneration = ++fetchModelsGeneration
-                                    fetchModelsJob?.cancel()
-                                    OKToast.info(
-                                        context,
-                                        context.getString(R.string.getting_models_list),
-                                        OKToast.LENGTH_SHORT
-                                    ).show()
-                                    fetchModelsJob = scope.launch {
-                                        isLoadingModels = true
-                                        modelLoadError = null
-                                        try {
-                                            val result = fetchAvailableModels()
-                                            if (result.isSuccess) {
-                                                modelsList = orderedModels(result.getOrThrow())
-                                                OKToast.success(
-                                                    context,
-                                                    context.getString(R.string.models_list_success).format(modelsList.size),
-                                                    OKToast.LENGTH_SHORT
-                                                ).show()
-                                            } else {
-                                                val message = ModelFetchErrorHelper.formatError(
-                                                    context,
-                                                    result.exceptionOrNull()
-                                                )
-                                                modelLoadError = message
-                                                OKToast.error(context, message, OKToast.LENGTH_LONG).show()
-                                            }
-                                        } catch (e: CancellationException) {
-                                            AppLogger.d(TAG, "刷新模型列表任务被取消")
-                                        } catch (e: Exception) {
-                                            val message = ModelFetchErrorHelper.formatError(context, e)
-                                            modelLoadError = message
-                                            OKToast.error(context, message, OKToast.LENGTH_LONG).show()
-                                        } finally {
-                                            if (requestGeneration == fetchModelsGeneration) {
-                                                isLoadingModels = false
-                                                fetchModelsJob = null
-                                            }
-                                        }
-                                    }
-                                },
-                                colors =
-                                        IconButtonDefaults.filledIconButtonColors(
-                                                containerColor =
-                                                        MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor =
-                                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                        ),
-                                modifier = Modifier.size(36.dp),
-                                enabled = !isLoadingModels
-                        ) {
-                            if (isLoadingModels) {
-                                CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            } else {
-                                Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = stringResource(R.string.refresh_models_list),
-                                        modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // 搜索框 - 用普通的OutlinedTextField替代实验性的SearchBar
-                    OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text(stringResource(R.string.search_models), fontSize = 14.sp) },
-                            leadingIcon = {
-                                Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = stringResource(R.string.search),
-                                        modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(
-                                            onClick = { searchQuery = "" },
-                                            modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                                Icons.Default.Clear,
-                                                contentDescription = stringResource(R.string.clear),
-                                                modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            modifier =
-                                    Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 56.dp),
-                            colors =
-                                    OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                            unfocusedBorderColor =
-                                                    MaterialTheme.colorScheme.outline,
-                                            focusedLeadingIconColor =
-                                                    MaterialTheme.colorScheme.primary,
-                                            unfocusedLeadingIconColor =
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
-                    )
-
-                    // 模型列表
-                    if (modelsList.isEmpty()) {
-                        Box(
-                                modifier = Modifier.fillMaxWidth().height(200.dp),
-                                contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(48.dp),
-                                        tint =
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                        alpha = 0.6f
-                                                )
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                        text = modelLoadError ?: stringResource(R.string.no_models_found),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                                state = modelsLazyListState,
-                                modifier = Modifier.fillMaxWidth().weight(1f)
-                        ) {
-                            items(
-                                items = filteredModelsList,
-                                key = { it.id }
-                            ) { model ->
-                                val isSelected = selectedModels.value.contains(model.id)
-                                ReorderableItem(
-                                    state = modelsReorderableState,
-                                    key = model.id
-                                ) { isDragging ->
-                                    Row(
-                                            modifier =
-                                                Modifier.fillMaxWidth()
-                                                    .background(
-                                                        Color.Transparent
-                                                    )
-                                                    .clickable {
-                                                        val newSelection = selectedModels.value.toMutableSet()
-                                                        if (isSelected) newSelection.remove(model.id)
-                                                        else newSelection.add(model.id)
-                                                        selectedModels.value = newSelection
-                                                    }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(
-                                                checked = isSelected,
-                                                onCheckedChange = { checked ->
-                                                    val newSelection = selectedModels.value.toMutableSet()
-                                                    if (checked) newSelection.add(model.id)
-                                                    else newSelection.remove(model.id)
-                                                    selectedModels.value = newSelection
-                                                },
-                                                colors = CheckboxDefaults.colors(
-                                                        checkedColor = MaterialTheme.colorScheme.primary
-                                                )
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                                text = model.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                modifier = Modifier.weight(1f),
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (isSelected)
-                                                        MaterialTheme.colorScheme.primary
-                                                    else
-                                                        MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Icon(
-                                            Icons.Default.DragHandle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .longPressDraggableHandle()
-                                                .padding(8.dp)
-                                        )
-                                    }
-                                }
-                                HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // 底部信息
-                    if (filteredModelsList.isNotEmpty()) {
-                        Text(
-                                text =
-                                        stringResource(R.string.models_displayed, filteredModelsList.size) +
-                                                (if (searchQuery.isNotEmpty()) stringResource(R.string.models_displayed_filtered) else "") +
-                                                (if (selectedModels.value.isNotEmpty()) " • ${selectedModels.value.size}" + stringResource(R.string.models_selected_suffix) else ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
-                                fontSize = 12.sp
-                        )
-                    }
-
-                    // 底部按钮
-                    Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                    ) {
-                        FilledTonalButton(
-                                onClick = { showModelsDialog = false },
-                                modifier = Modifier.height(36.dp)
-                        ) { Text(stringResource(R.string.close), fontSize = 14.sp) }
-                        
-                        Button(
-                                onClick = {
-                                    // 将选中的模型用逗号连接
-                                    val orderedSelection = modelsList.map { it.id }
-                                        .filter { selectedModels.value.contains(it) }
-                                    modelNameInput = orderedSelection.joinToString(",")
-                                    scope.launch {
-                                        configManager.updateModelOrder(config.id, modelsList.map { it.id })
-                                    }
-                                    if (selectedApiProvider == ApiProviderType.MNN) {
-                                        AppLogger.d(TAG, "选择MNN模型: $modelNameInput")
-                                    }
-                                    showModelsDialog = false
-                                },
-                                modifier = Modifier.height(36.dp),
-                                enabled = selectedModels.value.isNotEmpty()
-                        ) { 
-                            Text(
-                                stringResource(R.string.confirm_action) + 
-                                    if (selectedModels.value.isNotEmpty()) " (${selectedModels.value.size})" else "",
-                                fontSize = 14.sp
-                            ) 
-                        }
-                    }
-                }
-            }
-        }
     }
+}
+
+@Composable
+private fun ModelDetailDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable

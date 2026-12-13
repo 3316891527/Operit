@@ -6,6 +6,7 @@ import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.embedding.isEmbeddingReady
 import com.ai.assistance.operit.data.embedding.memoryEmbeddingEndpoint
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
 import com.ai.assistance.operit.api.chat.keypool.MultiApiKeyProvider
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -71,9 +72,16 @@ class CloudEmbeddingService(
     }
 
     private suspend fun requestEmbedding(config: ModelConfigData, text: String): Embedding {
-        val apiKey = if (config.useMultipleApiKeys) {
-            keyProviders.getOrPut(config.id) { MultiApiKeyProvider(config.id, models) }.getApiKey()
-        } else config.apiKey.trim()
+        val apiKey = if (config.usesApiKeyPool) {
+            val provider = keyProviders.compute(config.id) { _, existing ->
+                if (existing != null && existing.matches(config)) existing else MultiApiKeyProvider(config, models)
+            }
+            checkNotNull(provider).getApiKey()
+        } else {
+            val key = ApiKeyFormatValidator.usableKeys(config).singleOrNull()
+                ?: throw CloudEmbeddingException(context.getString(R.string.memory_embedding_error_config_incomplete))
+            key.key.trim()
+        }
         val requestBodyJson = JSONObject()
             .put("model", config.modelName)
             .put("input", text)

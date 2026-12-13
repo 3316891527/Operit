@@ -25,10 +25,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import com.ai.assistance.operit.api.chat.AIService
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyProvider
 
 internal class ToolPkgJsAiProviderService(
     private val config: ModelConfigData,
-    private val provider: ToolPkgAiProviderRegistration
+    private val provider: ToolPkgAiProviderRegistration,
+    private val apiKeyProvider: ApiKeyProvider? = null,
 ) : AIService {
     internal sealed interface ProviderHookValue {
         data object NullValue : ProviderHookValue
@@ -250,9 +253,9 @@ internal class ToolPkgJsAiProviderService(
         try {
             val result =
                 withContext(Dispatchers.IO) {
-                    val override = mainHookRunnerOverride
-                    if (override != null) {
-                        override.run(
+                    val runnerOverride = mainHookRunnerOverride
+                    if (runnerOverride != null) {
+                        runnerOverride.run(
                             containerPackageName = provider.containerPackageName,
                             functionName = functionName,
                             event = event,
@@ -304,22 +307,28 @@ internal class ToolPkgJsAiProviderService(
         }
     }
 
-    private fun buildBasePayload(context: Context?): JSONObject {
+    private suspend fun buildBasePayload(context: Context?): JSONObject {
+        // 非请求的令牌估算与尚未保存的模型目录查询不推进已保存池的轮换。
+        val apiKey = if (context != null && apiKeyProvider != null) {
+            apiKeyProvider.getApiKey()
+        } else {
+            ApiKeyFormatValidator.usableKeys(config).firstOrNull()?.key.orEmpty()
+        }
         return jsonObjectOf(
             "providerId" to provider.providerId,
             "providerDisplayName" to provider.displayName,
             "providerDescription" to provider.description,
-            "config" to serializeModelConfig(context)
+            "config" to serializeModelConfig(context, apiKey)
         )
     }
 
-    private fun serializeModelConfig(context: Context?): JSONObject {
+    private fun serializeModelConfig(context: Context?, apiKey: String): JSONObject {
         return jsonObjectOf(
             "id" to config.id,
             "name" to config.name,
             "apiProviderType" to config.apiProviderTypeId,
             "apiProviderTypeId" to config.apiProviderTypeId,
-            "apiKey" to config.apiKey,
+            "apiKey" to apiKey,
             "apiEndpoint" to config.apiEndpoint,
             "modelName" to config.modelName,
             "customHeaders" to decodeJsonObjectString(config.customHeaders),
