@@ -4,7 +4,7 @@
 
 ## Candidate contract
 
-PR 技术预审覆盖所有目标分支，包括以功能或回滚分支为目标的叠加 PR；运行在触发事件固定的 `github.sha` merge candidate 上，一次运行内不跟随可变的分支或 PR merge ref：
+PR 技术预审覆盖所有目标分支，包括以功能或回滚分支为目标的叠加 PR；一般使用触发事件的 `github.sha`。`edited` 事件修改目标分支时可能同时带有新 base 和旧合并结果。仅在目标变更时，检出前限时查询该 PR 的合并引用，只接受第一、第二父提交分别等于事件 base、head 的候选。无法确认时检查失败，不使用旧候选。固定 SHA 后所有阶段不再跟随可变引用：
 
 ```text
 base = candidate^1

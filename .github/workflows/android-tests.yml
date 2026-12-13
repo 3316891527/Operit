@@ -99,7 +99,9 @@ jobs:
   mermaid-native:
     name: Markdown and Mermaid native core
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
+    env:
+      NATIVE_DEPS: ${{ github.workspace }}/.native-check-deps
     steps:
       - name: Checkout source
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -113,19 +115,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download Gradle toolchain
-        run: ./gradlew --version
+      - name: Cache native check archives
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ env.NATIVE_DEPS }}
+          key: native-archives-v1-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'ci/markdown-native/jsoup.sha256', 'gradle/libs.versions.toml') }}
+      - name: Prepare Gradle compiler for native checks
+        shell: bash
+        run: |
+          # 原生检查只需要发行包里的编译器，不依赖 Gradle 用户目录或已解压的缓存。
+          properties=gradle/wrapper/gradle-wrapper.properties
+          archive=$(sed -n 's|^distributionUrl=.*/||p' "$properties")
+          digest=$(sed -n 's/^distributionSha256Sum=//p' "$properties")
+          if [[ ! "$archive" =~ ^gradle-[0-9.]+-bin[.]zip$ || ! "$digest" =~ ^[a-f0-9]{64}$ ]]; then
+            echo 'Gradle 发行包名称或 SHA-256 格式错误' >&2
+            exit 1
+          fi
+          version=${archive#gradle-}
+          version=${version%-bin.zip}
+          mkdir -p "$NATIVE_DEPS"
+          if [[ ! -f "$NATIVE_DEPS/$archive" ]]; then
+            curl --fail --location --silent --show-error --connect-timeout 20 --max-time 240 \
+              --retry 2 --retry-max-time 480 --speed-limit 16384 --speed-time 45 \
+              "https://services.gradle.org/distributions/$archive" -o "$NATIVE_DEPS/$archive"
+          fi
+          # 包括命中缓存的情况，每次解压前都按 Wrapper 锁定的摘要验证。
+          (cd "$NATIVE_DEPS" && printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict)
+          unzip -q "$NATIVE_DEPS/$archive" "gradle-$version/lib/*" -d "$RUNNER_TEMP"
+          echo "NATIVE_GRADLE_LIB=$RUNNER_TEMP/gradle-$version/lib" >> "$GITHUB_ENV"
       - name: Check native parsing layout and viewport
         shell: bash
         run: |
-          shopt -s nullglob
-          operit_mermaid_compilers=("${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/gradle-8.13-bin/*/gradle-8.13/lib/kotlin-compiler-embeddable-*.jar)
-          if [ "${#operit_mermaid_compilers[@]}" -ne 1 ]; then
-            printf 'Expected one Gradle 8.13 Kotlin compiler, found %s\n' "${#operit_mermaid_compilers[@]}" >&2
-            exit 1
-          fi
-          bash ci/mermaid-native/run-core.sh "${operit_mermaid_compilers[0]%/*}"
-          bash ci/markdown-native/run-core.sh "${operit_mermaid_compilers[0]%/*}"
+          bash ci/mermaid-native/run-core.sh "$NATIVE_GRADLE_LIB"
+          bash ci/markdown-native/run-core.sh "$NATIVE_GRADLE_LIB" "$NATIVE_DEPS"
           bash ci/markdown-native/run-stream.sh
 
   tests:

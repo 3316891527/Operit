@@ -6,6 +6,7 @@
 
 ## 计划索引
 
+- [工作区大文本回归和 CI 候选一致性](workspace-check-reliability/index.md)
 - [1.12.2+28 开放 PR 组合验证](release-28-integration/index.md)
 
 - [Android CI 缓存与 ARM64 构建优化](android_ci_cache_optimization_20260815/index.md) · `android_ci_cache_optimization_20260815`
