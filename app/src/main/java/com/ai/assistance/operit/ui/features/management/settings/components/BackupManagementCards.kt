@@ -4,40 +4,44 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AssignmentInd
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -51,7 +55,11 @@ fun CharacterCardManagementCard(
 ) {
     val characterCardsTitle = stringResource(R.string.backup_character_cards_title)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ImportExportRow(title = characterCardsTitle, subtitle = stringResource(R.string.backup_character_cards_subtitle), icon = Icons.Default.Person, onExport = onExport, onImport = onImport)
+        ImportExportRow(
+            title = characterCardsTitle, subtitle = stringResource(R.string.bw_cards, totalCharacterCardCount), icon = Icons.Default.AssignmentInd,
+            onExport = onExport, onImport = onImport,
+            enabled = operationState != CharacterCardOperation.EXPORTING && operationState != CharacterCardOperation.IMPORTING,
+        )
         AnimatedVisibility(visible = operationState != CharacterCardOperation.IDLE) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (operationState) {
@@ -79,60 +87,41 @@ fun CharacterCardManagementCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Stable
+internal class ChatTransferState {
+    var operation by mutableStateOf(ChatHistoryOperation.IDLE)
+    var message by mutableStateOf("")
+    var longText by mutableStateOf(false)
+    var progress by mutableStateOf(0f)
+    var processed by mutableStateOf(0L)
+    var total by mutableStateOf(0L)
+    val busy: Boolean get() = operation == ChatHistoryOperation.EXPORTING || operation == ChatHistoryOperation.IMPORTING
+}
+
 @Composable
-fun DataManagementCard(
-    totalChatCount: Int,
-    operationState: ChatHistoryOperation,
-    operationMessage: String,
-    isLongTextExport: Boolean,
-    longTextExportProgress: Float,
-    longTextExportProcessedCharacters: Long,
-    longTextExportTotalCharacters: Long,
-    onExport: () -> Unit,
-    onImport: () -> Unit
-) {
-    val chatTitle = stringResource(R.string.backup_chat_history)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ImportExportRow(title = chatTitle, subtitle = stringResource(R.string.backup_chat_history_subtitle), icon = Icons.Default.History, onExport = onExport, onImport = onImport)
-        AnimatedVisibility(visible = operationState != ChatHistoryOperation.IDLE) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (operationState) {
-                        ChatHistoryOperation.EXPORTING ->
-                            if (isLongTextExport) {
-                                TextExportProgressView(
-                                    progress = longTextExportProgress,
-                                    processedCharacters = longTextExportProcessedCharacters,
-                                    totalCharacters = longTextExportTotalCharacters,
-                                )
-                            } else {
-                                OperationProgressView(message = stringResource(R.string.backup_exporting, chatTitle))
-                            }
-
-                        ChatHistoryOperation.IMPORTING ->
-                            OperationProgressView(message = stringResource(R.string.backup_importing, chatTitle))
-
-                        ChatHistoryOperation.DELETING ->
-                            OperationProgressView(message = stringResource(R.string.backup_deleting))
-
-                        ChatHistoryOperation.DELETED -> OperationResultCard(
-                            title = stringResource(R.string.backup_delete_success),
-                            message = operationMessage,
-                            icon = Icons.Default.Delete
-                        )
-
-                        ChatHistoryOperation.FAILED -> OperationResultCard(
-                            title = stringResource(R.string.backup_operation_failed),
-                            message = operationMessage,
-                            icon = Icons.Default.Info,
-                            isError = true
-                        )
-
-                        else -> {}
-                    }
-                }
-            }
+internal fun ChatTransferStatus(state: ChatTransferState) {
+    val title = stringResource(R.string.backup_chat_history)
+    when (state.operation) {
+        ChatHistoryOperation.EXPORTING -> if (state.longText) {
+            TextExportProgressView(state.progress, state.processed, state.total)
+        } else OperationProgressView(stringResource(R.string.backup_exporting, title))
+        ChatHistoryOperation.IMPORTING -> OperationProgressView(stringResource(R.string.backup_importing, title))
+        ChatHistoryOperation.DELETING -> OperationProgressView(stringResource(R.string.backup_deleting))
+        ChatHistoryOperation.DELETED -> OperationResultCard(stringResource(R.string.backup_delete_success), state.message, Icons.Default.Delete)
+        ChatHistoryOperation.FAILED -> OperationResultCard(stringResource(R.string.backup_operation_failed), state.message, Icons.Default.Info, isError = true)
+        ChatHistoryOperation.IDLE -> Unit
     }
+}
+
+@Composable
+internal fun ChatTransferRow(totalChatCount: Int, state: ChatTransferState, onExport: () -> Unit, onImport: () -> Unit) {
+    ImportExportRow(
+        title = stringResource(R.string.backup_chat_history),
+        subtitle = stringResource(R.string.bw_chats, totalChatCount),
+        icon = Icons.Default.ChatBubbleOutline,
+        onExport = onExport, onImport = onImport, enabled = !state.busy,
+    )
+    ChatTransferStatus(state)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -147,7 +136,11 @@ fun MemoryManagementCard(
 ) {
     val memoryTitle = stringResource(R.string.backup_memory_library)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ImportExportRow(title = memoryTitle, subtitle = stringResource(R.string.backup_memory_library_subtitle), icon = Icons.Default.Psychology, onExport = onExport, onImport = onImport)
+        ImportExportRow(
+            title = memoryTitle, subtitle = stringResource(R.string.bw_memories, totalMemoryCount, totalLinkCount), icon = Icons.Default.Psychology,
+            onExport = onExport, onImport = onImport,
+            enabled = operationState != MemoryOperation.EXPORTING && operationState != MemoryOperation.IMPORTING,
+        )
         AnimatedVisibility(visible = operationState != MemoryOperation.IDLE) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (operationState) {
@@ -182,7 +175,11 @@ fun ModelConfigManagementCard(
 ) {
     val modelConfigTitle = stringResource(R.string.backup_model_config)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ImportExportRow(title = modelConfigTitle, subtitle = stringResource(R.string.backup_model_config_subtitle), icon = Icons.Default.Settings, onExport = onExport, onImport = onImport)
+        ImportExportRow(
+            title = modelConfigTitle, subtitle = stringResource(R.string.bw_configs, totalConfigCount), icon = Icons.Default.Inventory2,
+            onExport = onExport, onImport = onImport,
+            enabled = operationState != ModelConfigOperation.EXPORTING && operationState != ModelConfigOperation.IMPORTING,
+        )
         AnimatedVisibility(visible = operationState != ModelConfigOperation.IDLE) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (operationState) {
@@ -203,47 +200,6 @@ fun ModelConfigManagementCard(
                     }
                 }
             }
-    }
-}
-
-@Composable
-fun ManagementButton(
-    text: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isDestructive: Boolean = false,
-    isWarning: Boolean = false,
-    enabled: Boolean = true
-) {
-    val colors = if (isDestructive) {
-        ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.error
-        )
-    } else if (isWarning) {
-        ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.tertiary
-        )
-    } else {
-        ButtonDefaults.filledTonalButtonColors()
-    }
-
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = colors,
-        enabled = enabled,
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = text,
-            modifier = Modifier.size(ButtonDefaults.IconSize)
-        )
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-        Text(text)
     }
 }
 
@@ -393,13 +349,20 @@ internal fun ImportExportRow(
     onImport: () -> Unit,
     enabled: Boolean = true,
 ) {
+    val config = LocalConfiguration.current
+    val stacked = config.screenWidthDp < 390 || config.fontScale > 1.12f || subtitle.length > 15
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Text(title, fontSize = 15.sp)
+            if (stacked) Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onExport, enabled = enabled) { Text(stringResource(R.string.backup_export)) }
-        TextButton(onClick = onImport, enabled = enabled) { Text(stringResource(R.string.backup_import)) }
+        if (!stacked) Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = onExport, enabled = enabled, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Default.Upload, "$title · ${stringResource(R.string.backup_export)}", Modifier.size(19.dp))
+        }
+        IconButton(onClick = onImport, enabled = enabled, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Default.Download, "$title · ${stringResource(R.string.backup_import)}", Modifier.size(19.dp))
+        }
     }
 }
