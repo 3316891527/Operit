@@ -87,16 +87,28 @@ class SubagentPreferences(context: Context) {
         }
     }
 
+    /** 配置被删除后移除其模型池条目，其他配置的同名型号不受影响。 */
+    internal suspend fun removeModelsForConfig(configId: String) {
+        store.edit { preferences ->
+            val current = read(preferences)
+            val remaining = current.models.filterNot { it.configId == configId }
+            if (remaining.size != current.models.size) {
+                preferences[key] = json.encodeToString(current.copy(models = remaining))
+            }
+        }
+    }
+
     suspend fun setAutoArchiveCompleted(enabled: Boolean) {
         store.edit { preferences ->
             preferences[key] = json.encodeToString(read(preferences).copy(autoArchiveCompleted = enabled))
         }
     }
 
-    suspend fun setLimits(limits: SubagentLimits) {
-        limits.validate()
+    internal suspend fun updateLimits(update: (SubagentLimits) -> SubagentLimits) {
         store.edit { preferences ->
-            preferences[key] = json.encodeToString(read(preferences).copy(limits = limits))
+            val current = read(preferences)
+            // 每个限制有独立编辑器，提交时只修改正在编辑的项。
+            preferences[key] = json.encodeToString(current.copy(limits = update(current.limits).validate()))
         }
     }
 

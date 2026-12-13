@@ -72,7 +72,10 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.re
 // 它允许子组件（如AIChatScreen）向上提供它们的action Composable
 val LocalTopBarActions = compositionLocalOf<(@Composable (RowScope.() -> Unit)) -> Unit> { {} }
 
-class TopBarTitleContent(val content: @Composable () -> Unit)
+class TopBarTitleContent(val content: @Composable () -> Unit) {
+    // 页内导航只接管标题栏返回，不拦截打开下载页等外部路由跳转。
+    internal var onNavigateUp: (() -> Unit)? = null
+}
 
 val LocalTopBarTitleContent = compositionLocalOf<(TopBarTitleContent?) -> Unit> { {} }
 val LocalAppNavigationModel = compositionLocalOf<AppNavigationModel?> { null }

@@ -1,6 +1,11 @@
 package com.ai.assistance.operit.data.preferences
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
+import com.ai.assistance.operit.api.chat.keypool.MultiApiKeyProvider
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.jsonObject
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
@@ -252,6 +257,120 @@ class ModelConfigSummariesFlowTest {
         assertEquals("original", binding.modelId)
         assertEquals("original, b, expensive-fast", updated.modelName)
         assertEquals("original", binding.resolveModelId(updated.modelName))
+    }
+
+    @Test
+    fun `v7 upgrade preserves unknown fields inactive keys and explicit deletion`() {
+        val legacy = stringPreferencesKey("config_old")
+        val cleared = stringPreferencesKey("config_cleared")
+        val preferences = mutablePreferencesOf(
+            ModelConfigManager.CONFIG_LIST_KEY to """["old","cleared"]""",
+            legacy to """{"id":"old","name":"Legacy","apiKey":"fake-parked","useMultipleApiKeys":true,
+                "apiKeyPool":[{"id":"existing","key":"fake-disabled","isEnabled":false,"usageCount":5}],
+                "future":{"value":42}}""",
+            cleared to """{"id":"cleared","name":"Cleared","apiKey":"fake-old","apiKeys":[]}""",
+        )
+        ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+        val raw = requireNotNull(preferences[legacy])
+        val json = ModelConfigManager.json
+        val config = json.decodeFromString<ModelConfigData>(raw)
+        assertEquals(json.parseToJsonElement("""{"value":42}"""), json.parseToJsonElement(raw).jsonObject["future"])
+        assertEquals(listOf("fake-disabled", "fake-parked"), config.apiKeys.map { it.key })
+        assertEquals(5L, config.apiKeys.first().usageCount)
+        assertEquals(false, config.apiKeys.any { it.isEnabled })
+        assertEquals("", config.apiKey)
+        assertEquals(emptyList<ApiKeyInfo>(), json.decodeFromString<ModelConfigData>(requireNotNull(preferences[cleared])).apiKeys)
+        ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+        assertEquals(raw, preferences[legacy])
+    }
+
+    @Test
+    fun `legacy list and grouped backup preserve key identity on repeated import and export`() = runBlocking {
+        val store = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
+        val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
+        val legacy = """[{"id":"old","name":"Old","apiKey":"fake-active",
+            "apiKeyPool":[{"id":"parked","key":"fake-off","availabilityStatus":"UNAVAILABLE"}]}]"""
+        val grouped = """{"groups":[{"id":"g","name":"Test"}],"configs":[
+            {"id":"grouped","groupId":"g","name":"Grouped","apiKey":"fake-unused","useMultipleApiKeys":true,
+            "apiKeyPool":[{"id":"k","key":"fake-in-pool","usageCount":8}]}]}"""
+        for ((id, payload) in listOf("old" to legacy, "grouped" to grouped)) {
+            assertEquals(Triple(1, 0, 0), manager.importConfigs(payload))
+            val original = manager.requireModelConfig(id)
+            assertEquals(listOf(true, false), original.apiKeys.map { it.isEnabled })
+            assertEquals(Triple(0, 1, 0), manager.importConfigs(payload))
+            assertEquals(original.apiKeys, manager.requireModelConfig(id).apiKeys)
+        }
+        val old = manager.requireModelConfig("old")
+        val groupedConfig = manager.requireModelConfig("grouped")
+        assertEquals(ApiKeyAvailabilityStatus.UNAVAILABLE, old.apiKeys.last().availabilityStatus)
+        assertEquals("g", groupedConfig.groupId)
+        assertEquals(8L, groupedConfig.apiKeys.first().usageCount)
+        assertEquals(Triple(0, 2, 0), manager.importConfigs(manager.exportAllConfigs()))
+        assertEquals(old.apiKeys, manager.requireModelConfig("old").apiKeys)
+        assertEquals(groupedConfig.apiKeys, manager.requireModelConfig("grouped").apiKeys)
+    }
+
+    @Test
+    fun `connection drafts cannot update an imported replacement or a deleted profile`() = runBlocking {
+        val store = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
+        val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
+        val original = ModelConfigData(id = "old", name = "Test", apiKey = "fake-original", apiEndpoint = "https://a.invalid")
+        suspend fun replace(config: ModelConfigData) {
+            manager.importConfigs(Json.encodeToString(listOf(config)))
+        }
+        replace(original)
+        val source = manager.requireModelConfig(original.id)
+        for (other in listOf(
+            original.copy(apiEndpoint = "https://b.invalid"),
+            original.copy(apiKey = "fake-imported"),
+            original.copy(apiProviderTypeId = ApiProviderType.OPENAI.name),
+            original.copy(customHeaders = """{"X-Test":"changed"}"""),
+        )) {
+            replace(other)
+            val replacement = manager.requireModelConfig(original.id)
+            assertEquals(true, runCatching { manager.requireKeyEditorSource(source) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(true, runCatching { manager.updateApiKeys(source, emptyList()) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(true, runCatching { manager.updateWorkspaceHeaders(source, "{}") }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(replacement, manager.requireModelConfig(original.id))
+        }
+        store.updateData { mutablePreferencesOf(ModelConfigManager.CONFIG_LIST_KEY to "[]") }
+        assertEquals(true, runCatching { manager.updateApiKeys(source, source.apiKeys) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(null, store.data.first()[stringPreferencesKey("config_old")])
+    }
+
+    @Test
+    fun `copy resets statistics and key ids but preserves marks and stays independent`() = runBlocking {
+        val store = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
+        val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
+        val keys = listOf(
+            ApiKeyInfo("a", "fake-a", usageCount = 8, lastUsed = 17, errorCount = 1),
+            ApiKeyInfo("b", "fake-b", isEnabled = false, availabilityStatus = ApiKeyAvailabilityStatus.UNAVAILABLE),
+        )
+        val config = ModelConfigData(id = "src", name = "Source", currentKeyIndex = 1).withApiKeys(keys)
+        manager.importConfigs(Json.encodeToString(listOf(config)))
+        val copy = manager.requireModelConfig(manager.copyWorkspaceConfig(config.id, "Copy"))
+        assertEquals(0, copy.currentKeyIndex)
+        assertEquals(false, copy.apiKeys.any { item -> keys.any { it.id == item.id } })
+        assertEquals(keys.map { it.copy(id = "", lastUsed = 0, usageCount = 0, errorCount = 0) }, copy.apiKeys.map { it.copy(id = "") })
+        manager.updateApiKeys(copy, emptyList())
+        assertEquals(keys, manager.requireModelConfig(config.id).apiKeys)
+        assertEquals(emptyList<ApiKeyInfo>(), manager.requireModelConfig(copy.id).apiKeys)
+    }
+
+    @Test
+    fun `live pool cannot pick credentials from a changed endpoint`() = runBlocking {
+        val store = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
+        val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
+        val config = ModelConfigData(id = "src", name = "Source", apiEndpoint = "https://a.invalid")
+            .withApiKeys(listOf(ApiKeyInfo("a", "fake-a"), ApiKeyInfo("b", "fake-b")))
+        manager.importConfigs(Json.encodeToString(listOf(config)))
+        val pool = MultiApiKeyProvider(config, manager)
+        assertEquals(2, pool.getCandidateKeyCount())
+        val changed = config.copy(apiEndpoint = "https://b.invalid")
+        manager.importConfigs(Json.encodeToString(listOf(changed)))
+        assertEquals(true, runCatching { pool.getApiKey() }.exceptionOrNull() is IllegalStateException)
+        assertEquals(true, runCatching { manager.advanceKeyIndex(config, 1) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(0, manager.requireModelConfig(changed.id).currentKeyIndex)
     }
 
     private fun testContext(): Context =

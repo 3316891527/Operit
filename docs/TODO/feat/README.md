@@ -5,6 +5,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [模型配置目录与居中编辑](model-workspace-v5/index.md)
 
 - [工作区特殊格式预览](workspace-format-previews/index.md)
 - [代码运行器统一入口](code-runner-unified-entry/index.md)

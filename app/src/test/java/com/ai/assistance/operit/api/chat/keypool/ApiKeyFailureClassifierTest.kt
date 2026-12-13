@@ -207,7 +207,6 @@ class ApiKeyPoolSelectorTest {
         val pick =
             ApiKeyPoolSelector.select(
                 pool = pool,
-                fallbackSingleKey = "sk-fallback",
                 currentIndex = 0,
                 excludedIds = setOf("a"),
                 nowMs = 1_000L,
@@ -220,18 +219,17 @@ class ApiKeyPoolSelectorTest {
     }
 
     @Test
-    fun emptyPoolFallsBackToSingleKey() {
+    fun emptyPoolDoesNotReturnCredentials() {
         val pick =
             ApiKeyPoolSelector.select(
                 pool = emptyList(),
-                fallbackSingleKey = "sk-fallback",
                 currentIndex = 0,
                 excludedIds = emptySet(),
                 nowMs = 0L,
                 model = "model",
                 cooldownUntilMs = { _, _ -> 0L },
             )
-        assertEquals("sk-fallback", (pick as ApiKeyPick.FallbackSingle).key)
+        assertEquals(ApiKeyPick.Exhausted("empty_or_disabled"), pick)
     }
 }
 class ApiKeyScoreCalculatorTest {
@@ -323,7 +321,6 @@ class ApiKeyPoolSelectorWeightedTest {
         val pick =
             ApiKeyPoolSelector.select(
                 pool = pool,
-                fallbackSingleKey = "",
                 currentIndex = 0,
                 excludedIds = setOf("a"),
                 nowMs = 0L,

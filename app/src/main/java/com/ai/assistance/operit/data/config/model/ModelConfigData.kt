@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.config.model
 
 import kotlinx.serialization.Serializable
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 
 /** API提供商类型枚举 */
@@ -262,7 +263,76 @@ data class ModelConfigData(
         // 请求频率限制配置
         val requestLimitPerMinute: Int = 0, // 每分钟最大请求次数，0表示不限流
         val maxConcurrentRequests: Int = 0, // 最大并发请求数，0表示不限制
-)
+        // null 表示旧格式；显式空列表不会重新读取旧字段。
+        @kotlinx.serialization.SerialName("apiKeys")
+        internal val storedApiKeys: List<ApiKeyInfo>? = null,
+) {
+    internal val apiKeys: List<ApiKeyInfo>
+        get() = storedApiKeys ?: migrateLegacyApiKeys()
+
+    internal val usesApiKeyPool: Boolean
+        get() = apiKeys.size > 1
+
+    internal fun withApiKeys(apiKeys: List<ApiKeyInfo>): ModelConfigData {
+        val saved = apiKeys.toList()
+        val single = saved.singleOrNull()
+        val legacySingle = single?.takeIf { it.isEnabled && it.availabilityStatus != ApiKeyAvailabilityStatus.UNAVAILABLE }
+        return copy(
+            storedApiKeys = saved,
+            // 旧字段仅作兼容投影。池模式绝不留下可被旧客户端误用的备用单密钥。
+            apiKey = legacySingle?.key.orEmpty(),
+            useMultipleApiKeys = saved.size > 1,
+            apiKeyPool = if (legacySingle == null) saved else emptyList(),
+        )
+    }
+
+    private fun migrateLegacyApiKeys(): List<ApiKeyInfo> {
+        val legacyPool = apiKeyPool.filter { it.key.isNotBlank() }
+        // 旧版不支持池的供应商始终只走单密钥；不复刻旧池耗尽时的隐式回退。
+        val poolWasActive = useMultipleApiKeys &&
+            ApiProviderType.fromProviderTypeId(apiProviderTypeId)?.supportsApiKeyPool() == true
+        val pool = if (poolWasActive) legacyPool else legacyPool.map { it.copy(isEnabled = false) }
+        if (apiKey.isBlank() || (poolWasActive && pool.any { it.key == apiKey })) return pool
+        val single = ApiKeyInfo(id = newLegacySingleKeyId(pool), key = apiKey, isEnabled = !poolWasActive)
+        // 活动单密钥先显示，旧池内部顺序不变；停用的旧单密钥放在池末尾。
+        return if (poolWasActive) pool + single else listOf(single) + pool
+    }
+
+    internal fun withLegacyProviderKey(providerId: String, value: String): ModelConfigData {
+        if (providerId.equals(apiProviderTypeId, ignoreCase = true)) return withLegacyApiKey(value)
+        // 旧编辑器会把原单密钥和其他表单字段一起传回，不能视作新服务的凭据。
+        val changed = withApiKeys(emptyList()).copy(customHeaders = "{}")
+        return if (apiKeys.any { it.key == value }) changed else changed.withLegacyApiKey(value)
+    }
+
+    internal fun withLegacyApiKey(value: String, selectSingle: Boolean = false): ModelConfigData {
+        val keys = apiKeys
+        if (!selectSingle && keys.size > 1) {
+            // 旧 API 在轮换模式只修改非活动单密钥，不能借此覆盖或打开现有池条目。
+            if (value.isBlank() || keys.any { it.key == value }) return this
+            return withApiKeys(keys + ApiKeyInfo(id = newLegacySingleKeyId(keys), key = value, isEnabled = false))
+        }
+        if (!selectSingle && value == withApiKeys(keys).apiKey) return this
+        if (keys.size <= 1) {
+            if (value.isBlank()) return withApiKeys(emptyList())
+            val previous = keys.singleOrNull()
+            val single = if (previous?.key == value) previous.copy(isEnabled = true)
+                else ApiKeyInfo(id = previous?.id ?: newLegacySingleKeyId(keys), key = value)
+            return withApiKeys(listOf(single))
+        }
+        val index = if (value.isBlank()) -1 else keys.indexOfFirst { it.key == value }
+        val selected = keys.mapIndexed { position, entry -> entry.copy(isEnabled = position == index) }
+        return if (value.isBlank() || index >= 0) withApiKeys(selected)
+            else withApiKeys(listOf(ApiKeyInfo(id = newLegacySingleKeyId(keys), key = value)) + selected)
+    }
+
+    private fun newLegacySingleKeyId(keys: List<ApiKeyInfo>): String {
+        val used = keys.mapTo(mutableSetOf()) { it.id }
+        return generateSequence(0) { it + 1 }
+            .map { if (it == 0) "legacy-single" else "legacy-single-$it" }
+            .first { it !in used }
+    }
+}
 
 /** 简化版的模型配置数据，用于列表显示 */
 @kotlinx.serialization.SerialName("com.ai.assistance.operit.data.model.ModelConfigSummary")
@@ -277,7 +347,10 @@ data class ModelConfigSummary(
         val apiProviderTypeId: String = apiProviderType.name,
         val thinkingConfigurations: String = "[]",
         val thinkingOptionId: String = "",
-        val modelIndex: Int = 0 // 当modelName包含多个模型（逗号分隔）时，选择第几个模型（从0开始）
+        val modelIndex: Int = 0,
+        // 目录只需知道是否存在记录和展示顺序，不携带任何密钥内容。
+        @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
+        @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
 )
 
 

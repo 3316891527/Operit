@@ -314,12 +314,14 @@ fun AppContent(
                             }
                         },
                         navigationIcon = {
+                            val navigateUp = titleContent?.onNavigateUp
+                            val showBack = canGoBack || navigateUp != null
                             // 导航按钮逻辑
                             ThemeScriptIconButton(
-                                actionId = if (canGoBack) "appBar.back" else "appBar.menu",
+                                actionId = if (showBack) "appBar.back" else "appBar.menu",
                                 onClick = {
-                                    if (canGoBack) {
-                                        onGoBack()
+                                    if (showBack) {
+                                        (navigateUp ?: onGoBack)()
                                     } else {
                                         // 平板模式下切换侧边栏展开/收起状态
                                         if (useTabletLayout) {
@@ -332,8 +334,8 @@ fun AppContent(
                                 },
                             ) {
                                 ThemeScriptIcon(
-                                    id = if (canGoBack) "appBar.back" else "appBar.menu",
-                                    imageVector = if (canGoBack) Icons.AutoMirrored.Filled.ArrowBack
+                                    id = if (showBack) "appBar.back" else "appBar.menu",
+                                    imageVector = if (showBack) Icons.AutoMirrored.Filled.ArrowBack
                                     else if (useTabletLayout)
                                     // 平板模式下使用开关图标表示收起/展开
                                         if (isTabletSidebarExpanded) Icons.Filled.ChevronLeft
@@ -341,7 +343,7 @@ fun AppContent(
                                     else Icons.Default.Menu,
                                     contentDescription =
                                     when {
-                                        canGoBack -> stringResource(R.string.app_content_navigate_back)
+                                        showBack -> stringResource(R.string.app_content_navigate_back)
                                         useTabletLayout ->
                                             if (isTabletSidebarExpanded) stringResource(R.string.app_content_collapse_sidebar)
                                             else stringResource(R.string.app_content_expand_sidebar)

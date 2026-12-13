@@ -3,6 +3,9 @@ package com.ai.assistance.operit.core.agent
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
+internal const val MAX_SUBAGENT_SUPPLEMENTAL_PROMPT_LENGTH = 16_000
+
+
 /** 提示词与模型池分开保存，主代理在一次委派中组合两者。 */
 @Serializable
 data class SubagentPreset(
@@ -21,6 +24,7 @@ data class SubagentModel(
     val capabilities: String,
     val limitations: String = "",
     val enabled: Boolean = true,
+    val supplementalPrompt: String = "",
 )
 
 @Serializable
@@ -42,4 +46,22 @@ internal fun SubagentModel.validate() {
     require(id.isNotBlank() && configId.isNotBlank() && modelName.isNotBlank()) { "Missing model identity" }
     require(capabilities.isNotBlank() && capabilities.length <= 2000) { "Describe the model's suitable tasks in 1–2000 characters" }
     require(limitations.length <= 2000) { "Model limitations exceed 2000 characters" }
+    require(supplementalPrompt.length <= MAX_SUBAGENT_SUPPLEMENTAL_PROMPT_LENGTH) {
+        "Model supplemental prompt exceeds $MAX_SUBAGENT_SUPPLEMENTAL_PROMPT_LENGTH characters"
+    }
+}
+
+/** 每次执行使用各自的模型和预设快照，模型指令不回写到全局预设。 */
+internal fun composeSubagentSystemPrompt(
+    preset: SubagentPreset,
+    model: SubagentModel,
+    executionInstructions: String,
+): String = buildString {
+    append(preset.systemPrompt)
+    if (model.supplementalPrompt.isNotBlank()) {
+        append("\n\n")
+        append(model.supplementalPrompt)
+    }
+    append("\n\n")
+    append(executionInstructions)
 }

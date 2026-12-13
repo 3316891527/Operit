@@ -1,21 +1,46 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
-/** 五项能力共用一张纵向卡片，整行切换并显示当前开启数量。 */
+private const val ToolCallPath = "m14 6 4-4m-4 4 4 4 4-4a6 6 0 0 1-8.3 7.2l-7.4 7.4a2.1 2.1 0 0 1-3-3l7.4-7.4A6 6 0 0 1 18 2"
+private const val StreamPath = "M2 7h12m-9 5h13m-8 5h12M3 17h1"
+private const val ImagePath = "M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 14 5-5 4 4 3-3 6 6M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
+private const val AudioPath = "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
+private const val VideoPath = "M5 5h9q2 0 2 2v10q0 2-2 2H5q-3 0-3-3V8q0-3 3-3Zm11 5 6-3v10l-6-3"
+
+/** 每项能力直接随当前配置保存；不支持的媒体能力仍展示，但不可操作。 */
 @Composable
 fun ModelRequestCapabilities(
     streaming: Boolean,
@@ -31,72 +56,99 @@ fun ModelRequestCapabilities(
     supportsAudioVideo: Boolean,
 ) {
     val enabledCount = listOf(toolCall, streaming, images, audio && supportsAudioVideo, video && supportsAudioVideo).count { it }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.model_workspace_capabilities),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                stringResource(R.string.model_workspace_capabilities_count, enabledCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.model_workspace_capabilities), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall, color = secondary)
+            Text(stringResource(R.string.model_workspace_capabilities_count, enabledCount),
+                style = MaterialTheme.typography.labelSmall, color = secondary)
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                CapabilityRow(stringResource(R.string.model_workspace_tool_call), toolCall, onToolCallChange)
-                CapabilityDivider()
-                CapabilityRow(stringResource(R.string.model_workspace_streaming), streaming, onStreamingChange)
-                CapabilityDivider()
-                CapabilityRow(stringResource(R.string.model_workspace_images), images, onImagesChange)
-                CapabilityDivider()
-                CapabilityRow(stringResource(R.string.model_workspace_audio), audio && supportsAudioVideo, onAudioChange, supportsAudioVideo)
-                CapabilityDivider()
-                CapabilityRow(stringResource(R.string.model_workspace_video), video && supportsAudioVideo, onVideoChange, supportsAudioVideo)
-            }
-        }
+        CapabilityRow(ToolCallPath, stringResource(R.string.model_workspace_tool_call), toolCall, onToolCallChange)
+        CapabilityDivider()
+        CapabilityRow(StreamPath, stringResource(R.string.model_workspace_streaming), streaming, onStreamingChange)
+        CapabilityDivider()
+        CapabilityRow(ImagePath, stringResource(R.string.model_workspace_images), images, onImagesChange)
+        CapabilityDivider()
+        CapabilityRow(AudioPath, stringResource(R.string.model_workspace_audio), audio && supportsAudioVideo, onAudioChange, supportsAudioVideo)
+        CapabilityDivider()
+        CapabilityRow(VideoPath, stringResource(R.string.model_workspace_video), video && supportsAudioVideo, onVideoChange, supportsAudioVideo)
         Text(
-            stringResource(R.string.model_workspace_streaming_hint),
+            stringResource(R.string.model_link_capabilities_note),
+            modifier = Modifier.padding(top = 10.dp),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondary,
         )
+        if (!supportsAudioVideo) {
+            Text(
+                stringResource(R.string.model_workspace_media_unavailable),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = secondary,
+            )
+        }
     }
 }
 
 @Composable
 private fun CapabilityDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 }
 
 @Composable
 private fun CapabilityRow(
+    iconPath: String,
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth()
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .heightIn(min = 54.dp)
+            .heightIn(min = 48.dp)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
-        )
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        CapabilityIcon(iconPath, colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.45f))
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.45f))
+        ModelLinkSwitch(checked, enabled)
+    }
+}
+
+@Composable
+private fun CapabilityIcon(pathData: String, tint: Color) {
+    val path = remember(pathData) { PathParser().parsePathString(pathData).toPath() }
+    Canvas(Modifier.size(16.dp)) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            drawPath(path, tint, style = Stroke(width = 1.75f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/** 视觉轨道与原型等宽；无障碍与触控区域由整行提供。 */
+@Composable
+internal fun ModelLinkSwitch(checked: Boolean, enabled: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val track by animateColorAsState(
+        when {
+            !enabled -> colors.surfaceContainerHighest
+            checked -> colors.primary
+            else -> colors.onSurfaceVariant.copy(alpha = 0.42f)
+        },
+        label = "modelSwitchTrack",
+    )
+    val fraction by animateFloatAsState(if (checked != rtl) 1f else 0f, label = "modelSwitchThumb")
+    val thumb = if (!enabled) colors.onSurface.copy(alpha = 0.35f)
+        else if (checked) colors.onPrimary else colors.surface
+    Canvas(Modifier.size(width = 36.dp, height = 21.dp)) {
+        drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+        val radius = 7.5.dp.toPx()
+        val inset = size.height / 2
+        drawCircle(thumb, radius, center = Offset(inset + (size.width - 2 * inset) * fraction, center.y))
     }
 }
