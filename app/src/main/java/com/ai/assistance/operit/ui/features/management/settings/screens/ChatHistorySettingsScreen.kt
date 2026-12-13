@@ -1870,6 +1870,8 @@ private enum class MemoryRebuildTimeScopeMode {
 }
 
 
+private val chatHistoryUpdateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
 @Composable
 private fun ChatHistorySelectableRow(
     history: ChatHistory,
@@ -1888,15 +1890,14 @@ private fun ChatHistorySelectableRow(
         Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val roleName = if (!history.characterGroupId.isNullOrBlank()) characterGroupName ?: context.getString(R.string.missing_character_group_id, history.characterGroupId) else history.characterCardName ?: context.getString(R.string.unbound_character_card)
             val countText = if (messageCount != null) context.getString(R.string.data_backup_message_count_suffix, messageCount) else ""
-            val updatedText = history.updatedAt.format(DateTimeFormatter.ofPattern(
-                if (history.updatedAt.toLocalDate() == java.time.LocalDate.now()) "HH:mm" else "MM.dd"))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(history.title.ifBlank { context.getString(R.string.unnamed_conversation) }, Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (history.locked) Icon(Icons.Default.Lock, stringResource(R.string.data_backup_locked_chat),
                     Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                BackupCaption(updatedText)
             }
+            // 完整时间单独成行，避免窄屏和大字号时挤掉会话标题或锁定图标。
+            BackupCaption(history.updatedAt.format(chatHistoryUpdateFormat))
             val group = history.group.orEmpty().ifBlank { context.getString(R.string.data_backup_ungrouped) }
             Text("$roleName · $group$countText", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

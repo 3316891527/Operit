@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -19,7 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -310,7 +313,7 @@ internal fun ArchivePage(index: ArchiveIndex, scanning: Boolean, databaseOnly: B
 
 @Composable
 internal fun WorkspaceLink(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
-    detail: String = "", subtitle: String = "", onClick: () -> Unit) {
+    detail: String = "", subtitle: String = "", showStatusDot: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -318,7 +321,19 @@ internal fun WorkspaceLink(title: String, icon: androidx.compose.ui.graphics.vec
             Text(title, fontSize = 15.sp)
             if (subtitle.isNotEmpty()) BackupCaption(subtitle)
         }
-        if (detail.isNotEmpty()) BackupCaption(detail)
+        if (detail.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showStatusDot) {
+                    val green = if (MaterialTheme.colorScheme.surface.luminance() < .5f) {
+                        Color(0xFF71D2AD)
+                    } else {
+                        Color(0xFF087357)
+                    }
+                    Spacer(Modifier.size(6.dp).background(green, CircleShape))
+                }
+                BackupCaption(detail)
+            }
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(17.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

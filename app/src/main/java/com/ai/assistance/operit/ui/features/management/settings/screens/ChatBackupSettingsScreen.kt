@@ -880,8 +880,11 @@ internal fun ChatBackupSettingsScreen(
             WorkspaceLink(stringResource(R.string.data_backup_tab_chats), Icons.Default.ChatBubbleOutline,
                 messages?.let { stringResource(R.string.bw_messages, it) }.orEmpty()) { navigate(BackupPage.CHATS) }
             BackupRule()
-            WorkspaceLink(stringResource(R.string.data_backup_tab_logs), Icons.Default.Terminal,
-                recording?.let { stringResource(if (it) R.string.bw_on else R.string.bw_off) }.orEmpty()) { navigate(BackupPage.LOGS) }
+            WorkspaceLink(
+                stringResource(R.string.data_backup_tab_logs), Icons.Default.Terminal,
+                detail = recording?.let { stringResource(if (it) R.string.bw_on else R.string.bw_off) }.orEmpty(),
+                showStatusDot = recording == true,
+            ) { navigate(BackupPage.LOGS) }
             BackupRule()
             WorkspaceLink(stringResource(R.string.settings_token_usage_stats), Icons.Default.Analytics, onClick = onNavigateToTokens)
             BackupRule()

@@ -105,24 +105,27 @@ fun DataAndBackupScreen(onNavigateToTokenStatistics: () -> Unit, initialTab: Int
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(com.ai.assistance.operit.ui.theme.script.themePageContainerColor(
-        MaterialTheme.colorScheme.background)), contentAlignment = Alignment.TopCenter) {
-        HorizontalPager(state = pager, beyondViewportPageCount = 2, userScrollEnabled = false,
-            modifier = Modifier.widthIn(max = 600.dp).fillMaxSize()) { position ->
-            when (position) {
-                0 -> ChatBackupSettingsScreen(
-                    page = page, navigate = { page = it }, refresh = refresh,
-                    showOverview = showOverview, dismissOverview = { showOverview = false },
-                    exportRequest = exportRequest, transfer = transfer, messages = messages, recording = recording,
-                    onNavigateToTokens = onNavigateToTokenStatistics,
-                )
-                1 -> ChatHistorySettingsScreen(
-                    onMessageTotal = { messages = it },
-                    onExportChats = { exportRequest++ },
-                    exportEnabled = !transfer.busy,
-                    header = { ChatTransferStatus(transfer) },
-                )
-                2 -> LogcatScreen(onRecording = { recording = it })
+    // 页面背景可透明，仍要为三个常驻页面及其子页提供随主题变化的默认前景色。
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(Modifier.fillMaxSize().background(com.ai.assistance.operit.ui.theme.script.themePageContainerColor(
+            MaterialTheme.colorScheme.background)), contentAlignment = Alignment.TopCenter) {
+            HorizontalPager(state = pager, beyondViewportPageCount = 2, userScrollEnabled = false,
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxSize()) { position ->
+                when (position) {
+                    0 -> ChatBackupSettingsScreen(
+                        page = page, navigate = { page = it }, refresh = refresh,
+                        showOverview = showOverview, dismissOverview = { showOverview = false },
+                        exportRequest = exportRequest, transfer = transfer, messages = messages, recording = recording,
+                        onNavigateToTokens = onNavigateToTokenStatistics,
+                    )
+                    1 -> ChatHistorySettingsScreen(
+                        onMessageTotal = { messages = it },
+                        onExportChats = { exportRequest++ },
+                        exportEnabled = !transfer.busy,
+                        header = { ChatTransferStatus(transfer) },
+                    )
+                    2 -> LogcatScreen(onRecording = { recording = it })
+                }
             }
         }
     }
