@@ -3,7 +3,7 @@ package com.ai.assistance.operit.api.chat.decorator
 import com.ai.assistance.operit.api.chat.error.FirstTokenTimeoutException
 import com.ai.assistance.operit.api.chat.error.RequestFailureCode
 import com.ai.assistance.operit.api.chat.error.RequestFailureException
-import com.ai.assistance.operit.api.chat.llmprovider.OpenAIProvider
+import com.ai.assistance.operit.api.chat.provider.openai.OpenAIProvider
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.model.TokenRequestLogEntity
 import com.ai.assistance.operit.data.stats.ProviderUsageSnapshot
@@ -61,6 +61,53 @@ class TokenTrackingAIServiceTest {
         val result = requireNotNull(request.finish(null))
         assertEquals(TokenRequestLogEntity.CANCELLED, result.log.status)
         assertEquals(5L, result.log.outputTokens)
+        assertEquals(5L, result.fact?.outputTokens)
+        assertNull(result.log.successfulAttempt)
+        assertNull(request.finish(null))
+    }
+
+    @Test
+    fun cancelledPartialUsageKeepsOnlyReportedFields() {
+        val request = tracker()
+        request.onAttemptStarted(1)
+        request.onProgress(100L, 40L, 7L)
+        request.onUsage(ProviderUsageSnapshot(cachedInputTokens = 25L, source = "api"), 1)
+        val result = requireNotNull(request.finish(TokenRequestLogEntity.CANCELLED))
+        assertEquals(25L, result.fact?.cachedInputTokens)
+        assertEquals(result.log.requestId, result.fact?.requestId)
+        assertNull(result.fact?.outputTokens)
+        assertNull(result.log.totalInputTokens)
+        assertNull(result.log.successfulAttempt)
+    }
+
+    @Test
+    fun cancelledLiveProgressIsVisibleButNeverBilled() {
+        val request = tracker()
+        request.onAttemptStarted(1)
+        request.onProgress(100L, 40L, 7L)
+        request.cancel()
+        val result = requireNotNull(request.finish(null))
+        assertEquals(TokenRequestLogEntity.CANCELLED, result.log.status)
+        assertEquals(TokenRequestLogEntity.LIVE_ESTIMATE, result.log.usageSource)
+        assertEquals(60L, result.log.uncachedInputTokens)
+        assertEquals(40L, result.log.cachedInputTokens)
+        assertEquals(7L, result.log.outputTokens)
+        assertNull(result.fact)
+    }
+
+    @Test
+    fun cancelledRetryDoesNotInheritProgressOrLateUsage() {
+        val request = tracker()
+        request.onProgress(150L, 0L, 0L)
+        request.onAttemptStarted(1)
+        request.onProgress(100L, 40L, 7L)
+        request.failAttempt(1, FirstTokenTimeoutException())
+        request.onAttemptStarted(2)
+        request.onUsage(ProviderUsageSnapshot(outputTokens = 99L, source = "api"), 1)
+        val result = requireNotNull(request.finish(TokenRequestLogEntity.CANCELLED))
+        assertEquals(2, result.log.attemptNumber)
+        assertNull(result.log.totalInputTokens)
+        assertNull(result.log.outputTokens)
         assertNull(result.fact)
     }
 

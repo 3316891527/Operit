@@ -153,7 +153,7 @@ internal class InsightsAccumulator(private val params: TokenStatsQueryParams) {
         if (row.hasUsageFact) facts = TokenCostCalculator.saturatedAdd(facts, count) else unconfirmed = TokenCostCalculator.saturatedAdd(unconfirmed, count)
         if (row.isLegacyAggregate) historical = TokenCostCalculator.saturatedAdd(historical, count)
         if (row.status == null) unknownStatus = TokenCostCalculator.saturatedAdd(unknownStatus, count) else statuses[row.status] = TokenCostCalculator.saturatedAdd(statuses[row.status] ?: 0L, count)
-        // 失败日志的诊断用量不进入成功事实累计，缺失仍占未知请求计数。
+        // 失败日志的诊断用量不进入确认用量累计，缺失仍占未知请求计数。
         if (row.hasUsageFact) {
             listOf(row.uncachedInputTokens, row.cachedInputTokens, row.cacheWriteTokens, row.outputTokens, row.totalTokens).forEachIndexed { index, value ->
                 if (value != null && value >= 0L) {
@@ -163,7 +163,7 @@ internal class InsightsAccumulator(private val params: TokenStatsQueryParams) {
             }
         }
         // 无日志的历史事实仍是成功用量，但不能据此推断请求状态。诊断日志不进入缓存样本。
-        if (count > 0L && row.hasUsageFact && (row.status == null || row.status == TokenRequestLogEntity.SUCCESS)) {
+        if (count > 0L && row.hasUsageFact && (row.status == null || row.status == TokenRequestLogEntity.SUCCESS || row.status == TokenRequestLogEntity.CANCELLED)) {
             val uncached = row.uncachedInputTokens
             val cached = row.cachedInputTokens
             val write = row.cacheWriteTokens

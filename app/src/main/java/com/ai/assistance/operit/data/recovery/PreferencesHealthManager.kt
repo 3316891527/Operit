@@ -41,6 +41,7 @@ object PreferencesHealthManager {
 
     enum class Status {
         HEALTHY,
+        CHECK_INCOMPLETE,
         NEEDS_REPAIR,
         MANUAL_RECOVERY_REQUIRED
     }
@@ -272,10 +273,19 @@ object PreferencesHealthManager {
             )
         }
 
-        if (hasRepairableIssue &&
-            MainProcessController.inspect(appContext).state != MainProcessController.State.NOT_RUNNING
-        ) {
-            hasBlockingFailure = true
+        val mainProcessState = if (hasRepairableIssue) {
+            MainProcessController.inspect(appContext).state
+        } else MainProcessController.State.NOT_RUNNING
+        if (mainProcessState != MainProcessController.State.NOT_RUNNING) {
+            checks += CheckItem(
+                title = context.getString(R.string.data_recovery_database_check_process),
+                detail = context.getString(
+                    if (mainProcessState == MainProcessController.State.RUNNING)
+                        R.string.data_recovery_database_main_process_running
+                    else R.string.data_recovery_database_main_process_unknown
+                ),
+                status = ItemStatus.WARNING,
+            )
         }
 
         return report(
@@ -283,7 +293,8 @@ object PreferencesHealthManager {
             checks = checks,
             repairableFileNames = repairableFileNames,
             hasBlockingFailure = hasBlockingFailure,
-            hasRepairableIssue = hasRepairableIssue
+            hasRepairableIssue = hasRepairableIssue,
+            mainProcessState = mainProcessState,
         )
     }
 
@@ -292,26 +303,33 @@ object PreferencesHealthManager {
         checks: List<CheckItem>,
         repairableFileNames: List<String>,
         hasBlockingFailure: Boolean,
-        hasRepairableIssue: Boolean
+        hasRepairableIssue: Boolean,
+        mainProcessState: MainProcessController.State = MainProcessController.State.NOT_RUNNING,
     ): Report {
-        val status =
-            when {
-                hasBlockingFailure -> Status.MANUAL_RECOVERY_REQUIRED
-                hasRepairableIssue -> Status.NEEDS_REPAIR
-                else -> Status.HEALTHY
-            }
+        val status = reportStatus(hasBlockingFailure, hasRepairableIssue, mainProcessState)
         return Report(
             status = status,
             summary = summaryFor(context, status),
             checks = checks,
             repairableFileNames =
-                if (hasBlockingFailure) emptyList() else repairableFileNames.toList()
+                if (status == Status.NEEDS_REPAIR) repairableFileNames.toList() else emptyList()
         )
+    }
+    internal fun reportStatus(
+        hasBlockingFailure: Boolean,
+        hasRepairableIssue: Boolean,
+        mainProcessState: MainProcessController.State,
+    ): Status = when {
+        hasBlockingFailure -> Status.MANUAL_RECOVERY_REQUIRED
+        hasRepairableIssue && mainProcessState != MainProcessController.State.NOT_RUNNING -> Status.CHECK_INCOMPLETE
+        hasRepairableIssue -> Status.NEEDS_REPAIR
+        else -> Status.HEALTHY
     }
 
     private fun summaryFor(context: Context, status: Status): String =
         when (status) {
             Status.HEALTHY -> context.getString(R.string.data_recovery_database_summary_healthy)
+            Status.CHECK_INCOMPLETE -> context.getString(R.string.data_recovery_database_summary_incomplete)
             Status.NEEDS_REPAIR -> context.getString(R.string.data_recovery_database_summary_repairable)
             Status.MANUAL_RECOVERY_REQUIRED ->
                 context.getString(R.string.data_recovery_database_summary_manual)

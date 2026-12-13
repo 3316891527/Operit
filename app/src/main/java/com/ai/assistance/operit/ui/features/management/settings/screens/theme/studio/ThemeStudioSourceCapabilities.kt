@@ -29,7 +29,7 @@ internal fun StudioSourceCapabilities(viewport: ThemeScriptViewport, onDismiss: 
     val controlsLabel = stringResource(R.string.studio_capability_controls)
     val rows = remember(surfaceLabel, iconLabel, textLabel, paletteLabel, controlsLabel) {
         buildList {
-            ThemeScriptContract.surfaceIds.forEach { id ->
+            ThemeStudioSurfaceIds.forEach { id ->
                 val properties = ThemeStudioSurfaceControls.getValue(id).flatMap { control -> when (control) {
                     StudioSurfaceControl.ContentColor -> listOf("contentColor")
                     StudioSurfaceControl.Stroke -> listOf("strokeColor", "strokeWidth")

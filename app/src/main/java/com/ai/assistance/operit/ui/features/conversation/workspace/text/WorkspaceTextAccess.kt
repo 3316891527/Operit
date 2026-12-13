@@ -4,7 +4,7 @@ import android.content.Context
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import com.ai.assistance.operit.core.tools.FileContentData
+import com.ai.assistance.operit.core.tools.builtin.ToolGetter
 import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.core.tools.permissions.PermissionCapabilityResolver
 import com.ai.assistance.operit.core.tools.protocol.AITool
@@ -29,12 +29,15 @@ internal suspend fun readWorkspaceTextFile(context: Context, path: String, envir
         val execution = currentCoroutineContext()
         // 可读性只用于提交前选择访问身份，避免普通共享存储也经高权限 Shell 中转。
         val privileged = !File(path).canRead() && PermissionCapabilityResolver.shellSnapshot(context).hasPrivilegedShell
+        val budget = workspaceTextBudget(workspaceAvailableHeap(), shell = true)
+        val encodedBudget = (budget * 2L + 4096).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         readAndroidWorkspaceText(path, privileged,
+            shellBudget = budget,
             readLocal = {
                 readLocalWorkspaceTextFile(path) { execution.ensureActive() }
             },
             // Base64 与换行需要额外空间，不能使用终端普通输出的 256 KiB 截断上限。
-            executeShell = { command -> AndroidShellExecutor.executeToolShellCommand(command, 30_000L, 16 * 1024 * 1024) },
+            executeShell = { command -> AndroidShellExecutor.executeToolShellCommand(command, 30_000L, encodedBudget) },
             checkCancelled = { execution.ensureActive() },
         )
     } else {
@@ -46,12 +49,10 @@ internal suspend fun readWorkspaceTextFile(context: Context, path: String, envir
         check(info is FileExistsData)
         if (!info.exists) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.MISSING)
         if (info.isDirectory) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.DIRECTORY)
-        if (info.size !in 0L..WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
-        val read = handler.executeTool(AITool("read_file_full", parameters + ToolParameter("text_only", "true")))
-        check(read.success) { read.error.orEmpty() }
-        val content = read.result
-        check(content is FileContentData)
-        content.content
+        val execution = currentCoroutineContext()
+        ToolGetter.getFileSystemTools(context).openBinaryInput(path, env).use {
+            readWorkspaceTextInput(it.stream, checkCancelled = { execution.ensureActive() })
+        }
     }
 }
 
@@ -64,9 +65,10 @@ internal fun readLocalWorkspaceTextFile(path: String, checkCancelled: () -> Unit
             val info = Os.fstat(descriptor)
             if (OsConstants.S_ISDIR(info.st_mode)) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.DIRECTORY)
             if (!OsConstants.S_ISREG(info.st_mode)) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.READ_FAILED)
-            if (info.st_size > WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
+            val budget = workspaceTextBudget(workspaceAvailableHeap())
+            if (info.st_size > budget) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
             FileInputStream(descriptor).use { input ->
-                readWorkspaceTextInput(input, checkCancelled = checkCancelled)
+                readWorkspaceTextInput(input, budget, checkCancelled)
             }
         } finally {
             // Android 的 FileInputStream(FileDescriptor) 不拥有原描述符，必须显式释放。

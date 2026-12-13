@@ -58,7 +58,7 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 8,
+                currentVersion = 9,
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -73,6 +73,7 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                     )
                     6 -> ModelConfigManager.migratePreferencesFromVersionSix(preferences)
                     7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+                    8 -> ModelConfigManager.migratePreferencesFromVersionEight(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
@@ -359,14 +360,23 @@ class ModelConfigManager internal constructor(
             }
         }
 
-        internal fun migratePreferencesFromVersionSix(preferences: MutablePreferences) {
+        internal fun migratePreferencesFromVersionSix(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacement)
+
+        internal fun migratePreferencesFromVersionSeven(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
+
+        private fun migrateThinkingPresets(
+            preferences: MutablePreferences,
+            replace: (String, String) -> String?,
+        ) {
             val configIds = preferences[CONFIG_LIST_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?: emptyList()
             configIds.forEach { configId ->
                 val key = stringPreferencesKey("config_$configId")
                 val original = preferences[key] ?: return@forEach
                 val config = json.decodeFromString<ModelConfigData>(original)
-                val replacement = LegacyThinkingPresets.replacement(config.apiProviderTypeId, config.thinkingConfigurations)
+                val replacement = replace(config.apiProviderTypeId, config.thinkingConfigurations)
                     ?: return@forEach
                 val updated = config.copy(thinkingConfigurations = replacement)
                 val fields = json.parseToJsonElement(original).jsonObject
@@ -377,7 +387,10 @@ class ModelConfigManager internal constructor(
             }
         }
 
-        internal fun migratePreferencesFromVersionSeven(preferences: MutablePreferences) {
+        internal fun migratePreferencesFromVersionEight(preferences: MutablePreferences) {
+            // 预览版曾把统一密钥标记为版本 8，仍需识别未经编辑的原版思考预设。
+            // 已升级的预设不匹配旧指纹，不会再写入，更不会覆盖自定义规则。
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
             val configIds = readConfigIdsForStreamMigration(preferences) + DEFAULT_CONFIG_ID
             configIds.distinct().forEach { configId ->
                 val key = stringPreferencesKey("config_$configId")

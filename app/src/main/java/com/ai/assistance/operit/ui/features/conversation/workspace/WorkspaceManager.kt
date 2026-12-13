@@ -745,7 +745,10 @@ fun WorkspaceManager(
                                     showRenameWorkspaceDialog = true
                                 }
                             }),
-                            onCancel = {},
+                            onCancel = {
+                                if (standalone && navigation == null) onReturnToBrowser?.invoke()
+                                else actualViewModel.showWorkspaceHubHome()
+                            },
                             showHeader = false,
                             onFileOpen = { fileInfo -> openFile(fileInfo) }
                         )

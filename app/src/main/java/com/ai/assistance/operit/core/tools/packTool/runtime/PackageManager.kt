@@ -2398,6 +2398,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         return true
     }
 
+    /** 外部打开只静态解析包声明，不执行脚本，也不写入包目录。 */
+    internal fun isExternalScriptPackage(source: String): Boolean {
+        val parsed = parseJsPackage(source) ?: return false
+        return parsed.name.isNotBlank() && (parsed.tools.isNotEmpty() || parsed.states.any { it.tools.isNotEmpty() })
+    }
+
     /**
      * Parses a JavaScript package file into a ToolPackage object Uses the metadata in the file
      * header and extracts function definitions using JsEngine

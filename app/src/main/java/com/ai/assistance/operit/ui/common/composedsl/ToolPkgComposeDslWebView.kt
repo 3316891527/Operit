@@ -46,7 +46,7 @@ import com.ai.assistance.operit.core.tools.javascript.JsJavaBridgeDelegates
 import com.ai.assistance.operit.core.tools.javascript.extractJsExecutionErrorMessage
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
-import com.ai.assistance.operit.ui.features.models.token.webview.WebViewConfig
+import com.ai.assistance.operit.ui.common.webview.WebViewConfig
 import com.ai.assistance.operit.util.logging.AppLogger
 import org.json.JSONObject
 import java.io.ByteArrayInputStream

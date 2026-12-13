@@ -1,9 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.text
 
-internal const val WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES = 10L * 1024 * 1024
+/** 不按文件大小设固定门槛。为解码、字符串和编辑器保留余量，不把部分内容当成全文。 */
+internal fun workspaceTextBudget(remainingHeap: Long, shell: Boolean = false): Int =
+    (remainingHeap / (if (shell) 10 else 6)).coerceIn(0L, Int.MAX_VALUE - 1L).toInt()
 
-/** 元数据超出上限时不调用读取，避免完整内容进入内存和编辑器。 */
-internal fun <T : Any> readWorkspaceTextWithinLimit(size: Long, readText: () -> T): T? {
-    if (size !in 0L..WORKSPACE_TEXT_PREVIEW_LIMIT_BYTES) return null
-    return readText()
+internal fun workspaceAvailableHeap(): Long = Runtime.getRuntime().run {
+    maxMemory() - (totalMemory() - freeMemory())
 }

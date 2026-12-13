@@ -1,6 +1,6 @@
-# Operit 贡献指南
+# Operit Kong 贡献指南
 
-感谢你为 Operit 提交 Issue、文档、脚本、插件或代码。本文说明当前仓库的协作流程；构建细节请参考 [Android 编译指南](./BUILDING.md)，脚本和 ToolPkg 开发请参考 [脚本开发指南](../../SCRIPT_DEV_GUIDE.md)。
+感谢为 Operit Kong 提交问题反馈、文档、脚本、插件或代码。本文说明当前仓库的协作流程；构建细节请参考 [Android 编译指南](./BUILDING.md)，脚本和 ToolPkg 开发请参考 [脚本开发指南](../../SCRIPT_DEV_GUIDE.md)。
 
 ## 贡献类型
 
@@ -12,7 +12,7 @@
 
 ## 提交 Issue
 
-请先在 [Issue 区](https://github.com/AAswordman/Operit/issues) 搜索相同问题，再选择对应的 Issue Form：
+请先在 [Issue 区](https://github.com/3316891527/Operit/issues) 搜索相同问题，再选择对应的 Issue Form：
 
 - Bug report：错误、崩溃和异常行为
 - Feature request：功能和行为建议
@@ -33,15 +33,15 @@
 - Android SDK 34/36、Build Tools 34/35
 - NDK 25.1.8937393 和 CMake 3.22.1
 
-Fork 并克隆仓库后，建议保留 `upstream` 远程：
+从 Kong 源码仓库创建 Fork 后，将 Kong 仓库设为 `upstream` 远程。
 
 ```bash
 git clone https://github.com/<your-account>/Operit.git
 cd Operit
-git submodule update --init --recursive modules/terminal
-git remote add upstream https://github.com/AAswordman/Operit.git
+git remote add upstream https://github.com/3316891527/Operit.git
 git fetch upstream
 git switch -c fix/short-description upstream/dev
+git submodule update --init --recursive modules/terminal
 ```
 
 不要提交 `local.properties`、本地密钥、手动下载的模型和二进制依赖。修改 WebChat 或示例包时，先按照编译指南准备根目录和 `app/web-chat` 的依赖。
@@ -96,7 +96,7 @@ python3 ./plugins/tooling/example_packages/sync_example_packages.py --no-hot-rel
 
 ## 创建 Pull Request
 
-日常开发的上游 PR 默认目标分支是长期集成分支 `dev`，不再使用旧的 `pr-branch` 流程；`main` 仅用于稳定发布和由维护者执行的发布同步。`dev` 是仓库维护的目标分支，不属于贡献分支命名规则的约束。新建贡献分支必须使用以下前缀加简短描述：
+日常开发向 Kong 仓库的 `dev` 提交 PR。`main` 用于稳定版本的发布同步。新建贡献分支使用以下前缀和简短描述。
 
 - `feat/`：新功能
 - `fix/`：问题修复
@@ -155,4 +155,4 @@ GitHub 为 PR 与当前 `dev` 生成的 merge candidate 上：
 
 ## 社区项目与衍生项目
 
-欢迎基于 Operit 开发衍生项目。请在公开代码托管平台发布源代码，在项目文档中注明 Operit 的来源并链接回本仓库，方便社区审查、学习和继续贡献。
+欢迎基于 Kong 开发衍生项目。请按各组件的许可证公开相应源代码，并在项目文档注明 Kong 与 Operit 的来源。[Kong 源码](https://github.com/3316891527/Operit) · [Operit 上游](https://github.com/AAswordman/Operit)

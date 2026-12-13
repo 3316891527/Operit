@@ -117,6 +117,7 @@ import com.ai.assistance.operit.ui.features.management.settings.components.RoomD
 import com.ai.assistance.operit.ui.features.management.settings.components.SectionHeader
 import com.ai.assistance.operit.ui.features.management.settings.components.CharacterCardOperation
 import com.ai.assistance.operit.ui.main.MainActivity
+import com.ai.assistance.operit.ui.recovery.SnapshotRestoreActivity
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -136,7 +137,6 @@ import com.ai.assistance.operit.ui.features.management.databackup.components.Dat
 enum class RoomDatabaseBackupOperation {
     IDLE,
     BACKING_UP,
-    SUCCESS,
     FAILED
 }
 
@@ -150,9 +150,6 @@ enum class RoomDatabaseRestoreOperation {
 enum class RawSnapshotOperation {
     IDLE,
     BACKING_UP,
-    BACKUP_SUCCESS,
-    RESTORING,
-    RESTORE_SUCCESS,
     FAILED
 }
 
@@ -202,8 +199,6 @@ internal fun ChatBackupSettingsScreen(
     var showSnapshotExportSheet by remember { mutableStateOf(false) }
     var showBackupFilesSheet by remember { mutableStateOf(false) }
     var showBackupHelpSheet by remember { mutableStateOf(false) }
-    var pendingRawSnapshotRestoreUri by remember { mutableStateOf<Uri?>(null) }
-    var showRawSnapshotRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showMemoryImportStrategyDialog by remember { mutableStateOf(false) }
     var pendingMemoryImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingRoomDbRestoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -406,14 +401,13 @@ internal fun ChatBackupSettingsScreen(
         }
 
     val rawSnapshotRestoreFilePickerLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.StartActivityForResult()
-        ) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                result.data?.data?.let { uri ->
-                    pendingRawSnapshotRestoreUri = uri
-                    showRawSnapshotRestoreConfirmDialog = true
-                }
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                // 只有非导出的入口接收文件 URI，公开的救援入口仍由用户自己选文件。
+                val restoreIntent = Intent(context, SnapshotRestoreActivity::class.java)
+                    .setData(uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(restoreIntent)
             }
         }
 
@@ -487,7 +481,7 @@ internal fun ChatBackupSettingsScreen(
     LaunchedEffect(totalChatCount, totalCharacterCardCount, totalMemoryCount, totalMemoryLinkCount, activeProfileName) {
         onOverviewChanged(DataBackupOverview(totalChatCount, totalCharacterCardCount, totalMemoryCount, totalMemoryLinkCount, activeProfileName))
     }
-    val snapshotBusy = rawSnapshotOperationState == RawSnapshotOperation.BACKING_UP || rawSnapshotOperationState == RawSnapshotOperation.RESTORING
+    val snapshotBusy = rawSnapshotOperationState == RawSnapshotOperation.BACKING_UP
     val exportSnapshot: () -> Unit = {
                                 scope.launch {
                                     rawSnapshotOperationState = RawSnapshotOperation.BACKING_UP
@@ -527,29 +521,27 @@ internal fun ChatBackupSettingsScreen(
                                                     RawSnapshotBackupManager.ExportProgress.ZIPPING_DATABASES ->
                                                         context.getString(R.string.backup_raw_snapshot_progress_zipping_databases)
 
+                                                    RawSnapshotBackupManager.ExportProgress.ZIPPING_TERMINAL ->
+                                                        context.getString(R.string.backup_raw_snapshot_progress_zipping_terminal)
+
                                                     RawSnapshotBackupManager.ExportProgress.FINALIZING ->
                                                         context.getString(R.string.backup_raw_snapshot_progress_finalizing)
                                                 }
                                             }
                                         )
-                                        rawSnapshotOperationState = RawSnapshotOperation.BACKUP_SUCCESS
-                                        rawSnapshotOperationMessage = outFile.absolutePath
+                                        rawSnapshotOperationState = RawSnapshotOperation.IDLE
+                                        rawSnapshotOperationMessage = ""
+                                        OKToast.success(
+                                            context,
+                                            context.getString(R.string.backup_export_result_success, outFile.absolutePath),
+                                            OKToast.LENGTH_LONG,
+                                        ).show()
                                     } catch (e: Exception) {
                                         rawSnapshotOperationState = RawSnapshotOperation.FAILED
                                         rawSnapshotOperationMessage = e.localizedMessage ?: e.toString()
                                     }
                                 }
                             }
-    val chooseSnapshot: () -> Unit = {
-                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                    addCategory(Intent.CATEGORY_OPENABLE)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    type = "*/*"
-                                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip"))
-                                }
-                                rawSnapshotRestoreFilePickerLauncher.launch(intent)
-                            }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -572,7 +564,12 @@ internal fun ChatBackupSettingsScreen(
                             Icon(Icons.Default.CloudDownload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.data_backup_snapshot_export))
                         }
-                        OutlinedButton(onClick = { showRawSnapshotRestoreConfirmDialog = true }, enabled = !snapshotBusy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
+                        OutlinedButton(
+                            onClick = { rawSnapshotRestoreFilePickerLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            enabled = !snapshotBusy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
                             Icon(Icons.Default.CloudUpload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.data_backup_snapshot_restore))
                         }
@@ -585,24 +582,6 @@ internal fun ChatBackupSettingsScreen(
                                         message = rawSnapshotOperationMessage.ifBlank {
                                             stringResource(R.string.backup_raw_snapshot_backing_up)
                                         }
-                                    )
-                                RawSnapshotOperation.RESTORING ->
-                                    OperationProgressView(
-                                        message = rawSnapshotOperationMessage.ifBlank {
-                                            stringResource(R.string.backup_raw_snapshot_restoring)
-                                        }
-                                    )
-                                RawSnapshotOperation.BACKUP_SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_export_success),
-                                        message = rawSnapshotOperationMessage,
-                                        icon = Icons.Default.CloudDownload
-                                    )
-                                RawSnapshotOperation.RESTORE_SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_room_db_restore_success),
-                                        message = rawSnapshotOperationMessage,
-                                        icon = Icons.Default.Restore
                                     )
                                 RawSnapshotOperation.FAILED ->
                                     OperationResultCard(
@@ -665,12 +644,16 @@ CharacterCardManagementCard(
                         try {
                             val filePath = characterCardManager.exportAllCharacterCardsToBackupFile()
                             if (filePath != null) {
-                                characterCardOperationState = CharacterCardOperation.EXPORTED
-                                characterCardOperationMessage = context.getString(
-                                    R.string.backup_character_cards_export_result_success,
-                                    totalCharacterCardCount,
-                                    filePath
-                                )
+                                characterCardOperationState = CharacterCardOperation.IDLE
+                                OKToast.success(
+                                    context,
+                                    context.getString(
+                                        R.string.backup_character_cards_export_result_success,
+                                        totalCharacterCardCount,
+                                        filePath,
+                                    ),
+                                    OKToast.LENGTH_LONG,
+                                ).show()
                             } else {
                                 characterCardOperationState = CharacterCardOperation.FAILED
                                 characterCardOperationMessage =
@@ -728,9 +711,8 @@ ModelConfigManagementCard(
                                 file.writeText(jsonContent)
                                 file.absolutePath
                             }
-                            modelConfigOperationMessage = context.getString(R.string.backup_export_result_success, exportedModelConfigPath)
                             showModelConfigExportWarning = true
-                            modelConfigOperationState = ModelConfigOperation.EXPORTED
+                            modelConfigOperationState = ModelConfigOperation.IDLE
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -882,10 +864,17 @@ ModelConfigManagementCard(
                                         val result = withContext(Dispatchers.IO) {
                                             RoomDatabaseBackupManager.backupIfNeeded(context, force = true)
                                         }
-                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.SUCCESS
-                                        roomDbBackupOperationMessage =
-                                            result.backupFile?.absolutePath
-                                                ?: context.getString(R.string.backup_operation_failed)
+                                        val backupFile = result.backupFile
+                                        check(result.performed && backupFile != null) {
+                                            context.getString(R.string.backup_operation_failed)
+                                        }
+                                        roomDbBackupOperationState = RoomDatabaseBackupOperation.IDLE
+                                        roomDbBackupOperationMessage = ""
+                                        OKToast.success(
+                                            context,
+                                            context.getString(R.string.backup_export_result_success, backupFile.absolutePath),
+                                            OKToast.LENGTH_LONG,
+                                        ).show()
 
                                         isScanning = true
                                         try {
@@ -961,12 +950,6 @@ ModelConfigManagementCard(
                             when (roomDbBackupOperationState) {
                                 RoomDatabaseBackupOperation.BACKING_UP ->
                                     OperationProgressView(message = stringResource(R.string.backup_room_db_backing_up))
-                                RoomDatabaseBackupOperation.SUCCESS ->
-                                    OperationResultCard(
-                                        title = stringResource(R.string.backup_export_success),
-                                        message = roomDbBackupOperationMessage,
-                                        icon = Icons.Default.CloudDownload
-                                    )
                                 RoomDatabaseBackupOperation.FAILED ->
                                     OperationResultCard(
                                         title = stringResource(R.string.backup_operation_failed),
@@ -1180,20 +1163,24 @@ ModelConfigManagementCard(
                         val exportRepo = MemoryRepository(context, selectedExportProfileId)
                         val filePath = exportMemories(context, exportRepo)
                         if (filePath != null) {
-                            memoryOperationState = MemoryOperation.EXPORTED
                             val profileName = allProfiles.find { it.id == selectedExportProfileId }?.name
                                 ?: selectedExportProfileId
                             val memories = exportRepo.searchMemories("")
                             val memoryCount = memories.count { !it.isDocumentNode }
                             val graph = exportRepo.getMemoryGraph()
                             val linkCount = graph.edges.size
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_memory_export_result_success,
-                                profileName,
-                                memoryCount,
-                                linkCount,
-                                filePath
-                            )
+                            memoryOperationState = MemoryOperation.IDLE
+                            OKToast.success(
+                                context,
+                                context.getString(
+                                    R.string.backup_memory_export_result_success,
+                                    profileName,
+                                    memoryCount,
+                                    linkCount,
+                                    filePath,
+                                ),
+                                OKToast.LENGTH_LONG,
+                            ).show()
                         } else {
                             memoryOperationState = MemoryOperation.FAILED
                             memoryOperationMessage =
@@ -1270,7 +1257,6 @@ ModelConfigManagementCard(
                             },
                         )
                         if (exportResult != null) {
-                            operationState = ChatHistoryOperation.EXPORTED
                             val formatName = when (selectedExportFormat) {
                                 ExportFormat.JSON -> context.getString(R.string.backup_format_json)
                                 ExportFormat.MARKDOWN -> context.getString(R.string.backup_format_markdown)
@@ -1278,12 +1264,17 @@ ModelConfigManagementCard(
                                 ExportFormat.TXT -> context.getString(R.string.backup_format_txt)
                                 ExportFormat.CSV -> context.getString(R.string.backup_format_csv)
                             }
-                            operationMessage = context.getString(
-                                R.string.backup_chat_export_result_success,
-                                exportResult.chatCount,
-                                formatName,
-                                exportResult.filePath
-                            )
+                            operationState = ChatHistoryOperation.IDLE
+                            OKToast.success(
+                                context,
+                                context.getString(
+                                    R.string.backup_chat_export_result_success,
+                                    exportResult.chatCount,
+                                    formatName,
+                                    exportResult.filePath,
+                                ),
+                                OKToast.LENGTH_LONG,
+                            ).show()
                         } else {
                             operationState = ChatHistoryOperation.FAILED
                             operationMessage =
@@ -1375,7 +1366,14 @@ ModelConfigManagementCard(
     if (showModelConfigExportWarning) {
         ModelConfigExportWarningDialog(
             exportPath = exportedModelConfigPath,
-            onDismiss = { showModelConfigExportWarning = false }
+            onDismiss = {
+                showModelConfigExportWarning = false
+                OKToast.success(
+                    context,
+                    context.getString(R.string.backup_export_result_success, exportedModelConfigPath),
+                    OKToast.LENGTH_LONG,
+                ).show()
+            }
         )
     }
 
@@ -1444,117 +1442,6 @@ ModelConfigManagementCard(
                     }
                 ) {
                     Text(stringResource(R.string.backup_room_db_restore_cancel_action))
-                }
-            }
-        )
-    }
-
-    if (showRawSnapshotRestoreConfirmDialog) {
-        val targetName = pendingRawSnapshotRestoreUri?.lastPathSegment ?: "-"
-
-        DataBackupDialog(
-            onDismissRequest = {
-                showRawSnapshotRestoreConfirmDialog = false
-                pendingRawSnapshotRestoreUri = null
-            },
-            title = { Text(stringResource(R.string.backup_raw_snapshot_restore_confirm_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(R.string.backup_raw_snapshot_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    DataBackupCard {
-                        DataBackupRow(stringResource(R.string.data_backup_choose_file), pendingRawSnapshotRestoreUri?.lastPathSegment ?: stringResource(R.string.data_backup_choose_file_desc), Icons.Default.FileOpen, onClick = chooseSnapshot)
-                    }
-                    Surface(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f), shape = RoundedCornerShape(10.dp)) {
-                        Text(stringResource(R.string.backup_raw_snapshot_restore_confirm_message, targetName), Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = pendingRawSnapshotRestoreUri != null,
-                    onClick = {
-                        showRawSnapshotRestoreConfirmDialog = false
-                        val uri = pendingRawSnapshotRestoreUri
-                        pendingRawSnapshotRestoreUri = null
-                        if (uri != null) {
-                            scope.launch {
-                                rawSnapshotOperationState = RawSnapshotOperation.RESTORING
-                                rawSnapshotOperationMessage = context.getString(R.string.backup_raw_snapshot_progress_preparing)
-                                try {
-                                    try {
-                                        context.contentResolver.takePersistableUriPermission(
-                                            uri,
-                                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                        )
-                                    } catch (_: Exception) {
-                                    }
-                                    val restoreResult = RawSnapshotBackupManager.restoreFromBackupUri(
-                                        context = context,
-                                        uri = uri,
-                                        onProgress = { progress ->
-                                            rawSnapshotOperationMessage = when (progress) {
-                                                RawSnapshotBackupManager.RestoreProgress.PREPARING ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_preparing)
-
-                                                RawSnapshotBackupManager.RestoreProgress.READING_ZIP ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_reading_zip)
-
-                                                RawSnapshotBackupManager.RestoreProgress.EXTRACTING ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_extracting)
-
-                                                RawSnapshotBackupManager.RestoreProgress.REPLACING_FILES ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_replacing_files)
-
-                                                RawSnapshotBackupManager.RestoreProgress.REPLACING_EXTERNAL_FILES ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_replacing_external_files)
-
-                                                RawSnapshotBackupManager.RestoreProgress.REPLACING_SHARED_PREFS ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_replacing_shared_prefs)
-
-                                                RawSnapshotBackupManager.RestoreProgress.REPLACING_DATASTORE ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_replacing_datastore)
-
-                                                RawSnapshotBackupManager.RestoreProgress.REPLACING_DATABASES ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_replacing_databases)
-
-                                                RawSnapshotBackupManager.RestoreProgress.FINALIZING ->
-                                                    context.getString(R.string.backup_raw_snapshot_progress_finalizing)
-                                            }
-                                        }
-                                    )
-                                    rawSnapshotOperationState = RawSnapshotOperation.RESTORE_SUCCESS
-                                    rawSnapshotOperationMessage = context.getString(
-                                        R.string.backup_raw_snapshot_restore_result_message,
-                                        restoreResult.restoredResourceCount,
-                                        restoreResult.skippedResourceCount,
-                                    )
-                                    // 立即重启读取已替换的配置；完成提示交给新 Activity，避免被进程退出吞掉。
-                                    val intent = Intent(context, MainActivity::class.java).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                        putExtra(MainActivity.EXTRA_RESTORE_COMPLETED_NOTICE, rawSnapshotOperationMessage)
-                                    }
-                                    context.startActivity(intent)
-                                    exitProcess(0)
-                                } catch (e: Exception) {
-                                    rawSnapshotOperationState = RawSnapshotOperation.FAILED
-                                    rawSnapshotOperationMessage = e.localizedMessage ?: e.toString()
-                                }
-                            }
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.backup_raw_snapshot_restore_confirm_action))
-                }
-            },
-            dismissButton = {
-                Button(
-                    enabled = pendingRawSnapshotRestoreUri != null,
-                    onClick = {
-                        showRawSnapshotRestoreConfirmDialog = false
-                        pendingRawSnapshotRestoreUri = null
-                    }
-                ) {
-                    Text(stringResource(R.string.backup_raw_snapshot_restore_cancel_action))
                 }
             }
         )

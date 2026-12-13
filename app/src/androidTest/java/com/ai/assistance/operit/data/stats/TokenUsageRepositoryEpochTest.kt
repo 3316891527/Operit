@@ -88,6 +88,15 @@ class TokenUsageRepositoryEpochTest {
             assertEquals(2L, count(database, "token_request_logs"))
             assertEquals(1L, count(database, "token_usage_records"))
 
+            val cancelled = log("cancelled:1").copy(
+                status = TokenRequestLogEntity.CANCELLED, successfulAttempt = null, attemptNumber = 1,
+            )
+            assertTrue(repository.recordRequest(cancelled, fact(cancelled.requestId), newEpoch))
+            assertFalse(repository.recordRequest(cancelled, fact(cancelled.requestId), newEpoch))
+            val estimate = cancelled.copy(requestId = "estimate:1", usageSource = TokenRequestLogEntity.LIVE_ESTIMATE)
+            assertTrue(repository.recordRequest(estimate, null, newEpoch))
+            assertEquals(4L, count(database, "token_request_logs"))
+            assertEquals(2L, count(database, "token_usage_records"))
             repository.clearUsageRecords()
             val finalEpoch = repository.beginRequest()
             assertEquals(newEpoch + 1L, finalEpoch)

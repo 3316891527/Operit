@@ -5,11 +5,76 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceDirectoryNavigationTest {
+    @Test fun parentPathsDoNotDependOnStorageNamesOrSources() {
+        for (environment in listOf("android", "linux", "repo:documents")) {
+            for (path in listOf("/storage/emulated/0", "/data/user/0/example.app", "/custom/files")) {
+                val parent = WorkspaceLocation(path.substringBeforeLast('/'), environment)
+                assertEquals(parent, workspaceParent(WorkspaceLocation(path, environment)))
+                assertEquals(parent, workspaceParent(WorkspaceLocation("$path/", environment)))
+            }
+            assertNull(workspaceParent(WorkspaceLocation("/", environment)))
+        }
+    }
+    @Test fun unreadableParentReturnsToTheCallerForAnyReadFailure() = runBlocking<Unit> {
+        for (failure in listOf(SecurityException("没有读取权限"), java.io.IOException("目录无法读取"))) {
+            var exits = 0
+            val result = readWorkspaceBrowserDirectory<List<WorkspaceSearchEntry>>({ exits++ }) {
+                throw failure
+            }
+            assertNull(result)
+            assertEquals(1, exits)
+        }
+    }
+    @Test fun readableEmptyParentDoesNotExitTheBrowser() = runBlocking<Unit> {
+        var exits = 0
+        val result = readWorkspaceBrowserDirectory({ exits++ }) { emptyList<WorkspaceSearchEntry>() }
+        assertEquals(emptyList<WorkspaceSearchEntry>(), result)
+        assertEquals(0, exits)
+    }
+    @Test fun ordinaryReadFailureKeepsItsOriginalError() = runBlocking<Unit> {
+        val failure = SecurityException("没有读取权限")
+        try {
+            readWorkspaceBrowserDirectory<List<WorkspaceSearchEntry>> { throw failure }
+            fail("普通读取失败应继续显示原始错误")
+        } catch (actual: SecurityException) {
+            assertSame(failure, actual)
+        }
+    }
+    @Test fun cancelledParentReadDoesNotExitTheBrowser() = runBlocking<Unit> {
+        var exits = 0
+        try {
+            readWorkspaceBrowserDirectory<List<WorkspaceSearchEntry>>({ exits++ }) {
+                throw CancellationException("导航已取消")
+            }
+            fail("导航取消必须继续传播")
+        } catch (_: CancellationException) { }
+        assertEquals(0, exits)
+    }
+    @Test fun supersededParentFailureDoesNotExitTheBrowser() = runBlocking<Unit> {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var exits = 0
+        val pending = async {
+            readWorkspaceBrowserDirectory<List<WorkspaceSearchEntry>>({ exits++ }) {
+                withContext(NonCancellable) {
+                    entered.complete(Unit)
+                    release.await()
+                    throw SecurityException("旧请求读取失败")
+                }
+            }
+        }
+        entered.await()
+        pending.cancel()
+        release.complete(Unit)
+        pending.join()
+        assertTrue(pending.isCancelled)
+        assertEquals(0, exits)
+    }
     private val current = WorkspaceLocation("/visible/child")
     private fun entry(location: WorkspaceLocation) = WorkspaceSearchEntry(
         workspaceChild(location, "file.txt"), "file.txt", false, 4L, 100L)
 
-    @Test fun unreadableParentKeepsTheCurrentDirectoryAndItsEntries() = runBlocking<Unit> {
+    @Test fun failedDirectoryOpenKeepsTheCurrentDirectoryAndItsEntries() = runBlocking<Unit> {
         val navigation = WorkspaceDirectoryNavigation(current) { location ->
             if (location != current) throw SecurityException("没有读取权限")
             listOf(entry(location))

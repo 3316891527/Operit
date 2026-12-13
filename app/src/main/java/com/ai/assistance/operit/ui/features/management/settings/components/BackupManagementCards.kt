@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -66,12 +65,6 @@ fun CharacterCardManagementCard(
                                 message = stringResource(R.string.backup_importing, characterCardsTitle)
                             )
 
-                        CharacterCardOperation.EXPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_export_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudDownload
-                        )
-
                         CharacterCardOperation.FAILED -> OperationResultCard(
                             title = stringResource(R.string.backup_operation_failed),
                             message = operationMessage,
@@ -122,12 +115,6 @@ fun DataManagementCard(
                         ChatHistoryOperation.DELETING ->
                             OperationProgressView(message = stringResource(R.string.backup_deleting))
 
-                        ChatHistoryOperation.EXPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_export_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudDownload
-                        )
-
                         ChatHistoryOperation.DELETED -> OperationResultCard(
                             title = stringResource(R.string.backup_delete_success),
                             message = operationMessage,
@@ -170,12 +157,6 @@ fun MemoryManagementCard(
                         MemoryOperation.IMPORTING ->
                             OperationProgressView(message = stringResource(R.string.backup_importing, memoryTitle))
 
-                        MemoryOperation.EXPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_export_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudDownload
-                        )
-
                         MemoryOperation.FAILED -> OperationResultCard(
                             title = stringResource(R.string.backup_operation_failed),
                             message = operationMessage,
@@ -210,12 +191,6 @@ fun ModelConfigManagementCard(
 
                         ModelConfigOperation.IMPORTING ->
                             OperationProgressView(message = stringResource(R.string.backup_importing, modelConfigTitle))
-
-                        ModelConfigOperation.EXPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_export_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudDownload
-                        )
 
                         ModelConfigOperation.FAILED -> OperationResultCard(
                             title = stringResource(R.string.backup_operation_failed),

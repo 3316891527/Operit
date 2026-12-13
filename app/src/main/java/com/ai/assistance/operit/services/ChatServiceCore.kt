@@ -568,6 +568,14 @@ class ChatServiceCore(
     /** 检查是否已初始化 */
     fun isInitialized(): Boolean = initialized
     
+    // 旧界面延后销毁时，不能清除新界面已经接管的绑定。
+    internal fun detachMainUi(callback: (EnhancedAIService) -> Unit) {
+        if (onEnhancedAiServiceReady !== callback) return
+        onEnhancedAiServiceReady = null
+        setUiBridge(EmptyChatServiceUiBridge)
+        setSpeakMessageHandler { _, _ -> }
+    }
+
     /** 设置 EnhancedAIService 就绪回调 */
     fun setOnEnhancedAiServiceReady(callback: (EnhancedAIService) -> Unit) {
         onEnhancedAiServiceReady = callback

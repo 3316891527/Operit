@@ -1,0 +1,589 @@
+{
+  "base": "66ef5f6c71fc0424cd0c16fa26b14a56dbc82406",
+  "production_files_removed": [
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/api/speech/stt/SherpaMnnSpeechProvider.kt",
+      "sha256": "d3025cf27fab122bb09b81693249c9bc65f9b3fbcfb051d672fe495f072b79bc",
+      "lines": 664,
+      "declarations": [
+        "SherpaMnnSpeechProvider"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/core/chat/protocol/ReferenceManager.kt",
+      "sha256": "bc0a18868b8c1a1e7a4ec49647725bb51e9d75f725c0e2d639b25f4d6a46c481",
+      "lines": 25,
+      "declarations": [
+        "ReferenceManager"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/core/tools/agent/VirtualDisplayManager.kt",
+      "sha256": "f3616a094ce81d54779cd34d437aa9fa92d88a712f01d1a46023429d9b7416fc",
+      "lines": 170,
+      "declarations": [
+        "VirtualDisplayManager"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/core/tools/system/terminal/OperitTerminalManager.kt",
+      "sha256": "656e6e5c0ea3283d9ede48aaa084ac2071ef9fafbf980a491a12d96607bd4030",
+      "lines": 51,
+      "declarations": [
+        "OperitTerminalManager"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/core/tools/system/uiautomator/OperitNodeInfo.kt",
+      "sha256": "02ad28309e4de68ecf64221b700630f206a04a7006fc1d266497e765b5b805c0",
+      "lines": 56,
+      "declarations": [
+        "OperitNodeInfo"
+      ],
+      "production_callers": [],
+      "test_callers": [
+        "app/src/test/java/com/ai/assistance/operit/data/model/MiscModelTest.kt"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/data/preferences/FreeUsagePreferences.kt",
+      "sha256": "39d91ec326781ba4ecb56d1aba01b31efe2485d1ce3af83fbb6e5c6a4a4a1aef",
+      "lines": 183,
+      "declarations": [
+        "FreeUsagePreferences"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/data/preferences/GitHubAuthBus.kt",
+      "sha256": "5add2b3a35eaac98db2f72c986493f48a51c199b346199152cffc7387911fcd6",
+      "lines": 13,
+      "declarations": [
+        "GitHubAuthBus"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/data/preferences/PromptVersionManager.kt",
+      "sha256": "f44f38abc785f48e66d65228f1b7a12b9ac26452fed31c970de13851e14d1d0b",
+      "lines": 93,
+      "declarations": [
+        "PromptVersionManager"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/data/stats/TokenStatsQueryService.kt",
+      "sha256": "d2a73b5469a80e13e2784500bf642bfd01a00176e275e5ed09c5393efa66ec74",
+      "lines": 443,
+      "declarations": [
+        "TokenStatsQueryService"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/services/TermuxCommandResultService.kt",
+      "sha256": "df2306edbab73f36fee14acf8cf0087c2b314b13fc5bb019c6deb0a1e42169c7",
+      "lines": 93,
+      "declarations": [
+        "TermuxCommandResultService"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/attachments/AttachmentPreview.kt",
+      "sha256": "48c7d4c92802e6232db24a4ba0bf0ce4b0718a989c21279948bcc3f80fa5bda9",
+      "lines": 134,
+      "declarations": [
+        "AttachmentItem",
+        "AttachmentPreview"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/attachments/AttachmentUtils.kt",
+      "sha256": "04ab7026413f242d1204088226b274705589d3f715379ec257a9fb1bf99cd764",
+      "lines": 36,
+      "declarations": [
+        "AttachmentUtils"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/attachments/AttachmentPreview.kt"
+      ],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/messages/references/ReferencesDisplay.kt",
+      "sha256": "8de86b0af256e5bacbf821fd14a0d70c8d438562a6bb1301d9252d3ee5190ed3",
+      "lines": 90,
+      "declarations": [
+        "ReferenceChip",
+        "ReferencesDisplay"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/usage/TokenInfoDialog.kt",
+      "sha256": "218883f7e35c8ca56f03d57090b58e45cfbc5de2c15b5ca5b771f89b7f3e8020",
+      "lines": 79,
+      "declarations": [
+        "TokenInfoDialog"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/memory/screens/dialogs/ToolTestDialog.kt",
+      "sha256": "f62793d003a1feb4c45c5c4011f0247a80f295e2a0767a51d268c4d423382b76",
+      "lines": 82,
+      "declarations": [
+        "ToolTestDialog"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/changes/FileObservationBarrier.kt",
+      "sha256": "33da8e59cfbadbb9174404c41de172695085239d60b063a2959b4efc4fa34d28",
+      "lines": 44,
+      "declarations": [
+        "FileObservationBarrier"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/dialogs/AutomationFunctionExecutionDialog.kt",
+      "sha256": "f1a7e6ba28e29480f7e82b255d3f0e951380c3151614906a3df610965a87f837",
+      "lines": 85,
+      "declarations": [
+        "AutomationFunctionExecutionDialog"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/dialogs/AutomationPackageDetailsDialog.kt",
+      "sha256": "b201a7864e0cb0b0257e79c31b25f6c41f004d16c6848b3eb6da7de01108dd41",
+      "lines": 46,
+      "declarations": [
+        "AutomationPackageDetailsDialog"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/model/MCPCategories.kt",
+      "sha256": "187a93ce023234c7c8a470c18c5b9c8d572eb1b3aa1a484aff886d6bf1dc3e48",
+      "lines": 17,
+      "declarations": [
+        "MCPCategories"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/management/databackup/logcat/LogcatComponents.kt",
+      "sha256": "81ed13e81286f7eab60c8abc5114b2b912b1419bc3962d93d9680f93e5e2d3f0",
+      "lines": 216,
+      "declarations": [
+        "CompactSearchField",
+        "LogRecordItem",
+        "generateColorFromString"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/components/AvatarPicker.kt",
+      "sha256": "a757b95f0f32f728ca1b99ffdfbd06eca2d91dc7d68e3bef9765e2fa876f34f6",
+      "lines": 89,
+      "declarations": [
+        "AvatarPicker"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/sections/ApiKeyVisualTransformation.kt",
+      "sha256": "9b7cc1381ccffb550a2c5ede3784fee217781b63cdbfc75acd2aa4e00156b285",
+      "lines": 39,
+      "declarations": [
+        "ApiKeyVisualTransformation"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/TokenConfigWebViewScreen.kt",
+      "sha256": "4f9c6ca20c2db24857c70c608c4c7dbe3a8722ce370661dc7383d628c57c855e",
+      "lines": 285,
+      "declarations": [
+        "TokenConfigWebViewScreen"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/main/screens/OperitScreens.kt"
+      ],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/components/UrlConfigDialog.kt",
+      "sha256": "47ef81cfacd40fa34b5aa09cfe4ec213678db373127a7e2b9eea73c9b4738d12",
+      "lines": 164,
+      "declarations": [
+        "UrlConfigDialog"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/TokenConfigWebViewScreen.kt"
+      ],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/model/UrlConfig.kt",
+      "sha256": "2a7fd53895388d920e426373396d4d35d6c0838f1074eda92ba463c2dce451e1",
+      "lines": 45,
+      "declarations": [
+        "TabConfig",
+        "UrlConfig",
+        "NavDestination",
+        "getIconForIndex"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/TokenConfigWebViewScreen.kt",
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/components/UrlConfigDialog.kt",
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/preferences/UrlConfigManager.kt"
+      ],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/network/DeepseekApiConstants.kt",
+      "sha256": "9ce74556593a4730212435fe358c59392126daea4a766174cb98d9afc2466523",
+      "lines": 14,
+      "declarations": [
+        "DeepseekApiConstants"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/webview/JsScripts.kt"
+      ],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/preferences/UrlConfigManager.kt",
+      "sha256": "7be6f62d9e8bd825e7c7be66899ae4d2c33ff8ac65ec7975475ea5307b989e68",
+      "lines": 120,
+      "declarations": [
+        "UrlConfigManager",
+        "UrlConfig"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/TokenConfigWebViewScreen.kt"
+      ],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/webview/DeepseekJsInterface.kt",
+      "sha256": "eae2237cc113e09a01e7ae11b68318bb06d0acadb58d8ac23c5985d0fff3ed17",
+      "lines": 57,
+      "declarations": [
+        "DeepseekJsInterface"
+      ],
+      "production_callers": [],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/webview/JsScripts.kt",
+      "sha256": "44b60e3da93f7fa232581abe02b12b370775167185aee6c8cf2cac8ed7c82466",
+      "lines": 324,
+      "declarations": [
+        "JsScripts"
+      ],
+      "production_callers": [],
+      "test_callers": [],
+      "removal_reason": "旧余额／密钥网页功能整体退出，连同隐藏路由、配置和主题预览移除"
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/tokenstats/ActivityDateRangePolicy.kt",
+      "sha256": "58872342b62b7dd748bc2c4a9ed8a933ef61ca38417926ed5a18abf6595b64f6",
+      "lines": 49,
+      "declarations": [
+        "activityRangeForMode"
+      ],
+      "production_callers": [],
+      "test_callers": [
+        "app/src/test/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenStatsActivityRangePolicyTest.kt"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenActivityAxisLayout.kt",
+      "sha256": "5139c95607781ae8b4c0c16eb3508cd2f8c455b130f9d6f6f6f7ab25c7f1237a",
+      "lines": 42,
+      "declarations": [
+        "TokenActivityAxisMode",
+        "TokenActivitySeriesPoint",
+        "tokenActivityAxisLabels"
+      ],
+      "production_callers": [
+        "app/src/main/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenActivitySection.kt"
+      ],
+      "test_callers": [
+        "app/src/test/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenActivityAxisLayoutTest.kt"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenActivitySection.kt",
+      "sha256": "ce63cd71dfa3c679e9702d7fd790302cbc034da3e3671cce9e3626c64e6a9842",
+      "lines": 891,
+      "declarations": [
+        "HEATMAP_VIEW_SPEED_DP_PER_S",
+        "HeatmapDragMode",
+        "TokenActivityCumulativeChart",
+        "TokenActivityDailyBarChart",
+        "TokenActivityDailyHeatmap",
+        "TokenActivityHeatmapCard",
+        "TokenActivityHourlyChart",
+        "TokenActivityMonthLabel",
+        "TokenActivityMonthlyChart",
+        "TokenActivitySection",
+        "TokenActivitySeriesStyle",
+        "TokenActivityTimeSeriesChart",
+        "TokenActivityVisualization",
+        "TokenActivityWeeklyChart",
+        "TokenActivityYearlyChart",
+        "localizedDateFormatter"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/util/files/ArchiveUtil.kt",
+      "sha256": "3fc3e6f406392345281fdddef5ba77fd6d27556fc60a6ad3a826634f949583d3",
+      "lines": 582,
+      "declarations": [
+        "ArchiveUtil"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    },
+    {
+      "path": "app/src/main/java/com/ai/assistance/operit/util/text/HtmlParserUtil.kt",
+      "sha256": "6537721cc629424cec1da5768a21ca19a93a3e94b4a9e3cbc75f0a513fe47e9e",
+      "lines": 242,
+      "declarations": [
+        "HtmlParserUtil"
+      ],
+      "production_callers": [],
+      "test_callers": []
+    }
+  ],
+  "source_files_removed_count": 34,
+  "source_lines_removed": 5563,
+  "resource_keys_removed": [
+    "config_name_label",
+    "custom_url_config",
+    "memory_test_ai_tool",
+    "memory_test_results",
+    "memory_test_tool_hint",
+    "pkg_automation_feature",
+    "pkg_automation_func_removed",
+    "pkg_automation_removed",
+    "pkg_tip",
+    "settings_config",
+    "signin_url",
+    "studio_page_tokenconfig",
+    "tab_config",
+    "tab_number",
+    "title_label",
+    "token_activity_calendar",
+    "token_activity_chart_tap_hint",
+    "token_activity_cumulative_detail",
+    "token_activity_current_streak_badge",
+    "token_activity_day_detail",
+    "token_activity_hour_detail",
+    "token_activity_less",
+    "token_activity_longest_streak_badge",
+    "token_activity_month_detail",
+    "token_activity_more",
+    "token_activity_tap_hint",
+    "token_activity_title",
+    "token_activity_week_detail",
+    "token_activity_year_detail",
+    "token_config",
+    "token_config_title",
+    "token_info_cancel",
+    "token_info_confirm",
+    "token_info_content",
+    "token_info_title",
+    "tool_token_config_desc",
+    "url_config_api_key",
+    "url_config_profile",
+    "url_config_top_up",
+    "url_config_usage",
+    "url_label",
+    "url_tab_account",
+    "url_tab_artifacts",
+    "url_tab_chat",
+    "url_tab_create",
+    "url_tab_explore",
+    "url_tab_help",
+    "url_tab_history",
+    "url_tab_projects",
+    "url_tab_settings"
+  ],
+  "resource_definitions_removed": 443,
+  "locale_count": 9,
+  "locale_removal_counts": {
+    "values-en": 50,
+    "values-es": 49,
+    "values-id": 49,
+    "values-ja": 49,
+    "values-ko": 49,
+    "values-ms": 49,
+    "values-pt-rBR": 49,
+    "values-ro": 49,
+    "values": 50
+  },
+  "shared_file_moved": {
+    "from": "app/src/main/java/com/ai/assistance/operit/ui/features/models/token/webview/WebViewConfig.kt",
+    "to": "app/src/main/java/com/ai/assistance/operit/ui/common/webview/WebViewConfig.kt",
+    "implementation_unchanged": true
+  },
+  "test_files_removed": [
+    "app/src/test/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenActivityAxisLayoutTest.kt",
+    "app/src/test/java/com/ai/assistance/operit/ui/features/models/tokenstats/TokenStatsActivityRangePolicyTest.kt"
+  ],
+  "retained_candidates": [
+    {
+      "path": "app/src/main/java/com/k2fsa/sherpa/mnn/Vad.kt",
+      "declarations": [
+        "SileroVadModelConfig",
+        "SpeechSegment",
+        "Vad",
+        "VadModelConfig",
+        "getVadModelConfig"
+      ],
+      "reason": "第三方 Sherpa MNN JNI 绑定，需另行核对预编译库按类名和签名加载"
+    },
+    {
+      "path": "app/src/main/java/kotlin/uuid/Uuid.kt",
+      "declarations": [
+        "ExperimentalUuidApi",
+        "Uuid"
+      ],
+      "reason": "外部 MCP SDK 所需的 kotlin.uuid 二进制兼容层，不能按应用源码入边删除"
+    },
+    {
+      "path": "modules/a2ui-compat/src/main/java/androidx/a2ui/model/catalog/basiccatalog/A2uiBasicCatalogFunctions.kt",
+      "declarations": [
+        "createBasicCatalogFunctions"
+      ],
+      "reason": "A2UI 兼容模块的公开函数及稳定 JVM 名称"
+    },
+    {
+      "path": "modules/llm/mnn/src/main/java/com/ai/assistance/mnn/MNNImageProcess.kt",
+      "declarations": [
+        "MNNImageProcess"
+      ],
+      "reason": "MNN 模块公开绑定及对应原生 JNI 导出，需独立评估模块 API"
+    },
+    {
+      "path": "modules/llm/mnn/src/main/java/com/ai/assistance/mnn/MNNModule.kt",
+      "declarations": [
+        "MNNModule"
+      ],
+      "reason": "MNN 模块公开绑定及对应原生 JNI 导出，需独立评估模块 API"
+    },
+    {
+      "path": "modules/llm/mnn/src/main/java/com/ai/assistance/mnn/MNNNetInstance.kt",
+      "declarations": [
+        "MNNNetInstance"
+      ],
+      "reason": "MNN 模块公开绑定及对应原生 JNI 导出，需独立评估模块 API"
+    },
+    {
+      "path": "modules/llm/mnn/src/main/java/com/ai/assistance/mnn/MNNNetNative.kt",
+      "declarations": [
+        "MNNNetNative"
+      ],
+      "reason": "MNN 模块公开绑定及对应原生 JNI 导出，需独立评估模块 API"
+    }
+  ],
+  "scan_limits": [
+    "Kotlin 顶层声明解析有 43 个语法异常文件，依靠补充文本提取及逐项复核",
+    "不能凭应用源码引用数排除反射、JNI、插件或预编译 SDK 依赖",
+    "未用 APK 产物测量安装包体积变化"
+  ],
+  "scan_counts": {
+    "production_files_before": 2498,
+    "app_files_before": 2035,
+    "production_files_after": 2464,
+    "app_files_after": 2001,
+    "retained_candidates": 7,
+    "isolated_reference_groups": 0
+  },
+  "parse_error_files": [
+    "app/src/main/java/com/ai/assistance/operit/api/chat/EnhancedAIService.kt",
+    "app/src/main/java/com/ai/assistance/operit/core/chat/TurnInputInbox.kt",
+    "app/src/main/java/com/ai/assistance/operit/data/backup/RawSnapshotMediaRestore.kt",
+    "app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeTextDecorators.kt",
+    "app/src/main/java/com/ai/assistance/operit/data/theme/script/authoring/ThemeJsonDocument.kt",
+    "app/src/main/java/com/ai/assistance/operit/plugins/toolpkg/ai/ToolPkgJsAiProviderService.kt",
+    "app/src/main/java/com/ai/assistance/operit/services/core/MessageProcessingDelegate.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/a2ui/A2uiAdvancedCatalog.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/a2ui/A2uiCard.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/a2ui/A2uiCatalog.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/a2ui/CardSyntaxRepair.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/markdown/MarkdownInlineSpannable.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/common/markdown/mermaid/MermaidModel.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/foundation/lazy/IntervalList.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/attachments/images/editor/ImageEditorDialog.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/history/folders/ChatFolderTree.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/history/folders/FolderChatHistoryPanel.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/modules/voice/VoiceMessageHoldGesture.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/chat/subagent/SubagentTaskPanel.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/memory/workbench/MemoryGraphCanvas.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/browser/WorkspaceHiddenPathsFiles.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/changes/WorkspaceChangesScreen.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/changes/WorkspaceHistoryIndex.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/dialogs/BuiltInResourceImportDialog.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/market/BuiltInMarketDetailScreen.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/market/BuiltInMarketPanel.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/market/BuiltInResourceManagement.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/market/ExtensionUpdateControls.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/extensions/packages/market/ExtensionUpdates.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/display/DisplayBehaviorScreen.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/display/DisplayBehaviorTabs.kt",
+    "app/src/main/java/com/ai/assistance/operit/ui/main/OperitApp.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/catalog/functions/A2uiFormatCurrencyFunction.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/catalog/functions/A2uiFormatDateFunction.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/catalog/functions/A2uiFormatNumberFunction.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/catalog/functions/A2uiPluralizeFunction.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiAnySchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiArraySchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiBooleanSchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiNumberSchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiObjectSchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiRefSchema.kt",
+    "modules/a2ui-compat/src/main/java/androidx/a2ui/model/schema/A2uiStringSchema.kt"
+  ]
+}

@@ -43,7 +43,6 @@ internal val ThemeStudioPagePreviewTargets: Map<String, StudioPagePreviewTarget>
     "page.updateHistory" to StudioPagePreviewTarget.Page(Screen.UpdateHistory),
     "page.workflow" to StudioPagePreviewTarget.Page(Screen.Workflow),
     "page.workflowDetail" to StudioPagePreviewTarget.Choose(Screen.Workflow),
-    "page.tokenConfig" to StudioPagePreviewTarget.Page(Screen.TokenConfig),
     "page.userPreferencesSettings" to StudioPagePreviewTarget.Page(Screen.UserPreferencesSettings()),
     "page.toolPermission" to StudioPagePreviewTarget.Page(Screen.ToolPermission),
     "page.modelConfig" to StudioPagePreviewTarget.Page(Screen.ModelConfig),

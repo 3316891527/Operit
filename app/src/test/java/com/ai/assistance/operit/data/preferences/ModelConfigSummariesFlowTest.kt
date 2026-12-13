@@ -286,7 +286,7 @@ class ModelConfigSummariesFlowTest {
     }
 
     @Test
-    fun `v7 upgrade preserves unknown fields inactive keys and explicit deletion`() {
+    fun `v8 upgrade preserves unknown fields inactive keys and explicit deletion`() {
         val legacy = stringPreferencesKey("config_old")
         val cleared = stringPreferencesKey("config_cleared")
         val preferences = mutablePreferencesOf(
@@ -296,7 +296,7 @@ class ModelConfigSummariesFlowTest {
                 "future":{"value":42}}""",
             cleared to """{"id":"cleared","name":"Cleared","apiKey":"fake-old","apiKeys":[]}""",
         )
-        ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+        ModelConfigManager.migratePreferencesFromVersionEight(preferences)
         val raw = requireNotNull(preferences[legacy])
         val json = ModelConfigManager.json
         val config = json.decodeFromString<ModelConfigData>(raw)
@@ -306,7 +306,7 @@ class ModelConfigSummariesFlowTest {
         assertEquals(false, config.apiKeys.any { it.isEnabled })
         assertEquals("", config.apiKey)
         assertEquals(emptyList<ApiKeyInfo>(), json.decodeFromString<ModelConfigData>(requireNotNull(preferences[cleared])).apiKeys)
-        ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
+        ModelConfigManager.migratePreferencesFromVersionEight(preferences)
         assertEquals(raw, preferences[legacy])
     }
 

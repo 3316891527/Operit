@@ -137,7 +137,7 @@ internal class LatexDrawableSpan(
     }
 }
 
-private val nestedInlineNodeCache = NestedInlineNodeCache { content ->
+internal val nestedInlineNodeCache = NestedInlineNodeCache { content ->
     NativeMarkdownSplitter.parseInlineToStableNodes(content)
 }
 

@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.data.preferences
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import com.ai.assistance.operit.api.chat.llmprovider.CodexModelVariant
+import com.ai.assistance.operit.api.chat.provider.codex.CodexModelVariant
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.model.FunctionType
 import kotlinx.serialization.json.Json

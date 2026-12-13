@@ -6,4 +6,5 @@
 
 ## 计划索引
 
+- [Operit Kong 项目首页](kong-readme/index.md) · `kong-readme`
 - [ToolPkg 开发者文档重建](toolpkg_developer_documentation/index.md) · `toolpkg_developer_documentation`

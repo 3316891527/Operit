@@ -62,7 +62,7 @@ internal data class PermissionGrantState(
     )
 
     fun readyAbilityCount(capabilities: PermissionCapabilities): Int =
-        PermissionAbility.entries.count { it.isReady(capabilities, overlayGranted = device?.overlay == true) }
+        PermissionAbility.entries.count { it.isReady(capabilities) }
 }
 
 internal suspend fun readDevicePermissionStatus(context: Context): DevicePermissionStatus {

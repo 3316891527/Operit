@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Token
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ai.assistance.operit.R
 
@@ -39,6 +38,5 @@ sealed class NavItem(val route: String, val titleResId: Int, val icon: ImageVect
         object Agreement :
                 NavItem("agreement", R.string.nav_item_agreement, Icons.Default.Description)
         object Help : NavItem("help", R.string.nav_help, Icons.AutoMirrored.Filled.Help)
-        object TokenConfig : NavItem("token_config", R.string.token_config, Icons.Default.Token)
         object Workflow : NavItem("workflow", R.string.nav_workflow, Icons.Default.AccountTree)
 }

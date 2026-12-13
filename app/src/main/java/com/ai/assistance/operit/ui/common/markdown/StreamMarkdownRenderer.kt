@@ -817,7 +817,9 @@ private fun <T> StreamMarkdownRendererInternal(
 }
 
 /** A cache for parsed markdown nodes to improve performance. */
-private object MarkdownNodeCache {
+internal object MarkdownNodeCache {
+    fun clear() = cache.evictAll()
+
     // Limit static markdown cache by estimated bytes instead of entry count, so
     // incrementally growing content does not retain many large historical versions.
     private val maxCacheBytes =

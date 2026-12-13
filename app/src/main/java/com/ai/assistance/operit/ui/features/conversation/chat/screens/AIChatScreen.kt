@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.screens
 
+import com.ai.assistance.operit.integrations.files.ExternalOpenHost
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.chatMessageAppearance
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -371,6 +373,7 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
         )
     }
 
+    if (!isThemePreview && isCurrentScreen && !embedded) ExternalOpenHost(actualViewModel)
     if (!isThemePreview) SharedIncomingContentHandler(
         sharedFiles = sharedFiles,
         sharedFileText = sharedFileText,

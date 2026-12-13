@@ -312,7 +312,13 @@ internal class FileBrowserOperations(context: Context) {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent.clipData = android.content.ClipData.newRawUri(file.name, uri)
         withContext(Dispatchers.Main) {
-            context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val chooser = Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // 再选打开方式时排除当前入口，避免反复创建同一文件的副本；分享仍可选本应用。
+            if (!share) {
+                val self = android.content.ComponentName(context, com.ai.assistance.operit.ui.main.MainActivity::class.java)
+                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(self))
+            }
+            context.startActivity(chooser)
         }
     }
 }

@@ -53,7 +53,7 @@
     <string name="token_insights_reset_price">Restore default pricing</string>
     <string name="token_insights_configuration_deleted">Configuration deleted; historical usage remains in totals</string>
     <string name="token_insights_legacy_aggregate_note">%1$d historical requests have no individual records and only appear in totals</string>
-    <string name="token_insights_usage_unconfirmed">Unconfirmed usage; excluded from successful usage totals</string>
+    <string name="token_insights_usage_unconfirmed">Unconfirmed usage; excluded from confirmed usage totals</string>
     <string name="token_insights_empty">No records in this range</string>
     <string name="token_insights_search">Search models, configuration IDs or request IDs</string>
     <string name="token_insights_sort_newest">Newest first</string>
@@ -124,4 +124,6 @@
     <string name="token_insights_search_models">Search models</string>
     <string name="token_insights_search_configurations">Search configuration names, providers or models</string>
     <string name="token_insights_budget_title">Monthly budget</string>
+    <string name="token_insights_live_estimate">Live estimate before cancellation; excluded from confirmed usage and cost</string>
+    <string name="token_insights_partial_usage">Partially recorded</string>
 </resources>

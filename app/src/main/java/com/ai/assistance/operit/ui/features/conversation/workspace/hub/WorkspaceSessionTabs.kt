@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.hub
 
+import com.ai.assistance.operit.integrations.files.ExternalFile
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +47,10 @@ import com.ai.assistance.operit.ui.features.automation.terminal.EmbeddedTerminal
 @Composable
 internal fun WorkspaceSessionTabs(
     page: WorkspaceHubPage,
+    externalTabs: List<ExternalFile>,
+    selectedExternal: ExternalFile?,
+    onExternal: (ExternalFile) -> Unit,
+    onCloseExternal: (ExternalFile) -> Unit,
     hasWorkspace: Boolean,
     hasTerminal: Boolean,
     hasChanges: Boolean,
@@ -78,6 +84,12 @@ internal fun WorkspaceSessionTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SessionTab(stringResource(R.string.workspace_hub_home), page == WorkspaceHubPage.HOME, onHome)
+            externalTabs.asReversed().forEach { tab ->
+                key(tab.id) {
+                    SessionTab(tab.name, page == WorkspaceHubPage.EXTERNAL && selectedExternal == tab,
+                        { onExternal(tab) }, { onCloseExternal(tab) })
+                }
+            }
             if (hasWorkspace) {
                 SessionTab(stringResource(R.string.workspace), page == WorkspaceHubPage.WORKSPACE && !header.fileSelected, { onWorkspace(); header.showFiles?.invoke() })
                 if (page == WorkspaceHubPage.WORKSPACE) header.tabs?.invoke(this)

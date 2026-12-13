@@ -53,7 +53,7 @@
     <string name="token_insights_reset_price">恢复默认价格</string>
     <string name="token_insights_configuration_deleted">配置已删除，历史用量仍计入总额</string>
     <string name="token_insights_legacy_aggregate_note">%1$d 次历史累计请求没有逐次记录，仅计入汇总</string>
-    <string name="token_insights_usage_unconfirmed">用量未确认，未计入成功用量累计</string>
+    <string name="token_insights_usage_unconfirmed">用量未确认，未计入确认用量累计</string>
     <string name="token_insights_empty">当前范围没有记录</string>
     <string name="token_insights_search">搜索模型、配置 ID 或请求 ID</string>
     <string name="token_insights_sort_newest">最新优先</string>
@@ -94,7 +94,7 @@
     <string name="token_insights_clear_warning">将永久清空所有用量记录和请求日志，无法恢复。配置价格与统计设置会保留。</string>
     <string name="token_insights_clear_confirm">确认永久清空</string>
     <string name="token_insights_filter_all">不限制</string>
-    <string name="token_insights_known_usage">成功用量</string>
+    <string name="token_insights_known_usage">确认用量</string>
     <string name="token_insights_unknown_status">历史状态未记录</string>
     <string name="token_insights_rate_invalid">请输入大于 0 的有效汇率</string>
     <string name="token_insights_budget_invalid">预算须大于 0，或留空停用</string>
@@ -124,4 +124,6 @@
     <string name="token_insights_search_models">搜索模型</string>
     <string name="token_insights_search_configurations">搜索配置名称、渠道或模型</string>
     <string name="token_insights_budget_title">本月预算</string>
+    <string name="token_insights_live_estimate">取消前的实时估算，不计入确认用量或费用</string>
+    <string name="token_insights_partial_usage">部分已记录</string>
 </resources>

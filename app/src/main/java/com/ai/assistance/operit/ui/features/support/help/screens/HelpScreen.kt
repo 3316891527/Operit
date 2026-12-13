@@ -19,7 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.models.token.webview.WebViewConfig
+import com.ai.assistance.operit.ui.common.webview.WebViewConfig
 
 @Composable
 fun HelpScreen(onBackPressed: () -> Unit = {}) {

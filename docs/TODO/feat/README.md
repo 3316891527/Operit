@@ -6,6 +6,9 @@
 
 ## 计划索引
 - [模型配置目录与居中编辑](model-workspace-v5/index.md)
+- [数据救援界面与终端迁移](data-rescue-blue-gray/index.md)
+
+- [GPT-6.3 Astra 思考预设](astra-thinking/index.md)
 
 - [工作区特殊格式预览](workspace-format-previews/index.md)
 - [代码运行器统一入口](code-runner-unified-entry/index.md)

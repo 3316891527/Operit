@@ -245,6 +245,7 @@ private fun WorkspaceImageLoadingBadge(fileName: String) {
 
 @Composable
 private fun WorkspaceImageErrorMessage(message: String, lightBackground: Boolean) {
+    ReportExternalPreviewFailure()
     Text(
         text = message,
         color = if (lightBackground) Color(0xFF202124) else Color.White,

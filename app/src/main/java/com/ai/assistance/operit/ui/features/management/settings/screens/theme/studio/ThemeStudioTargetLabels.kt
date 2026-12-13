@@ -33,7 +33,6 @@ internal fun studioPageLabel(id: String): String = stringResource(when (id) {
     "page.updateHistory" -> R.string.studio_page_updatehistory
     "page.workflow" -> R.string.studio_page_workflow
     "page.workflowDetail" -> R.string.studio_page_workflowdetail
-    "page.tokenConfig" -> R.string.studio_page_tokenconfig
     "page.userPreferencesSettings" -> R.string.studio_page_userpreferencessettings
     "page.toolPermission" -> R.string.studio_page_toolpermission
     "page.modelConfig" -> R.string.studio_page_modelconfig

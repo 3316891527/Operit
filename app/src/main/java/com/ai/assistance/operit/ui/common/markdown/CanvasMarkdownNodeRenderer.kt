@@ -75,7 +75,6 @@ import com.ai.assistance.operit.ui.theme.LocalAiMarkdownTextLayoutSettings
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.stream.Stream
-import java.util.concurrent.ConcurrentHashMap
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
@@ -199,19 +198,19 @@ private object PaintCache {
         val letterSpacingEm: Float = 0f
     )
 
-    private val paintCache = ConcurrentHashMap<PaintKey, android.graphics.Paint>()
-    private val textPaintCache = ConcurrentHashMap<PaintKey, TextPaint>()
+    private val paintCache = LruCache<PaintKey, android.graphics.Paint>(64)
+    private val textPaintCache = LruCache<PaintKey, TextPaint>(64)
 
     fun getPaint(color: Color, textSize: Float, typeface: Typeface): android.graphics.Paint {
         val key = PaintKey(color.toArgb(), textSize, typeface)
-        return paintCache.getOrPut(key) {
+        return paintCache.get(key) ?: run {
             android.graphics.Paint().apply {
                 this.color = key.colorArgb
                 this.textSize = textSize
                 this.isAntiAlias = true
                 this.typeface = key.typeface
             }
-        }
+        }.also { paintCache.put(key, it) }
     }
 
     fun getTextPaint(
@@ -221,7 +220,7 @@ private object PaintCache {
         letterSpacingEm: Float
     ): TextPaint {
         val key = PaintKey(color.toArgb(), textSize, typeface, letterSpacingEm)
-        return textPaintCache.getOrPut(key) {
+        return textPaintCache.get(key) ?: run {
             TextPaint().apply {
                 this.color = key.colorArgb
                 this.textSize = textSize
@@ -229,12 +228,12 @@ private object PaintCache {
                 this.typeface = key.typeface
                 this.letterSpacing = key.letterSpacingEm
             }
-        }
+        }.also { textPaintCache.put(key, it) }
     }
 
     fun clear() {
-        paintCache.clear()
-        textPaintCache.clear()
+        paintCache.evictAll()
+        textPaintCache.evictAll()
     }
 }
 
@@ -283,6 +282,14 @@ private fun createSafeInlineStaticLayout(
     }
 }
 
+internal fun releaseChatRenderCaches() {
+    PaintCache.clear()
+    LayoutCache.clear()
+    MarkdownNodeCache.clear()
+    nestedInlineNodeCache.clear()
+    LatexCache.clearCache()
+}
+
 private object LayoutCache {
     private data class LayoutKey(
         val text: String,
@@ -294,7 +301,10 @@ private object LayoutCache {
         val lineSpacingMultiplier: Float
     )
 
-    private val cache = LruCache<LayoutKey, StaticLayout>(100)
+    private val cache = object : LruCache<LayoutKey, StaticLayout>(ChatRenderBudget.layoutBytes) {
+        override fun sizeOf(key: LayoutKey, value: StaticLayout): Int =
+            ChatRenderBudget.layoutWeight(key.text.length, value.lineCount)
+    }
 
     fun getLayout(
         text: String,
@@ -316,7 +326,9 @@ private object LayoutCache {
         )
 
         return cache.get(key) ?: createStaticLayout(text, paint, safeWidth, lineSpacingMultiplier).also {
-            cache.put(key, it)
+            if (ChatRenderBudget.layoutWeight(text.length, it.lineCount) <= ChatRenderBudget.layoutBytes) {
+                cache.put(key, it)
+            }
         }
     }
 

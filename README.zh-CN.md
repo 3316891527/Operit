@@ -1,242 +1,99 @@
-<h1 align="center">
-  <img src="app/src/main/assets/logo.svg" width="48" height="48" align="absmiddle" alt=""> Operit AI
-</h1>
+# <img src="app/src/main/assets/logo.svg" width="40" height="40" align="absmiddle" alt=""> Operit Kong
 
-<div align="center">
-  <span>中文</span> | <a href="README.md">English</a>
-  <br>
-  <img src="https://img.shields.io/github/last-commit/AAswordman/Operit" alt="最近提交">
-  <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" alt="平台">
-  <a href="https://github.com/AAswordman/Operit/releases/latest"><img src="https://img.shields.io/github/v/release/AAswordman/Operit" alt="最新版本"></a>
-  <a href="https://github.com/AAswordman/Operit/stargazers"><img src="https://img.shields.io/github/stars/AAswordman/Operit" alt="GitHub Star"></a>
-  <br>
-  <a href="https://operit.app/"><img src="https://img.shields.io/badge/📖-用户指南-blue.svg" alt="用户指南"></a>
-  <a href="docs/doc-src/dev-core/CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg" alt="欢迎贡献"></a>
-</div>
+[下载 APK](https://github.com/3316891527/Operit-Kong-patch/releases/latest/download/app-kong.apk) · [发行记录](https://github.com/3316891527/Operit-Kong-patch/releases) · [English](README.md)
 
-<div align="center">
-  <a href="https://trendshift.io/repositories/14027?utm_source=repository-badge&utm_medium=badge&utm_campaign=badge-repository-14027" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/14027" alt="AAswordman/Operit | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/14027?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-14027" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/14027/monthly?language=Kotlin" alt="AAswordman/Operit | Trendshift" width="250" height="55"/></a>
-</div>
+Operit Kong 是一款开源的 Android AI 聊天应用。可以接入自己选择的模型，用来问问题、读材料、写作或进行角色对话。遇到需要查资料、处理文件或分工的任务时，也可以从聊天里调用工具、绑定项目工作区或派发子代理，再回到同一条对话里查看结果。
 
-<div align="center">
-  <img src="docs/assets/readme/operit-ai-banner-zh-cn.webp" width="100%" alt="Operit AI - Android 史上最强大、功能最完整、持续迭代最久的开源 AI Agent">
-</div>
-
-## 🚀 Operit 2：Operit 的跨平台后续版本
-
-本仓库是 Operit 的 Android 版。Operit 2 是独立的第二代实现，以 Rust 共享运行时、Flutter 客户端和 `operit2` CLI/TUI 为核心，目前包含 Android、iOS、Windows、macOS、Linux 与 Web 的实现或构建路径，并持续推进 OpenHarmony 适配。想关注跨平台版本，请访问 [Operit 2](https://github.com/AAswordman/Operit2)。
-
-<a href="https://github.com/AAswordman/Operit2">
-  <img src="docs/assets/readme/operit2-matrix-cards-zh-cn.png" width="100%" alt="Operit 2 跨平台开源 AI Agent">
-</a>
-
-## 项目简介
-
-**Operit AI** 是一个运行在 Android 上的开源 AI Agent 平台，支持接入云端或本地模型，并将模型与 Android 系统、终端、浏览器、文件和项目工作区连接起来，通过工具调用、工作流以及 ToolPkg、MCP、Skill 等扩展能力，完成信息检索、文件处理、代码开发和设备自动化等实际任务。
-
-## 核心特点
-
-- **面向任务的 Agent 工作台**：支持附件、工作区上下文、工具执行过程、文件变更和多轮任务管理
-- **自主选择模型与服务**：连接主流云模型、自定义兼容端点和密钥池，也可使用 MNN 模型或通过 llama.cpp 运行 GGUF 模型
-- **深度集成 Android 与网页环境**：在授权后调用系统能力、操作应用界面，或通过内置浏览器读取和操作网页
-- **移动开发与终端环境**：在手机上管理项目、编辑代码、预览网页，并使用 Ubuntu 24.04 用户空间、SSH 和 SFTP
-- **长期记忆与角色体系**：管理图谱化记忆、对话历史、角色卡和多角色对话，并为不同角色绑定独立能力
-- **可组合的扩展与自动化**：通过统一市场、工作流和系统集成组合工具，构建可重复执行的任务流程
-
-## 功能展示
-
-<a href="docs/assets/readme/operit-agent-task-flow-2400x1000-v3.png">
-  <img src="docs/assets/readme/operit-agent-task-flow-2400x1000-v3.png" width="100%" alt="Agent 任务执行：从需求输入、工具执行与 Diff 审查，到实时预览调试和结果交付">
-</a>
-
-<a href="docs/assets/readme/operit-android-automation-2400x1000-v2.png">
-  <img src="docs/assets/readme/operit-android-automation-2400x1000-v2.png" width="100%" alt="Android 自动化演示">
-</a>
-<a href="docs/assets/readme/operit-memory-multicharacter-chat-2400x1000-v2.png">
-  <img src="docs/assets/readme/operit-memory-multicharacter-chat-2400x1000-v2.png" width="100%" alt="记忆与多角色对话演示">
-</a>
-
-<a href="docs/assets/readme/operit-workspace-ubuntu-workflow-2400x1000.png">
-  <img src="docs/assets/readme/operit-workspace-ubuntu-workflow-2400x1000.png" width="100%" alt="工作区与 Ubuntu 工作流演示">
-</a>
-
-<a href="docs/assets/readme/operit-plugin-ecosystem-agent-creation-2400x1000-v3.png">
-  <img src="docs/assets/readme/operit-plugin-ecosystem-agent-creation-2400x1000-v3.png" width="100%" alt="插件生态与 Agent 创建演示">
-</a>
-
-## 主要功能
-
-<details>
-<summary><b>AI 对话与模型</b></summary>
-
-- 对话支持图片、音频、视频、文档、工作区文件等上下文
-- 支持消息分支、历史分组与迁移、自动总结、上下文限制和并行对话
-- 支持 OpenAI Chat/Responses、Anthropic、Gemini 及多种兼容服务，并可通过 ToolPkg 扩展模型提供方
-- 支持多套模型配置、参数设置、密钥池和连接测试
-- 可分别为聊天、记忆、总结、UI 控制等任务指定模型
-- 内置 MNN 本地推理，并支持通过 llama.cpp 运行 GGUF 模型
-- 可连接 Ollama、LM Studio 等本地模型服务
-
-</details>
-
-<details>
-<summary><b>工具、设备与浏览器自动化</b></summary>
-
-- 内置文件、网络、搜索、媒体、系统、软件管理和开发工具
-- 提供自动允许、每次询问和禁止三档工具权限设置，默认采用询问模式
-- UI 自动化支持无障碍、Shizuku 提供的 ADB 级调试权限和 Root 通道
-- PhoneAgent/AutoGLM 可结合屏幕视觉执行操作，虚拟显示等能力需要相应权限和设备支持
-- 内置浏览器提供多标签、历史、书签、下载、权限、多窗口和用户脚本
-- 浏览器 Agent 可读取页面结构并执行点击、输入、滚动、按键和截图等操作
-- 支持 OCR、图像理解、相机、FFmpeg、网页访问和文件传输
-
-</details>
-
-<details>
-<summary><b>项目工作区与终端</b></summary>
-
-- 支持 Web、Android、Flutter、Node.js、TypeScript、Python、Java、Go 等项目模板
-- 提供文件树、代码编辑、语法高亮、实时预览、变更追踪、备份和导出
-- 聊天可以绑定工作区，让 AI 读取项目规则、引用文件并修改代码
-- 工作区支持应用内部目录、SAF、SFTP 和 SSH 文件系统
-- 内置 Ubuntu 24.04 ARM64 用户空间，默认通过 PRoot 运行，在具备相应条件时也可使用 chroot
-- 终端支持多会话、Python、Node.js、vim、SSH、tmux、自定义按键和软件源
-- 提供 Logcat、SQLite、Git、APKTool、HTML 打包等开发工具
-
-</details>
-
-<details>
-<summary><b>记忆、角色与对话管理</b></summary>
-
-- 支持多个记忆空间、文档导入与分块、节点关系编辑和混合搜索
-- 可从对话和附件中提取信息，并按时间、语义及关系检索长期记忆
-- 支持角色卡导入、导出、备份和二维码分享，兼容 Tavern JSON/PNG 等格式
-- 每个角色可绑定独立模型、记忆空间、工具包、Skill 和 MCP
-- 支持多角色群聊、@ 交互、独立对话历史和角色间协作
-- 支持聊天记录导入导出、锁定、分支、批量迁移、备份与恢复
-
-</details>
-
-<details>
-<summary><b>扩展市场与工作流</b></summary>
-
-- 统一市场支持脚本、ToolPkg、Skill 和 MCP 的搜索、安装与管理
-- 另有提示词与标签市场，以及项目和 Artifact 的管理与发布流程
-- ToolPkg 可提供工具、界面、模型提供方、Hook 和运行时能力
-- MCP 支持本地与远程服务，以及 uvx、npx 等启动方式
-- 可视化工作流包含触发、执行、条件、逻辑、数据提取等节点
-- 工作流支持手动、定时、Tasker、Intent、语音和应用启动等触发方式
-- 提供工作流执行日志、统计、取消和批量管理
-
-</details>
-
-<details>
-<summary><b>语音与界面</b></summary>
-
-- STT 支持本地中英文识别以及 OpenAI、Deepgram 等云端接口
-- TTS 支持 Android 系统、本地 ONNX VITS、自定义 HTTP 和多种云服务
-- 支持连续语音对话、后台唤醒、自定义唤醒模板、自动朗读和音乐播放队列
-- 可通过悬浮窗、气泡、桌面组件和 Android 默认助理入口调用 Operit
-- 支持主题、字体、聊天气泡、背景、工具栏、Markdown 渲染和布局定制
-- 界面支持中文、英语、韩语、西班牙语、马来语、印尼语、巴西葡萄牙语和罗马尼亚语，可跟随系统或手动切换
-- 可选的局域网 Web Chat 和 HTTP API 默认关闭，启用时需要配置 Bearer Token 并评估局域网暴露风险
-
-</details>
+[快速开始](#快速开始) · [主要功能](#主要功能) · [数据与权限](#数据与权限) · [文档与贡献](#文档与贡献)
 
 ## 快速开始
 
-| 项目 | 说明 |
-|------|------|
-| **系统要求** | Android 8.0（API 26）或更高版本，仅支持 ARM64（`arm64-v8a`）设备 |
-| **资源需求** | 内存和存储占用取决于终端环境、已安装工具包及本地模型；下载模型前请按模型说明预留空间 |
-| **下载安装** | 从 [Releases 页面](https://github.com/AAswordman/Operit/releases) 下载最新 APK |
-| **使用指南** | 访问 [Operit 官方网站](https://operit.app/) 查看教程和示例 |
+1. 下载 `app-kong.apk`，在运行 Android 8.0（API 26）或更高版本的 64 位 ARM 设备（`arm64-v8a`）上安装。
+2. 打开「设置 → 模型与参数配置」，添加一个模型配置。使用云服务时，选择提供方，按需填写接口地址和 API Key，再选择模型。已有本地模型文件时，可以在这里配置 MNN 或 llama.cpp。
+3. 新建聊天，选中刚配置的模型并发送第一条消息。日常文字聊天使用标准权限即可。需要录音、访问文件或操作设备时，再授予相应权限。
 
-> **安全提示：** 请仅从官方 [Releases 页面](https://github.com/AAswordman/Operit/releases) 或 [Operit 官方网站](https://operit.app/) 下载安装包。未知渠道的安装包可能被修改，造成数据和设备安全风险。
+### 升级与数据迁移
 
-安装流程：下载 APK → 安装并启动 → 按引导配置模型与权限 → 开始使用
+已安装 Kong 发行包时，可用同签名的完整 APK 覆盖升级。跨基础版本升级需要安装完整 APK。从上游 Operit 迁入时，先在原应用导出备份，再安装 Kong、导入并核对数据。Kong 的正式包与上游 Operit 可以分别安装。
 
-> **数据与网络边界：** 聊天、角色、记忆和模型配置由应用保存在本地；使用云模型时，请求从设备发送到您配置的服务商，Operit 不托管聊天推理。市场、MCP、Skill、语音和绘图等功能可能连接第三方服务；Web Chat/HTTP API 默认关闭，启用前请确认网络暴露与 Bearer Token 设置，Android Intent/广播集成也只应交给受信应用。
+在「设置 → 关于 → Beta 计划」中，可以选择是否在应用内检查版本号带 `+N` 的补丁版。发行页提供完整 APK，有增量包时会注明对应的旧版本。[安装、升级与迁移说明](ci/distribution/updates/releases/2.0.0.md#安装与升级说明)
 
-## 发展历程
+## 主要功能
 
-- **2025 年 4 月至 8 月 · 从 AI 对话到工具执行**：逐步加入工具调用、MCP、语音、悬浮窗、Web 开发和角色卡
-- **2025 年 9 月至 12 月 · 深入设备与开发环境**：完成 Ubuntu 终端、记忆系统、MNN、SSH 工作区、GUI 自动化和 Skill 生态
-- **2026 年至今 · 形成移动 Agent 平台**：扩展工作流、GGUF 本地推理、浏览器 Agent、角色群聊、Web Chat、ToolPkg 和统一市场
+### 多模态聊天与语音
 
-<details>
-<summary><b>查看主要版本更新摘要</b></summary>
+除了输入文字，还可以把图片、音频、视频、文档和工作区文件带进对话。例如，发一张笔记照片请模型解释某段内容，或者围绕一份文档逐段提问。附件的处理方式取决于模型与配置。回复支持 Markdown，可展示代码、表格及受支持的 Mermaid 图表。
 
-- **v1.12.0 · 2026-07-01**：统一市场与 Artifact 流程，增强项目工作区和 ToolPkg 运行时，扩展多语言、语音与媒体能力，并提升崩溃恢复能力
-- **v1.11.0 · 2026-05-16**：加入 Web Chat、Artifact 市场、ToolPkg AI Provider 与 Hook，并增强记忆、上下文和浏览器自动化
-- **v1.10.1 · 2026-04-17**：升级内置浏览器与网页自动化，加入 FBX 形象、液态玻璃主题和本地 HTTP 对话入口
-- **v1.10.0 · 2026-03-18**：加入角色群聊、AI 自配置、Ollama/NVIDIA/OpenAI Responses 模式和更多开发工具
-- **v1.9.1 · 2026-02-20**：集中修复终端、严格工具调用、远程 MCP、记忆库和工作流问题
-- **v1.9.0 · 2026-02-17**：加入移动网页自动操作、Windows 终端控制、SQLite 查看器和 Android 工作区模板
-- **v1.8.1 · 2026-02-03**：加入 llama.cpp GGUF 本地推理，并增强界面、备份、Skill 和工作区能力
-- **v1.8.0 · 2026-01-13**：推出工作流、语音唤醒触发、并行对话和自动备份
-- **v1.7.1 · 2025-12-31**：加入 Root 虚拟显示、Skill 协议与市场、圈选识屏和对话锁定
-- **v1.7.0 · 2025-12-19**：推出 AutoGLM GUI 自动化和虚拟显示
-- **v1.6.4 · 2025-12-12**：接入 AutoGLM，优化自动化状态展示、工具包环境变量和调试日志
-- **v1.6.3 · 2025-12-07**：支持原生 Tool Call、多模型配置、SSH 文件系统和工作区项目模板
-- **v1.6.2 · 2025-11-22**：增强对话分支与迁移、上下文绑定和学术检索
-- **v1.6.1 · 2025-11-16**：重构 UI 渲染，加入视觉理解、SSH 终端、自动总结和深度搜索
-- **v1.6.0 · 2025-10-21**：加入 MNN 本地模型、智能记忆库、Tasker 集成和桌宠
-- **v1.5.2 · 2025-10-05**：增强 MCP、工作区 `.gitignore` 支持、相机、HTML 渲染和正则过滤
-- **v1.5.1 · 2025-09-25**：加入 MCP 市场、密钥池、对话重发时的工作区回档和记忆库手动刷新
-- **v1.5.0 · 2025-09-20**：集成 Ubuntu 24.04 终端和深度搜索模式
-- **v1.4.0 · 2025-09-01**：加入多工具并行、角色卡系统和 PNG 角色卡导入
-- **v1.3.0 · 2025-08-04**：加入 Web 开发、主题选择器和 Anthropic Claude
-- **v1.2.x · 2025-07**：加入语音对话、知识库和 DragonBones 动画
-- **v1.1.x · 2025-05 至 06**：加入 MCP、OCR、悬浮窗和 Gemini 支持
-- **v1.0.0 · 2025-04-11**：发布基础 AI 对话、工具调用及 Shizuku/Root 集成
+会话可以按文件夹和角色整理，也可以归档。从历史消息创建对话分支，就能沿着另一条思路继续聊。长对话可按模型配置触发总结，保留后续交流需要的上下文。模型回复时，可以先把下一条消息和附件放进队列，也可以用「引导当前轮」在当前任务能接收输入时补充要求。
 
-</details>
+可以用语音转文字、录制可播放的语音条，或在聊天中发起语音通话。语音识别和朗读可配置本地或在线服务，唤醒有自己的设置。使用其他应用时，也可以通过已授权的悬浮窗快速打开聊天。
 
-完整更新内容请查看 [Releases 页面](https://github.com/AAswordman/Operit/releases)。
+### 云端与本地模型
 
-## 开源共创
+模型配置支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Claude、Google Gemini 以及兼容端点。可以保留多套配置、分组管理、测试连接，也可为同一配置设置 API Key 池。
 
-欢迎参与 Operit 的脚本、扩展、文档和核心功能开发。
+在设备上运行模型时，可以选用 MNN，或用 llama.cpp 加载 GGUF 模型。已有 Ollama 或 LM Studio 服务时，也能将 Kong 配成它们的聊天客户端。端侧推理需要为模型文件和运行时留出存储及内存。
 
-- [贡献指南](docs/doc-src/dev-core/CONTRIBUTING.md)
-- [构建指南](docs/doc-src/dev-core/BUILDING.md)
-- [脚本开发指南](docs/SCRIPT_DEV_GUIDE.md)
-- [ToolPkg 格式指南](docs/TOOLPKG_FORMAT_GUIDE.md)
-- 构建项目需准备 `subpack.zip`、`jniLibs.zip` 和 `libs.zip` 三份外部依赖归档，并初始化 `terminal` 子模块；默认本地 STT 模型会按照 `app/config/stt-model-assets.properties` 自动获取并校验
-- 社区讨论：[QQ群](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/YnV9MWurRF)
+聊天、总结和记忆检索等功能可以分别指定适用的模型，子代理也有独立的模型池。用量面板可按模型、配置或单次请求查看 Token 用量、首字延迟及按费率计算的费用。
 
-### 贡献者
+### 角色、群聊与长期记忆
 
-<a href="https://github.com/AAswordman/Operit/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AAswordman/Operit" alt="Operit 贡献者">
-</a>
+角色卡可以设置提示词、头像、发言和模型配置，绑定相应的记忆空间与扩展。支持导入和导出 Tavern JSON 或 PNG 角色卡，也可以用多个角色开启群聊。日常助理、语言练习和故事对话可以各用一套角色配置。
 
-## 支持开发
+可以为日常聊天和长期项目分别建立记忆空间。记忆工作台提供列表与图谱视图，可搜索和编辑条目、整理它们之间的关系，也可以导入文档作为资料。为角色绑定记忆空间后，后续对话可以检索其中的相关记忆。
 
-如果 Operit 对您有帮助，可以自愿支持项目持续开发与基础运营：
+### 子代理协作
 
-- 海外支持：[Patreon](https://www.patreon.com/c/aaswordsman)
-- 境内支持：[爱发电](https://afdian.com/a/aaswordsman)
-- 赞助完全自愿，不与任何功能、额度、更新、答疑或其他权益挂钩
-- 不赞助不会影响正常使用、获取更新或访问开源代码
+为子代理配置提示词和候选模型后，主代理可以拆分任务，选择每个子代理能看到多少对话背景，并在报告返回后汇总结果。例如，请一个子代理梳理需求，另一个查看项目文件，再由主代理汇总建议。
 
-## 许可证
+在聊天的任务树里可以查看子代理的上下级关系、进度、工具记录、报告和独立子会话。执行期间可以补充要求或停止任务，也可以从已有记录继续工作。子代理和功能模型的配置入口都在「模型与参数配置」。
 
-仓库主体代码采用 [GNU LGPL v3（LGPL-3.0-only）](https://spdx.org/licenses/LGPL-3.0-only.html)。仓库中的工具、示例、模板和第三方依赖可能采用其他许可证，具体条款以 [LICENSE](LICENSE)、对应目录中的许可证文件和包元数据为准。
+### 聊天内的原生表单与 A2UI
 
-## Star History
+A2UI 是内置的聊天交互能力。模型可以在消息里创建原生卡片，用表单收集输入，用表格、图表或进度条呈现任务数据。例如制定复习计划时，可以在同一张表单里选择科目和每天的时长，再提交给等待中的任务，由它接着生成安排。执行中的任务还可以更新卡片里的数据。[A2UI 控件与示例](docs/agent/a2ui.md#常用控件显示)
 
-<a href="https://www.star-history.com/?repos=AAswordman%2FOperit&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=AAswordman/Operit&type=date&theme=dark&legend=top-left&sealed_token=CtZ-YNyNp2_W0AUVXHyAzBNeMlpGVkDx0RjuJPYdalj2Kvy7HkPBhb-uzKQ8t8jbMDGjRvnjHo7Fi-FtGIv-NaS0gqafGHDjgoGufAgx8yXt3gi8f4vV3aP8KskKramok4_vcKfo8Ii4AohtLRdX13mCJz0ABDqwtmec2SoK0j1kLuPyLz6oH3k4lhY4" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=AAswordman/Operit&type=date&legend=top-left&sealed_token=CtZ-YNyNp2_W0AUVXHyAzBNeMlpGVkDx0RjuJPYdalj2Kvy7HkPBhb-uzKQ8t8jbMDGjRvnjHo7Fi-FtGIv-NaS0gqafGHDjgoGufAgx8yXt3gi8f4vV3aP8KskKramok4_vcKfo8Ii4AohtLRdX13mCJz0ABDqwtmec2SoK0j1kLuPyLz6oH3k4lhY4" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=AAswordman/Operit&type=date&legend=top-left&sealed_token=CtZ-YNyNp2_W0AUVXHyAzBNeMlpGVkDx0RjuJPYdalj2Kvy7HkPBhb-uzKQ8t8jbMDGjRvnjHo7Fi-FtGIv-NaS0gqafGHDjgoGufAgx8yXt3gi8f4vV3aP8KskKramok4_vcKfo8Ii4AohtLRdX13mCJz0ABDqwtmec2SoK0j1kLuPyLz6oH3k4lhY4" />
- </picture>
-</a>
----
+### 工作台、文件与 Ubuntu 终端
 
-<div align="center">
-  <sub>Made with ❤️ by the Operit Team</sub>
-</div>
+工作台把项目工作区、文件浏览器、编辑器、终端和浏览器会话放在一起。可以打开已有目录，也可以用 Web 或 Python 等模板创建项目。文件浏览器能预览网页、Markdown、表格和 SQLite 库结构，文本编辑器提供代码高亮。
+
+把聊天绑定到项目后，可以引用文件给模型补充背景。「文件变更」能查看工作区的 Git 差异，「对话产出」则汇集应用在这条会话里记录的文件操作。两处都可以按路径筛选，逐段对比内容，再打开文件继续编辑。[工作区变更审阅](docs/doc-src/dev-core/workspace-changes.md)
+
+应用内的 Ubuntu 用户空间可按需安装，用于 Git、Python、Node.js 等命令行工作，也可通过 SSH 使用远程环境。终端支持多会话，耗时命令可按任务 ID 查看输出或取消。
+
+### 内置工具、浏览器与 Android 自动化
+
+内置工具可以搜索资料、读取网页、处理文件和媒体。可以从聊天里查看已执行的工具与返回结果。内置浏览器也能独立用于日常浏览，授权后，浏览器工具可读取页面并进行点击、输入和滚动。
+
+设备操作由 Android 的实际授权决定。Kong 提供标准、管理员和 Root 权限模式。管理员模式可分别使用已授权的无障碍服务与 Shizuku。满足设备和权限条件时，PhoneAgent 可以根据屏幕上的控件执行操作，使用者也可以接管。[AI 工具权限说明](docs/doc-src/feature-protocol/tool_permissions.md)
+
+### 主题工作室
+
+在主题工作室可以一边调整颜色、字体、消息气泡和背景，一边预览聊天、导航与常用控件在浅色和深色模式下的效果。也可以通过 JSON 和 JavaScript 源码配置素材及随外观模式变化的样式。主题可按角色保存，完整工程可以通过 `.oktheme` 文件交换。[主题制作手册](docs/doc-src/feature-protocol/theme_authoring_guide.md)
+
+### 扩展、工作流与外部接入
+
+扩展市场集中管理插件、ToolPkg、Skills 和 MCP。ToolPkg 可以提供工具、界面、模型提供方或运行时扩展，MCP 可以接入本地或远程工具服务。可以根据需要安装和配置扩展，再为聊天或角色选用。[ToolPkg 开发文档](plugins/docs/toolpkg_developer_documentation/index.md) · [脚本开发指南](docs/SCRIPT_DEV_GUIDE.md)
+
+可视化工作流可以把触发条件、数据处理和工具调用连起来，供重复执行。可以手动运行、定时触发，或通过 Tasker 和 Android Intent 接入。需要从其他设备访问时，也可以从应用终端管理 Web Chat 与 HTTP 接口。[Intent 触发说明](docs/doc-src/feature-protocol/workflow_intent_trigger.md) · [Web Chat 与 HTTP 接入](docs/doc-src/feature-protocol/web_chat_cli.md)
+
+## 数据与权限
+
+聊天、角色、记忆和模型配置保存在设备上。使用云模型时，完成请求所需的对话内容和附件会发送给所配置的服务。扩展、搜索、在线语音和绘图也会按各自的配置连接对应服务。通过局域网访问 Web Chat 时使用服务的 Bearer Token 登录。
+
+对话工具可设置允许、每次询问或禁止，并为单个工具配置例外。麦克风、存储、无障碍等设备能力由系统授权管理。
+
+「数据与备份」提供备份、恢复和聊天管理。聊天可导出为 Markdown、HTML 等格式，供阅读或分享。要连同主对话保留子代理任务树，请用原生 JSON 聊天导出。迁移正在使用的图片、字体等素材时，可以使用文件快照。[数据迁移说明](ci/distribution/updates/releases/2.0.0.md#安装与升级说明)
+
+## 文档与贡献
+
+可从本仓库构建 Android 应用、反馈问题或提交改动。日常开发 PR 提交到 `dev`。[Android 编译指南](docs/doc-src/dev-core/BUILDING.md) · [贡献指南](docs/doc-src/dev-core/CONTRIBUTING.md) · [问题反馈](https://github.com/3316891527/Operit/issues)
+
+Kong 的安装包与版本记录托管在发行仓库，Ubuntu、离线语音等固定资源按需从资源仓库获取。[Kong 发行记录](https://github.com/3316891527/Operit-Kong-patch/releases) · [Kong 离线资源](https://github.com/3316891527/Operit-Kong-resources/releases)
+
+各版本的功能和行为变化见发行说明，应用更新渠道和增量协议也有单独的开发文档。[2.0.0 变更总览](ci/distribution/updates/releases/2.0.0.md) · [发行与更新协议](ci/distribution/updates/README.md)
+
+## 项目来源与许可证
+
+Operit Kong 源自 Operit 的 Android 版，在此基础上继续开发并独立发行。感谢为 Operit 和 Kong 提供代码、文档和反馈的贡献者。[Operit 上游项目](https://github.com/AAswordman/Operit)
+
+主体代码采用 GNU LGPL v3。工具、示例和第三方组件适用各自的许可证说明。[LICENSE](LICENSE)

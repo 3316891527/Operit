@@ -31,7 +31,7 @@ import com.ai.assistance.operit.api.chat.error.TokenRequestFailure
 import com.ai.assistance.operit.api.chat.request.RequestAttemptObserver
 import kotlin.coroutines.EmptyCoroutineContext
 
-/** 请求日志与成功用量分离；只有提供商确认的成功用量进入原账本。 */
+/** 日志保留实时估算，只有成功或取消时已上报的用量进入账本。 */
 class TokenTrackingAIService(
     private val delegate: AIService,
     context: Context,
@@ -117,7 +117,12 @@ class TokenTrackingAIService(
                     stream = stream,
                     availableTools = availableTools,
                     preserveThinkInHistory = preserveThinkInHistory,
-                    onTokensUpdated = onTokensUpdated,
+                    onTokensUpdated = if (recordTokenUsage) {
+                        { input, cached, output ->
+                            request.onProgress(input, cached, output)
+                            onTokensUpdated(input, cached, output)
+                        }
+                    } else onTokensUpdated,
                     onUsageReported = if (recordTokenUsage) {
                         { usage, attempt ->
                             request.onUsage(usage, attempt)
@@ -264,6 +269,7 @@ class TokenTrackingAIService(
             require(attempt > 0)
             if (finished.get() || attempt in completedAttempts) return@synchronized
             timings.getOrPut(attempt) { AttemptTiming() }
+            progress = null
             activeAttempt = attempt
             successFinalized = false
             successfulAttempt = null
@@ -275,9 +281,28 @@ class TokenTrackingAIService(
             completion(TokenRequestLogEntity.FAILED, attempt, error)
         }
 
+        // 首次尝试开始前的界面初始化可能来自上一轮，不能作为本轮用量。
+        private var progress: ProviderUsageSnapshot? = null
+
+        fun onProgress(input: Long, cached: Long, output: Long) = synchronized(lock) {
+            val attempt = activeAttempt ?: return@synchronized
+            if (finished.get() || attempt in completedAttempts || input < 0 || cached !in 0..input || output < 0) {
+                return@synchronized
+            }
+            if (input == 0L && output == 0L) return@synchronized
+            progress = ProviderUsageSnapshot(
+                totalInputTokens = input,
+                uncachedInputTokens = input - cached,
+                cachedInputTokens = cached,
+                outputTokens = output,
+                source = TokenRequestLogEntity.LIVE_ESTIMATE,
+            )
+        }
+
         fun onUsage(usage: ProviderUsageSnapshot, attempt: Int) {
             synchronized(lock) {
-                if (attempt < 1) return
+                if (attempt < 1 || finished.get() || attempt in completedAttempts) return
+                if (attempt != activeAttempt) progress = null
                 val key = attempt
                 attempts[key] = merge(attempts[key], usage)
                 activeAttempt = attempt
@@ -300,13 +325,11 @@ class TokenTrackingAIService(
             if (cancelled.get()) throw CancellationException("AI request was cancelled")
         }
 
-        private fun successFact(id: String, occurredAtMs: Long): TokenUsageRecordEntity? {
-            if (cancelled.get()) return null
-            val snapshot =
-                synchronized(lock) {
-                    successfulAttempt?.let(attempts::get)
-                } ?: return null
-            if (cancelled.get()) return null
+        private fun usageFact(
+            id: String,
+            occurredAtMs: Long,
+            snapshot: ProviderUsageSnapshot,
+        ): TokenUsageRecordEntity? {
             if (!snapshot.hasKnownFields()) return null
 
             val separator = providerModel.indexOf(':')
@@ -375,13 +398,21 @@ class TokenTrackingAIService(
 
         private fun completion(status: String, attempt: Int?, error: Throwable?): RequestCompletion {
             val usageAttempt = if (status == TokenRequestLogEntity.SUCCESS) successfulAttempt else attempt
-            val snapshot = usageAttempt?.let(attempts::get)
+            val reportedUsage = usageAttempt?.let(attempts::get)
+            // 估算仅用于取消明细，不补齐部分上报、不参与费用计算。
+            val snapshot = if (status == TokenRequestLogEntity.CANCELLED && usageAttempt != null &&
+                reportedUsage?.hasKnownFields() != true
+            ) progress else reportedUsage
             val timing = attempt?.let(timings::get)
             val start = timing?.startedAtMs ?: startedAtMs
             val id = if (attempt != null) "$requestId:$attempt" else requestId
             val separator = providerModel.indexOf(':')
             require(separator > 0 && separator < providerModel.lastIndex)
-            val fact = if (status == TokenRequestLogEntity.SUCCESS) successFact(id, start) else null
+            val fact = when (status) {
+                TokenRequestLogEntity.SUCCESS, TokenRequestLogEntity.CANCELLED ->
+                    reportedUsage?.let { usageFact(id, start, it) }
+                else -> null
+            }
             val failure = if (status == TokenRequestLogEntity.FAILED && error != null) TokenRequestFailure.from(error) else null
             val output = snapshot?.outputTokens?.let { reported ->
                 if (snapshot.reasoningIncludedInOutput == false)

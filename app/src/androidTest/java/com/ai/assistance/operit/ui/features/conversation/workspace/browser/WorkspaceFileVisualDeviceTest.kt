@@ -7,6 +7,10 @@ import android.graphics.Color
 import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ai.assistance.operit.integrations.files.ExternalFileKind
+import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+import com.ai.assistance.operit.integrations.files.ExternalFileResolver
+import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkInstallIntent
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceReadApkIcon
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceReadApkInfo
@@ -78,6 +82,41 @@ class WorkspaceFileVisualDeviceTest {
         val icon = workspaceReadApkIcon(context, file, 48)
         assertEquals(48, icon.width)
         assertEquals(48, icon.height)
+    }
+
+    @Test fun externalOpenUsesWorkspaceForDocumentsAndUnsupportedFiles() = runBlocking<Unit> {
+        for ((name, route) in listOf("paper.docx" to WorkspaceFileRoute.PREVIEW,
+            "image.jpg" to WorkspaceFileRoute.PREVIEW, "data.zip" to WorkspaceFileRoute.ARCHIVE,
+            "plain.js" to WorkspaceFileRoute.TEXT, "sample.unknown" to WorkspaceFileRoute.SYSTEM)) {
+            val source = File(root, name).apply { writeText("fixture") }
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", source)
+            val tab = ExternalFileResolver.resolve(context, ExternalFileRequest(uri, "application/octet-stream"))
+            try {
+                assertEquals(ExternalFileKind.WORKSPACE, tab.kind)
+                assertEquals(name, route, tab.route)
+            } finally {
+                if (tab.temporary) { tab.file?.delete(); tab.file?.parentFile?.delete() }
+            }
+        }
+    }
+
+    @Test fun singleFileUriDoesNotRequireListingTheOriginalDirectory() = runBlocking<Unit> {
+        val source = File(root, "Operit Debug.Apk.1").apply { writeText("fixture") }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", source)
+        val tab = ExternalFileResolver.resolve(context, ExternalFileRequest(uri, null))
+        val copy = requireNotNull(tab.file)
+        try {
+            assertEquals(ExternalFileKind.APK, tab.kind)
+            assertTrue(tab.temporary)
+            assertNull(tab.directory)
+            assertEquals("Operit Debug.apk", copy.name)
+            assertEquals("fixture", copy.readText())
+            assertEquals("fixture", source.readText())
+            assertEquals(WorkspaceThumbnailKind.APK, workspaceThumbnailKind(source.path))
+            assertEquals(workspaceFileTypeIcon("a.apk"), workspaceFileTypeIcon(source.path))
+        } finally {
+            if (tab.temporary) { copy.delete(); copy.parentFile?.delete() }
+        }
     }
 
     @Test fun installerReceivesAReadableContentUriWithExplicitReadPermission() {

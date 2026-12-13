@@ -11,25 +11,42 @@ import org.junit.Test
 class EditorLanguageServicesTest {
     @Test fun formattingPreservesLargeNumbersDuplicateKeysAndEscapedStrings() {
         val raw = "{\"large\":9007199254740993123456789,\"same\":1,\"same\":2,\"n\":-0.00e+50,\"text\":\"a  b\\n\\u4E2D\\\"\"}"
-        val formatted = formatEditorJson(raw, "  ")
+        val formatted = formatEditorJson(raw, 2)
         assertTrue(formatted.contains("9007199254740993123456789"))
         assertTrue(formatted.contains("-0.00e+50"))
         assertEquals(2, Regex("\"same\":").findAll(formatted).count())
         assertTrue(formatted.contains("\"a  b\\n\\u4E2D\\\"\""))
-        assertEquals(formatted, formatEditorJson(formatted, "  "))
+        assertEquals(formatted, formatEditorJson(formatted, 2))
     }
 
     @Test fun formattingRespectsIndentAndEmptyContainersAtEveryNestingLevel() {
         val raw = " { \"items\" : [ {}, [], { \"ok\" : true } ] } "
-        val result = formatEditorJson(raw, "\t")
-        assertEquals("{\n\t\"items\": [\n\t\t{},\n\t\t[],\n\t\t{\n\t\t\t\"ok\": true\n\t\t}\n\t]\n}", result)
-        assertEquals("{}", formatEditorJson(" { } ", "  "))
-        assertEquals("\"空 格😀\"", formatEditorJson("  \"空 格😀\" ", "  "))
+        val result = formatEditorJson(raw, 4)
+        assertEquals("{\n    \"items\": [\n        {},\n        [],\n        {\n            \"ok\": true\n        }\n    ]\n}", result)
+        assertEquals("{}", formatEditorJson(" { } ", 2))
+        assertEquals("\"空 格😀\"", formatEditorJson("  \"空 格😀\" ", 2))
+    }
+
+    @Test fun formattingReplacesStructuralTabsAndCrLfWithSpaceIndentation() {
+        val raw = "{\r\n\t\"items\": [\r\n\t\t{\"ok\": true}\r\n\t]\r\n}"
+        for (width in listOf(1, 2, 4, 8)) {
+            val result = formatEditorJson(raw, width)
+            assertEquals("{\n${" ".repeat(width)}\"items\": [\n${" ".repeat(width * 2)}{\n${" ".repeat(width * 3)}\"ok\": true\n${" ".repeat(width * 2)}}\n${" ".repeat(width)}]\n}", result)
+            assertFalse(result.contains('\t'))
+            assertFalse(result.contains('\r'))
+            assertEquals(result, formatEditorJson(result, width))
+        }
+    }
+
+    @Test fun formattingKeepsEscapedNewlinesTabsAndWhitespaceInsideStrings() {
+        val raw = "{\"text\":\"首行\\n下一行\\r\\n\\t  缩进\"}"
+        val result = formatEditorJson(raw, 4)
+        assertEquals("{\n    \"text\": \"首行\\n下一行\\r\\n\\t  缩进\"\n}", result)
     }
 
     @Test fun malformedJsonIsRejectedBeforeAnyFormattingResultIsReturned() {
         for (raw in listOf("{\"a\":1,}", "[1,", "{bad}", "{\"x\":\"unfinished", "[NaN]", "[01]", "[1e]", "{\"x\":undefined,\"x\":1}")) {
-            try { formatEditorJson(raw, "  "); fail("必须拒绝无效 JSON：$raw") }
+            try { formatEditorJson(raw, 2); fail("必须拒绝无效 JSON：$raw") }
             catch (_: kotlinx.serialization.SerializationException) { }
         }
     }

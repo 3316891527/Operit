@@ -11,12 +11,21 @@ api/
 		AIServiceFactory.kt
 		EnhancedAIService.kt
 		AIForegroundService.kt
-		llmprovider/
+		provider/
+			compatible/
+			openai/
+			google/
+			anthropic/
+			deepseek/
+			local/
 		keypool/
 		decorator/
 		request/
 		model/
 		protocol/
+			openai/
+			gemini/
+			anthropic/
 		transport/
 		error/
 		runtime/
@@ -29,7 +38,13 @@ api/
 		runtime/
 ```
 
-AIService 与 AIServiceFactory 是模型访问接口和装配入口。llmprovider 放提供方协议适配及专用辅助，keypool 管理密钥与会话，decorator 包装服务，request 管理并发、速率与重试参数，model 负责目录、能力与思考配置，protocol 处理模型工具调用协议，transport 构造地址与 TLS 配置，error 表达请求失败，runtime 装配功能模型服务。
+AIService 与 AIServiceFactory 是模型访问接口和装配入口。provider 负责装配、厂商策略与调用编排。轻量兼容实现放入 compatible；DeepSeek 的上传、推理历史和 Responses 适配在 deepseek 内，OpenCode 的协议路由在 opencode 内。本地推理位于 local，生成收尾和用量上报位于 runtime/local。
+
+protocol 按协议划分请求、消息、媒体、工具和响应实现。协议组件不持有具体 Provider，厂商差异通过构造参数或回调注入。OpenAI 的 Chat Completions 与 Responses 分别处理事件，共用单次解析创建的流状态。新增媒体编码优先修改对应协议的 media 包，不复制请求执行器。
+
+request 管理并发、速率、传输取消和尝试失败上报；keypool 负责密钥选择与重试决策。transport 负责请求体写入、地址和 TLS，error 表达请求失败，model 负责目录、能力与思考配置。runtime 负责服务装配和生成图片存储。
+
+decorator 按尝试记录用量。取消前已收到的供应商用量可计入确认用量，状态仍为 CANCELLED，不算作成功。只有实时计数时，在请求日志中标记估算并在明细中展示，不参与计费和缓存命中率。无计数时保留未知，不回填历史记录。
 
 speech/stt 中的 SttService 与 SttServiceFactory 提供识别和转写入口；speech/tts 中的 TtsService 与 TtsServiceFactory 提供合成和播放入口。audio 放共享录音、VAD 与预录缓冲，wake 放唤醒和声纹，runtime 放 STT/TTS 共用的 Sherpa 会话。
 

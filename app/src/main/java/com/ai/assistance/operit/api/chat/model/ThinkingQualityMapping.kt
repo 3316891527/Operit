@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.model
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.PersistentReasoning
 import com.ai.assistance.operit.data.api.AntigravityThinkingVariants
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelParameter
@@ -418,6 +419,8 @@ private data class ThinkingModelMatcher(
 }
 
 internal object ThinkingConfigurationApplier {
+    private val responsesProviders = setOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")
+
     fun apply(
         context: Context,
         requestJson: JSONObject,
@@ -464,6 +467,9 @@ internal object ThinkingConfigurationApplier {
         if (thinking.enableThinking && mapping.control == ThinkingQualityControl.LEVELS) {
             val selected = requireNotNull(mapping.optionFor(thinking.thinkingOptionId))
             selected.actions.forEach { applyAction(requestJson, it) }
+            if (providerTypeId.trim().uppercase(Locale.US) in responsesProviders) {
+                PersistentReasoning.apply(requestJson, mapping, selected)
+            }
         }
         return mapping
     }

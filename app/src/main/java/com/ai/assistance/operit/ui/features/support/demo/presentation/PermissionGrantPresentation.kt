@@ -17,24 +17,21 @@ internal enum class PermissionAbility(val needsEnhancedMode: Boolean = false) {
     ANDROID_DATA(true),
     SYSTEM_GRANTS(true),
     APP_DATA(true),
-    OVERLAY,
     FILES,
     TERMINAL,
     VIRTUAL_SCREEN,
     MCP_MARKET;
 
-    fun isReady(capabilities: PermissionCapabilities, overlayGranted: Boolean): Boolean = when (this) {
+    fun isReady(capabilities: PermissionCapabilities): Boolean = when (this) {
         SCREEN_INPUT -> capabilities.canUseAccessibility || capabilities.hasPrivilegedShell
         ANDROID_DATA, SYSTEM_GRANTS -> capabilities.hasPrivilegedShell
         APP_DATA -> capabilities.canUseRoot
-        OVERLAY -> overlayGranted
         FILES, TERMINAL, VIRTUAL_SCREEN, MCP_MARKET -> true
     }
 
-    fun setupTargets(capabilities: PermissionCapabilities, overlayGranted: Boolean): List<PermissionSheet> = when {
-        this == OVERLAY -> listOf(PermissionSheet.Basic(BasicPermission.OVERLAY))
+    fun setupTargets(capabilities: PermissionCapabilities): List<PermissionSheet> = when {
         this == TERMINAL -> listOf(PermissionSheet.Basic(BasicPermission.TERMINAL))
-        isReady(capabilities, overlayGranted) -> emptyList()
+        isReady(capabilities) -> emptyList()
         this == APP_DATA && capabilities.mode != AndroidPermissionLevel.ROOT -> listOf(PermissionSheet.Mode)
         capabilities.mode == AndroidPermissionLevel.STANDARD -> listOf(PermissionSheet.Mode)
         else -> visiblePermissionServices(capabilities.mode)

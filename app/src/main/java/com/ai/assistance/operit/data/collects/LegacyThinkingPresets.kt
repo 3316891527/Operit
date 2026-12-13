@@ -61,9 +61,23 @@ internal object LegacyThinkingPresets {
             "f41615f47de164eaccc4145f0212fbf67b7478ccbb324962ff922fa93f863657",
     )
 
-    fun replacement(providerTypeId: String, stored: String): String? {
+    // 取自 dev 66ef5f6c7 的原始内置列表，仅更新未编辑的 Chat 和 Responses 配置。
+    private const val CHAT_V7 = "c34042d055da70614da12e6f1fafb193d2768ced65be47545288131737e6971b"
+    private const val RESPONSES_V7 = "acc81ca01042c0168ecd563d0d54212919ead30fae9f067cc52219d86a1e7926"
+    private val versionSevenHashes = mapOf(
+        "OPENAI" to CHAT_V7, "OPENAI_GENERIC" to CHAT_V7,
+        "OPENAI_RESPONSES" to RESPONSES_V7, "OPENAI_RESPONSES_GENERIC" to RESPONSES_V7,
+    )
+
+    fun replacement(providerTypeId: String, stored: String): String? =
+        replaceUnmodified(providerTypeId, stored, versionSixHashes)
+
+    fun replacementFromVersionSeven(providerTypeId: String, stored: String): String? =
+        replaceUnmodified(providerTypeId, stored, versionSevenHashes)
+
+    private fun replaceUnmodified(providerTypeId: String, stored: String, hashes: Map<String, String>): String? {
         val provider = providerTypeId.trim().uppercase(Locale.US)
-        val previousHash = versionSixHashes[provider] ?: return null
+        val previousHash = hashes[provider] ?: return null
         // 自定义规则、规则包装、空列表和损坏的 JSON 都留给原配置保管。
         val parsed = runCatching { Json.parseToJsonElement(stored) }.getOrNull() as? JsonArray ?: return null
         val bytes = MessageDigest.getInstance("SHA-256")

@@ -34,8 +34,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class WorkspaceApkInfo(
     val label: String,
@@ -84,7 +84,22 @@ internal fun workspaceApkInstallIntent(context: Context, file: File): Intent {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        .apply { clipData = android.content.ClipData.newRawUri(file.name, uri) }
+        .apply {
+            clipData = android.content.ClipData.newRawUri(file.name, uri)
+            // 优先定位系统安装服务，避免通用 VIEW 过滤器再次打开本应用。
+            @Suppress("DEPRECATION")
+            val installer = context.packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri, type),
+                PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY,
+            ).firstOrNull { it.activityInfo.packageName != context.packageName }
+            if (installer != null) {
+                @Suppress("DEPRECATION")
+                val view = context.packageManager.queryIntentActivities(
+                    Intent(this).setPackage(installer.activityInfo.packageName), PackageManager.MATCH_DEFAULT_ONLY,
+                ).firstOrNull()
+                if (view != null) setPackage(installer.activityInfo.packageName)
+            }
+        }
 }
 
 
@@ -105,7 +120,8 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
             info = withContext(Dispatchers.IO) { workspaceReadApkInfo(context, prepared) }
         } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) {
             AppLogger.e("WorkspaceApk", "读取安装包信息失败：${source.path}", failure)
-            error = failure.localizedMessage ?: failure.javaClass.simpleName
+            error = if (file != null) context.getString(R.string.workspace_apk_invalid)
+                else failure.localizedMessage ?: failure.javaClass.simpleName
         } finally { loading = false }
     }
     val current = info
@@ -157,7 +173,10 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
                                     try {
                                         operations.transfer(listOf(FileBrowserClipboardItem(prepared.path, "android", false, false)),
                                             directory.path, "android")
-                                        File(directory, prepared.name)
+                                        val copied = File(directory, prepared.name)
+                                        val normalized = File(directory, workspaceApkName(prepared.name))
+                                        if (copied != normalized) check(copied.renameTo(normalized))
+                                        normalized
                                     } catch (failure: Exception) { directory.deleteRecursively(); throw failure }
                                 }
                                 context.startActivity(workspaceApkInstallIntent(context, shared))
@@ -171,7 +190,7 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
                             error = failure.localizedMessage ?: failure.javaClass.simpleName
                         } finally { installing = false }
                     }
-                }, enabled = !loading && !installing && current != null && file != null) { Text(stringResource(R.string.workspace_apk_install)) }
+                }, enabled = !loading && !installing && file != null) { Text(stringResource(R.string.workspace_apk_install)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

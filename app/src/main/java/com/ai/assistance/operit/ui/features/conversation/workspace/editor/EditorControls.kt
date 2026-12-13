@@ -64,7 +64,7 @@ internal fun EditorToolbar(session: EditorSession, editor: NativeCodeEditor?, se
         scope.launch {
             try {
                 val formatted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    formatEditorJson(snapshot.toString(), settings.indent)
+                    formatEditorJson(snapshot.toString(), settings.indentWidth)
                 }
                 if (view.ownsSnapshot(snapshot) && !session.readOnly && !view.hasComposingText()) {
                     view.replaceAllText(formatted)

@@ -1,0 +1,111 @@
+package com.ai.assistance.operit.api.chat.model
+
+import com.ai.assistance.operit.data.collects.LegacyThinkingPresets
+import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
+import com.ai.assistance.operit.ui.features.management.settings.model.parseThinkingRuleEditors
+import com.ai.assistance.operit.ui.features.management.settings.model.serializeThinkingRuleEditors
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AstraThinkingTest {
+    private val model = "gpt-6.3-astra"
+    private val efforts = listOf("low", "medium", "high", "xhigh", "max")
+    private val responses = listOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")
+    private val chat = listOf("OPENAI", "OPENAI_GENERIC")
+
+    private fun apply(
+        provider: String,
+        option: String,
+        body: JSONObject = JSONObject(),
+        name: String = model,
+        rules: String = ModelThinkingConfigDefaults.forProvider(provider),
+    ) = ThinkingConfigurationApplier.apply(body, provider, name, "", rules, false, option)
+
+    @Test
+    fun fixedLevelsUseProtocolSpecificFieldsAndNeverOfferPro() {
+        for (provider in responses + chat) for (level in efforts) {
+            val body = JSONObject()
+            val mapping = apply(provider, level, body)
+            assertTrue(mapping.reasoningRequired)
+            assertEquals("low", mapping.resolveOptionId("pro-max"))
+            assertFalse(body.has("tools"))
+            if (provider in responses) {
+                assertEquals(efforts + "persistent", mapping.options.map { it.id })
+                val reasoning = body.getJSONObject("reasoning")
+                assertEquals(level, reasoning.getString("effort"))
+                assertFalse(reasoning.has("mode"))
+                assertFalse(reasoning.has("experimental"))
+            } else {
+                assertEquals(efforts, mapping.options.map { it.id })
+                assertEquals(level, body.getString("reasoning_effort"))
+                assertFalse(body.has("reasoning"))
+            }
+        }
+    }
+
+    @Test
+    fun persistentMergesClockAndEncryptedContentWithoutFixedEffort() {
+        for (provider in responses) {
+            val body = JSONObject("""{"tools":[{"type":"function","name":"lookup"}],"include":["message.output_text.logprobs"],"reasoning":{"mode":"pro","effort":"max"},"reasoning_effort":"high","truncation":"auto"}""")
+            repeat(2) { apply(provider, "persistent", body) }
+            val reasoning = body.getJSONObject("reasoning")
+            assertEquals("24h", reasoning.getJSONObject("experimental").getJSONObject("persistent").getString("deadline"))
+            assertFalse(reasoning.has("effort"))
+            assertFalse(reasoning.has("mode"))
+            assertFalse(body.has("reasoning_effort"))
+            assertFalse(body.has("truncation"))
+            assertFalse(body.has("background"))
+            val tools = body.getJSONArray("tools")
+            assertEquals(2, tools.length())
+            assertEquals("lookup", tools.getJSONObject(0).getString("name"))
+            assertEquals("clock", tools.getJSONObject(1).getString("type"))
+            assertEquals(2, body.getJSONArray("include").length())
+            assertEquals("reasoning.encrypted_content", body.getJSONArray("include").getString(1))
+        }
+    }
+
+    @Test
+    fun editorRoundTripPreservesPersistentAction() {
+        val rules = ModelThinkingConfigDefaults.forProvider(responses.first())
+        val saved = serializeThinkingRuleEditors(parseThinkingRuleEditors(rules), rules)
+        ThinkingQualityMappingRegistry.validateConfigurations(saved)
+        val body = JSONObject()
+        apply(responses.first(), "persistent", body, rules = saved)
+        assertEquals("clock", body.getJSONArray("tools").getJSONObject(0).getString("type"))
+        assertFalse(body.getJSONObject("reasoning").has("effort"))
+    }
+
+    @Test
+    fun oldGenerationsAndUnrelatedModelsKeepTheirRules() {
+        for (name in listOf("gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol")) {
+            val body = JSONObject()
+            val mapping = apply(responses.first(), "pro-max", body, name)
+            assertEquals(efforts + efforts.map { "pro-$it" }, mapping.options.map { it.id })
+            assertEquals("pro", body.getJSONObject("reasoning").getString("mode"))
+        }
+        assertEquals(6, apply(responses.first(), "low", name = "openai/$model-2026-12-12").options.size)
+        for (name in listOf("$model-pro", "gpt-6.3-sol", "gpt-6x3-astra", "$model-extra")) {
+            assertEquals(ThinkingQualityControl.UNSUPPORTED, apply(responses.first(), "low", name = name).control)
+        }
+    }
+
+    @Test
+    fun migrationOnlyChangesUnmodifiedVersionSevenPresets() {
+        for (provider in responses + chat) {
+            val current = ModelThinkingConfigDefaults.forProvider(provider)
+            val previous = JSONArray(current)
+            val index = (0 until previous.length()).single { previous.getJSONObject(it).getString("id").endsWith("astra-63") }
+            previous.remove(index)
+            assertEquals(current, LegacyThinkingPresets.replacementFromVersionSeven(provider, previous.toString()))
+            previous.getJSONObject(0).put("name", "custom")
+            for (untouched in listOf(previous.toString(), current, "[]", "", "invalid")) {
+                assertNull(LegacyThinkingPresets.replacementFromVersionSeven(provider, untouched))
+            }
+        }
+    }
+}

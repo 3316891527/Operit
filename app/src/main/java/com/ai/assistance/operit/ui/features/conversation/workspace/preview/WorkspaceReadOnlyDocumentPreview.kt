@@ -310,11 +310,21 @@ internal fun PreviewLoadingBox(modifier: Modifier = Modifier) {
     }
 }
 
+/** 只有外部标签需要在预览失败后提供系统打开入口。 */
+internal val LocalExternalPreviewFailure = androidx.compose.runtime.compositionLocalOf<() -> Unit> { {} }
+
+@Composable
+internal fun ReportExternalPreviewFailure() {
+    val report = LocalExternalPreviewFailure.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { report() }
+}
+
 @Composable
 internal fun PreviewErrorBox(
     message: String,
     modifier: Modifier = Modifier
 ) {
+    ReportExternalPreviewFailure()
     Box(
         modifier = modifier
             .fillMaxSize()

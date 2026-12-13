@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.main
 
+import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+
 import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Manages the state flow of shared file URIs between MainActivity and AIChatScreen
  */
 object SharedFileHandler {
+    internal val externalOpen = MutableStateFlow<ExternalFileRequest?>(null)
+
     private val _sharedFiles = MutableStateFlow<List<Uri>?>(null)
     val sharedFiles: StateFlow<List<Uri>?> = _sharedFiles
     private val _sharedFileText = MutableStateFlow<String?>(null)

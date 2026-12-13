@@ -308,7 +308,7 @@ class MultiServiceManagerConfigRefreshTest {
         assertEquals(1, collections)
     }
 
-    // 输入保留旧版单密钥格式，独立构造版本 8 的完整预期快照，不调用被测迁移逻辑。
+    // 输入保留旧版单密钥格式，独立构造版本 9 的完整预期快照，不调用被测迁移逻辑。
     private fun ModelConfigData.expectedMigratedSnapshot(): ModelConfigData =
         copy(storedApiKeys = listOf(ApiKeyInfo(id = "legacy-single", key = apiKey)))
 

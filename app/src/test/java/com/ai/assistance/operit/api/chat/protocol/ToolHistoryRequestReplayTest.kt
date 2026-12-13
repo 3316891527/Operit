@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.api.chat.protocol
 
-import com.ai.assistance.operit.api.chat.llmprovider.OpenAIResponsesPayloadAdapter
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.OpenAIResponsesPayloadAdapter
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
 import com.ai.assistance.operit.util.logging.AppLogger

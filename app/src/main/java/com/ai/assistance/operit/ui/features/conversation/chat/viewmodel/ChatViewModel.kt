@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.ai.assistance.operit.integrations.files.ExternalFile
+
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
 import com.ai.assistance.operit.ui.common.markdown.ResponseProcessExpansionState
@@ -123,7 +127,6 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.files.workspace.WorkspaceRenameResult
 import com.ai.assistance.operit.services.ChatServiceCore
 import com.ai.assistance.operit.services.ChatServiceUiBridge
-import com.ai.assistance.operit.services.EmptyChatServiceUiBridge
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.MessageImageGenerator
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.MessageImageTheme
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.CharacterSelectorTarget
@@ -567,6 +570,11 @@ class ChatViewModel(context: Context) : ViewModel() {
     // 文件选择相关回调
     private var fileChooserCallback: ((Int, Intent?) -> Unit)? = null
 
+    private val onMainServiceReady: (EnhancedAIService) -> Unit = { service ->
+        enhancedAiService = service
+        setupInputProcessingStateListener(service)
+    }
+
     init {
         // Initialize delegates in correct order to avoid circular references
         initializeDelegates()
@@ -622,10 +630,7 @@ class ChatViewModel(context: Context) : ViewModel() {
                 }
         )
         mainChatCore.setSpeakMessageHandler(::speakMessage)
-        mainChatCore.setOnEnhancedAiServiceReady { service ->
-            enhancedAiService = service
-            setupInputProcessingStateListener(service)
-        }
+        mainChatCore.setOnEnhancedAiServiceReady(onMainServiceReady)
 
         floatingWindowDelegate =
                 FloatingWindowDelegate(
@@ -2590,6 +2595,29 @@ class ChatViewModel(context: Context) : ViewModel() {
         _embeddedTerminalPage.value = page
         _workspaceHubPage.value = WorkspaceHubPage.TERMINAL
     }
+    internal val externalTabs = androidx.compose.runtime.mutableStateListOf<ExternalFile>()
+    internal var selectedExternal by androidx.compose.runtime.mutableStateOf<ExternalFile?>(null)
+        private set
+
+    internal fun openExternalTab(tab: ExternalFile) {
+        cancelWorkspaceOpen()
+        if (externalTabs.none { it.id == tab.id }) externalTabs.add(tab)
+        selectedExternal = tab
+        _workspaceHubPage.value = WorkspaceHubPage.EXTERNAL
+    }
+
+    internal fun closeExternalTab(tab: ExternalFile) {
+        externalTabs.remove(tab)
+        if (selectedExternal == tab) {
+            selectedExternal = null
+            if (_workspaceHubPage.value == WorkspaceHubPage.EXTERNAL) showWorkspaceHubHome()
+        }
+        if (tab.temporary) viewModelScope.launch(Dispatchers.IO) {
+            tab.file?.delete()
+            tab.file?.parentFile?.delete()
+        }
+    }
+
     fun openBrowserFromHub() {
         cancelWorkspaceOpen()
         _workspaceHubPage.value = WorkspaceHubPage.BROWSER
@@ -2742,8 +2770,7 @@ class ChatViewModel(context: Context) : ViewModel() {
         floatingWindowDelegate.cleanup()
 
         if (::mainChatCore.isInitialized) {
-            mainChatCore.setUiBridge(EmptyChatServiceUiBridge)
-            mainChatCore.setSpeakMessageHandler { _, _ -> }
+            mainChatCore.detachMainUi(onMainServiceReady)
         }
         
         // 清理语音服务资源

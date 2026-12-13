@@ -86,10 +86,13 @@ internal data class StudioTarget(
     }
 }
 
+// 导入兼容键不进入实际编辑目标，目录、控件及能力查询必须使用同一集合。
+internal val ThemeStudioSurfaceIds = ThemeScriptContract.surfaceIds - "page.tokenConfig"
+
 internal val ThemeStudioTargets: List<StudioTarget> = buildList {
     add(StudioTarget("typography", StudioKind.Typography, StudioGroup.Global, StudioScene.Chat))
     add(StudioTarget("palette", StudioKind.Palette, StudioGroup.Global, StudioScene.Chat))
-    ThemeScriptContract.surfaceIds.forEach { id ->
+    ThemeStudioSurfaceIds.forEach { id ->
         val group = if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) StudioGroup.Global else if (id in ThemeScriptContract.actionButtonIds) StudioGroup.Buttons else when (id) {
             "background" -> StudioGroup.Global
             "userMessage", "assistantMessage", "userAvatar", "assistantAvatar", "status", "toolCard" -> StudioGroup.Messages

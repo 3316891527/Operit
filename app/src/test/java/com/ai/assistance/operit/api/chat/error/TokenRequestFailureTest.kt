@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.api.chat.error
 
-import com.ai.assistance.operit.api.chat.llmprovider.OpenAIProvider
+import com.ai.assistance.operit.api.chat.provider.openai.OpenAIProvider
 import java.io.IOException
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
