@@ -70,7 +70,9 @@ class WorkspaceTextInputTest {
     @Test
     fun largeUtf8TextKeepsItsTail() {
         val text = "a".repeat(12 * 1024 * 1024) + "中文结尾"
-        assertEquals(text, readWorkspaceTextInput(text.byteInputStream()))
+        // 这里只验证完整读取和多字节结尾，避免用例运行顺序改变可用堆和读取上限。
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        assertEquals(text, readWorkspaceTextInput(bytes.inputStream(), maxBytes = bytes.size))
     }
     @Test
     fun binarySamplesAreRejected() {
@@ -138,8 +140,11 @@ class WorkspaceTextInputTest {
             val file = File(directory, "large.txt")
             val source = "a".repeat(10 * 1024 * 1024 + 1) + "中文结尾"
             file.writeText(source)
+            // 按落盘的字节数卡住上限，字符数不能代表中文结尾的实际大小。
             assertEquals(source, readAndroidWorkspaceText(file.path, true,
-                readLocal = { error("不能重复读取") }, executeShell = { execute(it) }))
+                readLocal = { error("不能重复读取") }, executeShell = { execute(it) },
+                shellBudget = file.length().toInt(),
+            ))
         } finally {
             directory.deleteRecursively()
         }
@@ -150,13 +155,16 @@ class WorkspaceTextInputTest {
         requireBash()
         val file = Files.createTempFile("workspace-budget", ".txt").toFile()
         try {
-            file.writeText("abcdef")
-            try {
-                readAndroidWorkspaceText(file.path, true, readLocal = { error("不能重读") },
-                    executeShell = { execute(it) }, shellBudget = 5)
-                fail("不能返回截断文本")
-            } catch (failure: WorkspaceFileOpenException) {
-                assertEquals(WorkspaceFileOpenReason.TOO_LARGE, failure.reason)
+            // 两份文本都是六字节；预算少一个字节时，不能返回部分文档或残缺的汉字。
+            for (text in listOf("abcdef", "中文")) {
+                file.writeText(text)
+                try {
+                    readAndroidWorkspaceText(file.path, true, readLocal = { error("不能重读") },
+                        executeShell = { execute(it) }, shellBudget = 5)
+                    fail("不能返回截断文本")
+                } catch (failure: WorkspaceFileOpenException) {
+                    assertEquals(WorkspaceFileOpenReason.TOO_LARGE, failure.reason)
+                }
             }
         } finally { file.delete() }
     }
