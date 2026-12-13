@@ -1,8 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,27 +14,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,9 +40,13 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.converter.ChatFormat
 import com.ai.assistance.operit.data.converter.ExportFormat
-import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.data.memory.export.ImportStrategy
 import com.ai.assistance.operit.data.memory.profile.MemorySpace
+import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupDialog
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 @Composable
 fun MemoryImportStrategyDialog(
@@ -72,21 +72,21 @@ fun MemoryImportStrategyDialog(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StrategyOption(
+                    BackupChoice(
                         title = texts.skipTitle,
                         description = texts.skipDesc,
                         selected = selectedStrategy == ImportStrategy.SKIP,
                         onClick = { selectedStrategy = ImportStrategy.SKIP }
                     )
 
-                    StrategyOption(
+                    BackupChoice(
                         title = texts.updateTitle,
                         description = texts.updateDesc,
                         selected = selectedStrategy == ImportStrategy.UPDATE,
                         onClick = { selectedStrategy = ImportStrategy.UPDATE }
                     )
 
-                    StrategyOption(
+                    BackupChoice(
                         title = texts.createNewTitle,
                         description = texts.createNewDesc,
                         selected = selectedStrategy == ImportStrategy.CREATE_NEW,
@@ -107,49 +107,21 @@ fun MemoryImportStrategyDialog(
 }
 
 @Composable
-fun StrategyOption(
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun BackupChoice(title: String, description: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else
-                MaterialTheme.colorScheme.surface
-        ),
-        border = if (selected)
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = if (selected) colors.primary.copy(alpha = .08f) else colors.surface),
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant.copy(alpha = .6f)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = onClick
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
+            RadioButton(selected = selected, onClick = null, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -385,8 +357,7 @@ fun ExportFormatDialog(
                 }
 
                 item {
-                    FormatOption(
-                        format = ExportFormat.JSON,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_json),
                         description = stringResource(R.string.backup_format_json_desc),
                         selected = selectedFormat == ExportFormat.JSON,
@@ -395,8 +366,7 @@ fun ExportFormatDialog(
                 }
 
                 item {
-                    FormatOption(
-                        format = ExportFormat.MARKDOWN,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_markdown),
                         description = stringResource(R.string.backup_format_markdown_desc),
                         selected = selectedFormat == ExportFormat.MARKDOWN,
@@ -405,8 +375,7 @@ fun ExportFormatDialog(
                 }
 
                 item {
-                    FormatOption(
-                        format = ExportFormat.HTML,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_html),
                         description = stringResource(R.string.backup_format_html_desc),
                         selected = selectedFormat == ExportFormat.HTML,
@@ -415,8 +384,7 @@ fun ExportFormatDialog(
                 }
 
                 item {
-                    FormatOption(
-                        format = ExportFormat.TXT,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_txt),
                         description = stringResource(R.string.backup_format_txt_desc),
                         selected = selectedFormat == ExportFormat.TXT,
@@ -425,8 +393,7 @@ fun ExportFormatDialog(
                 }
 
                 item {
-                    FormatOption(
-                        format = ExportFormat.CSV,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_csv),
                         description = stringResource(R.string.backup_format_csv_desc),
                         selected = selectedFormat == ExportFormat.CSV,
@@ -473,8 +440,7 @@ fun ImportFormatDialog(
                 }
 
                 item {
-                    ImportFormatOption(
-                        format = ChatFormat.OPERIT,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_operit),
                         description = stringResource(R.string.backup_format_operit_desc),
                         selected = selectedFormat == ChatFormat.OPERIT,
@@ -483,8 +449,7 @@ fun ImportFormatDialog(
                 }
 
                 item {
-                    ImportFormatOption(
-                        format = ChatFormat.MARKDOWN,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_markdown),
                         description = stringResource(R.string.backup_format_markdown_desc),
                         selected = selectedFormat == ChatFormat.MARKDOWN,
@@ -493,8 +458,7 @@ fun ImportFormatDialog(
                 }
 
                 item {
-                    ImportFormatOption(
-                        format = ChatFormat.CSV,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_csv),
                         description = stringResource(R.string.backup_format_csv_desc),
                         selected = selectedFormat == ChatFormat.CSV,
@@ -503,8 +467,7 @@ fun ImportFormatDialog(
                 }
 
                 item {
-                    ImportFormatOption(
-                        format = ChatFormat.GENERIC_JSON,
+                    BackupChoice(
                         title = stringResource(R.string.backup_format_generic_json),
                         description = stringResource(R.string.backup_format_generic_json_desc),
                         selected = selectedFormat == ChatFormat.GENERIC_JSON,
@@ -524,108 +487,6 @@ fun ImportFormatDialog(
             }
         }
     )
-}
-
-@Composable
-fun ImportFormatOption(
-    format: ChatFormat,
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else
-                MaterialTheme.colorScheme.surface
-        ),
-        border = if (selected)
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = onClick
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun FormatOption(
-    format: ExportFormat,
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else
-                MaterialTheme.colorScheme.surface
-        ),
-        border = if (selected)
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = onClick
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -672,6 +533,7 @@ fun ModelConfigExportWarningDialog(
                     SecurityWarningItem("🌐 " + stringResource(R.string.backup_model_config_warning_api_endpoint))
                     SecurityWarningItem("⚙️ " + stringResource(R.string.backup_model_config_warning_model_params))
                     SecurityWarningItem("🔧 " + stringResource(R.string.backup_model_config_warning_custom_params))
+                    SecurityWarningItem("📝 " + stringResource(R.string.backup_model_config_warning_subagent))
                 }
 
                 Spacer(modifier = Modifier.size(8.dp))

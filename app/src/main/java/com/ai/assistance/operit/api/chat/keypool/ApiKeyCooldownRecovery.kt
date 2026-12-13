@@ -9,22 +9,19 @@ internal object ApiKeyCooldownRecovery {
         if (previous.apiEndpoint != current.apiEndpoint ||
             previous.apiProviderTypeId != current.apiProviderTypeId ||
             previous.modelName != current.modelName ||
-            previous.useMultipleApiKeys != current.useMultipleApiKeys
+            previous.usesApiKeyPool != current.usesApiKeyPool
         ) {
             ApiKeyCooldownStore.clearConfig(current.id)
             return
         }
-        if (previous.apiKey != current.apiKey) {
-            ApiKeyCooldownStore.clear(current.id, "single")
-        }
-        val currentKeys = current.apiKeyPool.associateBy { it.id }
-        previous.apiKeyPool.forEach { oldKey ->
+        val currentKeys = current.apiKeys.associateBy { it.id }
+        previous.apiKeys.forEach { oldKey ->
             val newKey = currentKeys[oldKey.id]
             val availabilityReset = newKey != null &&
                 oldKey.availabilityStatus != newKey.availabilityStatus &&
                 (newKey.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE ||
                     newKey.availabilityStatus == ApiKeyAvailabilityStatus.UNTESTED)
-            if (newKey == null || oldKey.key != newKey.key || availabilityReset) {
+            if (newKey == null || oldKey.key != newKey.key || oldKey.isEnabled != newKey.isEnabled || availabilityReset) {
                 ApiKeyCooldownStore.clear(current.id, oldKey.id)
             }
         }

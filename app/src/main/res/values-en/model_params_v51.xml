@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_v51_generation">Generation</string>
+    <string name="model_v51_max_output">Max output</string>
+    <string name="model_v51_token_value">%1$s tokens</string>
+    <string name="model_v51_sampling">Sampling</string>
+    <string name="model_v51_top_p">Top P</string>
+    <string name="model_v51_top_k">Top K</string>
+    <string name="model_v51_penalties">Penalties</string>
+    <string name="model_v51_hide_penalties">Hide penalties</string>
+    <string name="model_v51_penalty_pair">%1$s / %2$s</string>
+    <string name="model_v51_requests">Requests</string>
+    <string name="model_v51_concurrent_requests">Concurrent requests</string>
+    <string name="model_v51_unlimited">Unlimited</string>
+    <string name="model_v51_non_negative_integer">Enter a non-negative integer. Use 0 for unlimited.</string>
+    <string name="model_v51_edit_exact">Edit exact value for %1$s, currently %2$s</string>
+    <string name="model_v51_send_parameter">Send this parameter with requests</string>
+    <string name="model_v51_parameter_load_error">Saved model parameters could not be read. They have not been changed.</string>
+    <string name="model_v51_parameter_reset_hint">Standard and custom parameters will return to their defaults and will no longer be sent with requests. Custom parameters will not be deleted.</string>
+    <string name="model_v51_parameter_bounds">Enter a value between %1$s and %2$s.</string>
+    <string name="model_v51_parameter_names_required">Enter both a parameter name and an API parameter name.</string>
+    <string name="model_v51_parameter_min_max_order">The minimum cannot exceed the maximum.</string>
+    <string name="model_v51_enabled">Enabled</string>
+    <string name="model_v51_disabled">Disabled</string>
+    <string name="model_v51_parameter_inactive_value">%1$s · Disabled</string>
+    <string name="model_v51_context_window">Context window</string>
+    <string name="model_v51_adjust">Adjust</string>
+    <string name="model_v51_context_unit">/ %1$s k tokens</string>
+    <string name="model_v51_context_max_value">Max %1$s k</string>
+    <string name="model_v51_summary_trigger_at">Summarize around %1$s k</string>
+    <string name="model_v51_summary_off">Auto-summary is off</string>
+    <string name="model_v51_summary_auto">Auto-summary</string>
+    <string name="model_v51_summary_ratio">Trigger ratio</string>
+    <string name="model_v51_percent_value">%1$s%%</string>
+    <string name="model_v51_summary_by_message">Trigger by message count</string>
+    <string name="model_v51_summary_content">Summary content</string>
+    <string name="model_v51_summary_previous">Review the previous summary</string>
+    <string name="model_v51_summary_rules">Custom rules</string>
+    <string name="model_v51_summary_include_section">Include this section in summaries</string>
+    <string name="model_v51_summary_model">Summary model</string>
+    <string name="model_v51_summary_model_other_group">Assigned in another group</string>
+    <string name="model_v51_summary_model_hint">Manage the shared summary model in Function models. Other settings apply only to this configuration.</string>
+    <plurals name="model_v51_summary_section_count">
+        <item quantity="one">%1$d section</item>
+        <item quantity="other">%1$d sections</item>
+    </plurals>
+    <plurals name="model_v51_custom_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+</resources>

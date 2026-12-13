@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_agent_add_model">添加模型</string>
+    <string name="model_agent_add_model_title">添加子代理模型</string>
+    <string name="model_agent_edit_model">模型提示词与能力</string>
+    <string name="model_agent_already_added">已添加</string>
+    <string name="model_agent_search_models">在当前组搜索模型</string>
+    <string name="model_agent_enabled_count">%1$d / %2$d 启用</string>
+    <string name="model_agent_empty_pool">当前组还没有子代理模型</string>
+    <string name="model_agent_other_groups">其他组有 %1$d 项已隐藏，不会因切组被移除。</string>
+    <string name="model_agent_model_status">%1$s · %2$s</string>
+    <string name="model_agent_model_scope">%1$s / %2$s</string>
+    <string name="model_agent_has_supplement">已设补充提示词</string>
+    <string name="model_agent_no_supplement">未设补充提示词</string>
+    <string name="model_agent_disabled">已停用</string>
+    <string name="model_agent_unavailable">型号不可用</string>
+    <string name="model_agent_allow_model">允许子代理使用</string>
+    <string name="model_agent_capabilities_example">例如：代码审查、长文分析</string>
+    <string name="model_agent_limitations_example">例如：响应较慢，适合复杂任务</string>
+    <string name="model_agent_supplement">该模型的补充提示词（可选）</string>
+    <string name="model_agent_supplement_example">例如：先给出结论，再列出证据。</string>
+    <string name="model_agent_supplement_hint">仅对这一配置下的该模型生效，追加到本次所选的系统提示词之后。</string>
+    <string name="model_agent_remove_model">从模型池移除</string>
+    <string name="model_agent_remove_model_title">从模型池移除？</string>
+    <string name="model_agent_remove_model_hint">将移除该模型在子代理池中的说明与补充提示词，不会删除配置中的模型。</string>
+    <string name="model_agent_limits">执行限制</string>
+    <string name="model_agent_global">全局</string>
+    <string name="model_agent_limit_per_chat">单对话并发</string>
+    <string name="model_agent_limit_depth">最大层级</string>
+    <string name="model_agent_limit_timeout">执行时限</string>
+    <plurals name="model_agent_limit_tasks"><item quantity="other">个</item></plurals>
+    <plurals name="model_agent_limit_levels"><item quantity="other">层</item></plurals>
+    <plurals name="model_agent_limit_minutes"><item quantity="other">分钟</item></plurals>
+    <string name="model_agent_limit_range">可设范围：%1$d～%2$d</string>
+    <string name="model_agent_presets">系统提示词预设</string>
+    <string name="model_agent_add_preset">新增</string>
+    <string name="model_agent_empty_presets">还未添加预设</string>
+    <string name="model_agent_new_preset">新建提示词预设</string>
+    <string name="model_agent_edit_preset">编辑提示词预设</string>
+    <string name="model_agent_preset_name">预设名称</string>
+    <string name="model_agent_preset_example">例如：资料整理</string>
+    <string name="model_agent_preset_purpose">用途说明</string>
+    <string name="model_agent_system_prompt">系统提示词</string>
+    <string name="model_agent_enable_preset">启用预设</string>
+    <string name="model_agent_preset_independent">预设可与不同模型搭配，不绑定某个固定模型。</string>
+    <string name="model_agent_delete_preset">删除预设</string>
+    <string name="model_agent_delete_preset_title">删除预设？</string>
+</resources>

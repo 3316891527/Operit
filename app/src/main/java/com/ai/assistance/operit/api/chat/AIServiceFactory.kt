@@ -29,6 +29,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
 import com.ai.assistance.operit.api.chat.decorator.TokenTrackingAIService
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
 import com.ai.assistance.operit.api.chat.keypool.MultiApiKeyProvider
 import com.ai.assistance.operit.api.chat.keypool.SingleApiKeyProvider
 import com.ai.assistance.operit.api.chat.provider.antigravity.AntigravityProvider
@@ -367,7 +368,14 @@ object AIServiceFactory {
         modelConfigManager: ModelConfigManager,
         context: Context
     ): AIService {
-        createToolPkgService(config)?.let { return it }
+        // 轮换由保存条目数决定，禁用条目不参与候选，也不会改变模式。
+        val apiKeyProvider by lazy {
+            if (config.usesApiKeyPool) MultiApiKeyProvider(config, modelConfigManager)
+            else SingleApiKeyProvider(ApiKeyFormatValidator.usableKeys(config).singleOrNull())
+        }
+        ToolPkgAiProviderRegistry.get(config.apiProviderTypeId.trim())?.let { provider ->
+            return ToolPkgJsAiProviderService(config, provider, apiKeyProvider)
+        }
 
         val providerTypeId = config.apiProviderTypeId.trim()
         val providerType =
@@ -378,19 +386,6 @@ object AIServiceFactory {
 
         val httpClient = SharedHttpClient.instance
         val customHeaders = parseCustomHeaders(config.customHeaders)
-
-        // 根据配置决定使用单个API Key还是多API Key轮询。
-        // Codex / 本地推理没有密钥池入口，即使旧配置里开过池子也不走池调度。
-        // 开关与实际条目共同决定请求模式，空池必须沿用单密钥的请求预算与错误提示。
-        val apiKeyProvider =
-            if (config.useMultipleApiKeys &&
-                config.apiKeyPool.any { it.key.isNotBlank() } &&
-                providerType.supportsApiKeyPool()
-            ) {
-                MultiApiKeyProvider(config.id, modelConfigManager)
-            } else {
-                SingleApiKeyProvider(config.apiKey)
-            }
 
         // 图片处理支持标志
         val supportsVision = config.enableDirectImageProcessing
