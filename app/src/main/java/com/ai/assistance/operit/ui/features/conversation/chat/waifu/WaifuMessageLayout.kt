@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
@@ -17,7 +18,8 @@ internal fun isWaifuStandaloneNode(node: MarkdownNodeStable, supportsXmlTag: (St
     MarkdownProcessorType.BLOCK_LATEX, MarkdownProcessorType.HTML_BLOCK, MarkdownProcessorType.DETAILS -> true
     MarkdownProcessorType.XML_BLOCK -> {
         val tag = ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(node.content))
-        tag != null && tag !in setOf("think", "thinking", "tool", "tool_result", "meta", "status", "font", "emotion") &&
+        tag != null && !(tag == "link" && isChatImageReference(node.content)) &&
+            tag !in setOf("think", "thinking", "tool", "tool_result", "meta", "status", "font", "emotion") &&
             (tag in setOf("html", "details", "detail", "search") || supportsXmlTag(tag))
     }
     else -> false
@@ -29,7 +31,8 @@ internal fun isWaifuReplyNode(node: MarkdownNodeStable): Boolean = when (node.ty
     MarkdownProcessorType.PLAIN_TEXT -> node.content.isNotBlank() && !WaifuProcessContent.isProcessOnly(node.content.trim())
     MarkdownProcessorType.XML_BLOCK -> {
         val tag = ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(node.content))
-        tag !in WaifuProcessContent.tags && tag !in setOf("meta", "status")
+        tag !in WaifuProcessContent.tags && tag !in setOf("meta", "status") &&
+            !(tag == "link" && isChatImageReference(node.content))
     }
     else -> true
 }
