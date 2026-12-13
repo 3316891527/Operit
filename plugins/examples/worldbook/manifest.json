@@ -3,6 +3,10 @@
   "toolpkg_id": "com.operit.worldbook",
   "version": "1.2.2",
   "api_version": "1.0.0",
+  "logo": "package_logo",
+  "resources": [
+    { "key": "package_logo", "path": "resources/logo.svg", "mime": "image/svg+xml" }
+  ],
   "main": "dist/main.js",
   "author": [
     "黒羽 燕",

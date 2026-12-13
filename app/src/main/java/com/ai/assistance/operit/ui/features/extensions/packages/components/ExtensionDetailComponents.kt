@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -17,12 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
@@ -48,28 +44,8 @@ internal fun ExtensionDetailHeader(
     logoEnabled: Boolean = true,
     actions: @Composable () -> Unit,
 ) {
-    val disabledLogoFilter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = if (logoEnabled) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier.size(80.dp),
-        ) {
-            if (logo != null) {
-                Image(logo, contentDescription = null, contentScale = ContentScale.Fit,
-                    colorFilter = if (logoEnabled) null else disabledLogoFilter,
-                    alpha = if (logoEnabled) 1f else 0.38f,
-                    modifier = Modifier.fillMaxSize().padding(6.dp))
-            } else {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(title.take(1), style = MaterialTheme.typography.headlineLarge,
-                        color = if (logoEnabled) MaterialTheme.colorScheme.onSecondaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                        fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+        ExtensionTitleLogo(title, logo, 80.dp, MaterialTheme.typography.headlineLarge, enabled = logoEnabled)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, themeTarget = "package.name", style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)

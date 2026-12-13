@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.extensionInitial
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,9 +87,9 @@ internal fun MarketPublishPreviewDialog(
             bytes = logoAsset?.bytes,
             mimeType = logoAsset?.contentType,
             fileName = logoAsset?.fileName,
-            size = 76.dp
+            size = 80.dp
         )
-    val fallbackAvatarText = previewAuthor.take(1).ifBlank { "?" }
+    val fallbackAvatarText = extensionInitial(previewAuthor)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -170,7 +171,7 @@ internal fun MarketPublishPreviewDialog(
                                 header =
                                     UnifiedMarketDetailHeader(
                                         title = previewTitle,
-                                        fallbackAvatarText = previewTitle.take(1),
+                                        fallbackAvatarText = extensionInitial(previewTitle),
                                         badges =
                                             buildList {
                                                 add(stringResource(R.string.artifact_type_package))

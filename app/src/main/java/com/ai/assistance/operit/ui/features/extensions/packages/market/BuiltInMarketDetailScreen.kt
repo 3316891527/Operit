@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -89,12 +90,13 @@ internal fun BuiltInMarketDetailScreen(resourceId: String, onOpenInstalled: (Str
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             UnifiedMarketDetailHeaderCard(
-                header = UnifiedMarketDetailHeader(title = current.name, fallbackAvatarText = current.name.take(1),
+                header = UnifiedMarketDetailHeader(title = current.name, fallbackAvatarText = marketDetailInitial(current.name),
                     subtitle = source, badges = listOf(type), metrics = listOf(
                         UnifiedMarketDetailMetric(type, context.getString(R.string.builtin_market_type)),
                         UnifiedMarketDetailMetric(downloadSize, context.getString(R.string.builtin_market_download_size)),
                         UnifiedMarketDetailMetric(extension.packageNames.size.toString(), context.getString(R.string.builtin_market_packages)),
                     )),
+                logoPainter = rememberBuiltInExtensionLogo(rootName, 80.dp),
                 primaryAction = UnifiedMarketDetailAction(
                     label = stringResource(when {
                         busy -> R.string.extension_updating

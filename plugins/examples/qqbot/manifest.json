@@ -19,7 +19,9 @@
       "entry": "dist/packages/qqbot.js"
     }
   ],
+  "logo": "package_logo",
   "resources": [
+    { "key": "package_logo", "path": "resources/logo.svg", "mime": "image/svg+xml" },
     {
       "key": "qqbot_gateway_service_py",
       "path": "resources/qqbot_gateway_service.py",

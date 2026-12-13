@@ -1126,14 +1126,7 @@ fun formatMarketDetailCompactDate(raw: String): String {
     }
 }
 
-fun marketDetailInitial(text: String): String {
-    return text
-        .trim()
-        .firstOrNull()
-        ?.uppercaseChar()
-        ?.toString()
-        ?: "?"
-}
+fun marketDetailInitial(text: String): String = extensionInitial(text)
 
 fun splitMarketTags(raw: String): List<String> {
     return raw

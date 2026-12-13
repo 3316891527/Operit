@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
+import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -301,7 +302,6 @@ private fun PackageEnvironmentVariablesSection(
     val packageName = toolPackage.name
     val packageDescription = toolPackage.description.resolve(context).trim()
     val environmentVariables = toolPackage.env
-    val packageInitial = packageName.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
     val complete = missingRequiredCount == 0 && configuredCount == environmentVariables.size
     val status = when {
         missingRequiredCount > 0 -> stringResource(
@@ -339,20 +339,12 @@ private fun PackageEnvironmentVariablesSection(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.size(34.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = packageInitial,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
+                ExtensionTitleLogo(
+                    title = packageName,
+                    logo = if (toolPackage.isBuiltIn) rememberBuiltInExtensionLogo(packageName, 34.dp) else null,
+                    size = 34.dp,
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 Spacer(modifier = Modifier.size(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

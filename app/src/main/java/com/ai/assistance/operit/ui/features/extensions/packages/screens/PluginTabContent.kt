@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
@@ -126,13 +127,17 @@ fun PluginTabContent(
                     value = if (details.logoResourceKey == null) null
                     else withContext(Dispatchers.IO) { loadPluginLogo(packageName) }
                 }
-                val logoPainter = rememberImageAssetPainter(
-                    imageKey = "$packageName:${details.version}:${details.logoResourceKey}",
-                    bytes = logo?.bytes,
-                    mimeType = logo?.mimeType,
-                    fileName = logo?.fileName,
-                    size = 32.dp
-                )
+                val logoPainter = if (details.isBuiltIn && details.logoResourceKey == null) {
+                    rememberBuiltInExtensionLogo(packageName, 32.dp)
+                } else {
+                    rememberImageAssetPainter(
+                        imageKey = "$packageName:${details.version}:${details.logoResourceKey}",
+                        bytes = logo?.bytes,
+                        mimeType = logo?.mimeType,
+                        fileName = logo?.fileName,
+                        size = 32.dp
+                    )
+                }
                 ReorderableItem(
                     reorderableState,
                     key = packageName,
@@ -153,8 +158,9 @@ fun PluginTabContent(
                             if (isDragging) Modifier.shadow(8.dp, RoundedCornerShape(12.dp)) else Modifier
                         ),
                         shape = RoundedCornerShape(if (isDragging || glassEnabled) 12.dp else 0.dp),
-                        // 普通行延续页面底色，拖动中的行使用实色表面承载阴影。
-                        color = if (glassEnabled) Color.Transparent else if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background
+                        // 普通行透出页面底色，拖动时保留浮起反馈。
+                        color = if (isDragging && !glassEnabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 4.dp),
