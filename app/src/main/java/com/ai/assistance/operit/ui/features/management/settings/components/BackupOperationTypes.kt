@@ -5,7 +5,6 @@ enum class ChatHistoryOperation {
     EXPORTING,
     EXPORTED,
     IMPORTING,
-    IMPORTED,
     DELETING,
     DELETED,
     FAILED
@@ -16,7 +15,6 @@ enum class MemoryOperation {
     EXPORTING,
     EXPORTED,
     IMPORTING,
-    IMPORTED,
     FAILED
 }
 
@@ -25,7 +23,6 @@ enum class CharacterCardOperation {
     EXPORTING,
     EXPORTED,
     IMPORTING,
-    IMPORTED,
     FAILED
 }
 
@@ -34,6 +31,5 @@ enum class ModelConfigOperation {
     EXPORTING,
     EXPORTED,
     IMPORTING,
-    IMPORTED,
     FAILED
 }

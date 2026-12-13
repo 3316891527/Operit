@@ -9,3 +9,4 @@ status: pending-verification
 
 - [1 目录、详情与操作面板](1-ui.md)
 - [2 数据兼容与回归](2-data.md)
+- [3 实机反馈与模型备份](3-backup.md)

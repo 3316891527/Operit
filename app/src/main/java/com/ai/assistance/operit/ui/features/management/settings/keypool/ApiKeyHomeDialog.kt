@@ -134,14 +134,13 @@ internal fun ApiKeyHomeDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Key, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Key, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Button(onClick = { onNavigate(KeyScreen.Editor(null)) }, enabled = !saving, shape = RoundedCornerShape(9.dp)) {
                             Icon(Icons.Default.Add, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.api_key_pool_add_short))
-                        }
-                        TextButton(onClick = { onNavigate(KeyScreen.Import) }, enabled = !saving) {
-                            Text(stringResource(R.string.api_key_pool_import_keys))
                         }
                     }
                 }

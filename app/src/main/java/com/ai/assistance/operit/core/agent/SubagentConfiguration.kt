@@ -3,6 +3,8 @@ package com.ai.assistance.operit.core.agent
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
+internal const val MAX_SUBAGENT_PRESETS = 32
+internal const val MAX_SUBAGENT_MODELS = 64
 internal const val MAX_SUBAGENT_SUPPLEMENTAL_PROMPT_LENGTH = 16_000
 
 
@@ -34,6 +36,17 @@ data class SubagentConfiguration(
     val autoArchiveCompleted: Boolean = true,
     val limits: SubagentLimits = SubagentLimits(),
 )
+
+/** 整份恢复不能逐项保存，否则重复身份会被覆盖，中途失败也会留下半份模型池。 */
+internal fun SubagentConfiguration.validateBackup() {
+    limits.validate()
+    require(presets.size <= MAX_SUBAGENT_PRESETS && models.size <= MAX_SUBAGENT_MODELS)
+    presets.forEach { it.validate() }
+    models.forEach { it.validate() }
+    require(presets.distinctBy { it.id }.size == presets.size)
+    require(models.distinctBy { it.id }.size == models.size)
+    require(models.distinctBy { it.configId to it.modelName }.size == models.size)
+}
 
 internal fun SubagentPreset.validate() {
     require(id.isNotBlank()) { "Missing preset identity" }

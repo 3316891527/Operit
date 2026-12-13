@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.config.model
 
 import kotlinx.serialization.Serializable
+import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 
@@ -146,7 +147,9 @@ data class ModelConfigGroup(
 @Serializable
 data class ModelConfigExport(
         val groups: List<ModelConfigGroup> = emptyList(),
-        val configs: List<ModelConfigData> = emptyList()
+        val configs: List<ModelConfigData> = emptyList(),
+        // 旧备份没有此字段，不等于导出时主动清空了预设和模型池。
+        val subagent: SubagentConfiguration? = null,
 )
 
 /** 表示完整的模型配置，包括API设置和模型参数 */

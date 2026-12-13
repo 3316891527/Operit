@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -73,12 +72,6 @@ fun CharacterCardManagementCard(
                             icon = Icons.Default.CloudDownload
                         )
 
-                        CharacterCardOperation.IMPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_import_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudUpload
-                        )
-
                         CharacterCardOperation.FAILED -> OperationResultCard(
                             title = stringResource(R.string.backup_operation_failed),
                             message = operationMessage,
@@ -135,12 +128,6 @@ fun DataManagementCard(
                             icon = Icons.Default.CloudDownload
                         )
 
-                        ChatHistoryOperation.IMPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_import_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudUpload
-                        )
-
                         ChatHistoryOperation.DELETED -> OperationResultCard(
                             title = stringResource(R.string.backup_delete_success),
                             message = operationMessage,
@@ -189,12 +176,6 @@ fun MemoryManagementCard(
                             icon = Icons.Default.CloudDownload
                         )
 
-                        MemoryOperation.IMPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_import_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudUpload
-                        )
-
                         MemoryOperation.FAILED -> OperationResultCard(
                             title = stringResource(R.string.backup_operation_failed),
                             message = operationMessage,
@@ -234,12 +215,6 @@ fun ModelConfigManagementCard(
                             title = stringResource(R.string.backup_export_success),
                             message = operationMessage,
                             icon = Icons.Default.CloudDownload
-                        )
-
-                        ModelConfigOperation.IMPORTED -> OperationResultCard(
-                            title = stringResource(R.string.backup_import_success),
-                            message = operationMessage,
-                            icon = Icons.Default.CloudUpload
                         )
 
                         ModelConfigOperation.FAILED -> OperationResultCard(

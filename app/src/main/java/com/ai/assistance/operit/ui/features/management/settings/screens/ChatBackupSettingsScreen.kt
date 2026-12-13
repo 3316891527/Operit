@@ -88,6 +88,9 @@ import com.ai.assistance.operit.data.backup.RoomDatabaseRestoreManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.data.preferences.SubagentImportChoice
+import com.ai.assistance.operit.data.preferences.SubagentImportOutcome
+import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.data.repository.MemoryRepository
 import com.ai.assistance.operit.data.converter.ExportFormat
@@ -119,6 +122,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.system.exitProcess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -183,6 +188,7 @@ internal fun ChatBackupSettingsScreen(
     var characterCardOperationMessage by remember { mutableStateOf("") }
     var memoryOperationState by remember { mutableStateOf(MemoryOperation.IDLE) }
     var memoryOperationMessage by remember { mutableStateOf("") }
+    var pendingSubagentImport by remember { mutableStateOf<PendingSubagentImport?>(null) }
     var modelConfigOperationState by remember { mutableStateOf(ModelConfigOperation.IDLE) }
     var modelConfigOperationMessage by remember { mutableStateOf("") }
     var roomDbBackupOperationState by remember { mutableStateOf(RoomDatabaseBackupOperation.IDLE) }
@@ -350,45 +356,23 @@ internal fun ChatBackupSettingsScreen(
             result.data?.data?.let { uri ->
                 scope.launch {
                     characterCardOperationState = CharacterCardOperation.IMPORTING
-                    characterCardOperationMessage = ""
                     try {
-                        val inputStream = context.contentResolver.openInputStream(uri)
-                        val jsonContent = inputStream?.bufferedReader()?.use { it.readText() }
-                        if (jsonContent != null) {
-                            val importResult = characterCardManager.importAllCharacterCardsFromBackupContent(jsonContent)
-                            if (importResult.total > 0) {
-                                characterCardOperationState = CharacterCardOperation.IMPORTED
-                                val skippedText = if (importResult.skipped > 0) {
-                                    context.getString(
-                                        R.string.backup_character_cards_import_result_skipped,
-                                        importResult.skipped
-                                    )
-                                } else {
-                                    ""
-                                }
-                                characterCardOperationMessage = context.getString(
-                                    R.string.backup_character_cards_import_result_success,
-                                    importResult.new,
-                                    importResult.updated,
-                                    skippedText
-                                )
-                            } else {
-                                characterCardOperationState = CharacterCardOperation.FAILED
-                                characterCardOperationMessage =
-                                    context.getString(R.string.backup_character_cards_import_result_failed)
+                        showImportResult(context) {
+                            val jsonContent = readBackupText(context, uri)
+                                ?: return@showImportResult OKToast.error(context, R.string.backup_import_failed_unreadable_file)
+                            val cards = characterCardManager.importAllCharacterCardsFromBackupContent(jsonContent)
+                            if (cards.total <= 0) {
+                                return@showImportResult OKToast.error(context, R.string.backup_character_cards_import_result_failed)
                             }
-                        } else {
-                            characterCardOperationState = CharacterCardOperation.FAILED
-                            characterCardOperationMessage =
-                                context.getString(R.string.backup_import_failed_unreadable_file)
+                            val message = context.getString(
+                                R.string.backup_character_cards_import_result_success,
+                                cards.new, cards.updated,
+                                context.getString(R.string.backup_character_cards_import_result_skipped, cards.skipped),
+                            )
+                            OKToast.success(context, message, OKToast.LENGTH_LONG)
                         }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        characterCardOperationState = CharacterCardOperation.FAILED
-                        characterCardOperationMessage = context.getString(
-                            R.string.backup_import_failed_with_reason,
-                            e.localizedMessage ?: e.toString()
-                        )
+                    } finally {
+                        characterCardOperationState = CharacterCardOperation.IDLE
                     }
                 }
             }
@@ -452,40 +436,44 @@ internal fun ChatBackupSettingsScreen(
             if (result.resultCode == Activity.RESULT_OK) {
                 result.data?.data?.let { uri ->
                     scope.launch {
+                        if (modelConfigOperationState == ModelConfigOperation.IMPORTING ||
+                            modelConfigOperationState == ModelConfigOperation.EXPORTING
+                        ) return@launch
                         modelConfigOperationState = ModelConfigOperation.IMPORTING
                         try {
-                            val inputStream = context.contentResolver.openInputStream(uri)
-                            val jsonContent = inputStream?.bufferedReader()?.use { it.readText() }
-                            if (jsonContent != null) {
-                                val (newCount, updatedCount, skippedCount) =
-                                    modelConfigManager.importConfigs(jsonContent)
-                                modelConfigOperationState = ModelConfigOperation.IMPORTED
-                                val skippedText = if (skippedCount > 0) {
-                                    context.getString(
-                                        R.string.backup_model_config_import_result_skipped,
-                                        skippedCount
-                                    )
-                                } else {
-                                    ""
-                                }
-                                modelConfigOperationMessage = context.getString(
+                            showImportResult(context, R.string.mw_import_error) {
+                                val jsonContent = readBackupText(context, uri)
+                                    ?: return@showImportResult OKToast.error(context, R.string.backup_import_failed_unreadable_file)
+                                val imported = modelConfigManager.importBackup(jsonContent) { snapshot ->
+                                    val request = PendingSubagentImport(snapshot.presets.size, snapshot.models.size)
+                                    pendingSubagentImport = request
+                                    try {
+                                        request.choice.await()
+                                    } finally {
+                                        pendingSubagentImport = null
+                                    }
+                                } ?: return@showImportResult null
+                                val (added, updated, skipped) = imported.counts
+                                val message = context.getString(
                                     R.string.backup_model_config_import_result_success,
-                                    newCount,
-                                    updatedCount,
-                                    skippedText
+                                    added, updated, context.getString(R.string.backup_model_config_import_result_skipped, skipped),
                                 )
-                            } else {
-                                modelConfigOperationState = ModelConfigOperation.FAILED
-                                modelConfigOperationMessage =
-                                    context.getString(R.string.backup_import_failed_unreadable_file)
+                                when (imported.subagent) {
+                                    SubagentImportOutcome.UNCHANGED -> if (added + updated == 0) {
+                                        OKToast.warning(context, message, OKToast.LENGTH_LONG)
+                                    } else {
+                                        OKToast.success(context, message, OKToast.LENGTH_LONG)
+                                    }
+                                    SubagentImportOutcome.RESTORED -> OKToast.success(
+                                        context, context.getString(R.string.backup_subagent_restored, message), OKToast.LENGTH_LONG,
+                                    )
+                                    SubagentImportOutcome.FAILED -> OKToast.error(
+                                        context, R.string.backup_subagent_save_failed, OKToast.LENGTH_LONG,
+                                    )
+                                }
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            modelConfigOperationState = ModelConfigOperation.FAILED
-                            modelConfigOperationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                        } finally {
+                            modelConfigOperationState = ModelConfigOperation.IDLE
                         }
                     }
                 }
@@ -728,26 +716,26 @@ ModelConfigManagementCard(
                 operationMessage = modelConfigOperationMessage,
                 onExport = {
                     scope.launch {
+                        if (modelConfigOperationState == ModelConfigOperation.IMPORTING ||
+                            modelConfigOperationState == ModelConfigOperation.EXPORTING
+                        ) return@launch
                         modelConfigOperationState = ModelConfigOperation.EXPORTING
                         try {
-                            val jsonContent = modelConfigManager.exportAllConfigs()
-                            val exportDir = OperitBackupDirs.modelConfigDir()
-                            val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
-                            val timestamp = dateFormat.format(Date())
-                            val exportFile = File(exportDir, "model_config_backup_$timestamp.json")
-                            exportFile.writeText(jsonContent)
-
-                            // 导出成功，显示安全警告对话框
-                            exportedModelConfigPath = exportFile.absolutePath
+                            exportedModelConfigPath = withContext(Dispatchers.IO) {
+                                val jsonContent = modelConfigManager.exportAllConfigs()
+                                val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
+                                val file = File(OperitBackupDirs.modelConfigDir(), "model_config_backup_$timestamp.json")
+                                file.writeText(jsonContent)
+                                file.absolutePath
+                            }
+                            modelConfigOperationMessage = context.getString(R.string.backup_export_result_success, exportedModelConfigPath)
                             showModelConfigExportWarning = true
                             modelConfigOperationState = ModelConfigOperation.EXPORTED
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
                             modelConfigOperationState = ModelConfigOperation.FAILED
-                            modelConfigOperationMessage = context.getString(
-                                R.string.backup_export_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                            modelConfigOperationMessage = context.getString(R.string.backup_model_config_export_failed)
                         }
                     }
                 },
@@ -1140,36 +1128,36 @@ ModelConfigManagementCard(
                     scope.launch {
                         memoryOperationState = MemoryOperation.IMPORTING
                         try {
-                            val importRepo = MemoryRepository(context, selectedImportProfileId)
-                            val result = importMemoriesFromUri(context, importRepo, uri, strategy)
-                            memoryOperationState = MemoryOperation.IMPORTED
-                            val profileName = allProfiles.find { it.id == selectedImportProfileId }?.name
-                                ?: selectedImportProfileId
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_memory_import_result_success,
-                                profileName,
-                                result.newMemories,
-                                result.updatedMemories,
-                                result.skippedMemories,
-                                result.newLinks
-                            )
-
-                            if (selectedImportProfileId == activeProfileId) {
-                                val repo = memoryRepo
-                                if (repo != null) {
-                                    val memories = repo.searchMemories("")
-                                    totalMemoryCount = memories.count { !it.isDocumentNode }
-                                    val graph = repo.getMemoryGraph()
-                                    totalMemoryLinkCount = graph.edges.size
+                            showImportResult(context) {
+                                val profileId = selectedImportProfileId
+                                val importRepo = MemoryRepository(context, profileId)
+                                val result = importMemoriesFromUri(context, importRepo, uri, strategy)
+                                val profileName = allProfiles.find { it.id == profileId }?.name ?: profileId
+                                val message = context.getString(
+                                    R.string.backup_memory_import_result_success,
+                                    profileName, result.newMemories, result.updatedMemories,
+                                    result.skippedMemories, result.newLinks,
+                                )
+                                if (profileId == activeProfileId) {
+                                    try {
+                                        val count = importRepo.searchMemories("*").count { !it.isDocumentNode }
+                                        val links = importRepo.getMemoryGraph().edges.size
+                                        if (profileId == activeProfileId) {
+                                            totalMemoryCount = count
+                                            totalMemoryLinkCount = links
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        return@showImportResult OKToast.warning(
+                                            context, R.string.backup_memory_refresh_failed, OKToast.LENGTH_LONG,
+                                        )
+                                    }
                                 }
+                                OKToast.success(context, message, OKToast.LENGTH_LONG)
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            memoryOperationState = MemoryOperation.FAILED
-                            memoryOperationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
+                        } finally {
+                            memoryOperationState = MemoryOperation.IDLE
                         }
                     }
                 }
@@ -1328,10 +1316,13 @@ ModelConfigManagementCard(
                     scope.launch {
                         operationState = ChatHistoryOperation.IMPORTING
                         try {
-                            val importResult = chatHistoryManager.importChatHistoriesFromUri(uri, selectedImportFormat)
-                            operationMessage = if (importResult.total > 0) {
-                                operationState = ChatHistoryOperation.IMPORTED
-                                val formatName = when (selectedImportFormat) {
+                            showImportResult(context) {
+                                val format = selectedImportFormat
+                                val result = chatHistoryManager.importChatHistoriesFromUri(uri, format)
+                                if (result.total <= 0) {
+                                    return@showImportResult OKToast.error(context, R.string.backup_import_result_failed)
+                                }
+                                val formatName = when (format) {
                                     ChatFormat.OPERIT -> context.getString(R.string.backup_format_operit)
                                     ChatFormat.MARKDOWN -> context.getString(R.string.backup_format_markdown)
                                     ChatFormat.CSV -> context.getString(R.string.backup_format_csv)
@@ -1339,33 +1330,15 @@ ModelConfigManagementCard(
                                     ChatFormat.CLAUDE -> context.getString(R.string.backup_format_claude)
                                     else -> context.getString(R.string.backup_format_unknown)
                                 }
-                                val skippedText = if (importResult.skipped > 0) {
-                                    context.getString(
-                                        R.string.backup_import_result_skipped,
-                                        importResult.skipped
-                                    )
-                                } else {
-                                    ""
-                                }
-                                context.getString(
+                                val message = context.getString(
                                     R.string.backup_import_result_success,
-                                    formatName,
-                                    importResult.new,
-                                    importResult.updated,
-                                    skippedText
+                                    formatName, result.new, result.updated,
+                                    context.getString(R.string.backup_import_result_skipped, result.skipped),
                                 )
-                            } else {
-                                operationState = ChatHistoryOperation.FAILED
-                                context.getString(R.string.backup_import_result_failed)
+                                OKToast.success(context, message, OKToast.LENGTH_LONG)
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            operationState = ChatHistoryOperation.FAILED
-                            operationMessage = context.getString(
-                                R.string.backup_import_failed_with_reason,
-                                e.localizedMessage ?: e.toString()
-                            )
                         } finally {
+                            operationState = ChatHistoryOperation.IDLE
                             pendingImportUri = null
                         }
                     }
@@ -1374,17 +1347,35 @@ ModelConfigManagementCard(
         )
     }
 
+    pendingSubagentImport?.let { request ->
+        ModelWorkspaceDialog(
+            title = stringResource(R.string.backup_subagent_import_title),
+            onDismiss = { request.choice.complete(SubagentImportChoice.CANCEL) },
+        ) {
+            Text(
+                stringResource(R.string.backup_subagent_import_detail, request.presetCount, request.modelCount),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onClick = { request.choice.complete(SubagentImportChoice.KEEP) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.backup_subagent_keep)) }
+            OutlinedButton(
+                onClick = { request.choice.complete(SubagentImportChoice.REPLACE) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.backup_subagent_replace), color = MaterialTheme.colorScheme.error) }
+            TextButton(
+                onClick = { request.choice.complete(SubagentImportChoice.CANCEL) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+
     // 模型配置导出安全警告对话框
     if (showModelConfigExportWarning) {
         ModelConfigExportWarningDialog(
             exportPath = exportedModelConfigPath,
-            onDismiss = {
-                showModelConfigExportWarning = false
-                modelConfigOperationMessage = context.getString(
-                    R.string.backup_export_result_success,
-                    exportedModelConfigPath
-                )
-            }
+            onDismiss = { showModelConfigExportWarning = false }
         )
     }
 
@@ -1596,6 +1587,32 @@ ModelConfigManagementCard(
         )
     }
 
+}
+
+// 选择弹窗只持有数量，不把带有密钥和提示词的备份内容写进可保存的界面状态。
+private class PendingSubagentImport(val presetCount: Int, val modelCount: Int) {
+    val choice = CompletableDeferred<SubagentImportChoice>()
+}
+
+private suspend fun readBackupText(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+    }
+
+private suspend fun showImportResult(
+    context: Context,
+    errorMessage: Int = R.string.backup_import_failed_generic,
+    importBackup: suspend () -> OKToast.Notice?,
+) {
+    val notice = try {
+        importBackup()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // 解析异常可能包含密钥或提示词原文，不直接展示或输出异常内容。
+        OKToast.error(context, errorMessage, OKToast.LENGTH_LONG)
+    }
+    notice?.show()
 }
 
 private suspend fun exportMemories(_context: Context, memoryRepository: MemoryRepository): String? =

@@ -1,6 +1,16 @@
 package com.ai.assistance.operit.data.preferences
 
 import android.content.Context
+import com.ai.assistance.operit.core.agent.SubagentConfiguration
+import com.ai.assistance.operit.core.agent.validateBackup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyCooldownRecovery
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
@@ -68,19 +78,29 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
             }
         }
 
+internal enum class SubagentImportChoice { KEEP, REPLACE, CANCEL }
+internal enum class SubagentImportOutcome { UNCHANGED, RESTORED, FAILED }
+
+internal data class ModelBackupImportResult(
+    val counts: Triple<Int, Int, Int>,
+    val subagent: SubagentImportOutcome,
+)
+
 class ModelConfigManager internal constructor(
         private val context: Context,
         configDataStore: DataStore<Preferences>,
-        private val prepareModelBindings: suspend () -> Unit,
+        subagentProvider: () -> SubagentPreferences = { SubagentPreferences(context) },
+    private val prepareModelBindings: suspend () -> Unit,
 ) {
     constructor(
         context: Context,
         configDataStore: DataStore<Preferences> = context.modelConfigDataStore,
-    ) : this(context, configDataStore, {
+    ) : this(context, configDataStore, prepareModelBindings = {
         FunctionalConfigManager(context).functionConfigMappingWithIndexFlow.first()
         context.characterCardDataStore.data.first()
     })
 
+    private val subagents by lazy(subagentProvider)
     private val configDataStore = configDataStore
     private val tokenUsageRepository = TokenUsageRepository.getInstance(context.applicationContext)
 
@@ -803,6 +823,10 @@ class ModelConfigManager internal constructor(
 
     private fun requireStoredConfig(preferences: Preferences, configId: String): ModelConfigData {
         require(configId in readConfigListFromPrefs(preferences)) { "Model profile was deleted" }
+        return decodeStoredConfig(preferences, configId)
+    }
+
+    private fun decodeStoredConfig(preferences: Preferences, configId: String): ModelConfigData {
         val raw = requireNotNull(preferences[stringPreferencesKey("config_$configId")]) { "Model profile data is missing" }
         val config = normalizeConfig(json.decodeFromString<ModelConfigData>(RetiredProviderMigration.rewriteConfig(raw)))
         require(config.id == configId) { "Model profile identity does not match" }
@@ -1053,10 +1077,33 @@ class ModelConfigManager internal constructor(
     private fun decodeImportedConfigs(jsonContent: String): ModelConfigExport {
         val trimmed = RetiredProviderMigration.rewriteExport(jsonContent.trim())
         if (trimmed.startsWith("{")) {
-            return json.decodeFromString<ModelConfigExport>(trimmed)
+            val root = json.parseToJsonElement(trimmed).jsonObject
+            require("configs" in root || "groups" in root || "subagent" in root)
+            // 只接受完整快照，不能让缺字段的对象或缺失的 ID 经默认值变成清空或新增操作。
+            root["subagent"]?.jsonObject?.let { section ->
+                require("autoArchiveCompleted" in section)
+                val limits = section.getValue("limits").jsonObject
+                require(limits.keys.containsAll(listOf("maxRunning", "maxPerChat", "maxDepth", "executionTimeoutMinutes")))
+                val presets = section.getValue("presets").jsonArray
+                val models = section.getValue("models").jsonArray
+                require(presets.all { "id" in it.jsonObject && "enabled" in it.jsonObject })
+                require(models.all {
+                    val fields = it.jsonObject
+                    "id" in fields && "enabled" in fields && "supplementalPrompt" in fields && "limitations" in fields
+                })
+            }
+            return json.decodeFromJsonElement<ModelConfigExport>(root).also { it.validateSubagentReferences() }
         }
         // 旧导出只有配置数组，不会带分组定义。
         return ModelConfigExport(configs = json.decodeFromString<List<ModelConfigData>>(trimmed))
+    }
+
+    private fun ModelConfigExport.validateSubagentReferences() {
+        val snapshot = subagent ?: return
+        snapshot.validateBackup()
+        // 允许保留暂时不可用的型号及其提示词，但不能把池条目绑到备份外的本机配置。
+        val byId = configs.filter { it.id.isNotBlank() && it.name.isNotBlank() }.groupBy { it.id.trim() }
+        require(snapshot.models.all { byId[it.configId]?.size == 1 })
     }
 
     private fun mergeImportedGroups(
@@ -1702,92 +1749,114 @@ class ModelConfigManager internal constructor(
      * 导出所有模型配置为JSON字符串
      * @return JSON格式的所有配置数据
      */
-    suspend fun exportAllConfigs(): String {
-        val configList = configListFlow.first()
-        val allConfigs = mutableListOf<ModelConfigData>()
-        
-        for (configId in configList) {
-            val config = getModelConfigFlow(configId).first()
-            allConfigs.add(config)
-        }
-        val groups = configGroupsFlow.first()
-        
-        val json = Json {
+    suspend fun exportAllConfigs(): String = withContext(Dispatchers.IO) {
+        val preferences = configDataStore.data.first()
+        val backup = ModelConfigExport(
+            groups = preferences[CONFIG_GROUPS_KEY]?.let { json.decodeFromString<List<ModelConfigGroup>>(it) }.orEmpty(),
+            configs = readConfigListFromPrefs(preferences).map { decodeStoredConfig(preferences, it) },
+            subagent = subagents.configuration.first(),
+        )
+        backup.validateSubagentReferences()
+        Json {
             prettyPrint = true
-            ignoreUnknownKeys = true
-        }
-        
-        return json.encodeToString(ModelConfigExport(groups = groups, configs = allConfigs))
+            encodeDefaults = true
+        }.encodeToString(backup)
     }
-    
-    /**
-     * 从JSON字符串导入模型配置
-     * @param jsonContent JSON格式的配置数据
-     * @return 导入结果统计 (新增数量, 更新数量, 跳过数量)
-     */
-    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> {
+
+    /** 旧调用没有确认替换的交互，只导入模型与分组。 */
+    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> =
+        requireNotNull(importBackup(jsonContent) { SubagentImportChoice.KEEP }).counts
+
+    /** 选择发生在任何写入前。取消返回空，旧格式不读取或创建子代理偏好。 */
+    internal suspend fun importBackup(
+        jsonContent: String,
+        choose: suspend (SubagentConfiguration) -> SubagentImportChoice,
+    ): ModelBackupImportResult? {
         try {
-            val imported = decodeImportedConfigs(jsonContent)
-            val importedConfigs = imported.configs
+            val imported = withContext(Dispatchers.Default) { decodeImportedConfigs(jsonContent) }
+            val snapshot = imported.subagent
+            val choice = if (snapshot == null) SubagentImportChoice.KEEP else choose(snapshot)
+            if (choice == SubagentImportChoice.CANCEL) return null
             prepareModelBindings()
-            var newCount = 0
-            var updatedCount = 0
-            var skippedCount = 0
-            val keyChanges = mutableListOf<Pair<ModelConfigData, ModelConfigData>>()
-
-            configDataStore.edit { preferences ->
-                val existingConfigList = readConfigListFromPrefs(preferences).toMutableList()
-                val existingConfigIds = existingConfigList.toMutableSet()
-                val mergedGroups = mergeImportedGroups(readGroups(preferences), imported.groups)
-                preferences[CONFIG_GROUPS_KEY] = json.encodeToString(mergedGroups)
-                val validGroupIds = mergedGroups.mapTo(mutableSetOf()) { it.id }
-
-                importedConfigs.forEach { rawConfig ->
-                    val configId = rawConfig.id.trim()
-                    val configName = rawConfig.name.trim()
-                    if (configId.isEmpty() || configName.isEmpty()) {
-                        skippedCount++
-                        return@forEach
+            currentCoroutineContext().ensureActive()
+            // 两个存储没有共享事务。开始写入后不因页面退出而中断第二步，磁盘错误则明确返回部分成功。
+            return withContext(NonCancellable + Dispatchers.IO) {
+                val counts = saveImportedConfigs(imported)
+                val outcome = if (choice == SubagentImportChoice.REPLACE) {
+                    try {
+                        subagents.replaceFromBackup(requireNotNull(snapshot))
+                        SubagentImportOutcome.RESTORED
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        SubagentImportOutcome.FAILED
                     }
-
-                    // Old exports do not have groupId. Empty or unknown IDs must remain visible as ungrouped.
-                    val groupId =
-                            normalizeConfigGroupId(rawConfig.groupId)
-                                    ?.takeIf { it in validGroupIds }
-                    val config = normalizeConfig(
-                            rawConfig.copy(
-                                    id = configId,
-                                    name = configName,
-                                    groupId = groupId
-                            )
-                    )
-                    // 新增项没有旧冷却状态，不生成虚构的默认配置参与比较。
-                    val previous = if (config.id in existingConfigIds) readConfig(preferences, config.id) else null
-                    preferences[stringPreferencesKey("config_${config.id}")] =
-                            json.encodeToString(config)
-                    if (previous != null) keyChanges.add(previous to config)
-
-                    if (existingConfigIds.add(config.id)) {
-                        existingConfigList.add(config.id)
-                        newCount++
-                    } else {
-                        updatedCount++
-                    }
+                } else {
+                    SubagentImportOutcome.UNCHANGED
                 }
-
-                // Always rewrite the list in the same transaction as the config records.
-                preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
+                ModelBackupImportResult(counts, outcome)
             }
-
-            keyChanges.forEach { (previous, config) -> ApiKeyCooldownRecovery.onConfigSaved(previous, config) }
-            return Triple(newCount, updatedCount, skippedCount)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // 序列化异常可能带有输入片段，日志和上层提示都不传递原始消息。
             AppLogger.e("ModelConfigManager", "导入配置失败：${e.javaClass.simpleName}")
             throw IllegalArgumentException(context.getString(R.string.mw_import_error))
         }
+    }
+
+    private suspend fun saveImportedConfigs(imported: ModelConfigExport): Triple<Int, Int, Int> {
+        var newCount = 0
+        var updatedCount = 0
+        var skippedCount = 0
+        val keyChanges = mutableListOf<Pair<ModelConfigData, ModelConfigData>>()
+
+        configDataStore.edit { preferences ->
+            val existingConfigList = readConfigListFromPrefs(preferences).toMutableList()
+            val existingConfigIds = existingConfigList.toMutableSet()
+            val mergedGroups = mergeImportedGroups(readGroups(preferences), imported.groups)
+            preferences[CONFIG_GROUPS_KEY] = json.encodeToString(mergedGroups)
+            val validGroupIds = mergedGroups.mapTo(mutableSetOf()) { it.id }
+
+            imported.configs.forEach { rawConfig ->
+                val configId = rawConfig.id.trim()
+                val configName = rawConfig.name.trim()
+                if (configId.isEmpty() || configName.isEmpty()) {
+                    skippedCount++
+                    return@forEach
+                }
+
+                // 旧备份缺少分组，未知分组统一归入未分组。
+                val groupId =
+                        normalizeConfigGroupId(rawConfig.groupId)
+                                ?.takeIf { it in validGroupIds }
+                val config = normalizeConfig(
+                        rawConfig.copy(
+                                id = configId,
+                                name = configName,
+                                groupId = groupId
+                        )
+                )
+                // 新增项没有旧冷却状态，不生成虚构的默认配置参与比较。
+                val previous = if (config.id in existingConfigIds) readConfig(preferences, config.id) else null
+                preferences[stringPreferencesKey("config_${config.id}")] =
+                        json.encodeToString(config)
+                if (previous != null) keyChanges.add(previous to config)
+
+                if (existingConfigIds.add(config.id)) {
+                    existingConfigList.add(config.id)
+                    newCount++
+                } else {
+                    updatedCount++
+                }
+            }
+
+            // 配置列表与记录在同一次事务中写入。
+            preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
+        }
+
+        keyChanges.forEach { (previous, config) -> ApiKeyCooldownRecovery.onConfigSaved(previous, config) }
+        return Triple(newCount, updatedCount, skippedCount)
     }
 }
 
