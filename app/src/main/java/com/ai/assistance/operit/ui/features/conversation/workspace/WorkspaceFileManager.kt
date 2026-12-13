@@ -86,7 +86,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.prope
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserSortDialog
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.sortDirectoryEntries
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceParent
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.readWorkspaceBrowserDirectory
 
 // 目录条目数据类
@@ -242,8 +241,6 @@ internal fun FileBrowser(
         val p = if (parent.isBlank()) "/" else parent
         return if (p.endsWith("/")) "$p$child" else "$p/$child"
     }
-
-    val parentLocation = workspaceParent(currentLocation)
 
     val linuxInstalled = rememberWorkspaceLinuxInstalled()
     // 入口只依据安装完成标记，浏览文件不创建终端会话。
@@ -610,10 +607,12 @@ internal fun FileBrowser(
         }
     }
 
-    fun navigateUp() {
-        val parent = parentLocation
-        if (parent == null) onCancel()
-        else loadDirectory(parent.path, parent.environment, onUnreadableParent = onCancel)
+    // 列表会复用同名的「..」行，点击与系统返回必须读取同一份当前位置。
+    val navigateUp: () -> Unit = {
+        navigateWorkspaceParent(currentLocation, WorkspaceLocation(currentPath, workspaceEnvironment(currentEnvironment)),
+            isDirectoryLoading || isOperationLoading || !browserActive, onCancel) { parent ->
+            loadDirectory(parent.path, parent.environment, onUnreadableParent = onCancel)
+        }
     }
     BackHandler(enabled = browserActive && !isOperationLoading) {
         when {
@@ -1111,12 +1110,13 @@ internal fun FileBrowser(
                 LazyColumn(
                         state = listState, modifier = Modifier.fillMaxSize().weight(1f).padding(horizontal = 8.dp)
                 ) {
-                    item {
+                    item(key = "parent:${currentLocation.key}") {
                         WorkspaceFileRow(
                             name = "..",
                             icon = Icons.Default.FolderOpen,
                             isDirectory = true,
-                            onClick = ::navigateUp
+                            enabled = browserActive && !isLoading,
+                            onClick = navigateUp
                         )
                     }
 

@@ -59,6 +59,8 @@ class RawSnapshotArchiveTest {
         val hostBin = Files.createDirectories(source.resolve("usr/bin"))
         Files.createSymbolicLink(hostBin.resolve("busybox"), Paths.get("/data/app/source/lib/libbusybox.so"))
         Files.createSymbolicLink(hostBin.resolve("awk"), hostBin.resolve("busybox"))
+        Files.createSymbolicLink(hostBin.resolve("sudo"), Paths.get("/data/app/old-install/lib/arm64/libsudo.so"))
+        Files.write(script.resolveSibling("sudo"), "guest".toByteArray())
         Files.createDirectory(source.resolve("tmp"))
         val tar = ByteArrayOutputStream().also { output ->
             RawSnapshotTerminalArchive.write(source.toFile(), SOURCE_PACKAGE, emptyList(), output) {}
@@ -76,6 +78,8 @@ class RawSnapshotArchiveTest {
         assertEquals(Paths.get("../../usr/bin/sample"), Files.readSymbolicLink(restoredLink))
         assertEquals(Paths.get("busybox"), Files.readSymbolicLink(target.resolve("usr/bin/awk")))
         assertFalse(Files.isSymbolicLink(target.resolve("usr/bin/busybox")))
+        assertFalse(Files.exists(target.resolve("usr/bin/sudo"), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+        assertEquals("guest", restoredScript.resolveSibling("sudo").toFile().readText())
         assertTrue(Files.isDirectory(target.resolve("tmp")))
     }
 
