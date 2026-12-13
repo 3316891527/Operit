@@ -188,12 +188,23 @@ private fun serializeHeaderEntries(headers: List<Pair<String, String>>): String 
     }.toString()
 }
 
-@SuppressLint("LocalContextGetResourceValueCall")
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ModelConfigScreen(
     navigateToMnnModelDownload: (() -> Unit)? = null,
     initialTab: ModelWorkspaceTab = ModelWorkspaceTab.DIRECTORY,
+) {
+    // 工作区直接绘制在页面背景上，不由 Surface 提供文字和图标的默认前景色。
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        ModelConfigContent(navigateToMnnModelDownload, initialTab)
+    }
+}
+
+@SuppressLint("LocalContextGetResourceValueCall")
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ModelConfigContent(
+    navigateToMnnModelDownload: (() -> Unit)?,
+    initialTab: ModelWorkspaceTab,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
