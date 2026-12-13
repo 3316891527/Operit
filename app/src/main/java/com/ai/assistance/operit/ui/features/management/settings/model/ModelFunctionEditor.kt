@@ -2,13 +2,10 @@ package com.ai.assistance.operit.ui.features.management.settings.model
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import androidx.compose.animation.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,9 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.management.settings.functional.FunctionThinkingControls
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.util.AssetCopyUtils
 import com.ai.assistance.operit.api.chat.AIServiceFactory
 import com.ai.assistance.operit.api.chat.model.MediaCapabilityProbe
@@ -33,16 +28,13 @@ import com.ai.assistance.operit.ui.features.management.settings.components.Expan
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
-import com.ai.assistance.operit.core.chat.hooks.toPromptTurns
 import com.ai.assistance.operit.data.embedding.MemoryEmbeddingModelResolver
 import com.ai.assistance.operit.services.CloudEmbeddingService
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigSummary
 import com.ai.assistance.operit.data.config.model.getModelByIndex
-import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.config.model.getValidModelIndex
 import com.ai.assistance.operit.data.config.model.ModelConfigData
-import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.core.config.FunctionalPrompts
@@ -54,35 +46,21 @@ import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModelFunctionEditor(
-        functionType: FunctionType,
-        currentConfig: ModelConfigSummary?,
-        currentModelIndex: Int,
-        currentMapping: FunctionConfigMapping,
-        availableConfigs: List<ModelConfigSummary>,
-        selectedGroupName: String,
-        boundConfigGroupName: String?,
-        onConfigSelected: (String, Int) -> Unit,
-        onThinkingChanged: (Boolean, String) -> Unit = { _, _ -> },
+internal fun ModelFunctionEditor(
+    functionType: FunctionType,
+    currentConfig: ModelConfigSummary,
+    currentModelIndex: Int,
+    currentMapping: FunctionConfigMapping,
+    onThinkingChanged: (Boolean, String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(true) }
-    var expandedConfigId by remember(availableConfigs) { mutableStateOf<String?>(null) } // 记录当前展开的配置的模型列表
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val modelConfigManager = remember { ModelConfigManager(context) }
     var isTestingConnection by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<FunctionTestDisplay?>(null) }
-
-    val currentConfigName = currentConfig?.name ?: stringResource(if (functionType == FunctionType.MEMORY_EMBEDDING) R.string.not_configured else R.string.default_config)
-    val displayConfigName = if (boundConfigGroupName != null) {
-        stringResource(R.string.model_config_name_with_group, currentConfigName, boundConfigGroupName)
-    } else {
-        currentConfigName
-    }
-
     var mediaSupportWarningResId by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(functionType, currentConfig?.id) {
+    LaunchedEffect(functionType, currentConfig.id) {
         mediaSupportWarningResId = null
         if (
             functionType != FunctionType.IMAGE_RECOGNITION &&
@@ -92,7 +70,7 @@ fun ModelFunctionEditor(
             return@LaunchedEffect
         }
 
-        val configId = currentConfig?.id ?: FunctionalConfigManager.DEFAULT_CONFIG_ID
+        val configId = currentConfig.id
         val fullConfig: ModelConfigData = try {
             modelConfigManager.getModelConfigFlow(configId).first()
         } catch (e: Exception) {
@@ -115,705 +93,407 @@ fun ModelFunctionEditor(
             }
         }
     }
-
-    val showAutoGlmError: () -> Unit = {
-        if (functionType == FunctionType.CHAT) {
-            OKToast.warning(
-                context,
-                context.getString(R.string.chat_autoglm_warning),
-                OKToast.LENGTH_LONG
-            ).show()
-        }
+    Text(getFunctionDescription(functionType), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(getModelByIndex(currentConfig.modelName, currentModelIndex), style = MaterialTheme.typography.titleSmall)
+    if (functionType != FunctionType.CHAT && functionType != FunctionType.MEMORY_EMBEDDING) {
+        FunctionThinkingControls(
+                currentConfig = currentConfig,
+                currentModelIndex = currentModelIndex,
+                currentMapping = currentMapping,
+                onThinkingChanged = onThinkingChanged
+        )
     }
-
-    LaunchedEffect(testResult) {
-        if (testResult != null) {
-            kotlinx.coroutines.delay(5000)
-            testResult = null
-        }
-    }
-
-    Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border =
-                    BorderStroke(
-                            0.5.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+    androidx.compose.animation.AnimatedVisibility(
+        visible = mediaSupportWarningResId != null
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // 功能标题和描述
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                        text = getFunctionDisplayName(functionType),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+        val warningResId = mediaSupportWarningResId
+        if (warningResId != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(16.dp)
                 )
-
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                        text = getFunctionDescription(functionType),
+                    text = stringResource(id = warningResId),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+
+    // 测试结果显示
+    androidx.compose.animation.AnimatedVisibility(
+        visible = testResult != null,
+        enter = fadeIn() + slideInHorizontally(),
+        exit = fadeOut() + slideOutHorizontally()
+    ) {
+        testResult?.let { result ->
+            val color =
+                    when (result.outcome) {
+                        ModelConnectionTestOutcome.PASSED ->
+                            MaterialTheme.colorScheme.primary
+                        ModelConnectionTestOutcome.UNVERIFIED ->
+                            MaterialTheme.colorScheme.tertiary
+                        ModelConnectionTestOutcome.FAILED ->
+                            MaterialTheme.colorScheme.error
+                    }
+            val icon =
+                    when (result.outcome) {
+                        ModelConnectionTestOutcome.PASSED ->
+                            Icons.Default.CheckCircle
+                        ModelConnectionTestOutcome.UNVERIFIED ->
+                            Icons.Default.Info
+                        ModelConnectionTestOutcome.FAILED ->
+                            Icons.Default.Warning
+                    }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth()
+            ) {
+                Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                ExpandableStatusText(
+                        text = result.message,
+                        color = color,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+    // 测试按钮
+    OutlinedButton(
+        onClick = {
+            scope.launch {
+                isTestingConnection = true
+                testResult = null
+                val cleanupTasks = mutableListOf<() -> Unit>()
+                try {
+                    val configId = currentConfig.id
+                    val fullConfig =
+                            modelConfigManager.getModelConfigFlow(configId).first()
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    // 根据 modelIndex 选择具体的模型
+                    val actualIndex = getValidModelIndex(fullConfig.modelName, currentModelIndex)
+                    val selectedModelName = getModelByIndex(fullConfig.modelName, actualIndex)
+                    val configWithSelectedModel = fullConfig.copy(modelName = selectedModelName)
 
-                // 当前配置
-                Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ) {
-                    Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                    text = stringResource(
-                                        id = R.string.current_config_label,
-                                        displayConfigName
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
+                    val service by lazy {
+                            AIServiceFactory.createService(
+                                    config = configWithSelectedModel,
+                                    modelConfigManager = modelConfigManager,
+                                    context = context
                             )
+                    }
 
-                            if (currentConfig != null) {
-                                val modelList = getModelList(currentConfig.modelName)
-                                val displayModel = if (functionType == FunctionType.MEMORY_EMBEDDING) {
-                                    modelList.getOrNull(currentModelIndex) ?: stringResource(R.string.not_configured)
-                                } else if (modelList.size > 1) {
-                                    getModelByIndex(currentConfig.modelName, currentModelIndex)
-                                } else {
-                                    currentConfig.modelName
-                                }
-                                Text(
-                                        text = stringResource(id = R.string.model_label, displayModel),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val useEnglish = !LocaleUtils.usesChineseContent(context)
+                    val result = when (functionType) {
+                        FunctionType.MEMORY_EMBEDDING -> {
+                            val model = MemoryEmbeddingModelResolver(context).resolve()
+                            val vector = CloudEmbeddingService(context).generateEmbeddingOrThrow(
+                                model, context.getString(R.string.memory_embedding_function_probe)
+                            )
+                            context.getString(R.string.memory_embedding_function_test_success,
+                                requireNotNull(model).modelName, vector.vector.size)
+                        }
+                        FunctionType.SUMMARY -> {
+                            val enhancedService = EnhancedAIService.getInstance(context)
+                            val sampleMessages =
+                                listOf(
+                                    "user" to "Connection test: summarize this short dialog.",
+                                    "assistant" to "Sure, I can help with summaries."
                                 )
-                            }
-
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = mediaSupportWarningResId != null
-                            ) {
-                                val warningResId = mediaSupportWarningResId
-                                if (warningResId != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Warning,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(id = warningResId),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            }
-                            
-                            // 测试结果显示
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = testResult != null,
-                                enter = fadeIn() + slideInHorizontally(),
-                                exit = fadeOut() + slideOutHorizontally()
-                            ) {
-                                testResult?.let { result ->
-                                    val color =
-                                            when (result.outcome) {
-                                                ModelConnectionTestOutcome.PASSED ->
-                                                    MaterialTheme.colorScheme.primary
-                                                ModelConnectionTestOutcome.UNVERIFIED ->
-                                                    MaterialTheme.colorScheme.tertiary
-                                                ModelConnectionTestOutcome.FAILED ->
-                                                    MaterialTheme.colorScheme.error
-                                            }
-                                    val icon =
-                                            when (result.outcome) {
-                                                ModelConnectionTestOutcome.PASSED ->
-                                                    Icons.Default.CheckCircle
-                                                ModelConnectionTestOutcome.UNVERIFIED ->
-                                                    Icons.Default.Info
-                                                ModelConnectionTestOutcome.FAILED ->
-                                                    Icons.Default.Warning
-                                            }
-
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 4.dp).fillMaxWidth()
-                                    ) {
-                                        Icon(
-                                                icon,
-                                                contentDescription = null,
-                                                tint = color,
-                                                modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        ExpandableStatusText(
-                                                text = result.message,
-                                                color = color,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // 测试按钮
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        isTestingConnection = true
-                                        testResult = null
-                                        val cleanupTasks = mutableListOf<() -> Unit>()
-                                        try {
-                                            val configId =
-                                                    currentConfig?.id
-                                                            ?: FunctionalConfigManager.DEFAULT_CONFIG_ID
-                                            val fullConfig =
-                                                    modelConfigManager.getModelConfigFlow(configId).first()
-
-                                            // 根据 modelIndex 选择具体的模型
-                                            val actualIndex = getValidModelIndex(fullConfig.modelName, currentModelIndex)
-                                            val selectedModelName = getModelByIndex(fullConfig.modelName, actualIndex)
-                                            val configWithSelectedModel = fullConfig.copy(modelName = selectedModelName)
-
-                                            val service by lazy {
-                                                    AIServiceFactory.createService(
-                                                            config = configWithSelectedModel,
-                                                            modelConfigManager = modelConfigManager,
-                                                            context = context
-                                                    )
-                                            }
-
-                                            val useEnglish = !LocaleUtils.usesChineseContent(context)
-                                            val result = when (functionType) {
-                                                FunctionType.MEMORY_EMBEDDING -> {
-                                                    val model = MemoryEmbeddingModelResolver(context).resolve()
-                                                    val vector = CloudEmbeddingService(context).generateEmbeddingOrThrow(
-                                                        model, context.getString(R.string.memory_embedding_function_probe)
-                                                    )
-                                                    context.getString(R.string.memory_embedding_function_test_success,
-                                                        requireNotNull(model).modelName, vector.vector.size)
-                                                }
-                                                FunctionType.SUMMARY -> {
-                                                    val enhancedService = EnhancedAIService.getInstance(context)
-                                                    val sampleMessages =
-                                                        listOf(
-                                                            "user" to "Connection test: summarize this short dialog.",
-                                                            "assistant" to "Sure, I can help with summaries."
-                                                        )
-                                                    enhancedService.generateSummary(
-                                                        sampleMessages,
-                                                        recordTokenUsage = false,
-                                                        onNonFatalError = { error ->
-                                                            OKToast.requestError(context,
-                                                                context.getString(R.string.chat_summarize_generation_failed, error) + "\n" +
-                                                                    context.getString(R.string.enhanced_retrying_request)
-                                                            ).show()
-                                                        },
-                                                    )
-                                                }
-                                                FunctionType.TITLE_GENERATION -> {
-                                                    val enhancedService = EnhancedAIService.getInstance(context)
-                                                    enhancedService.generateConversationTitle(
-                                                        userText = context.getString(R.string.functional_config_test_title_generation_user_text),
-                                                        recordTokenUsage = false,
-                                                    )
-                                                }
-                                                FunctionType.TRANSLATION -> {
-                                                    val enhancedService = EnhancedAIService.getInstance(context)
-                                                    enhancedService.translateText(
-                                                        "Connection test: translate me.",
-                                                        recordTokenUsage = false,
-                                                    )
-                                                }
-                                                FunctionType.IMAGE_RECOGNITION -> {
-                                                    val imageFile =
-                                                        AssetCopyUtils.copyAssetToCache(
-                                                            context,
-                                                            MediaCapabilityProbe.IMAGE_ASSET_PATH
-                                                        )
-                                                    val imageId = ImagePoolManager.addImage(imageFile.absolutePath)
-                                                    if (imageId == "error") {
-                                                        throw IllegalStateException("Failed to create test image")
-                                                    }
-                                                    cleanupTasks.add {
-                                                        ImagePoolManager.removeImage(imageId)
-                                                        runCatching { imageFile.delete() }
-                                                    }
-                                                    val prompt =
-                                                        buildString {
-                                                            append(MediaLinkBuilder.image(context, imageId))
-                                                            append("\n")
-                                                            append(MediaCapabilityProbe.IMAGE_PROMPT)
-                                                        }
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.AUDIO_RECOGNITION -> {
-                                                    val audioFile =
-                                                        AssetCopyUtils.copyAssetToCache(
-                                                            context,
-                                                            MediaCapabilityProbe.AUDIO_ASSET_PATH
-                                                        )
-                                                    val audioId = MediaPoolManager.addMedia(audioFile.absolutePath, "audio/mpeg")
-                                                    if (audioId == "error") {
-                                                        throw IllegalStateException("Failed to create test audio")
-                                                    }
-                                                    cleanupTasks.add {
-                                                        MediaPoolManager.removeMedia(audioId)
-                                                        runCatching { audioFile.delete() }
-                                                    }
-                                                    val prompt =
-                                                        buildString {
-                                                            append(MediaLinkBuilder.audio(context, audioId))
-                                                            append("\n")
-                                                            append(MediaCapabilityProbe.AUDIO_PROMPT)
-                                                        }
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.VIDEO_RECOGNITION -> {
-                                                    val videoFile =
-                                                        AssetCopyUtils.copyAssetToCache(
-                                                            context,
-                                                            MediaCapabilityProbe.VIDEO_ASSET_PATH
-                                                        )
-                                                    val videoId = MediaPoolManager.addMedia(videoFile.absolutePath, "video/mp4")
-                                                    if (videoId == "error") {
-                                                        throw IllegalStateException("Failed to create test video")
-                                                    }
-                                                    cleanupTasks.add {
-                                                        MediaPoolManager.removeMedia(videoId)
-                                                        runCatching { videoFile.delete() }
-                                                    }
-                                                    val prompt =
-                                                        buildString {
-                                                            append(MediaLinkBuilder.video(context, videoId))
-                                                            append("\n")
-                                                            append(MediaCapabilityProbe.VIDEO_PROMPT)
-                                                        }
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.GREP -> {
-                                                    val prompt =
-                                                        FunctionalPrompts.grepContextSelectPrompt(
-                                                            intent = context.getString(R.string.functional_config_test_grep_intent),
-                                                            displayPath = context.getString(R.string.functional_config_test_grep_display_path),
-                                                            candidatesDigest = context.getString(R.string.functional_config_test_grep_candidates_digest),
-                                                            maxResults = 1,
-                                                            useEnglish = useEnglish
-                                                        )
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.UI_CONTROLLER -> {
-                                                    val systemPrompt = FunctionalPrompts.uiControllerPrompt(useEnglish)
-                                                    val userPrompt =
-                                                        context.getString(R.string.functional_config_test_ui_controller_prompt)
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(
-                                                            PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
-                                                            PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
-                                                        ),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    ).collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.MEMORY -> {
-                                                    val existingMemoriesPrompt =
-                                                        FunctionalPrompts.knowledgeGraphNoExistingMemoriesMessage(useEnglish)
-                                                    val existingFoldersPrompt =
-                                                        FunctionalPrompts.knowledgeGraphExistingFoldersPrompt(emptyList(), useEnglish)
-                                                    val systemPrompt =
-                                                        FunctionalPrompts.buildKnowledgeGraphExtractionPrompt(
-                                                            duplicatesPromptPart = "",
-                                                            existingMemoriesPrompt = existingMemoriesPrompt,
-                                                            existingFoldersPrompt = existingFoldersPrompt,
-                                                            useEnglish = useEnglish,
-                                                            memoryExtractionCustomRules = ""
-                                                        )
-                                                    val userPrompt =
-                                                        context.getString(R.string.functional_config_test_memory_prompt)
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(
-                                                            PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
-                                                            PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
-                                                        ),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    ).collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.CHAT -> {
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = "Hi")),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                                FunctionType.ROLE_RESPONSE_PLANNER -> {
-                                                    val parameters =
-                                                        modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
-                                                    val prompt =
-                                                        "Connection test: return {\"order\":[{\"id\":\"test\",\"speak\":true}]} only."
-                                                    val buffer = StringBuilder()
-                                                    service.sendMessage(
-                                                        context,
-                                                        listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
-                                                        parameters,
-                                                        stream = false,
-                                                        enableRetry = false,
-                                                        recordTokenUsage = false,
-                                                    )
-                                                        .collect { chunk -> buffer.append(chunk) }
-                                                    buffer.toString()
-                                                }
-                                            }
-                                            testResult =
-                                                FunctionTestDisplay.fromResponse(
-                                                    context = context,
-                                                    functionType = functionType,
-                                                    response = result
-                                                )
-                                        } catch (e: kotlinx.coroutines.CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            com.ai.assistance.operit.util.logging.AppLogger.e("FunctionalConfig", "功能模型连接测试失败：$functionType", e)
-                                            testResult =
-                                                FunctionTestDisplay(
-                                                    outcome = ModelConnectionTestOutcome.FAILED,
-                                                    message =
-                                                        context.getString(
-                                                            R.string.test_connection_failed,
-                                                            e.message ?: ""
-                                                        )
-                                                )
-                                        } finally {
-                                            cleanupTasks.forEach { task -> runCatching { task() } }
-                                            isTestingConnection = false
-                                        }
-                                    }
+                            enhancedService.generateSummary(
+                                sampleMessages,
+                                recordTokenUsage = false,
+                                onNonFatalError = { error ->
+                                    OKToast.requestError(context,
+                                        context.getString(R.string.chat_summarize_generation_failed, error) + "\n" +
+                                            context.getString(R.string.enhanced_retrying_request)
+                                    ).show()
                                 },
-                                enabled = !isTestingConnection && (functionType != FunctionType.MEMORY_EMBEDDING || currentConfig != null),
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                if (isTestingConnection) {
-                                    CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(
-                                            Icons.Default.Dns,
-                                            contentDescription = stringResource(id = R.string.test_connection_desc),
-                                            modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(id = R.string.test), style = MaterialTheme.typography.bodySmall)
-                            }
-                            
-                            Spacer(modifier = Modifier.width(8.dp))
-                            
-                            Icon(
-                                    imageVector =
-                                            if (expanded) Icons.Default.KeyboardArrowUp
-                                            else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = stringResource(id = R.string.expand_desc),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        FunctionType.TITLE_GENERATION -> {
+                            val enhancedService = EnhancedAIService.getInstance(context)
+                            enhancedService.generateConversationTitle(
+                                userText = context.getString(R.string.functional_config_test_title_generation_user_text),
+                                recordTokenUsage = false,
+                            )
+                        }
+                        FunctionType.TRANSLATION -> {
+                            val enhancedService = EnhancedAIService.getInstance(context)
+                            enhancedService.translateText(
+                                "Connection test: translate me.",
+                                recordTokenUsage = false,
+                            )
+                        }
+                        FunctionType.IMAGE_RECOGNITION -> {
+                            val imageFile =
+                                AssetCopyUtils.copyAssetToCache(
+                                    context,
+                                    MediaCapabilityProbe.IMAGE_ASSET_PATH
+                                )
+                            val imageId = ImagePoolManager.addImage(imageFile.absolutePath)
+                            if (imageId == "error") {
+                                throw IllegalStateException("Failed to create test image")
+                            }
+                            cleanupTasks.add {
+                                ImagePoolManager.removeImage(imageId)
+                                runCatching { imageFile.delete() }
+                            }
+                            val prompt =
+                                buildString {
+                                    append(MediaLinkBuilder.image(context, imageId))
+                                    append("\n")
+                                    append(MediaCapabilityProbe.IMAGE_PROMPT)
+                                }
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.AUDIO_RECOGNITION -> {
+                            val audioFile =
+                                AssetCopyUtils.copyAssetToCache(
+                                    context,
+                                    MediaCapabilityProbe.AUDIO_ASSET_PATH
+                                )
+                            val audioId = MediaPoolManager.addMedia(audioFile.absolutePath, "audio/mpeg")
+                            if (audioId == "error") {
+                                throw IllegalStateException("Failed to create test audio")
+                            }
+                            cleanupTasks.add {
+                                MediaPoolManager.removeMedia(audioId)
+                                runCatching { audioFile.delete() }
+                            }
+                            val prompt =
+                                buildString {
+                                    append(MediaLinkBuilder.audio(context, audioId))
+                                    append("\n")
+                                    append(MediaCapabilityProbe.AUDIO_PROMPT)
+                                }
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.VIDEO_RECOGNITION -> {
+                            val videoFile =
+                                AssetCopyUtils.copyAssetToCache(
+                                    context,
+                                    MediaCapabilityProbe.VIDEO_ASSET_PATH
+                                )
+                            val videoId = MediaPoolManager.addMedia(videoFile.absolutePath, "video/mp4")
+                            if (videoId == "error") {
+                                throw IllegalStateException("Failed to create test video")
+                            }
+                            cleanupTasks.add {
+                                MediaPoolManager.removeMedia(videoId)
+                                runCatching { videoFile.delete() }
+                            }
+                            val prompt =
+                                buildString {
+                                    append(MediaLinkBuilder.video(context, videoId))
+                                    append("\n")
+                                    append(MediaCapabilityProbe.VIDEO_PROMPT)
+                                }
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.GREP -> {
+                            val prompt =
+                                FunctionalPrompts.grepContextSelectPrompt(
+                                    intent = context.getString(R.string.functional_config_test_grep_intent),
+                                    displayPath = context.getString(R.string.functional_config_test_grep_display_path),
+                                    candidatesDigest = context.getString(R.string.functional_config_test_grep_candidates_digest),
+                                    maxResults = 1,
+                                    useEnglish = useEnglish
+                                )
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.UI_CONTROLLER -> {
+                            val systemPrompt = FunctionalPrompts.uiControllerPrompt(useEnglish)
+                            val userPrompt =
+                                context.getString(R.string.functional_config_test_ui_controller_prompt)
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(
+                                    PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
+                                    PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
+                                ),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            ).collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.MEMORY -> {
+                            val existingMemoriesPrompt =
+                                FunctionalPrompts.knowledgeGraphNoExistingMemoriesMessage(useEnglish)
+                            val existingFoldersPrompt =
+                                FunctionalPrompts.knowledgeGraphExistingFoldersPrompt(emptyList(), useEnglish)
+                            val systemPrompt =
+                                FunctionalPrompts.buildKnowledgeGraphExtractionPrompt(
+                                    duplicatesPromptPart = "",
+                                    existingMemoriesPrompt = existingMemoriesPrompt,
+                                    existingFoldersPrompt = existingFoldersPrompt,
+                                    useEnglish = useEnglish,
+                                    memoryExtractionCustomRules = ""
+                                )
+                            val userPrompt =
+                                context.getString(R.string.functional_config_test_memory_prompt)
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(
+                                    PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
+                                    PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
+                                ),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            ).collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.CHAT -> {
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = "Hi")),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
+                        FunctionType.ROLE_RESPONSE_PLANNER -> {
+                            val parameters =
+                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                            val prompt =
+                                "Connection test: return {\"order\":[{\"id\":\"test\",\"speak\":true}]} only."
+                            val buffer = StringBuilder()
+                            service.sendMessage(
+                                context,
+                                listOf(PromptTurn(kind = PromptTurnKind.USER, content = prompt)),
+                                parameters,
+                                stream = false,
+                                enableRetry = false,
+                                recordTokenUsage = false,
+                            )
+                                .collect { chunk -> buffer.append(chunk) }
+                            buffer.toString()
+                        }
                     }
-                }
-
-                if (functionType != FunctionType.CHAT && functionType != FunctionType.MEMORY_EMBEDDING) {
-                    FunctionThinkingControls(
-                            currentConfig = currentConfig,
-                            currentModelIndex = currentModelIndex,
-                            currentMapping = currentMapping,
-                            onThinkingChanged = onThinkingChanged
-                    )
-                }
-            }
-
-            // 配置列表
-            Box(modifier = Modifier.fillMaxWidth()) {
-                androidx.compose.animation.AnimatedVisibility(visible = expanded) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(
-                                text = stringResource(id = R.string.select_config),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                    testResult =
+                        FunctionTestDisplay.fromResponse(
+                            context = context,
+                            functionType = functionType,
+                            response = result
                         )
-
-                        if (functionType == FunctionType.MEMORY_EMBEDDING) {
-                            TextButton(onClick = { onConfigSelected("", 0); expanded = false }) {
-                                Text(stringResource(R.string.memory_embedding_unbind))
-                            }
-                        }
-                        if (availableConfigs.isEmpty()) {
-                            Text(
-                                    text = stringResource(R.string.model_config_group_empty, selectedGroupName),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-
-                        availableConfigs.forEach { config ->
-                            val isSelected =
-                                    config.id ==
-                                            (currentConfig?.id
-                                                    ?: if (functionType == FunctionType.MEMORY_EMBEDDING) ""
-                                                    else FunctionalConfigManager.DEFAULT_CONFIG_ID)
-                            val modelList = getModelList(config.modelName)
-                            val hasMultipleModels = modelList.size > 1
-                            val isExpanded = expandedConfigId == config.id
-
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Surface(
-                                        modifier =
-                                                Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
-                                                    if (hasMultipleModels) {
-                                                        // 如果有多个模型，切换展开状态
-                                                        expandedConfigId = if (isExpanded) null else config.id
-                                                    } else {
-                                                        // 如果只有一个模型，直接选择
-                                                        val singleModelName = modelList.firstOrNull().orEmpty()
-                                                        if (functionType == FunctionType.CHAT && singleModelName.contains("autoglm", ignoreCase = true)) {
-                                                            showAutoGlmError()
-                                                        } else {
-                                                            onConfigSelected(config.id, 0)
-                                                            expanded = false
-                                                        }
-                                                    }
-                                                },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color =
-                                                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                                else MaterialTheme.colorScheme.surface,
-                                        border =
-                                                BorderStroke(
-                                                        width = if (isSelected) 0.dp else 0.5.dp,
-                                                        color =
-                                                                if (isSelected)
-                                                                        MaterialTheme.colorScheme.primary
-                                                                else
-                                                                        MaterialTheme.colorScheme
-                                                                                .outlineVariant.copy(
-                                                                                alpha = 0.5f
-                                                                        )
-                                                )
-                                ) {
-                                    Row(
-                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (isSelected && !hasMultipleModels) {
-                                            Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = stringResource(id = R.string.selected_desc),
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                    text = config.name,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight =
-                                                            if (isSelected) FontWeight.Bold
-                                                            else FontWeight.Normal,
-                                                    color =
-                                                            if (isSelected)
-                                                                    MaterialTheme.colorScheme.primary
-                                                            else MaterialTheme.colorScheme.onSurface
-                                            )
-
-                                            if (hasMultipleModels) {
-                                                Text(
-                                                        text = stringResource(R.string.functional_config_model_count, modelList.size),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            } else {
-                                                Text(
-                                                        text = config.modelName,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                        
-                                        if (hasMultipleModels) {
-                                            Icon(
-                                                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                                
-                                // 如果有多个模型且已展开，显示模型列表
-                                androidx.compose.animation.AnimatedVisibility(visible = hasMultipleModels && isExpanded) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 8.dp)
-                                    ) {
-                                        // 计算有效索引一次，避免重复计算
-                                        val validIndex = getValidModelIndex(config.modelName, currentModelIndex)
-                                        modelList.forEachIndexed { index, modelName ->
-                                            val isModelSelected = isSelected && validIndex == index
-                                            Surface(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 2.dp)
-                                                    .clickable {
-                                                        if (functionType == FunctionType.CHAT && modelName.contains("autoglm", ignoreCase = true)) {
-                                                            showAutoGlmError()
-                                                        } else {
-                                                            onConfigSelected(config.id, index)
-                                                            expanded = false
-                                                            expandedConfigId = null
-                                                        }
-                                                    },
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = if (isModelSelected)
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                                else
-                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    if (isModelSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Check,
-                                                            contentDescription = stringResource(id = R.string.selected_desc),
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                    }
-                                                    Text(
-                                                        text = modelName,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (isModelSelected) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (isModelSelected)
-                                                            MaterialTheme.colorScheme.primary
-                                                        else
-                                                            MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.ai.assistance.operit.util.logging.AppLogger.e("FunctionalConfig", "功能模型连接测试失败：$functionType", e)
+                    testResult =
+                        FunctionTestDisplay(
+                            outcome = ModelConnectionTestOutcome.FAILED,
+                            message =
+                                context.getString(
+                                    R.string.test_connection_failed,
+                                    e.message ?: ""
+                                )
+                        )
+                } finally {
+                    cleanupTasks.forEach { task -> runCatching { task() } }
+                    isTestingConnection = false
                 }
             }
-
-            HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(0.3f)
+        },
+        enabled = !isTestingConnection,
+        modifier = Modifier.height(32.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        shape = RoundedCornerShape(4.dp)
+    ) {
+        if (isTestingConnection) {
+            CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp
+            )
+        } else {
+            Icon(
+                    Icons.Default.Dns,
+                    contentDescription = stringResource(id = R.string.test_connection_desc),
+                    modifier = Modifier.size(16.dp)
             )
         }
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(stringResource(id = R.string.test), style = MaterialTheme.typography.bodySmall)
     }
 }
 

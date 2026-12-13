@@ -5,6 +5,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [模型配置目录与居中编辑](model-workspace-v5/index.md)
 - [数据救援界面与终端迁移](data-rescue-blue-gray/index.md)
 
 - [GPT-6.3 Astra 思考预设](astra-thinking/index.md)

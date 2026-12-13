@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.embedding
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.config.model.getModelList
@@ -35,8 +36,7 @@ internal fun selectMemoryEmbeddingModel(config: ModelConfigData, modelIndex: Int
 
 fun ModelConfigData?.isEmbeddingReady(): Boolean {
     if (this == null) return false
-    val hasKey = if (useMultipleApiKeys) apiKeyPool.any { it.isEnabled && it.key.isNotBlank() }
-        else apiKey.isNotBlank()
+    val hasKey = ApiKeyFormatValidator.hasUsableKey(this)
     return apiEndpoint.isNotBlank() && modelName.isNotBlank() && hasKey
 }
 

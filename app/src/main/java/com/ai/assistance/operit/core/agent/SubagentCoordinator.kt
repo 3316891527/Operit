@@ -386,7 +386,7 @@ class SubagentCoordinator private constructor(private val context: Context) {
                     chatModelConfigIdOverride = task.model.configId, chatModelNameOverride = task.model.modelName,
                     enableThinking = task.thinking.enabled, thinkingOptionIdOverride = task.thinking.optionId,
                     memorySpaceIdOverride = task.memorySpaceId, enableMemoryAutoUpdate = false, isSubTask = true, isDelegatedTask = true,
-                    customSystemPromptTemplate = task.preset.systemPrompt + "\n\n" + SubagentTools.CHILD_INSTRUCTIONS,
+                    customSystemPromptTemplate = composeSubagentSystemPrompt(task.preset, task.model, SubagentTools.CHILD_INSTRUCTIONS),
                     maxTokens = (resolved.config.contextLength * 1000).toInt(), tokenUsageThreshold = resolved.config.summaryTokenThreshold.toDouble(),
                     turnInputInbox = inbox,
                     onToolInvocation = { toolName -> mutateExecution(task.id, executionId) { it.copy(toolCount = it.toolCount + 1, events = it.events + SubagentEvent(toolName, toolName = toolName)) } },
@@ -484,7 +484,7 @@ class SubagentCoordinator private constructor(private val context: Context) {
                             enableThinking = reportThinking.enabled, thinkingOptionIdOverride = reportThinking.optionId,
                             subagentReportOnly = true, disableWarning = true,
                             turnInputInbox = null, onTurnInput = null, onToolExecutionBoundary = null,
-                            customSystemPromptTemplate = task.preset.systemPrompt + "\n\n" + SubagentTools.REPORT_INSTRUCTIONS,
+                            customSystemPromptTemplate = composeSubagentSystemPrompt(task.preset, task.model, SubagentTools.REPORT_INSTRUCTIONS),
                         ))
                     },
                 )

@@ -1,0 +1,33 @@
+<resources>
+    <string name="model_link_endpoint">API 端点</string>
+    <string name="model_link_endpoint_address">基础地址</string>
+    <string name="model_link_endpoint_autocomplete">自动补全路径</string>
+    <string name="model_link_endpoint_autocomplete_note">关闭后按输入地址请求，等同于在地址末尾添加 #。</string>
+    <string name="model_link_endpoint_preview">地址预览</string>
+    <string name="model_link_endpoint_invalid">请填写有效的 HTTP 或 HTTPS 地址</string>
+    <string name="model_link_remove_assigned">移除正在使用的模型？</string>
+    <string name="model_link_remove_assigned_note">下列模型仍有用途。移除后，请检查功能分配和子代理模型池。</string>
+    <string name="model_link_confirm_removal">确认移除</string>
+    <string name="model_link_edit_models">编辑模型</string>
+    <string name="model_link_model_query">搜索或输入模型名称</string>
+    <string name="model_link_model_selected">已选 %1$d / %2$d</string>
+    <string name="model_link_deselect_all">取消全选</string>
+    <string name="model_link_select_all">全选</string>
+    <string name="model_link_add_models">添加输入的模型</string>
+    <string name="model_link_no_matching_models">没有匹配的模型</string>
+    <string name="model_link_reorder_model">调整模型顺序</string>
+    <string name="model_link_models_help">可用逗号分隔多个名称。功能分配请在「功能模型配置」中调整。</string>
+    <string name="model_link_local_models_help">仅可选择已下载的本地模型。</string>
+    <string name="model_link_done_models">完成 (%1$d)</string>
+    <string name="model_link_group">分组</string>
+    <string name="model_link_service">服务方式</string>
+    <string name="model_link_models">模型</string>
+    <string name="model_link_no_models">尚未添加模型</string>
+    <string name="model_link_model_settings">模型设置</string>
+    <string name="model_link_switch_service_title">切换到 %1$s？</string>
+    <string name="model_link_switch_service_message">将替换端点和模型列表，并清除当前配置中的所有 API 密钥与自定义请求头。请事先备份。</string>
+    <string name="model_link_switch_service">切换</string>
+    <string name="model_link_sign_in_to_fetch">登录后可获取模型列表</string>
+    <string name="model_link_search_providers">搜索提供商或协议</string>
+    <string name="model_link_capabilities_note">随当前配置保存，实际支持情况取决于模型。</string>
+</resources>

@@ -672,6 +672,7 @@ fun ModelConfigExportWarningDialog(
                     SecurityWarningItem("🌐 " + stringResource(R.string.backup_model_config_warning_api_endpoint))
                     SecurityWarningItem("⚙️ " + stringResource(R.string.backup_model_config_warning_model_params))
                     SecurityWarningItem("🔧 " + stringResource(R.string.backup_model_config_warning_custom_params))
+                    SecurityWarningItem("📝 " + stringResource(R.string.backup_model_config_warning_subagent))
                 }
 
                 Spacer(modifier = Modifier.size(8.dp))

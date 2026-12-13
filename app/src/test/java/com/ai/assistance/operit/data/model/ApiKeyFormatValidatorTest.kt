@@ -75,7 +75,7 @@ class ApiKeyFormatValidatorTest {
         assertTrue(ApiKeyFormatValidator.hasUsableKey(config))
     }
     @Test
-    fun emptyAndBlankPoolsValidateTheSingleKey() {
+    fun emptyAndBlankLegacyPoolsDoNotActivateTheParkedSingleKey() {
         for (pool in listOf(emptyList(), listOf(ApiKeyInfo(
             id = "blank", key = "  ", availabilityStatus = ApiKeyAvailabilityStatus.UNAVAILABLE,
         )))) {
@@ -83,7 +83,7 @@ class ApiKeyFormatValidatorTest {
                 id = "empty", name = "空池", apiKey = "sk-single",
                 useMultipleApiKeys = true, apiKeyPool = pool,
             )
-            assertTrue(ApiKeyFormatValidator.hasUsableKey(config))
+            assertFalse(ApiKeyFormatValidator.hasUsableKey(config))
             assertFalse(ApiKeyFormatValidator.hasUsableKey(config.copy(apiKey = "")))
         }
     }

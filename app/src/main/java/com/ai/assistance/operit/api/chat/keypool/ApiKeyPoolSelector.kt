@@ -14,7 +14,6 @@ sealed class ApiKeyPick {
         val stickyHit: Boolean = false,
     ) : ApiKeyPick()
 
-    data class FallbackSingle(val key: String) : ApiKeyPick()
 
     data class Exhausted(val reason: String) : ApiKeyPick()
 }
@@ -22,7 +21,6 @@ sealed class ApiKeyPick {
 internal object ApiKeyPoolSelector {
     fun select(
         pool: List<ApiKeyInfo>,
-        fallbackSingleKey: String,
         currentIndex: Int,
         excludedIds: Set<String>,
         nowMs: Long,
@@ -33,16 +31,7 @@ internal object ApiKeyPoolSelector {
         failover: Boolean = false,
         random: Random = Random.Default,
     ): ApiKeyPick {
-        val enabledKeys = pool.filter { it.isEnabled && it.key.isNotBlank() }
-        val hasAvailabilityMark =
-            enabledKeys.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }
-        val markedKeys =
-            if (hasAvailabilityMark) {
-                enabledKeys.filter { it.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE }
-            } else {
-                enabledKeys
-            }
-
+        val markedKeys = availableKeys(pool)
         val candidates =
             markedKeys.filter { key ->
                 key.id !in excludedIds && cooldownUntilMs(key.id, model) <= nowMs
@@ -80,17 +69,11 @@ internal object ApiKeyPoolSelector {
             )
         }
 
-        if (hasAvailabilityMark && markedKeys.isEmpty()) {
+        if (markedKeys.isEmpty() && pool.any { it.isEnabled && it.key.isNotBlank() }) {
             return ApiKeyPick.Exhausted("no_available_marks")
-        }
-        if (enabledKeys.isEmpty() && fallbackSingleKey.isNotBlank()) {
-            return ApiKeyPick.FallbackSingle(fallbackSingleKey)
         }
         if (markedKeys.isNotEmpty() && candidates.isEmpty()) {
             return ApiKeyPick.Exhausted("all_cooling_or_excluded")
-        }
-        if (fallbackSingleKey.isNotBlank() && enabledKeys.isEmpty()) {
-            return ApiKeyPick.FallbackSingle(fallbackSingleKey)
         }
         return ApiKeyPick.Exhausted("empty_or_disabled")
     }
@@ -102,11 +85,7 @@ internal object ApiKeyPoolSelector {
         model: String,
         cooldownUntilMs: (keyId: String, model: String) -> Long,
     ): Long? {
-        val enabledKeys = pool.filter { it.isEnabled && it.key.isNotBlank() }
-        val hasAvailabilityMark =
-            enabledKeys.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }
-        return enabledKeys.asSequence()
-            .filter { !hasAvailabilityMark || it.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE }
+        return availableKeys(pool).asSequence()
             .filter { it.id !in excludedIds }
             .map { cooldownUntilMs(it.id, model) }
             .filter { it > nowMs }
@@ -120,17 +99,16 @@ internal object ApiKeyPoolSelector {
         model: String,
         cooldownUntilMs: (keyId: String, model: String) -> Long,
     ): Int {
-        val enabledKeys = pool.filter { it.isEnabled && it.key.isNotBlank() }
-        val hasAvailabilityMark =
-            enabledKeys.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }
-        val markedKeys =
-            if (hasAvailabilityMark) {
-                enabledKeys.filter { it.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE }
-            } else {
-                enabledKeys
-            }
-        return markedKeys.count { key ->
+        return availableKeys(pool).count { key ->
             key.id !in excludedIds && cooldownUntilMs(key.id, model) <= nowMs
         }
     }
+
+    internal fun availableKeys(keys: List<ApiKeyInfo>): List<ApiKeyInfo> {
+        val enabled = keys.filter { it.isEnabled && it.key.isNotBlank() }
+        return if (enabled.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }) {
+            enabled.filter { it.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE }
+        } else enabled
+    }
+
 }

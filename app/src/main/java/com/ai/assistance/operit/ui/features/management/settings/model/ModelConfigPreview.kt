@@ -29,16 +29,18 @@ internal fun buildModelConfigPreview(config: ModelConfigData): String {
     val preview = buildJsonObject {
         put("name", config.name)
         put("provider", config.apiProviderTypeId)
-        put("endpoint", config.apiEndpoint)
+        // 端点可能带用户信息、查询凭据或片段；预览不回显这些内容。
+        val endpoint = config.apiEndpoint.substringBefore('?').substringBefore('#')
+            .replace(Regex("(://)[^/]*@"), "\$1••••@")
+        put("endpoint", endpoint)
         put("models", config.modelName)
         putJsonObject("authentication") {
-            put("apiKey", if (config.apiKey.isBlank()) "" else "••••••••")
-            put("useMultipleApiKeys", config.useMultipleApiKeys)
+            put("savedKeyCount", config.apiKeys.size)
+            put("useMultipleApiKeys", config.usesApiKeyPool)
             put("keyRotationMode", config.keyRotationMode)
             put("keys", buildJsonArray {
-                config.apiKeyPool.forEach { key ->
+                config.apiKeys.forEach { key ->
                     add(buildJsonObject {
-                        put("name", key.name)
                         put("enabled", key.isEnabled)
                         put("key", "••••••••")
                     })
