@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ai.assistance.operit.api.chat.AIService
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.tools.prompt.ToolPrompt
 import com.ai.assistance.operit.data.config.model.ApiProviderType
@@ -77,8 +78,33 @@ class MultiServiceManagerConfigRefreshTest {
         f.put(updated)
         val next = f.manager.getServiceForFunction(FunctionType.IMAGE_RECOGNITION)
         assertNotSame(first, next)
-        assertEquals(updated, f.created.last().config)
+        assertEquals(updated.expectedMigratedSnapshot(), f.created.last().config)
         assertEquals(1, f.created.first().releases)
+        assertEquals(2, f.created.size)
+    }
+
+    @Test
+    fun `equivalent migrated snapshot reuses the service but a key only change rebuilds it`() = runBlocking {
+        val f = Fixture()
+        val legacy = config()
+        val type = FunctionType.IMAGE_RECOGNITION
+        f.put(legacy)
+        f.bind(type, legacy.id)
+        val first = f.manager.getServiceForFunction(type)
+
+        val migrated = legacy.expectedMigratedSnapshot()
+        f.put(migrated)
+        assertSame(first, f.manager.getServiceForFunction(type))
+        assertEquals(1, f.created.size)
+
+        val replacement = migrated.apiKeys.single().copy(key = "replacement-key")
+        val changed = migrated.copy(apiKey = replacement.key, storedApiKeys = listOf(replacement))
+        f.put(changed)
+        val next = f.manager.getServiceForFunction(type)
+        assertNotSame(first, next)
+        assertEquals(changed, f.created.last().config)
+        assertEquals(1, f.created.first().releases)
+        assertSame(next, f.manager.getServiceForFunction(type))
         assertEquals(2, f.created.size)
     }
 
@@ -93,7 +119,7 @@ class MultiServiceManagerConfigRefreshTest {
         val first = f.manager.getServiceForFunction(FunctionType.IMAGE_RECOGNITION)
         f.bind(FunctionType.IMAGE_RECOGNITION, b.id)
         assertNotSame(first, f.manager.getServiceForFunction(FunctionType.IMAGE_RECOGNITION))
-        assertEquals(b, f.created.last().config)
+        assertEquals(b.expectedMigratedSnapshot(), f.created.last().config)
     }
 
     @Test
@@ -278,9 +304,13 @@ class MultiServiceManagerConfigRefreshTest {
                 error("This read-only store must not be written")
         }
         val manager = ModelConfigManager(configRefreshTestContext(), store)
-        assertEquals(first, manager.getModelConfigFlow(first.id).first())
+        assertEquals(first.expectedMigratedSnapshot(), manager.getModelConfigFlow(first.id).first())
         assertEquals(1, collections)
     }
+
+    // 输入保留旧版单密钥格式，独立构造版本 8 的完整预期快照，不调用被测迁移逻辑。
+    private fun ModelConfigData.expectedMigratedSnapshot(): ModelConfigData =
+        copy(storedApiKeys = listOf(ApiKeyInfo(id = "legacy-single", key = apiKey)))
 
     private fun config(id: String = "cfg") = ModelConfigData(
         id = id,
