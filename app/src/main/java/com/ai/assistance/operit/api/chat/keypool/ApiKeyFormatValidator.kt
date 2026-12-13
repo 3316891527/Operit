@@ -12,27 +12,11 @@ object ApiKeyFormatValidator {
         }
     }
 
+    internal fun usableKeys(config: ModelConfigData): List<ApiKeyInfo> =
+        ApiKeyPoolSelector.availableKeys(config.apiKeys)
+
     fun hasUsableKey(config: ModelConfigData): Boolean {
-        // 空白占位不构成密钥池，与服务创建时的实际模式保持一致。
-        if (!config.useMultipleApiKeys || config.apiKeyPool.none { it.key.isNotBlank() }) {
-            return isValid(config.apiKey)
-        }
-
-        val enabledKeys = config.apiKeyPool.filter { it.isEnabled }
-        val hasAvailabilityMark =
-            enabledKeys.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }
-        val candidateKeys =
-            if (hasAvailabilityMark) {
-                enabledKeys.filter {
-                    it.availabilityStatus == ApiKeyAvailabilityStatus.AVAILABLE
-                }
-            } else {
-                enabledKeys
-            }
-
-        if (candidateKeys.isNotEmpty()) {
-            return candidateKeys.all { isValid(it.key) }
-        }
-        return !hasAvailabilityMark && isValid(config.apiKey)
+        val keys = usableKeys(config)
+        return keys.isNotEmpty() && keys.all { isValid(it.key) }
     }
 }

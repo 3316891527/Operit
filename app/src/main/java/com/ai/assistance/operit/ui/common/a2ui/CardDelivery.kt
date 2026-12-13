@@ -25,6 +25,8 @@ internal object CardDelivery {
     @Synchronized fun begin(run: String) {
         if (runs.size < 64) runs.putIfAbsent(run, linkedMapOf())
     }
+    @Synchronized fun hasCards(run: String): Boolean = !runs[run].isNullOrEmpty()
+
     @Synchronized fun end(run: String) {
         runs.remove(run)
         CardLiveStore.end(run)
@@ -83,9 +85,10 @@ internal object CardDelivery {
         canonical(run, reference)?.let { runs[run]?.get(it)?.source?.takeIf(String::isNotEmpty) }
     /** 从实际保留的正文判断是否已展示，流式回滚不会误消耗投递记录。 */
     @Synchronized fun unplaced(run: String, transcript: String): String {
-        val cards = runs[run] ?: return ""
+        val cards = runs[run]?.takeIf { it.isNotEmpty() } ?: return ""
         fun normalized(source: String) = source.lineSequence().filter(String::isNotBlank).joinToString("\n") { it.trim() }
-        val displayed = MessageSectionCodec.parse(transcript).filterIsInstance<MessageSection.Text>()
+        val sections = MessageSectionCodec.parse(transcript).filterIsInstance<MessageSection.Text>()
+        val displayed = sections
             .flatMap { section -> MarkdownFence.blocks(section.content).filter { it.closed && it.fence.language == "a2ui" }
                 .map { normalized(it.body(section.content)) } }.toMutableSet()
         val pending = mutableListOf<String>()
@@ -96,7 +99,7 @@ internal object CardDelivery {
             }
         }
         if (pending.isEmpty()) return ""
-        val currentText = MessageSectionCodec.parse(transcript).filterIsInstance<MessageSection.Text>().lastOrNull()?.content.orEmpty()
+        val currentText = sections.lastOrNull()?.content.orEmpty()
         val openFence = MarkdownFence.blocks(currentText).lastOrNull()?.takeUnless { it.closed }
         val separator = if (openFence == null) "\n\n" else "\n${openFence.fence.delimiter}\n\n"
         return separator + pending.joinToString("\n\n") + "\n"
@@ -182,83 +185,109 @@ internal class CardReferenceExpander(private val resolve: (String) -> String?) {
     private data class Snapshot(val pending: String, val reference: String?, val referenceHeader: String,
         val referenceFence: MarkdownFence?, val start: Boolean, val fence: MarkdownFence?,
         val tag: String, val hidden: Int, val expanded: Int)
-    private var pending = ""
+    private val pending = StringBuilder()
     private var reference: String? = null
     private var referenceHeader = ""
     private var referenceFence: MarkdownFence? = null
     private var start = true
     private var fence: MarkdownFence? = null
-    private var tag = ""
+    private val tag = StringBuilder()
     private var hidden = 0
     private var expanded = 0
     private val snapshots = mutableMapOf<String, Snapshot>()
-
     fun savepoint(id: String) {
-        snapshots[id] = Snapshot(pending, reference, referenceHeader, referenceFence, start, fence, tag, hidden, expanded)
+        snapshots[id] = Snapshot(pending.toString(), reference, referenceHeader, referenceFence,
+            start, fence, tag.toString(), hidden, expanded)
     }
     fun rollback(id: String) {
         val state = snapshots[id] ?: return
-        pending = state.pending; reference = state.reference; referenceHeader = state.referenceHeader
+        pending.clear().append(state.pending)
+        reference = state.reference; referenceHeader = state.referenceHeader
         referenceFence = state.referenceFence; start = state.start; fence = state.fence
-        tag = state.tag; hidden = state.hidden; expanded = state.expanded
+        tag.clear().append(state.tag); hidden = state.hidden; expanded = state.expanded
     }
-    fun push(chunk: String): String = buildString {
-        for (char in chunk) {
-            if (reference != null) {
-                pending += char
-                if (char == '\n') append(referenceLine())
-                else if (pending.length > 128) append(abandonReference())
-                continue
-            }
-            if (pending.isNotEmpty() || start && hidden == 0 && char in " \t`~") {
-                pending += char
-                if (char == '\n') append(fenceLine())
-                else {
-                    val indent = pending.takeWhile { it == ' ' || it == '\t' }.length
-                    val rest = pending.drop(indent)
-                    val candidate = indent <= 3 && (rest.isEmpty() || rest.first() in "`~")
-                    if (!candidate || pending.length > 256) {
-                        if (candidate && fence == null) {
-                            val delimiter = rest.takeWhile { it == rest.first() }
-                            if (delimiter.length >= 3) fence = MarkdownFence(delimiter, "")
-                        }
-                        append(ordinary(pending)); pending = ""
+
+    fun push(chunk: String): String {
+        // 只有遇到可能改变输出的围栏才创建结果缓冲；连续普通文本和协议块按原区间透传。
+        var output: StringBuilder? = null
+        var from = 0
+        var index = 0
+        while (index < chunk.length) {
+            val char = chunk[index]
+            if (reference == null && pending.isEmpty() && !(start && hidden == 0 && char in " \t`~")) {
+                if (char == '<') {
+                    val end = ChatMarkupRegex.protocolMetaEnd(chunk, index)
+                    if (end > index) {
+                        tag.clear()
+                        start = false
+                        index = end
+                        continue
                     }
                 }
+                ordinary(char)
+                index++
                 continue
             }
-            append(ordinary(char.toString()))
+
+            if (output == null) output = StringBuilder()
+            if (from < index) output.append(chunk, from, index)
+            index++
+            from = index
+            pending.append(char)
+            if (reference != null) {
+                if (char == '\n') output.append(referenceLine())
+                else if (pending.length > 128) output.append(abandonReference())
+            } else if (char == '\n') {
+                output.append(fenceLine())
+            } else {
+                var indent = 0
+                while (indent < pending.length && pending[indent] in " \t") indent++
+                val candidate = indent <= 3 && (indent == pending.length || pending[indent] in "`~")
+                if (!candidate || pending.length > 256) {
+                    if (candidate && fence == null) {
+                        var end = indent
+                        while (end < pending.length && pending[end] == pending[indent]) end++
+                        if (end - indent >= 3) fence = MarkdownFence(pending.substring(indent, end), "")
+                    }
+                    pending.forEach { ordinary(it) }
+                    output.append(pending)
+                    pending.clear()
+                }
+            }
         }
+        return output?.append(chunk, from, chunk.length)?.toString() ?: chunk
     }
-    private fun ordinary(text: String): String {
-        text.forEach { char ->
-            if (fence == null) trackMarkup(char)
-            start = char == '\n'
-        }
-        return text
+
+    private fun ordinary(char: Char) {
+        if (fence == null) trackMarkup(char)
+        start = char == '\n'
     }
     private fun trackMarkup(char: Char) {
-        if (char == '<') tag = "<"
+        if (char == '<') tag.clear().append('<')
         else if (tag.isNotEmpty()) {
-            if (tag.length < 512) tag += char else { tag = ""; return }
+            if (tag.length < 512) tag.append(char) else { tag.clear(); return }
             if (char == '>') {
-                val match = Regex("^<(/?)([A-Za-z_][A-Za-z0-9_:-]*)(?:\\s[^>]*)?>$").matchEntire(tag)
+                val match = MARKUP.matchEntire(tag)
                 if (match != null) {
                     val name = match.groupValues[2].lowercase()
                     val local = name.substringAfterLast(':')
-                    if (name in setOf("think", "thinking", "analysis", "reasoning", "tool_results", "tools") ||
-                        ChatMarkupRegex.isToolTagName(local) || ChatMarkupRegex.isToolResultTagName(local)) {
+                    if (name in HIDDEN_TAGS || ChatMarkupRegex.isToolTagName(local) ||
+                        ChatMarkupRegex.isToolResultTagName(local)) {
                         if (match.groupValues[1] == "/") hidden = (hidden - 1).coerceAtLeast(0)
                         else if (!tag.endsWith("/>")) hidden++
                     }
                 }
-                tag = ""
+                tag.clear()
             }
         }
     }
+    private companion object {
+        val MARKUP = Regex("^<(/?)([A-Za-z_][A-Za-z0-9_:-]*)(?:\\s[^>]*)?>$")
+        val HIDDEN_TAGS = setOf("think", "thinking", "analysis", "reasoning", "tool_results", "tools")
+    }
     private fun fenceLine(): String {
-        val raw = pending
-        pending = ""; start = raw.endsWith('\n')
+        val raw = pending.toString()
+        pending.clear(); start = raw.endsWith('\n')
         val line = raw.trimEnd('\r', '\n')
         if (fence == null) {
             val opening = MarkdownFence.parse(line)
@@ -271,8 +300,8 @@ internal class CardReferenceExpander(private val resolve: (String) -> String?) {
         return raw
     }
     private fun referenceLine(): String {
-        val raw = pending
-        pending = ""
+        val raw = pending.toString()
+        pending.clear()
         if (referenceFence!!.closing.matches(raw.trimEnd('\r', '\n'))) {
             val original = referenceHeader + reference + raw
             val id = reference!!.trim()
@@ -288,7 +317,7 @@ internal class CardReferenceExpander(private val resolve: (String) -> String?) {
     }
     private fun abandonReference(): String {
         val raw = referenceHeader + reference + pending
-        fence = referenceFence; reference = null; referenceFence = null; pending = ""
+        fence = referenceFence; reference = null; referenceFence = null; pending.clear()
         start = raw.endsWith('\n')
         return raw
     }

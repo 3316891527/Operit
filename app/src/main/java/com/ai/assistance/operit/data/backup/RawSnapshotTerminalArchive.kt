@@ -35,6 +35,8 @@ internal object RawSnapshotTerminalArchive {
     )
     private val generatedLinks = setOf("busybox", "proot", "loader", "bash", "libtalloc.so.2")
         .map { Paths.get("usr/bin", it) }.toSet()
+    private val hostSudo = Paths.get("usr/bin/sudo")
+    private val apkRoot = Paths.get("/data/app")
     private val sharedRoots = listOf("/system", "/apex", "/vendor", "/product", "/storage", "/sdcard")
         .map { Paths.get(it) }
     private val permissions = PosixFilePermission.values()
@@ -133,7 +135,11 @@ internal object RawSnapshotTerminalArchive {
                         else put(path, attrs, TarConstants.LF_LINK, previous)
                     }
                     attrs.isSymbolicLink -> {
-                        val target = portableLink(relative, Files.readSymbolicLink(path), hostRoots)
+                        val raw = Files.readSymbolicLink(path)
+                        // 旧安装可能留下宿主 sudo 启动器。安装路径随 APK 变化，不能迁入新环境。
+                        if (relative == hostSudo && raw.startsWith(apkRoot) && raw == raw.normalize() &&
+                            raw.fileName.toString() == "libsudo.so" && raw.parent?.parent?.fileName?.toString() == "lib") continue
+                        val target = portableLink(relative, raw, hostRoots)
                         put(path, attrs, TarConstants.LF_SYMLINK, target)
                     }
                 }

@@ -100,7 +100,7 @@ internal fun ThemeTransferEntry(
         }
     } else ImportExportRow(
         title = stringResource(R.string.theme_transfer_title),
-        subtitle = stringResource(R.string.theme_transfer_entry_subtitle),
+        subtitle = stringResource(R.string.bw_theme),
         icon = Icons.Default.Palette,
         onExport = vm::openExport,
         onImport = vm::openImport,

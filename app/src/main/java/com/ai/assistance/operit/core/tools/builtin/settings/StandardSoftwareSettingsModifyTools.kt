@@ -2266,21 +2266,25 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
             applyString("name") { config, value -> config.copy(name = value) }
         }
 
-        applyString("api_key") { config, value -> config.copy(apiKey = value) }
-        applyString("api_endpoint") { config, value -> config.copy(apiEndpoint = value) }
-        applyString("model_name") { config, value -> config.copy(modelName = value) }
         getParameterValue(tool, "api_provider_type")?.let { raw ->
             val providerTypeId = raw.trim()
             if (providerTypeId.isEmpty()) {
                 throw IllegalArgumentException("Invalid api_provider_type: $raw")
             }
             val provider = parseApiProviderType(providerTypeId) ?: ApiProviderType.OTHER
+            if (!updated.apiProviderTypeId.equals(providerTypeId, ignoreCase = true)) {
+                // 切换服务先清除旧连接，再应用此次明确提供的地址、密钥和请求头。
+                updated = updated.withApiKeys(emptyList()).copy(customHeaders = "{}", apiEndpoint = "")
+            }
             updated = updated.copy(
                 apiProviderType = provider,
                 apiProviderTypeId = providerTypeId
             )
             changedFields.add("api_provider_type")
         }
+        applyString("api_key") { config, value -> config.withLegacyApiKey(value) }
+        applyString("api_endpoint") { config, value -> config.copy(apiEndpoint = value) }
+        applyString("model_name") { config, value -> config.copy(modelName = value) }
 
         applyBoolean("max_tokens_enabled") { config, value -> config.copy(maxTokensEnabled = value) }
         applyInt("max_tokens") { config, value -> config.copy(maxTokens = value.coerceAtLeast(1)) }

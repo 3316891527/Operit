@@ -1,21 +1,23 @@
 package com.ai.assistance.operit.ui.features.management.settings.subagent
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.agent.SubagentConfiguration
@@ -23,93 +25,73 @@ import com.ai.assistance.operit.core.agent.SubagentModel
 import com.ai.assistance.operit.data.config.model.ModelConfigSelection
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceGroupButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
-/** 当前配置组决定添加范围，已有全局模型池不会因切换配置组而丢失。 */
+/** 按当前组筛选候选项，同名型号以配置与型号共同识别。 */
 @Composable
 internal fun SubagentModelPicker(
     selection: ModelConfigSelection,
     settings: SubagentConfiguration,
+    groupName: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onGroupClick: () -> Unit,
     onDismiss: () -> Unit,
     onSelect: (SubagentModel) -> Unit,
 ) {
-    var expandedConfigId by remember(selection.selectedGroupId) { mutableStateOf<String?>(null) }
-    var query by remember(selection.selectedGroupId) { mutableStateOf("") }
-    val profiles = selection.availableConfigs.filter { profile ->
-        profile.name.contains(query, true) || getModelList(profile.modelName).any { it.contains(query, true) }
+    val profiles = remember(selection, query) {
+        val keyword = query.trim()
+        selection.availableConfigs.mapNotNull { profile ->
+            val models = getModelList(profile.modelName).distinct().filter {
+                it.contains(keyword, ignoreCase = true) || profile.name.contains(keyword, ignoreCase = true)
+            }
+            if (models.isEmpty()) null else profile to models
+        }
     }
+    val selected = remember(settings.models) { settings.models.map { it.configId to it.modelName }.toSet() }
     ModelWorkspaceDialog(
-        title = stringResource(R.string.subagent_choose_models),
+        title = stringResource(R.string.model_agent_add_model_title),
         onDismiss = onDismiss,
         scrollable = false,
     ) {
-        Text(
-            stringResource(R.string.model_config_current_group, selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        WorkspaceGroupButton(name = groupName, onClick = onGroupClick)
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.subagent_models_search)) },
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
+            label = { Text(stringResource(R.string.model_agent_search_models)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+            shape = RoundedCornerShape(8.dp),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
         )
         if (profiles.isEmpty()) {
-            Text(stringResource(R.string.subagent_no_models_in_group), style = MaterialTheme.typography.bodySmall)
-        }
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            profiles.forEach { profile ->
-                val models = getModelList(profile.modelName).distinct()
-                val expanded = expandedConfigId == profile.id || query.isNotBlank()
-                val selectedCount = settings.models.count { it.configId == profile.id && it.modelName in models }
-                item(key = "profile:${profile.id}") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                expandedConfigId = if (expandedConfigId == profile.id) null else profile.id
-                            }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(profile.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    stringResource(R.string.subagent_models_selected_count, selectedCount, models.size),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Icon(
-                                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                stringResource(if (expanded) R.string.model_config_collapse else R.string.model_config_expand),
-                            )
-                        }
+            AgentHint(stringResource(R.string.subagent_no_models_in_group), Modifier.padding(vertical = 8.dp))
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                profiles.forEach { (profile, models) ->
+                    item(key = "config:${profile.id}") {
+                        AgentHint(profile.name, Modifier.padding(top = 8.dp, bottom = 4.dp))
                     }
-                }
-                if (expanded) {
-                    val matching = if (profile.name.contains(query, true)) models else models.filter { it.contains(query, true) }
-                    // 型号逐项惰性布局，展开大型配置也不会一次测量整个型号列表。
-                    items(matching, key = { "model:${profile.id}:$it" }) { modelName ->
-                        val existing = settings.models.find { it.configId == profile.id && it.modelName == modelName }
-                        Surface(
-                            Modifier.padding(start = 10.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    items(models, key = { "model:${profile.id.length}:${profile.id}:$it" }) { modelName ->
+                        val added = (profile.id to modelName) in selected
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 47.dp)
+                                .clickable(enabled = !added, role = Role.Button) {
+                                    onSelect(SubagentModel(configId = profile.id, modelName = modelName, capabilities = ""))
+                                }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    onSelect(existing ?: SubagentModel(configId = profile.id, modelName = modelName, capabilities = ""))
-                                }.padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 48.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(checked = existing != null, onCheckedChange = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(modelName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp))
+                            AgentProviderLogo(profile, 18.dp)
+                            Text(modelName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            if (added) {
+                                AgentHint(stringResource(R.string.model_agent_already_added))
+                            } else {
+                                Icon(Icons.Outlined.Add, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

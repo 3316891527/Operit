@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -85,5 +86,18 @@ class CardDeliveryTest {
         val long = """{"version":"v0.9","updateComponents":{"surfaceId":"c","components":[{"id":"root","component":"Text","text":"${"x".repeat(3000)}"}]}}"""
         assertTrue(CardTranscript.forModel("```a2ui\n$long\n```").endsWith("x…"))
         assertTrue(CardTranscript.forModel("```a2ui\n$long\n```", Int.MAX_VALUE).endsWith("x".repeat(3000)))
+    }
+
+    @Test fun protocolTagsDoNotMaskAdjacentMarkdownOrChangeHiddenAndFenceState() {
+        val tag = ChatMarkupRegex.openAiResponsesReasoningMetaTag("YWJj")
+        val next = ChatMarkupRegex.openAiResponsesOutputItemMetaTag("e30=")
+        val mixed = "$tag\n$ref\n$next"
+        assertEquals(tag.length, ChatMarkupRegex.protocolMetaEnd(mixed, 0))
+        assertEquals(-1, ChatMarkupRegex.protocolMetaEnd(tag.dropLast(1), 0))
+        assertEquals(-1, ChatMarkupRegex.protocolMetaEnd("<meta provider=\"other\">e30=</meta>", 0))
+        for (size in 1..mixed.length) assertEquals("$tag\n$result\n$next", decode(mixed, size))
+        for (hidden in listOf("<think>\n$mixed\n</think>", "````text\n$mixed\n````")) {
+            assertEquals("$hidden\n$result", decode("$hidden\n$ref", 1024))
+        }
     }
 }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_v51_generation">生成</string>
+    <string name="model_v51_max_output">最大输出</string>
+    <string name="model_v51_token_value">%1$s tokens</string>
+    <string name="model_v51_sampling">采样</string>
+    <string name="model_v51_top_p">核采样</string>
+    <string name="model_v51_top_k">候选数</string>
+    <string name="model_v51_penalties">惩罚参数</string>
+    <string name="model_v51_hide_penalties">收起惩罚参数</string>
+    <string name="model_v51_penalty_pair">%1$s / %2$s</string>
+    <string name="model_v51_requests">请求</string>
+    <string name="model_v51_concurrent_requests">并发请求</string>
+    <string name="model_v51_unlimited">不限</string>
+    <string name="model_v51_non_negative_integer">请输入非负整数；0 表示不限。</string>
+    <string name="model_v51_edit_exact">精确编辑%1$s，当前为 %2$s</string>
+    <string name="model_v51_send_parameter">在请求中发送此参数</string>
+    <string name="model_v51_parameter_load_error">无法读取已保存的模型参数，现有参数未改动。</string>
+    <string name="model_v51_parameter_reset_hint">标准和自定义参数将恢复默认值，并停止随请求发送。不会删除自定义参数。</string>
+    <string name="model_v51_parameter_bounds">请输入 %1$s 到 %2$s 之间的值。</string>
+    <string name="model_v51_parameter_names_required">请填写参数名称和 API 参数名。</string>
+    <string name="model_v51_parameter_min_max_order">最小值不能大于最大值。</string>
+    <string name="model_v51_enabled">已启用</string>
+    <string name="model_v51_disabled">未启用</string>
+    <string name="model_v51_parameter_inactive_value">%1$s · 未启用</string>
+    <string name="model_v51_context_window">上下文窗口</string>
+    <string name="model_v51_adjust">调整</string>
+    <string name="model_v51_context_unit">/ %1$s k tokens</string>
+    <string name="model_v51_context_max_value">最大 %1$s k</string>
+    <string name="model_v51_summary_trigger_at">约 %1$s k 时总结</string>
+    <string name="model_v51_summary_off">自动总结已关闭</string>
+    <string name="model_v51_summary_auto">自动总结</string>
+    <string name="model_v51_summary_ratio">触发比例</string>
+    <string name="model_v51_percent_value">%1$s%%</string>
+    <string name="model_v51_summary_by_message">按消息数触发</string>
+    <string name="model_v51_summary_content">总结内容</string>
+    <string name="model_v51_summary_previous">回顾上次总结</string>
+    <string name="model_v51_summary_rules">自定义规则</string>
+    <string name="model_v51_summary_include_section">在总结中包含此部分</string>
+    <string name="model_v51_summary_model">总结模型</string>
+    <string name="model_v51_summary_model_other_group">已绑定到其他组</string>
+    <string name="model_v51_summary_model_hint">总结模型在「功能模型配置」中统一管理，其余设置仅对本配置生效。</string>
+    <plurals name="model_v51_summary_section_count">
+        <item quantity="other">%1$d 个部分</item>
+    </plurals>
+    <plurals name="model_v51_custom_count">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+</resources>
