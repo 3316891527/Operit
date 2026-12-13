@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.util.stream
 
+import com.ai.assistance.operit.util.markdown.SmartString
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -19,37 +20,40 @@ internal suspend fun Stream<String>.collectWithRevisionRelay(
     roundStartLength: Int,
     onRollback: ((String) -> Unit)? = null,
     onCompletion: ((String) -> Unit)? = null,
+    roundContent: SmartString? = null,
     onChunk: suspend (String) -> Unit,
 ) = coroutineScope {
     val providerEvents = (this@collectWithRevisionRelay as? TextStreamEventCarrier)?.eventChannel
-    val tracker = if (onRollback != null || onCompletion != null) TextStreamRevisionTracker() else null
+    // 轮次缓冲只由这里写入；向下游仍发送原始增量，供外层按事件坐标回放。
+    val tracker = when {
+        roundContent != null -> {
+            require(roundContent.isEmpty()) { "修订必须从空白轮次开始" }
+            StreamingTextRevisions(roundContent)
+        }
+        onRollback != null || onCompletion != null -> StreamingTextRevisions()
+        else -> null
+    }
     val trackerMutex = Mutex()
     val collectionJob = coroutineContext.job
     val stoppingRelay = AtomicBoolean(false)
     var relayFailure: Throwable? = null
     var forwardedEventCount = 0
 
-    suspend fun forwardEvent(event: TextStreamEvent) {
-        eventChannel.emit(event.shiftedBy(roundStartLength))
-        forwardedEventCount++
-        if (tracker == null) return
-        val rollbackContent =
-            trackerMutex.withLock {
-                when (event.eventType) {
-                    TextStreamEventType.SAVEPOINT -> {
-                        tracker.savepoint(event.id, event.contentLength)
-                        null
-                    }
-                    TextStreamEventType.ROLLBACK ->
-                        tracker.rollback(
-                            event.id,
-                            event.contentLength,
-                            event.discardedLength,
-                        )?.toString()
+    suspend fun forwardEvent(event: TextStreamEvent): String? {
+        // 不在事件已转发、但轮次尚未修订时挂起；排空时按同一个进度继续。
+        return trackerMutex.withLock {
+            eventChannel.emit(event.shiftedBy(roundStartLength))
+            forwardedEventCount++
+            when (event.eventType) {
+                TextStreamEventType.SAVEPOINT -> {
+                    tracker?.savepoint(event.id, event.contentLength)
+                    null
+                }
+                TextStreamEventType.ROLLBACK -> {
+                    val retained = tracker?.rollback(event.id, event.contentLength, event.discardedLength)
+                    if (onRollback != null && relayFailure == null) retained?.toString() else null
                 }
             }
-        if (rollbackContent != null) {
-            onRollback?.invoke(rollbackContent)
         }
     }
 
@@ -57,7 +61,9 @@ internal suspend fun Stream<String>.collectWithRevisionRelay(
         providerEvents?.let { events ->
             launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    events.collect { event -> forwardEvent(event) }
+                    events.collect { event ->
+                        forwardEvent(event)?.let { onRollback?.invoke(it) }
+                    }
                 } catch (error: Throwable) {
                     if (error !is CancellationException ||
                         (collectionJob.isActive && !stoppingRelay.get())
@@ -84,12 +90,14 @@ internal suspend fun Stream<String>.collectWithRevisionRelay(
             relayJob?.cancelAndJoin()
             val history = providerEvents?.replayCache.orEmpty()
             try {
-                relayFailure?.let { throw it }
+                // 回调失败也要应用剩余区间，但不能重复通知已经失败的回调。
                 for (index in forwardedEventCount until history.size) {
-                    forwardEvent(history[index])
+                    val snapshot = forwardEvent(history[index]) ?: continue
+                    relayFailure = runCatching { onRollback?.invoke(snapshot) }.exceptionOrNull()
                 }
+                relayFailure?.let { throw it }
             } finally {
-                if (tracker != null) onCompletion?.invoke(tracker.applyEventHistory(history).toString())
+                if (tracker != null) onCompletion?.invoke(tracker.visibleBuffer.toString())
             }
         }
     }
