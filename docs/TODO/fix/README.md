@@ -11,6 +11,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [聊天工具读图引用误显示](chat-image-markup/index.md)
 - [工作区 Markdown 锚点与折叠块](workspace-markdown-anchors-and-details/index.md)
 - [多进程崩溃记录中的工具调用与列表预取](repeated-tool-runtime-crashes/index.md)
 - [降低异步 JavaScript 工具结果的回传峰值](js-tool-result-serialization-memory/index.md)

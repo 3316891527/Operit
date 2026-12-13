@@ -59,6 +59,7 @@ private fun MarkdownNodeStable.responseProcessRole(hasCardOwner: Boolean): Respo
             "think", "thinking" -> ResponseProcessRole.THINKING
             "tool", "tool_result", "search" -> ResponseProcessRole.ACTIVITY
             "meta", "status" -> ResponseProcessRole.OTHER
+            "link" -> if (isChatImageReference(content)) ResponseProcessRole.OTHER else ResponseProcessRole.BODY
             else -> if (content.isNotBlank()) ResponseProcessRole.BODY else ResponseProcessRole.OTHER
         }
     }

@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 
@@ -17,6 +18,7 @@ internal fun isVisibleChatXmlContent(
 ): Boolean {
     val tagName = ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(content))
     return when (tagName) {
+        "link" -> !isChatImageReference(content)
         "meta" -> !hiddenProtocolMetaProvider.containsMatchIn(content)
         "think", "thinking" -> showThinkingProcess
         "status" -> showStatusTags ||
