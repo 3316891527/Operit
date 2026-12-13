@@ -1,46 +1,24 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
-
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Environment
-import com.ai.assistance.operit.util.logging.AppLogger
-import java.io.File
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material3.*
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,48 +26,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.management.databackup.components.*
-import com.ai.assistance.operit.ui.features.conversation.memory.settings.ChatMemoryRebuildDateRangeDialog
 import com.ai.assistance.operit.core.memory.extraction.ChatMemoryRebuildManager
 import com.ai.assistance.operit.core.memory.extraction.ChatMemoryRebuildTimeScope
 import com.ai.assistance.operit.core.memory.extraction.ChatMemoryWindowPlanner
-import com.ai.assistance.operit.data.model.ChatHistory
+import com.ai.assistance.operit.data.character.CharacterGroupCard
+import com.ai.assistance.operit.data.memory.profile.MemorySpace
 import com.ai.assistance.operit.data.model.CharacterCard
 import com.ai.assistance.operit.data.model.CharacterCardChatStats
-import com.ai.assistance.operit.data.character.CharacterGroupCard
 import com.ai.assistance.operit.data.model.CharacterGroupChatStats
-import com.ai.assistance.operit.data.memory.export.ImportStrategy
-import com.ai.assistance.operit.data.memory.profile.MemorySpace
+import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
-import com.ai.assistance.operit.data.repository.MemoryRepository
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.ui.features.conversation.memory.settings.ChatMemoryRebuildDateRangeDialog
+import com.ai.assistance.operit.ui.features.management.databackup.components.*
 import com.ai.assistance.operit.ui.features.management.settings.components.CharacterCardAssignDialog
 import com.ai.assistance.operit.ui.features.management.settings.components.CharacterGroupAssignDialog
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import com.ai.assistance.operit.util.logging.AppLogger
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupCard
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupExpandableSection
-import com.ai.assistance.operit.ui.features.management.databackup.components.DataBackupRow
 
 /**
  * 无绑定工作区信息
@@ -101,7 +81,12 @@ data class UnboundWorkspaceInfo(
 )
 
 @Composable
-fun ChatHistorySettingsScreen(header: @Composable () -> Unit = {}) {
+fun ChatHistorySettingsScreen(
+    onMessageTotal: (Int?) -> Unit = {},
+    onExportChats: (() -> Unit)? = null,
+    exportEnabled: Boolean = true,
+    header: @Composable () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val memoryRebuildManager = remember { ChatMemoryRebuildManager.getInstance(context) }
@@ -293,117 +278,45 @@ fun ChatHistorySettingsScreen(header: @Composable () -> Unit = {}) {
             isCharacterGroupStatsLoading ||
             characterGroupsLoading
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "header") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { header() } }
-            item {
-                DataBackupCard {
-                    CharacterCardStatsCard(
-                    stats = characterCardStats,
-                    characterCards = availableCharacterCards,
-                    isLoading = isCharacterCardStatsLoading || characterCardsLoading,
-                    onAssignMissing = { stat ->
-                        pendingMissingStat = stat
-                        showMissingActionDialog = true
+    Box(Modifier.fillMaxSize()) {
+        ChatHistoryBatchSelectorCard(
+            onMessageTotal = onMessageTotal,
+            top = {
+                BackupHeading(stringResource(R.string.data_backup_tab_chats)) {
+                    if (onExportChats != null) TextButton(onClick = onExportChats, enabled = exportEnabled) {
+                        Text(stringResource(R.string.bw_export_chat))
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.Upload, null, Modifier.size(16.dp))
                     }
-                )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                    CharacterGroupStatsCard(
-                    stats = characterGroupStats,
-                    characterGroups = availableCharacterGroups,
-                    isLoading = isCharacterGroupStatsLoading || characterGroupsLoading,
-                    onAssignMissing = { stat ->
-                        pendingMissingGroupStat = stat
-                        showMissingGroupActionDialog = true
-                    }
-                )
                 }
-            }
-            item(key = "chat_selection") { ChatHistoryBatchSelectorCard(
-                    operationScope = scope,
-                    chatHistories = chatHistories,
-                    characterCards = availableCharacterCards,
-                    characterGroups = availableCharacterGroups,
-                    memoryRebuildManager = memoryRebuildManager,
-                    memoryRebuildProgress = memoryRebuildProgress,
-                    onApply = { selectedIds, targetCharacterName, targetCharacterGroupId, targetGroupName, shouldUnbindCharacterCard, shouldUnbindCharacterGroup ->
-                        if (selectedIds.isEmpty()) {
-                            OKToast.warning(context, context.getString(R.string.please_select_chats_first), OKToast.LENGTH_SHORT).show()
-                            return@ChatHistoryBatchSelectorCard false
-                        }
-                        try {
-                            var messageParts = mutableListOf<String>()
-
-                            // 更新角色卡绑定（仅在明确指定时更新）
-                            // shouldUnbindCharacterCard 为 true 表示移除绑定
-                            // targetCharacterName 不为 null 表示设置新的角色卡
-                            // 如果两者都为 false/null，且提供了分组，则只更新分组，不更新角色卡
-                            val shouldUpdateCharacterGroup = shouldUnbindCharacterGroup || targetCharacterGroupId != null
-                            val shouldUpdateCharacterCard =
-                                !shouldUpdateCharacterGroup && (shouldUnbindCharacterCard || targetCharacterName != null)
-
-                            if (shouldUpdateCharacterCard) {
-                                chatHistoryManager.assignCharacterCardToChats(
-                                    chatIds = selectedIds,
-                                    targetCharacterCardName = targetCharacterName
-                                )
-                                messageParts.add(
-                                    if (targetCharacterName.isNullOrBlank()) {
-                                        context.getString(R.string.removed_character_card_binding, selectedIds.size)
-                                    } else {
-                                        context.getString(R.string.assigned_chats_to_character_card, selectedIds.size, targetCharacterName)
-                                    }
-                                )
+                header()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        CharacterCardStatsCard(
+                            stats = characterCardStats,
+                            characterCards = availableCharacterCards,
+                            isLoading = isCharacterCardStatsLoading || characterCardsLoading,
+                            onAssignMissing = { stat ->
+                                pendingMissingStat = stat
+                                showMissingActionDialog = true
                             }
-
-                            if (shouldUpdateCharacterGroup) {
-                                if (shouldUnbindCharacterGroup) {
-                                    chatHistoryManager.clearCharacterGroupBindingForChats(selectedIds)
-                                    messageParts.add(context.getString(R.string.removed_character_group_binding, selectedIds.size))
-                                } else if (!targetCharacterGroupId.isNullOrBlank()) {
-                                    chatHistoryManager.assignCharacterGroupToChats(
-                                        chatIds = selectedIds,
-                                        targetCharacterGroupId = targetCharacterGroupId
-                                    )
-                                    val targetCharacterGroupName =
-                                        availableCharacterGroups.firstOrNull { it.id == targetCharacterGroupId }?.name
-                                    messageParts.add(
-                                        context.getString(
-                                            R.string.assigned_chats_to_character_group,
-                                            selectedIds.size,
-                                            targetCharacterGroupName ?: targetCharacterGroupId
-                                        )
-                                    )
-                                }
-                            }
-
-                            // 更新分组
-                            if (targetGroupName != null) {
-                                chatHistoryManager.assignGroupToChats(
-                                    chatIds = selectedIds,
-                                    groupName = targetGroupName
-                                )
-                                messageParts.add(context.getString(R.string.assigned_chats_to_group, selectedIds.size, targetGroupName))
-                            }
-
-                            val message = messageParts.joinToString("；")
-                            OKToast.success(context, message, OKToast.LENGTH_SHORT).show()
-                            true
-                        } catch (e: Exception) {
-                            OKToast.error(
-                                context,
-                                context.getString(R.string.batch_update_failed, e.localizedMessage ?: e.toString()),
-                                OKToast.LENGTH_LONG
-                            ).show()
-                            false
-                        }
+                        )
                     }
-                ) }
-            item(key = "workspaces") { UnboundWorkspaceCard(
+                    Box(Modifier.weight(1f)) {
+                        CharacterGroupStatsCard(
+                            stats = characterGroupStats,
+                            characterGroups = availableCharacterGroups,
+                            isLoading = isCharacterGroupStatsLoading || characterGroupsLoading,
+                            onAssignMissing = { stat ->
+                                pendingMissingGroupStat = stat
+                                showMissingGroupActionDialog = true
+                            }
+                        )
+                    }
+                }
+            },
+            tools = {
+                UnboundWorkspaceCard(
                     operationScope = scope,
                     unboundWorkspaces = unboundWorkspaces,
                     onDelete = { selectedWorkspacePaths ->
@@ -428,9 +341,88 @@ fun ChatHistorySettingsScreen(header: @Composable () -> Unit = {}) {
                             OKToast.error(context, context.getString(R.string.delete_failed, e.localizedMessage ?: ""), OKToast.LENGTH_LONG).show()
                         }
                     }
-                ) }
-            item { ClearAllChatsAction(chatHistories, scope) }
-        }
+                )
+                ClearAllChatsAction(chatHistories, scope)
+            },
+            operationScope = scope,
+            chatHistories = chatHistories,
+            characterCards = availableCharacterCards,
+            characterGroups = availableCharacterGroups,
+            memoryRebuildManager = memoryRebuildManager,
+            memoryRebuildProgress = memoryRebuildProgress,
+            onApply = { selectedIds, targetCharacterName, targetCharacterGroupId, targetGroupName, shouldUnbindCharacterCard, shouldUnbindCharacterGroup ->
+                if (selectedIds.isEmpty()) {
+                    OKToast.warning(context, context.getString(R.string.please_select_chats_first), OKToast.LENGTH_SHORT).show()
+                    return@ChatHistoryBatchSelectorCard false
+                }
+                try {
+                    var messageParts = mutableListOf<String>()
+
+                    // 更新角色卡绑定（仅在明确指定时更新）
+                    // shouldUnbindCharacterCard 为 true 表示移除绑定
+                    // targetCharacterName 不为 null 表示设置新的角色卡
+                    // 如果两者都为 false/null，且提供了分组，则只更新分组，不更新角色卡
+                    val shouldUpdateCharacterGroup = shouldUnbindCharacterGroup || targetCharacterGroupId != null
+                    val shouldUpdateCharacterCard =
+                        !shouldUpdateCharacterGroup && (shouldUnbindCharacterCard || targetCharacterName != null)
+
+                    if (shouldUpdateCharacterCard) {
+                        chatHistoryManager.assignCharacterCardToChats(
+                            chatIds = selectedIds,
+                            targetCharacterCardName = targetCharacterName
+                        )
+                        messageParts.add(
+                            if (targetCharacterName.isNullOrBlank()) {
+                                context.getString(R.string.removed_character_card_binding, selectedIds.size)
+                            } else {
+                                context.getString(R.string.assigned_chats_to_character_card, selectedIds.size, targetCharacterName)
+                            }
+                        )
+                    }
+
+                    if (shouldUpdateCharacterGroup) {
+                        if (shouldUnbindCharacterGroup) {
+                            chatHistoryManager.clearCharacterGroupBindingForChats(selectedIds)
+                            messageParts.add(context.getString(R.string.removed_character_group_binding, selectedIds.size))
+                        } else if (!targetCharacterGroupId.isNullOrBlank()) {
+                            chatHistoryManager.assignCharacterGroupToChats(
+                                chatIds = selectedIds,
+                                targetCharacterGroupId = targetCharacterGroupId
+                            )
+                            val targetCharacterGroupName =
+                                availableCharacterGroups.firstOrNull { it.id == targetCharacterGroupId }?.name
+                            messageParts.add(
+                                context.getString(
+                                    R.string.assigned_chats_to_character_group,
+                                    selectedIds.size,
+                                    targetCharacterGroupName ?: targetCharacterGroupId
+                                )
+                            )
+                        }
+                    }
+
+                    // 更新分组
+                    if (targetGroupName != null) {
+                        chatHistoryManager.assignGroupToChats(
+                            chatIds = selectedIds,
+                            groupName = targetGroupName
+                        )
+                        messageParts.add(context.getString(R.string.assigned_chats_to_group, selectedIds.size, targetGroupName))
+                    }
+
+                    val message = messageParts.joinToString("；")
+                    OKToast.success(context, message, OKToast.LENGTH_SHORT).show()
+                    true
+                } catch (e: Exception) {
+                    OKToast.error(
+                        context,
+                        context.getString(R.string.batch_update_failed, e.localizedMessage ?: e.toString()),
+                        OKToast.LENGTH_LONG
+                    ).show()
+                    false
+                }
+            }
+        )
 
         AnimatedVisibility(
             visible = isScreenLoading,
@@ -778,6 +770,24 @@ fun ChatHistorySettingsScreen(header: @Composable () -> Unit = {}) {
 }
 
 @Composable
+private fun ChatStatistics(title: String, count: Int, icon: ImageVector, content: @Composable () -> Unit) {
+    var statsVisible by rememberSaveable { mutableStateOf(false) }
+    DataBackupCard(Modifier.clickable { statsVisible = true }) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                BackupCaption(title, Modifier.weight(1f))
+            }
+            Text(stringResource(R.string.bw_chat_total, count), fontSize = 17.sp)
+        }
+    }
+    if (statsVisible) {
+        DataBackupDialog(onDismissRequest = { statsVisible = false }, title = { Text(title) }, text = content,
+            confirmButton = { TextButton(onClick = { statsVisible = false }) { Text(stringResource(R.string.data_backup_done)) } })
+    }
+}
+
+@Composable
 private fun CharacterCardStatsCard(
     stats: List<CharacterCardChatStats>,
     characterCards: List<CharacterCard>,
@@ -787,12 +797,8 @@ private fun CharacterCardStatsCard(
     val context = LocalContext.current
     val userPreferencesManager = remember { UserPreferencesManager.getInstance(context) }
 
-        DataBackupExpandableSection(
-        title = stringResource(R.string.character_card_statistics),
-        subtitle = stringResource(R.string.character_card_statistics_subtitle),
-        icon = Icons.Default.AssignmentInd,
-    ) {
-
+    ChatStatistics(stringResource(R.string.character_card_statistics), stats.sumOf { it.chatCount },
+        Icons.Default.AssignmentInd) {
 
             if (isLoading) {
                 Column(
@@ -842,7 +848,8 @@ private fun CharacterCardStatsCard(
                     }
                 }
             }
-         }}
+    }
+}
 
 @Composable
 private fun CharacterGroupStatsCard(
@@ -857,68 +864,64 @@ private fun CharacterGroupStatsCard(
         characterGroups.associateBy { it.id }
     }
 
-        DataBackupExpandableSection(
-        title = stringResource(R.string.character_group_statistics),
-        subtitle = stringResource(R.string.character_group_statistics_subtitle),
-        icon = Icons.Default.Groups,
-    ) {
-
-
-            if (isLoading) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator()
-                    Text(
-                        text = context.getString(R.string.counting_chat_data),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else if (stats.isEmpty()) {
+    ChatStatistics(stringResource(R.string.character_group_statistics), stats.sumOf { it.chatCount },
+        Icons.Default.Groups) {
+        if (isLoading) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CircularProgressIndicator()
                 Text(
-                    text = context.getString(R.string.no_chat_data_available),
+                    text = context.getString(R.string.counting_chat_data),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-                val sortedStats = remember(stats, groupById) {
-                    stats.sortedWith(
-                        compareByDescending<CharacterGroupChatStats> { stat ->
-                            val groupId = stat.characterGroupId
-                            !groupId.isNullOrBlank() && groupById[groupId] == null
-                        }.thenBy { stat ->
-                            stat.characterGroupId.isNullOrBlank()
-                        }.thenBy { stat ->
-                            val groupId = stat.characterGroupId
-                            groupById[groupId]?.name ?: ""
-                        }
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sortedStats.forEach { stat ->
-                        key(stat.characterGroupId ?: "unbound-${stat.hashCode()}") {
-                            val group = stat.characterGroupId?.let { groupById[it] }
-                            val isMissingGroup = !stat.characterGroupId.isNullOrBlank() && group == null
-                            CharacterGroupStatRow(
-                                stat = stat,
-                                characterGroup = group,
-                                userPreferencesManager = userPreferencesManager,
-                                onAssignMissing = if (isMissingGroup) {
-                                    { onAssignMissing(stat) }
-                                } else {
-                                    null
-                                }
-                            )
-                        }
+            }
+        } else if (stats.isEmpty()) {
+            Text(
+                text = context.getString(R.string.no_chat_data_available),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            val sortedStats = remember(stats, groupById) {
+                stats.sortedWith(
+                    compareByDescending<CharacterGroupChatStats> { stat ->
+                        val groupId = stat.characterGroupId
+                        !groupId.isNullOrBlank() && groupById[groupId] == null
+                    }.thenBy { stat ->
+                        stat.characterGroupId.isNullOrBlank()
+                    }.thenBy { stat ->
+                        val groupId = stat.characterGroupId
+                        groupById[groupId]?.name ?: ""
+                    }
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sortedStats.forEach { stat ->
+                    key(stat.characterGroupId ?: "unbound-${stat.hashCode()}") {
+                        val group = stat.characterGroupId?.let { groupById[it] }
+                        val isMissingGroup = !stat.characterGroupId.isNullOrBlank() && group == null
+                        CharacterGroupStatRow(
+                            stat = stat,
+                            characterGroup = group,
+                            userPreferencesManager = userPreferencesManager,
+                            onAssignMissing = if (isMissingGroup) {
+                                { onAssignMissing(stat) }
+                            } else {
+                                null
+                            }
+                        )
                     }
                 }
             }
-         }}
+        }
+    }
+}
 
 @Composable
 private fun CharacterGroupStatRow(
@@ -1150,6 +1153,9 @@ private fun CharacterCardStatRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatHistoryBatchSelectorCard(
+    top: @Composable () -> Unit,
+    tools: @Composable () -> Unit,
+    onMessageTotal: (Int?) -> Unit,
     operationScope: CoroutineScope,
     chatHistories: List<ChatHistory>,
     characterCards: List<CharacterCard>,
@@ -1172,7 +1178,9 @@ private fun ChatHistoryBatchSelectorCard(
     LaunchedEffect(chatHistories) {
         try {
             messageCounts = ChatHistoryManager.getInstance(context).getMessageCountsByChatId()
+            onMessageTotal(messageCounts.values.sum())
         } catch (e: Exception) {
+            onMessageTotal(null)
             AppLogger.e("DataAndBackup", "读取聊天消息数量失败", e)
         }
     }
@@ -1204,17 +1212,22 @@ private fun ChatHistoryBatchSelectorCard(
     val characterGroupNameById = remember(characterGroups) {
         characterGroups.associate { it.id to it.name }
     }
-    val filteredHistories = remember(chatHistories, normalizedQuery, characterGroupNameById) {
-        val base = if (normalizedQuery.isBlank()) {
-            chatHistories
-        } else {
-            chatHistories.filter { history ->
-                val groupName = history.characterGroupId?.let { characterGroupNameById[it] }
-                history.title.contains(normalizedQuery, ignoreCase = true) ||
-                        (history.group?.contains(normalizedQuery, ignoreCase = true) == true) ||
-                        (history.characterCardName?.contains(normalizedQuery, ignoreCase = true) == true) ||
-                        (groupName?.contains(normalizedQuery, ignoreCase = true) == true)
-            }
+    var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var onlyLocked by rememberSaveable { mutableStateOf(false) }
+    val groups = remember(chatHistories) {
+        chatHistories.map { it.group.orEmpty() }.distinct().sorted()
+    }
+    LaunchedEffect(groups) {
+        if (group != null && groups.none { it == group }) group = null
+    }
+    val filteredHistories = remember(chatHistories, normalizedQuery, characterGroupNameById, group, onlyLocked) {
+        val base = chatHistories.filter { history ->
+            val groupName = history.characterGroupId?.let { characterGroupNameById[it] }
+            (!onlyLocked || history.locked) && (group == null || history.group.orEmpty() == group) &&
+                (normalizedQuery.isBlank() || history.title.contains(normalizedQuery, ignoreCase = true) ||
+                    history.group?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    history.characterCardName?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    groupName?.contains(normalizedQuery, ignoreCase = true) == true)
         }
         // 先按是否有角色卡、分组分区，再按角色卡名称和分组名称排序，方便成批管理
         base.sortedWith(
@@ -1271,211 +1284,172 @@ private fun ChatHistoryBatchSelectorCard(
             !deleteInProgress &&
             !isMemoryRebuildRunning
 
-    DataBackupCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            SectionHeader(
-                title = stringResource(R.string.data_backup_chat_records),
-                subtitle = stringResource(R.string.data_backup_chat_records_desc),
-                icon = Icons.AutoMirrored.Filled.PlaylistAddCheck
-            )
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text(context.getString(R.string.search_by_title_group_card)) },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (chatHistories.isEmpty()) {
-                Text(
-                    text = context.getString(R.string.no_chat_records_for_batch),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 14.dp)) {
+            item(key = "summary") {
+                top()
+                Spacer(Modifier.height(18.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    placeholder = { Text(context.getString(R.string.search_by_title_group_card)) },
+                    shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()
                 )
-            } else if (filteredHistories.isEmpty()) {
-                Text(
-                    text = context.getString(R.string.no_matching_chats_adjust_filter),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = context.getString(R.string.selected_chats_count, selectedChatIds.size, filteredHistories.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.wrapContentWidth()
-                    ) {
-                        TextButton(
-                            onClick = {
-                                val ids = filteredHistories.map { it.id }
-                                selectedChatIds = selectedChatIds.toMutableSet().apply { addAll(ids) }
-                            },
-                            enabled =
-                                filteredHistories.isNotEmpty() &&
-                                    !submitting &&
-                                    !deleteInProgress &&
-                                    !isMemoryRebuildRunning
-                        ) {
-                            Text(context.getString(R.string.select_all_current_list))
-                        }
-                        TextButton(
-                            onClick = { selectedChatIds = emptySet() },
-                            enabled =
-                                selectedChatIds.isNotEmpty() &&
-                                    !submitting &&
-                                    !deleteInProgress &&
-                                    !isMemoryRebuildRunning
-                        ) {
-                            Text(context.getString(R.string.clear_selection))
-                        }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilterChip(group == null && !onlyLocked, { group = null; onlyLocked = false },
+                        label = { Text(stringResource(R.string.bw_all)) })
+                    FilterChip(onlyLocked, { onlyLocked = !onlyLocked }, label = { Text(stringResource(R.string.bw_locked)) })
+                    groups.forEach { name ->
+                        FilterChip(group == name, { group = if (group == name) null else name }, label = {
+                            Text(name.ifBlank { stringResource(R.string.data_backup_ungrouped) })
+                        })
                     }
                 }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 480.dp)
-                ) {
-                    itemsIndexed(filteredHistories, key = { _, history -> history.id }) { index, history ->
-                        val groupName = history.characterGroupId?.let { characterGroupNameById[it] }
-                        ChatHistorySelectableRow(
-                            history = history,
-                            messageCount = messageCounts[history.id],
-                            characterGroupName = groupName,
-                            selected = selectedChatIds.contains(history.id),
-                            enabled = !submitting && !deleteInProgress && !isMemoryRebuildRunning,
-                            onSelectionChange = { selected ->
-                                if (submitting || deleteInProgress || isMemoryRebuildRunning) {
-                                    return@ChatHistorySelectableRow
-                                }
-                                selectedChatIds = if (selected) {
-                                    selectedChatIds + history.id
-                                } else {
-                                    selectedChatIds - history.id
-                                }
-                            }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    BackupCaption(stringResource(R.string.bw_selected, selectedChatIds.size), Modifier.weight(1f))
+                    TextButton(onClick = { selectedChatIds = emptySet() },
+                        enabled = hasSelection && !submitting && !deleteInProgress && !isMemoryRebuildRunning) {
+                        Text(stringResource(R.string.clear_selection))
+                    }
+                    TextButton(onClick = { selectedChatIds = selectedChatIds + filteredHistories.map { it.id } },
+                        enabled = filteredHistories.isNotEmpty() && !submitting && !deleteInProgress && !isMemoryRebuildRunning) {
+                        Text(stringResource(R.string.select_all_current_list))
+                    }
+                }
+                BackupRule()
+                if (filteredHistories.isEmpty()) {
+                    BackupCaption(stringResource(if (chatHistories.isEmpty()) R.string.no_chat_records_for_batch
+                        else R.string.no_matching_chats_adjust_filter), Modifier.padding(vertical = 18.dp))
+                }
+            }
+            itemsIndexed(filteredHistories, key = { _, history -> "chat:${history.id}" }) { index, history ->
+                val groupName = history.characterGroupId?.let { characterGroupNameById[it] }
+                ChatHistorySelectableRow(
+                    history = history,
+                    messageCount = messageCounts[history.id],
+                    characterGroupName = groupName,
+                    selected = selectedChatIds.contains(history.id),
+                    enabled = !submitting && !deleteInProgress && !isMemoryRebuildRunning,
+                    onSelectionChange = { selected ->
+                        if (submitting || deleteInProgress || isMemoryRebuildRunning) {
+                            return@ChatHistorySelectableRow
+                        }
+                        selectedChatIds = if (selected) {
+                            selectedChatIds + history.id
+                        } else {
+                            selectedChatIds - history.id
+                        }
+                    }
+                )
+                if (index < filteredHistories.lastIndex) {
+                    BackupRule()
+                }
+            }
+            item(key = "tools") {
+                BackupRule()
+                tools()
+            }
+        }
+        if (memoryRebuildProgress.status != ChatMemoryRebuildManager.Status.IDLE) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (memoryRebuildProgress.status) {
+                    ChatMemoryRebuildManager.Status.PREPARING -> {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(R.string.chat_memory_rebuild_preparing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (index < filteredHistories.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surface, thickness = 1.dp)
-                        }
                     }
-                }
-            }
 
-            if (memoryRebuildProgress.status != ChatMemoryRebuildManager.Status.IDLE) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when (memoryRebuildProgress.status) {
-                        ChatMemoryRebuildManager.Status.PREPARING -> {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            Text(
-                                text = stringResource(R.string.chat_memory_rebuild_preparing),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        ChatMemoryRebuildManager.Status.RUNNING -> {
-                            LinearProgressIndicator(
-                                progress = { memoryRebuildProgress.fraction.coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = context.getString(
-                                    R.string.chat_memory_rebuild_progress,
-                                    memoryRebuildProgress.currentChatTitle,
-                                    memoryRebuildProgress.completedWindows + 1,
-                                    memoryRebuildProgress.totalWindows,
-                                    memoryRebuildProgress.processedSourceMessages,
-                                    memoryRebuildProgress.totalSourceMessages,
-                                    memoryRebuildProgress.failedWindows
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        ChatMemoryRebuildManager.Status.COMPLETED -> {
-                            Text(
-                                text = context.getString(
-                                    R.string.chat_memory_rebuild_completed,
-                                    memoryRebuildProgress.completedChats,
-                                    memoryRebuildProgress.completedWindows,
-                                    memoryRebuildProgress.failedWindows
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        ChatMemoryRebuildManager.Status.CANCELLED -> {
-                            Text(
-                                text = context.getString(
-                                    R.string.chat_memory_rebuild_cancelled,
-                                    memoryRebuildProgress.completedWindows,
-                                    memoryRebuildProgress.totalWindows
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        ChatMemoryRebuildManager.Status.FAILED -> {
-                            Text(
-                                text = context.getString(
-                                    R.string.chat_memory_rebuild_failed,
-                                    memoryRebuildProgress.errorMessage
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        ChatMemoryRebuildManager.Status.IDLE -> Unit
-                    }
-                    if (isMemoryRebuildRunning) {
-                        OutlinedButton(
-                            onClick = memoryRebuildManager::cancel,
+                    ChatMemoryRebuildManager.Status.RUNNING -> {
+                        LinearProgressIndicator(
+                            progress = { memoryRebuildProgress.fraction.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.chat_memory_rebuild_cancel))
-                        }
+                        )
+                        Text(
+                            text = context.getString(
+                                R.string.chat_memory_rebuild_progress,
+                                memoryRebuildProgress.currentChatTitle,
+                                memoryRebuildProgress.completedWindows + 1,
+                                memoryRebuildProgress.totalWindows,
+                                memoryRebuildProgress.processedSourceMessages,
+                                memoryRebuildProgress.totalSourceMessages,
+                                memoryRebuildProgress.failedWindows
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    ChatMemoryRebuildManager.Status.COMPLETED -> {
+                        Text(
+                            text = context.getString(
+                                R.string.chat_memory_rebuild_completed,
+                                memoryRebuildProgress.completedChats,
+                                memoryRebuildProgress.completedWindows,
+                                memoryRebuildProgress.failedWindows
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    ChatMemoryRebuildManager.Status.CANCELLED -> {
+                        Text(
+                            text = context.getString(
+                                R.string.chat_memory_rebuild_cancelled,
+                                memoryRebuildProgress.completedWindows,
+                                memoryRebuildProgress.totalWindows
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    ChatMemoryRebuildManager.Status.FAILED -> {
+                        Text(
+                            text = context.getString(
+                                R.string.chat_memory_rebuild_failed,
+                                memoryRebuildProgress.errorMessage
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    ChatMemoryRebuildManager.Status.IDLE -> Unit
+                }
+                if (isMemoryRebuildRunning) {
+                    OutlinedButton(
+                        onClick = memoryRebuildManager::cancel,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.chat_memory_rebuild_cancel))
                     }
                 }
             }
-
-            Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f), shape = RoundedCornerShape(10.dp)) {
+        }
+        if (hasSelection) {
+            DataBackupCard(Modifier.padding(vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     val actionsEnabled = hasSelection && !submitting && !deleteInProgress && !isMemoryRebuildRunning
-                    TextButton(onClick = { showBatchManagementSheet = true }, enabled = actionsEnabled, modifier = Modifier.weight(1f)) {
+                    TextButton(contentPadding = PaddingValues(3.dp), onClick = { showBatchManagementSheet = true }, enabled = actionsEnabled, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.data_backup_manage_links), maxLines = 1)
+                        Text(stringResource(R.string.data_backup_manage_links), fontSize = 13.sp)
                     }
-                    TextButton(onClick = { showMemoryRebuildConfirmDialog = true }, enabled = actionsEnabled, modifier = Modifier.weight(1f)) {
+                    TextButton(contentPadding = PaddingValues(3.dp), onClick = { showMemoryRebuildConfirmDialog = true }, enabled = actionsEnabled, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Psychology, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.data_backup_build_memory), maxLines = 1)
+                        Text(stringResource(R.string.data_backup_build_memory), fontSize = 13.sp)
                     }
-                    TextButton(onClick = { showDeleteConfirmDialog = true }, enabled = actionsEnabled, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.weight(1f)) {
+                    TextButton(contentPadding = PaddingValues(3.dp), onClick = { showDeleteConfirmDialog = true }, enabled = actionsEnabled, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.delete), maxLines = 1)
+                        Text(stringResource(R.string.delete), fontSize = 13.sp)
                     }
                 }
             }
@@ -1914,56 +1888,22 @@ private fun ChatHistorySelectableRow(
         Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val roleName = if (!history.characterGroupId.isNullOrBlank()) characterGroupName ?: context.getString(R.string.missing_character_group_id, history.characterGroupId) else history.characterCardName ?: context.getString(R.string.unbound_character_card)
             val countText = if (messageCount != null) context.getString(R.string.data_backup_message_count_suffix, messageCount) else ""
-            val updatedText = history.updatedAt.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(history.title.ifBlank { context.getString(R.string.unnamed_conversation) }, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (history.locked) Icon(Icons.Default.Lock, stringResource(R.string.data_backup_locked_chat), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(roleName + countText, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val updatedText = history.updatedAt.format(DateTimeFormatter.ofPattern(
+                if (history.updatedAt.toLocalDate() == java.time.LocalDate.now()) "HH:mm" else "MM.dd"))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(history.title.ifBlank { context.getString(R.string.unnamed_conversation) }, Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (history.locked) Icon(Icons.Default.Lock, stringResource(R.string.data_backup_locked_chat),
+                    Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                BackupCaption(updatedText)
             }
-            Text((history.group ?: context.getString(R.string.data_backup_ungrouped)) + " · " + updatedText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val group = history.group.orEmpty().ifBlank { context.getString(R.string.data_backup_ungrouped) }
+            Text("$roleName · $group$countText", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-@Composable
-private fun SectionHeader(
-    title: String,
-    subtitle: String,
-    icon: ImageVector
-    ) {
-        Row(
-                modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-    ) {
-        Icon(
-            imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(10.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = title,
-                style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-
-/**
- * 无绑定工作区管理卡片
- */
 @Composable
 private fun UnboundWorkspaceCard(
     operationScope: CoroutineScope,
@@ -1979,9 +1919,9 @@ private fun UnboundWorkspaceCard(
     LaunchedEffect(unboundWorkspaces) {
         selected = selected.intersect(unboundWorkspaces.map { it.fullPath }.toSet())
     }
-    DataBackupCard {
-        DataBackupRow(stringResource(R.string.unbound_workspaces_title), stringResource(R.string.unbound_workspaces_subtitle), Icons.Default.FolderOff, onClick = { showSelection = true }, trailing = stringResource(R.string.data_backup_workspace_count, unboundWorkspaces.size))
-    }
+    WorkspaceLink(stringResource(R.string.unbound_workspaces_title), Icons.Default.FolderOff,
+        stringResource(R.string.data_backup_workspace_count, unboundWorkspaces.size),
+        stringResource(R.string.unbound_workspaces_subtitle)) { showSelection = true }
     if (showSelection && !showDeleteConfirm) {
         DataBackupDialog(
             onDismissRequest = { if (!deleting) showSelection = false },
