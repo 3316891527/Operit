@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -731,7 +732,7 @@ private fun ManagedEntryCard(
             }
         },
         leadingContent = {
-            CreatorEntryIcon(title = entry.title, type = entry.type)
+            CreatorEntryIcon(title = entry.title)
         },
         headerContent = {
             MarketEntryTypeBadge(entry.type)
@@ -819,30 +820,8 @@ private fun ManagedEntryCard(
 }
 
 @Composable
-private fun RowScope.CreatorEntryIcon(title: String, type: String) {
-    val isArtifact = PublishArtifactType.fromWireValue(type) != null
-    Surface(
-        modifier = Modifier.size(44.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = if (isArtifact) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
-        contentColor = if (isArtifact) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        },
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = title.trim().firstOrNull()?.toString().orEmpty().ifBlank { "?" },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
+private fun RowScope.CreatorEntryIcon(title: String) {
+    ExtensionTitleLogo(title, null, 44.dp, MaterialTheme.typography.titleLarge)
     Spacer(modifier = Modifier.width(10.dp))
 }
 

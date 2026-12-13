@@ -34,6 +34,7 @@ import com.ai.assistance.operit.ui.common.markdown.MarkdownNodeGrouper
 import com.ai.assistance.operit.ui.common.markdown.lazy.markdownNodeIdentityKeys
 import com.ai.assistance.operit.ui.common.markdown.XmlContentRenderer
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
 import com.ai.assistance.operit.core.chat.protocol.ThinkingMarkup
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
@@ -100,7 +101,7 @@ class ThinkToolsXmlNodeGrouper(
                     if (next.type != MarkdownProcessorType.XML_BLOCK) break
 
                     val nextTag = extractXmlTagName(next.content)
-                    if (isIgnorableXmlTagForToolGrouping(nextTag)) {
+                    if (isIgnorableXmlTagForToolGrouping(nextTag, next.content)) {
                         j++
                         continue
                     }
@@ -153,7 +154,7 @@ class ThinkToolsXmlNodeGrouper(
                     if (next.type != MarkdownProcessorType.XML_BLOCK) break
 
                     val nextTag = extractXmlTagName(next.content)
-                    if (isIgnorableXmlTagForToolGrouping(nextTag)) {
+                    if (isIgnorableXmlTagForToolGrouping(nextTag, next.content)) {
                         j++
                         continue
                     }
@@ -194,7 +195,7 @@ class ThinkToolsXmlNodeGrouper(
                     if (next.type != MarkdownProcessorType.XML_BLOCK) break
 
                     val nextTag = extractXmlTagName(next.content)
-                    if (isIgnorableXmlTagForToolGrouping(nextTag)) {
+                    if (isIgnorableXmlTagForToolGrouping(nextTag, next.content)) {
                         j++
                         continue
                     }
@@ -236,6 +237,7 @@ class ThinkToolsXmlNodeGrouper(
                 MarkdownProcessorType.PLAIN_TEXT -> node.content.isNotBlank()
                 MarkdownProcessorType.XML_BLOCK -> when (extractXmlTagName(node.content)) {
                     "think", "thinking", "search", "meta" -> false
+                    "link" -> !isChatImageReference(node.content)
                     "tool", "tool_result" -> {
                         val name = extractToolNameFromToolOrResult(node.content)
                         !(name == null && !isXmlFullyClosed(node.content)) && !shouldGroupToolByName(name, toolCollapseMode)
@@ -405,8 +407,8 @@ private fun extractToolNameFromToolOrResult(xml: String): String? {
     }
 }
 
-private fun isIgnorableXmlTagForToolGrouping(tag: String?): Boolean {
-    return tag == "meta"
+private fun isIgnorableXmlTagForToolGrouping(tag: String?, content: String): Boolean {
+    return tag == "meta" || (tag == "link" && isChatImageReference(content))
 }
 
 private fun shouldGroupToolByName(

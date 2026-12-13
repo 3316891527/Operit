@@ -7,6 +7,19 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** 旧列表回调不得把新位置再上移；一次目录读取只接收一次上移。 */
+internal fun navigateWorkspaceParent(
+    displayed: WorkspaceLocation,
+    current: WorkspaceLocation,
+    loading: Boolean,
+    exit: () -> Unit,
+    open: (WorkspaceLocation) -> Unit,
+) {
+    if (loading || displayed != current) return
+    val parent = workspaceParent(current)
+    if (parent == null) exit() else open(parent)
+}
+
 /** 只有向上导航读取失败才退出浏览；取消不能被当成不可浏览，普通打开仍抛出原始错误。 */
 internal suspend fun <T : Any> readWorkspaceBrowserDirectory(
     onUnreadableParent: (() -> Unit)? = null,

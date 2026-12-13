@@ -5,7 +5,6 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -150,15 +148,6 @@ internal fun PackageDetailsScreen(
                 }
             }
     }
-    val logoPainter =
-        rememberImageAssetPainter(
-            imageKey = "${packageName}:${toolPkgDetails?.version}:${toolPkgDetails?.logoResourceKey}",
-            bytes = logo?.bytes,
-            mimeType = logo?.mimeType,
-            fileName = logo?.fileName,
-            size = 80.dp
-        )
-
     val activeStateId by produceState<String?>(initialValue = null, packageName, resolvedPackage) {
         value =
             try {
@@ -260,6 +249,18 @@ internal fun PackageDetailsScreen(
     }
 
     val details = toolPkgDetails
+    val hasBuiltInLogoSource = if (isToolPkgContainer) details?.isBuiltIn == true else metaPackage?.isBuiltIn == true
+    val logoPainter = if (hasBuiltInLogoSource && details?.logoResourceKey == null) {
+        rememberBuiltInExtensionLogo(packageName, 80.dp)
+    } else {
+        rememberImageAssetPainter(
+            imageKey = "${packageName}:${details?.version}:${details?.logoResourceKey}",
+            bytes = logo?.bytes,
+            mimeType = logo?.mimeType,
+            fileName = logo?.fileName,
+            size = 80.dp
+        )
+    }
     val resolvedAuthors = (details?.author ?: metaPackage?.author.orEmpty()).map(String::trim).filter(String::isNotBlank)
     val resolvedDescription = if (isToolPkgContainer && details != null) details.description else packageDescription
     val version = if (isToolPkgContainer) details?.version.orEmpty() else metaPackage?.version.orEmpty()

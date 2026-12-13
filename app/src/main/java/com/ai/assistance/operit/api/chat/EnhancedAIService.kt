@@ -461,7 +461,6 @@ class EnhancedAIService private constructor(context: Context) {
     internal val reportedContextInputTokens: StateFlow<Long?> get() = contextInputReports.inputTokens
 
     // Conversation management
-    // private val streamBuffer = StringBuilder() // Moved to MessageExecutionContext
     // private val roundManager = ConversationRoundManager() // Moved to MessageExecutionContext
     // private val isConversationActive = AtomicBoolean(false) // Moved to MessageExecutionContext
 
@@ -484,7 +483,6 @@ class EnhancedAIService private constructor(context: Context) {
     private data class MessageExecutionContext(
         val executionId: Int,
         val a2uiRunId: String = java.util.UUID.randomUUID().toString(),
-        val streamBuffer: StringBuilder = StringBuilder(),
         val roundManager: ConversationRoundManager = ConversationRoundManager(),
         val isConversationActive: AtomicBoolean = AtomicBoolean(true),
         val conversationHistory: MutableList<PromptTurn>,
@@ -604,7 +602,6 @@ class EnhancedAIService private constructor(context: Context) {
         collector: StreamCollector<String>,
     ) {
         val separator = context.roundManager.startNewRound()
-        context.streamBuffer.clear()
         if (separator.isNotEmpty()) {
             collector.emit(separator)
         }
@@ -1427,20 +1424,11 @@ class EnhancedAIService private constructor(context: Context) {
                         var chunkCount = 0
                         var totalChars = 0
                         var lastLogTime = messageTimingNow()
-                        responseStream.expandCardReferences { CardDelivery.resolve(execContext.a2uiRunId, it) }
+                        responseStream.expandCardReferences(execContext.a2uiRunId)
                             .collectWithRevisionRelay(
                                 eventChannel = execContext.eventChannel,
                                 roundStartLength = roundStartLength,
-                                onRollback = { snapshot ->
-                                    execContext.streamBuffer.setLength(0)
-                                    execContext.streamBuffer.append(snapshot)
-                                    execContext.roundManager.updateContent(snapshot)
-                                },
-                                onCompletion = { snapshot ->
-                                    execContext.streamBuffer.setLength(0)
-                                    execContext.streamBuffer.append(snapshot)
-                                    execContext.roundManager.updateContent(snapshot)
-                                },
+                                roundContent = execContext.roundManager.currentRoundBuffer(),
                             ) { content ->
                                 // 中途重试恢复后也更新接收状态，保留语音请求包装器的行为。
                                 if (!isSubTask && content.isNotEmpty() &&
@@ -1470,8 +1458,6 @@ class EnhancedAIService private constructor(context: Context) {
                                     AppLogger.d(TAG, "已接收 $chunkCount 个内容块，总计 $totalChars 个字符")
                                     lastLogTime = currentTime
                                 }
-                                execContext.streamBuffer.append(content)
-                                execContext.roundManager.appendChunk(content)
                                 countingCollector.emit(content)
                             }
 
@@ -1635,9 +1621,9 @@ class EnhancedAIService private constructor(context: Context) {
 
     /** 由宿主投递本轮已编译但未定位的卡片，与正文共用存储和渲染管线。 */
     private suspend fun appendUnplacedA2ui(context: MessageExecutionContext, collector: StreamCollector<String>) {
+        if (!CardDelivery.hasCards(context.a2uiRunId)) return
         val suffix = CardDelivery.unplaced(context.a2uiRunId, context.roundManager.getDisplayContent())
         if (suffix.isNotEmpty()) {
-            context.streamBuffer.append(suffix)
             context.roundManager.appendChunk(suffix)
             collector.emit(suffix)
         }
@@ -1712,7 +1698,7 @@ class EnhancedAIService private constructor(context: Context) {
             if (context.samplingInterrupted) {
                 context.samplingInterrupted = false
                 val retained = com.ai.assistance.operit.services.core.finalizeInterruptedStreamingContent(
-                    retainBeforeUnexecutedTool(context.streamBuffer.toString())
+                    retainBeforeUnexecutedTool(context.roundManager.getCurrentRoundContent())
                 ) + context.samplingReplayMetadata
                 // Revisions use absolute raw offsets. Never rewind emittedLength: prior provider
                 // retries may have already discarded part of this same sampling interval.
@@ -1721,8 +1707,6 @@ class EnhancedAIService private constructor(context: Context) {
                     contentLength = context.samplingRawStart,
                     discardedLength = context.emittedLength - context.samplingRawStart,
                 ))
-                context.streamBuffer.clear()
-                context.streamBuffer.append(retained)
                 context.roundManager.updateContent(retained)
                 collector.emit(retained)
                 if (retained.isNotBlank()) context.conversationHistory.add(
@@ -1735,7 +1719,7 @@ class EnhancedAIService private constructor(context: Context) {
             }
 
             // Get response content
-            val content = context.streamBuffer.toString().trim()
+            val content = context.roundManager.getCurrentRoundContent().trim()
 
             // If content is empty, it means an error likely occurred or the model returned nothing.
             // We must still finalize the conversation to reset the state correctly.
@@ -1800,8 +1784,7 @@ class EnhancedAIService private constructor(context: Context) {
             if (truncatedToolRecovery != null) {
                 val appendedSuffix = truncatedToolRecovery.appendedSuffix
                 if (appendedSuffix.isNotEmpty()) {
-                    context.streamBuffer.append(appendedSuffix)
-                    context.roundManager.updateContent(context.streamBuffer.toString())
+                    context.roundManager.appendChunk(appendedSuffix)
                     collector.emit(appendedSuffix)
                 }
             } else if (finalContent != content) {
@@ -1812,8 +1795,6 @@ class EnhancedAIService private constructor(context: Context) {
                     discardedLength = context.emittedLength - context.samplingRawStart,
                 ))
                 collector.emit(finalContent)
-                context.streamBuffer.setLength(0)
-                context.streamBuffer.append(finalContent)
                 context.roundManager.updateContent(finalContent)
             }
 
@@ -2207,7 +2188,6 @@ class EnhancedAIService private constructor(context: Context) {
                     currentCoroutineContext().ensureActive()
                     ensureExecutionIsActive()
                     val suffix = "\n\n```a2ui\n$document\n```\n"
-                    context.streamBuffer.append(suffix)
                     toolOutputCountingCollector.emit(suffix)
                 },
                 toolCallOffset = callOffset,
@@ -2494,20 +2474,11 @@ class EnhancedAIService private constructor(context: Context) {
                     var totalChars = 0
                     var lastLogTime = messageTimingNow()
                     var isFirstChunk = true
-                    responseStream.expandCardReferences { CardDelivery.resolve(context.a2uiRunId, it) }
+                    responseStream.expandCardReferences(context.a2uiRunId)
                         .collectWithRevisionRelay(
                             eventChannel = context.eventChannel,
                             roundStartLength = roundStartLength,
-                            onRollback = { snapshot ->
-                                context.streamBuffer.setLength(0)
-                                context.streamBuffer.append(snapshot)
-                                context.roundManager.updateContent(snapshot)
-                            },
-                            onCompletion = { snapshot ->
-                                context.streamBuffer.setLength(0)
-                                context.streamBuffer.append(snapshot)
-                                context.roundManager.updateContent(snapshot)
-                            },
+                            roundContent = context.roundManager.currentRoundBuffer(),
                         ) { content ->
                             if (!isSubTask && content.isNotEmpty() &&
                                 _inputProcessingState.value is InputProcessingState.Connecting
@@ -2529,8 +2500,6 @@ class EnhancedAIService private constructor(context: Context) {
                                     details = "toolNames=$displayToolNames, stream=$stream"
                                 )
                             }
-                            context.streamBuffer.append(content)
-                            context.roundManager.appendChunk(content)
                             collector.emit(content)
                             chunkCount++
                             totalChars += content.length

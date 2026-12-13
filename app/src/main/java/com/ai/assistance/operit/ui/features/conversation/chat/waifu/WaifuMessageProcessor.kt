@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.ai.assistance.operit.core.chat.context.ChatUtils
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
 import com.ai.assistance.operit.core.chat.protocol.CodeExampleContext
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.WaifuPreferences
@@ -1122,10 +1123,10 @@ object WaifuMessageProcessor {
             val rawTagName = match.groupValues[1]
             val closingTag = match.value.startsWith("</")
             val isEmotionTag = rawTagName == "emotion"
-            val inCode = isEmotionTag && examples?.current() != null
+            val inCode = (isEmotionTag || rawTagName == "link") && examples?.current() != null
             val escapedEmotion = isEmotionTag && isEscaped(content, start)
             if (protectLiteralXml != null && (inCode || escapedEmotion)) {
-                // 表情代码和转义示例不能发图，也不能被后续的展示清理误删。
+                // 表情、链接代码和转义表情示例不能发图，也不能被后续的展示清理误删。
                 val literalEnd = if (escapedEmotion && !inCode && !closingTag) {
                     findXmlBlockEnd(content, start) ?: end
                 } else {
@@ -1149,7 +1150,9 @@ object WaifuMessageProcessor {
                 waifuEmotionDirective.matchAt(content, start)
                     ?.takeIf { it.range.last + 1 == blockEnd }
                     ?.let { projectEmotion(builder.length, it.groupValues[1]) }
-            } else if (preserveRenderableXml && isRenderableXmlTagForWaifu(tagName) &&
+            } else if (preserveRenderableXml &&
+                !(tagName == "link" && isChatImageReference(content.subSequence(start, blockLimit))) &&
+                isRenderableXmlTagForWaifu(tagName) &&
                 (blockEnd != null || tagName in PROCESS_XML_TAGS)
             ) {
                 builder.append(content, start, blockLimit)
@@ -1269,6 +1272,7 @@ object WaifuMessageProcessor {
     internal fun shouldPreserveXmlBlockForWaifu(rawContent: String): Boolean {
         val trimmed = rawContent.trim()
         val rawTagName = ChatMarkupRegex.extractOpeningTagName(trimmed) ?: return false
+        if (rawTagName == "link" && isChatImageReference(trimmed)) return false
         val tagName = ChatMarkupRegex.normalizeToolLikeTagName(rawTagName) ?: rawTagName
         if (!isRenderableXmlTagForWaifu(tagName)) {
             return false

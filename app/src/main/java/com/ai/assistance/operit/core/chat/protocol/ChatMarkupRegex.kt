@@ -279,16 +279,31 @@ object ChatMarkupRegex {
 
     fun generateRandomToolResultTagName(): String = "tool_result_${generateRandomTagCode()}"
 
-    fun geminiThoughtSignatureMetaTag(signatureBase64: String): String {
-        return """<meta provider="$GEMINI_THOUGHT_SIGNATURE_PROVIDER">$signatureBase64</meta>"""
-    }
+    private const val GEMINI_META = """<meta provider="$GEMINI_THOUGHT_SIGNATURE_PROVIDER">"""
+    private const val REASONING_META = """<meta provider="$OPENAI_RESPONSES_REASONING_PROVIDER">"""
+    private const val OUTPUT_ITEM_META = """<meta provider="$OPENAI_RESPONSES_OUTPUT_ITEM_PROVIDER">"""
+    private const val META_END = "</meta>"
 
-    fun openAiResponsesReasoningMetaTag(payloadBase64: String): String {
-        return """<meta provider="$OPENAI_RESPONSES_REASONING_PROVIDER">$payloadBase64</meta>"""
-    }
+    fun geminiThoughtSignatureMetaTag(signatureBase64: String): String =
+        GEMINI_META + signatureBase64 + META_END
 
-    fun openAiResponsesOutputItemMetaTag(payloadBase64: String): String {
-        return """<meta provider="$OPENAI_RESPONSES_OUTPUT_ITEM_PROVIDER">$payloadBase64</meta>"""
+    fun openAiResponsesReasoningMetaTag(payloadBase64: String): String =
+        REASONING_META + payloadBase64 + META_END
+
+    fun openAiResponsesOutputItemMetaTag(payloadBase64: String): String =
+        OUTPUT_ITEM_META + payloadBase64 + META_END
+
+    /** 只跳过适配器生成的完整单行标签，不能吞掉同一分片中的正文或第二个标签。 */
+    internal fun protocolMetaEnd(text: String, offset: Int): Int {
+        if (!text.startsWith(REASONING_META, offset) &&
+            !text.startsWith(OUTPUT_ITEM_META, offset) &&
+            !text.startsWith(GEMINI_META, offset)
+        ) return -1
+        val close = text.indexOf('<', offset + 1)
+        if (close < 0 || !text.startsWith(META_END, close)) return -1
+        val newline = text.indexOf('\n', offset)
+        if (newline in offset until close) return -1
+        return close + META_END.length
     }
 
     fun extractGeminiThoughtSignature(content: String): String? {

@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
@@ -70,11 +73,7 @@ fun PackageTabContent(
                 CircularProgressIndicator()
             }
         } else {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-                shape = MaterialTheme.shapes.medium
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 val groupedPackagesRaw = packages.entries.groupBy { it.value.category }
                 val categoryOrder = listOf("Automatic", "Experimental", "Draw", "Other")
                 val sortedCategories =
@@ -281,7 +280,8 @@ private fun PackageListItemWithTag(
                 .liquidGlass(glassEnabled, RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainer,
                     region = GlassRegion.PACKAGE_CARDS,
                 ),
-            color = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surface,
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             shape = RoundedCornerShape(if (glassEnabled) 12.dp else 0.dp)
@@ -296,18 +296,25 @@ private fun PackageListItemWithTag(
                         ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = when (category) {
-                        "Automatic" -> Icons.Default.AutoMode
-                        "Experimental" -> Icons.Default.Science
-                        "Draw" -> Icons.Default.Palette
-                        "Other" -> Icons.Default.Widgets
-                        else -> Icons.Default.Extension
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = categoryColor
-                )
+                val logo = if (toolPackage?.isBuiltIn == true) {
+                    rememberBuiltInExtensionLogo(packageName, 20.dp)
+                } else null
+                if (logo != null) {
+                    Image(logo, contentDescription = null, modifier = Modifier.size(20.dp), contentScale = ContentScale.Fit)
+                } else {
+                    Icon(
+                        imageVector = when (category) {
+                            "Automatic" -> Icons.Default.AutoMode
+                            "Experimental" -> Icons.Default.Science
+                            "Draw" -> Icons.Default.Palette
+                            "Other" -> Icons.Default.Widgets
+                            else -> Icons.Default.Extension
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = categoryColor
+                    )
+                }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

@@ -39,16 +39,16 @@ class ConversationRoundManager {
      * @return The accumulated content after update
      */
     fun updateContent(content: String): String {
-        val currentRound = currentResponseRound.get()
-        roundContents.getOrPut(currentRound) { SmartString() }.replace(content)
+        currentRoundBuffer().replace(content)
         return getDisplayContent()
     }
 
+    /** 转发器在当次收集期间独占写入这一轮；工具输出在收集结束后才追加。 */
+    internal fun currentRoundBuffer(): SmartString =
+        roundContents.getOrPut(currentResponseRound.get()) { SmartString() }
+
     /** Appends a streamed chunk without rebuilding the current round's complete text. */
-    fun appendChunk(content: String): SmartString {
-        val currentRound = currentResponseRound.get()
-        return roundContents.getOrPut(currentRound) { SmartString() }.append(content)
-    }
+    fun appendChunk(content: String): SmartString = currentRoundBuffer().append(content)
 
     /**
      * Starts a new round.

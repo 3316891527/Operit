@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <path d="M60 4C96 4 116 4 116 60C116 116 96 116 60 116C24 116 4 116 4 60C4 4 24 4 60 4Z" fill="#F2ECE1"/>
+  <path d="M20 14V106M60 14V106M100 14V106M14 20H106M14 60H106M14 100H106" stroke="#1A1917" stroke-opacity="0.095" stroke-width="0.9"/>
+  <circle cx="60" cy="60" r="42" fill="#1A1917"/>
+  <circle cx="60" cy="60" r="35" fill="#FAF5E9"/>
+  <path d="M60 25A35 35 0 0 1 95 60H60Z" fill="#E3A024"/>
+  <g transform="rotate(0 60 60)">
+  <path d="M60 29V34" stroke="#1A1917" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(90 60 60)">
+  <path d="M60 29V34" stroke="#1A1917" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(180 60 60)">
+  <path d="M60 29V34" stroke="#1A1917" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(270 60 60)">
+  <path d="M60 29V34" stroke="#1A1917" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <path d="M43 47L60 60L79 40" stroke="#255399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60 60L66 85" stroke="#D64531" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="60" cy="60" r="6" fill="#D64531"/>
+</svg>

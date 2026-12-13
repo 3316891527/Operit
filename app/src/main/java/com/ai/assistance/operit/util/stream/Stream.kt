@@ -48,6 +48,11 @@ object StreamLogger {
         }
     }
 
+    // 默认关闭详细日志时，不为整段正文或协议负载创建日志字符串。
+    internal fun collected(component: String, value: Any?) {
+        if (enabled && verboseEnabled) v(component, "收集到元素: $value")
+    }
+
     /** 记录警告 */
     fun w(component: String, message: String) {
         if (enabled) {
@@ -92,7 +97,7 @@ interface Stream<T> {
         collect(
             object : StreamCollector<T> {
                 override suspend fun emit(value: T) {
-                    StreamLogger.v("Stream", "收集到元素: $value")
+                    StreamLogger.collected("Stream", value)
                     onEach(value)
                 }
             }
@@ -244,7 +249,7 @@ fun <T> Stream<T>.launchIn(scope: CoroutineScope, onEach: suspend (T) -> Unit = 
     StreamLogger.d("Stream.launchIn", "在协程作用域中启动Stream收集")
     return scope.launch {
         collect { value ->
-            StreamLogger.v("Stream.launchIn", "收集到元素: $value")
+            StreamLogger.collected("Stream.launchIn", value)
             onEach(value)
         }
     }

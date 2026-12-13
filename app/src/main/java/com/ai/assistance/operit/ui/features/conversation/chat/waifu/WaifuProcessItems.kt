@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.toolmarkup.ToolResultMarkup
@@ -31,6 +32,8 @@ internal fun waifuProcessItems(nodes: List<MarkdownNodeStable>, showThinkingProc
         val tag = if (node.type == MarkdownProcessorType.XML_BLOCK) {
             ChatMarkupRegex.normalizeToolLikeTagName(ChatMarkupRegex.extractOpeningTagName(node.content))
         } else null
+        // 图片引用跟在结果后面，不是回复，也不能打断并行请求的顺序配对。
+        if (tag == "link" && isChatImageReference(node.content)) return@forEachIndexed
         when (tag) {
             "meta" -> Unit
             "think", "thinking" -> if (showThinkingProcess) {
