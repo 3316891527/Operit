@@ -108,7 +108,7 @@ internal fun LazyListScope.workspaceDirectory(
                 else -> getProviderDisplayName(config.apiProviderTypeId, LocalContext.current)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clickable { onOpen(config.id) }.heightIn(min = 66.dp).padding(vertical = 10.dp, end = 6.dp),
+                Row(Modifier.weight(1f).clickable { onOpen(config.id) }.heightIn(min = 66.dp).padding(top = 10.dp, end = 6.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(29.dp), contentAlignment = Alignment.Center) { ProviderLogo(config.apiProviderTypeId, size = 24.dp) }
                     Column(Modifier.weight(1f)) {
