@@ -111,6 +111,12 @@ bridge 支持 string、number、boolean、null、数组、普通记录、Java �
 
 同步 bridge 要求 native 返回 JSON `{ "success": true, "data": ... }`；返回 JSON 无效、缺少 `success`、`success` 不为 `true` 或只包含 `error` 而没有 `message` 时，JS wrapper 抛出 JS `Error`，错误文本来自 `message`。suspend 调用由 callback 的 error/value 参数分别 reject/resolve；bridge 本身不承诺调用耗时上限，也没有取消句柄。
 
+### `java.util.Scanner` 的读取预算
+
+使用 `Java.newInstance` 或类代理构造 `Scanner` 时，仍由 Java 分词。桥接按可用堆限制扫描器需要同时保留的字符，最多 4,194,304 个 UTF-16 代码单元。该值不是文件长度或单词长度上限：分隔符、向前查找和未压缩的内容也会占用窗口。大文件可逐条处理，避免让一个分词覆盖整份输入。
+
+Java 堆余量不足时，同步读调用会在开始前失败。对此前已在其他 Java 代码中创建的 `Scanner`，仅执行这项调用前检查。桥内创建的扫描器还可能在读取途中超出预算，此时会关闭扫描器及其可关闭的输入源。两种情况均通过原有错误回执抛出包含 `Scanner read exceeds the Java bridge memory budget` 的 `Error`，不会返回半个词。调用方仍应在 `finally` 中调用 `close()`。
+
 ## 加载外部 DEX/JAR
 
 ```ts

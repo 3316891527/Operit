@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.api.speech.wake
 
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -31,39 +30,21 @@ object PersonalWakeFeatureExtractor {
         size: Int,
         config: Config = Config(),
     ): FloatArray {
-        val normalized = normalizePcm(pcm, size)
-        val waveform = trimToMax(normalized, maxSamples = config.sampleRate * 2)
-
-        val frames = frameSignal(waveform, config.frameSize, config.hopSize)
-        if (frames.isEmpty()) return FloatArray(0)
-
-        val mel = buildMelFilterBank(config)
-        val fftReal = FloatArray(config.fftSize)
-        val fftImaginary = FloatArray(config.fftSize)
-        val magnitudeSquared = FloatArray(config.fftSize / 2 + 1)
-
-        val logMels = ArrayList<FloatArray>(frames.size)
-        for (frame in frames) {
-            val pre = preEmphasis(frame, 0.97f)
-            val windowed = applyHann(pre)
-            fftMagSquaredInto(windowed, fftReal, fftImaginary, magnitudeSquared)
-
-            val feats = FloatArray(config.melBins)
-            for (i in 0 until config.melBins) {
-                var sum = 0f
-                val w = mel.weights[i]
-                val n = min(w.size, magnitudeSquared.size)
-                for (k in 0 until n) {
-                    sum += w[k] * magnitudeSquared[k]
-                }
-                feats[i] = kotlin.math.ln(max(EPS, sum))
-            }
-
-            logMels.add(feats)
+        val sampleCount = size.coerceIn(0, pcm.size)
+        val length = min(sampleCount, config.sampleRate * 2)
+        if (config.frameSize <= 0 || config.hopSize <= 0 || length < config.frameSize || config.maxFrames <= 0) {
+            return FloatArray(0)
         }
 
-        val limited = limitFrames(logMels, config.maxFrames)
-        val mfcc = computeMfcc(limited, config)
+        // 已录入的模板按整段有效采样去均值，然后只取中心两秒。不能只对截取区求均值。
+        var mean = 0f
+        for (i in 0 until sampleCount) {
+            mean += pcm[i] / 32768f
+        }
+        mean /= sampleCount
+        val offset = (sampleCount - length) / 2
+        val frameCount = 1 + (length - config.frameSize) / config.hopSize
+        val mfcc = extractMfcc(pcm, offset, mean, frameCount, config)
         val delta = computeDelta(mfcc)
         val delta2 = computeDelta(delta)
 
@@ -92,45 +73,56 @@ object PersonalWakeFeatureExtractor {
         return out
     }
 
-    private fun limitFrames(frames: List<FloatArray>, maxFrames: Int): List<FloatArray> {
-        if (frames.size <= maxFrames) return frames
-        val out = ArrayList<FloatArray>(maxFrames)
-        val n = frames.size
-        val dim = frames[0].size
-        for (t in 0 until maxFrames) {
-            val start = (t * n) / maxFrames
-            val end = ((t + 1) * n) / maxFrames
-            val count = max(1, end - start)
-            val pooled = FloatArray(dim)
-            for (k in start until end) {
-                val src = frames[k]
-                for (i in 0 until dim) {
-                    pooled[i] += src[i]
+    private fun extractMfcc(
+        pcm: ShortArray,
+        offset: Int,
+        mean: Float,
+        frameCount: Int,
+        config: Config,
+    ): Array<FloatArray> {
+        val outputCount = min(frameCount, config.maxFrames)
+        val out = Array(outputCount) { FloatArray(config.numMfcc) }
+        val mel = buildMelFilterBank(config)
+        val cosTable = dctCosTable(config.numMfcc, config.melBins)
+        val denom = max(1, config.frameSize - 1)
+        val hann = FloatArray(min(config.frameSize, config.fftSize)) { i ->
+            0.5f * (1f - cos((2.0 * Math.PI * i / denom).toFloat()))
+        }
+        val real = FloatArray(config.fftSize)
+        val imaginary = FloatArray(config.fftSize)
+        val magnitudeSquared = FloatArray(config.fftSize / 2 + 1)
+        val pooled = FloatArray(config.melBins)
+
+        // 沿用原来的整数分桶边界和浮点累加顺序，只保留当前桶，不展开所有重叠帧。
+        var start = 0
+        for (t in out.indices) {
+            val end = ((t + 1L) * frameCount / outputCount).toInt()
+            pooled.fill(0f)
+            for (frame in start until end) {
+                val pos = offset + frame * config.hopSize
+                fftMagSquaredInto(pcm, pos, mean, hann, real, imaginary, magnitudeSquared)
+                for (i in pooled.indices) {
+                    var sum = 0f
+                    val weights = mel.weights[i]
+                    for (k in magnitudeSquared.indices) {
+                        sum += weights[k] * magnitudeSquared[k]
+                    }
+                    pooled[i] += kotlin.math.ln(max(EPS, sum))
                 }
             }
-            val inv = 1f / count.toFloat()
-            for (i in 0 until dim) {
-                pooled[i] = pooled[i] * inv
+            val inv = 1f / (end - start)
+            for (i in pooled.indices) {
+                pooled[i] *= inv
             }
-            out.add(pooled)
-        }
-        return out
-    }
-
-    private fun computeMfcc(logMels: List<FloatArray>, config: Config): Array<FloatArray> {
-        val t = logMels.size
-        val out = Array(t) { FloatArray(config.numMfcc) }
-        val cosTable = dctCosTable(config.numMfcc, config.melBins)
-        for (frame in 0 until t) {
-            val x = logMels[frame]
             for (k in 0 until config.numMfcc) {
                 var sum = 0f
                 val row = cosTable[k]
-                for (i in 0 until config.melBins) {
-                    sum += x[i] * row[i]
+                for (i in pooled.indices) {
+                    sum += pooled[i] * row[i]
                 }
-                out[frame][k] = sum
+                out[t][k] = sum
             }
+            start = end
         }
         return out
     }
@@ -202,77 +194,24 @@ object PersonalWakeFeatureExtractor {
         return dot / denom
     }
 
-    private fun normalizePcm(pcm: ShortArray, size: Int): FloatArray {
-        val n = size.coerceIn(0, pcm.size)
-        if (n == 0) return FloatArray(0)
-
-        var mean = 0f
-        for (i in 0 until n) {
-            mean += pcm[i] / 32768.0f
-        }
-        mean /= n
-
-        val out = FloatArray(n)
-        for (i in 0 until n) {
-            val v = (pcm[i] / 32768.0f) - mean
-            out[i] = v
-        }
-        return out
-    }
-
-    private fun trimToMax(waveform: FloatArray, maxSamples: Int): FloatArray {
-        if (waveform.size <= maxSamples) return waveform
-        val start = (waveform.size - maxSamples) / 2
-        return waveform.copyOfRange(start, start + maxSamples)
-    }
-
-    private fun frameSignal(signal: FloatArray, frameSize: Int, hopSize: Int): List<FloatArray> {
-        if (signal.size < frameSize || frameSize <= 0 || hopSize <= 0) return emptyList()
-        val frames = ArrayList<FloatArray>()
-        var pos = 0
-        while (pos + frameSize <= signal.size) {
-            val f = FloatArray(frameSize)
-            for (i in 0 until frameSize) {
-                f[i] = signal[pos + i]
-            }
-            frames.add(f)
-            pos += hopSize
-        }
-        return frames
-    }
-
-    private fun preEmphasis(frame: FloatArray, coeff: Float): FloatArray {
-        val out = FloatArray(frame.size)
-        var prev = 0f
-        for (i in frame.indices) {
-            val x = frame[i]
-            out[i] = x - coeff * prev
-            prev = x
-        }
-        return out
-    }
-
-    private fun applyHann(frame: FloatArray): FloatArray {
-        val out = FloatArray(frame.size)
-        val n = frame.size
-        val denom = max(1, n - 1)
-        for (i in 0 until n) {
-            val w = 0.5f * (1f - cos((2.0 * Math.PI * i / denom).toFloat()))
-            out[i] = frame[i] * w
-        }
-        return out
-    }
-
     private fun fftMagSquaredInto(
-        frame: FloatArray,
+        pcm: ShortArray,
+        offset: Int,
+        mean: Float,
+        hann: FloatArray,
         real: FloatArray,
         imaginary: FloatArray,
         magnitudeSquared: FloatArray,
     ) {
-        val sampleCount = min(frame.size, real.size)
-        frame.copyInto(real, endIndex = sampleCount)
+        // 预加重在每帧起点重新开始，重叠区从原始采样读取，直接写入 FFT 实部。
+        var prev = 0f
+        for (i in hann.indices) {
+            val sample = pcm[offset + i] / 32768f - mean
+            real[i] = (sample - 0.97f * prev) * hann[i]
+            prev = sample
+        }
         // 上一帧的 FFT 会原地改写两组缓冲，本帧的补零区和虚部需要重新清零。
-        real.fill(0f, fromIndex = sampleCount)
+        real.fill(0f, fromIndex = hann.size)
         imaginary.fill(0f)
 
         fftInPlace(real, imaginary)
