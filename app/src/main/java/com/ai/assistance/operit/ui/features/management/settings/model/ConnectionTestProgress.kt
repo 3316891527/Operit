@@ -5,6 +5,16 @@ import com.ai.assistance.operit.api.chat.model.ModelConnectionTestOutcome
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType
 import com.ai.assistance.operit.api.chat.model.connectionTestPlan
 import com.ai.assistance.operit.data.config.model.ModelConfigData
+import com.ai.assistance.operit.data.config.model.getModelList
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+
+// 仅旧版无模型 ID 的绑定按索引解析。失效的显式绑定不能悄悄改测首项。
+internal fun ModelConfigData.connectionTargetIndex(binding: FunctionConfigMapping): Int? {
+    if (binding.configId != id) return null
+    val models = getModelList(modelName)
+    val index = binding.modelId?.takeIf { it.isNotBlank() }?.let(models::indexOf) ?: binding.modelIndex
+    return index.takeIf { it in models.indices }
+}
 
 internal enum class ConnectionSummary { RUNNING, PASSED, PARTIAL, UNVERIFIED, FAILED }
 
@@ -14,6 +24,7 @@ internal data class ConnectionTestProgress(
     val results: List<ModelConnectionTestItem> = emptyList(),
     val finished: Boolean = false,
     val error: String? = null,
+    val targetModel: String = "",
 ) {
     constructor(config: ModelConfigData) : this(config.name, config.connectionTestPlan())
 

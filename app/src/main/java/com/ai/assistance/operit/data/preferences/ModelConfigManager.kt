@@ -170,7 +170,6 @@ class ModelConfigManager internal constructor(
                     name = context.getString(R.string.model_config_default_name),
                     apiKey = "",
                     apiEndpoint = ApiPreferences.DEFAULT_API_ENDPOINT,
-                    modelName = ApiPreferences.DEFAULT_MODEL_NAME,
                     apiProviderType = DEFAULT_API_PROVIDER_TYPE,
                     apiProviderTypeId = DEFAULT_API_PROVIDER_TYPE.name,
                     enableToolCall = ModelConfigDefaults.DEFAULT_ENABLE_TOOL_CALL,
@@ -191,10 +190,7 @@ class ModelConfigManager internal constructor(
                     repetitionPenalty = StandardModelParameters.DEFAULT_REPETITION_PENALTY,
                     customParameters = "[]",
                     thinkingConfigurations = thinkingRulesForProvider(DEFAULT_API_PROVIDER_TYPE.name),
-                    thinkingOptionId = firstThinkingOptionIdForModel(
-                            DEFAULT_API_PROVIDER_TYPE.name,
-                            ApiPreferences.DEFAULT_MODEL_NAME
-                    )
+                    thinkingOptionId = firstThinkingOptionIdForProvider(DEFAULT_API_PROVIDER_TYPE.name)
             )
         }
 
@@ -921,13 +917,12 @@ class ModelConfigManager internal constructor(
     internal suspend fun createWorkspaceConfig(name: String, groupId: String?, providerId: String): String {
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         val endpoint = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
-        val models = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
         return insertConfig(ModelConfigData(
             id = UUID.randomUUID().toString(), name = name, groupId = groupId,
             apiProviderType = provider ?: ApiProviderType.OTHER, apiProviderTypeId = providerId,
-            apiEndpoint = endpoint, modelName = models,
+            apiEndpoint = endpoint,
             thinkingConfigurations = thinkingRulesForProvider(providerId),
-            thinkingOptionId = firstThinkingOptionIdForModel(providerId, models, endpoint),
+            thinkingOptionId = firstThinkingOptionIdForModel(providerId, "", endpoint),
         ))
     }
 

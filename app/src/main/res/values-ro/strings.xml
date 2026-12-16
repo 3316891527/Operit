@@ -2541,6 +2541,8 @@
     <string name="model_probe_failed">Test eșuat</string>
     <string name="model_probe_cancel">Anulează testul</string>
     <string name="model_probe_retry">Repetă testul</string>
+    <string name="model_link_refresh_hint">Apasă pe Reîmprospătare pentru a încărca modelele.</string>
+    <string name="model_probe_choose_chat">Selectează un model valid pentru conversația principală în setările modelelor pe funcții.</string>
     <string name="test_item_chat">Conversație</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Imagine</string>

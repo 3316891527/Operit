@@ -2754,6 +2754,8 @@
     <string name="model_probe_failed">测试失败</string>
     <string name="model_probe_cancel">取消测试</string>
     <string name="model_probe_retry">再测一次</string>
+    <string name="model_link_refresh_hint">点击刷新获取模型列表</string>
+    <string name="model_probe_choose_chat">请先在「功能模型配置」中选择有效的主对话模型。</string>
     <string name="test_item_chat">聊天</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">图片</string>

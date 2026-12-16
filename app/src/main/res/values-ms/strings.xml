@@ -2306,6 +2306,8 @@
     <string name="model_probe_failed">Ujian gagal</string>
     <string name="model_probe_cancel">Batalkan ujian</string>
     <string name="model_probe_retry">Uji semula</string>
+    <string name="model_link_refresh_hint">Ketik Muat semula untuk memuatkan senarai model.</string>
+    <string name="model_probe_choose_chat">Pilih model sembang utama yang sah dalam tetapan model fungsi.</string>
     <string name="test_item_chat">Sembang</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Imej</string>

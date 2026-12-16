@@ -265,9 +265,7 @@ private fun ModelConfigContent(
         if (enteredDirectly && selectedId.isEmpty() && selection.availableConfigs.isNotEmpty()) {
             val prompt = ActivePromptManager.getInstance(context).getActivePrompt()
             val card = (prompt as? ActivePrompt.CharacterCard)?.let { CharacterCardManager.getInstance(context).getCharacterCard(it.id) }
-            val fixed = card?.takeIf {
-                CharacterCardChatModelBindingMode.normalize(it.chatModelBindingMode) == CharacterCardChatModelBindingMode.FIXED_CONFIG
-            }?.chatModelConfigId?.takeIf { it.isNotBlank() }
+            val fixed = card?.fixedChatBinding()?.configId
             selectedId = resolveWorkspaceConfig(selection.availableConfigs.map { it.id }, null,
                 fixed ?: functionalConfigManager.getConfigIdForFunction(FunctionType.CHAT), selection.workspaceConfigId)
         } else if (selectedId.isBlank() || configManager.configSelectionFlow.first().availableConfigs.none { it.id == selectedId }) {
@@ -400,7 +398,14 @@ private fun ModelConfigContent(
                                 val tester = remember(config.id) { ApiKeyPoolAvailabilityTester(config.id, configManager) }
                                 DisposableEffect(tester) { onDispose { tester.close() } }
                                 WorkspaceHeading(config.name, provider = config.apiProviderTypeId) {
-                                    ConnectionAction(config, configManager, saveCoordinator)
+                                    ConnectionAction(config.id, configManager, saveCoordinator) {
+                                        val active = ActivePromptManager.getInstance(context).getActivePrompt()
+                                        val card = (active as? ActivePrompt.CharacterCard)?.let {
+                                            CharacterCardManager.getInstance(context).getCharacterCard(it.id)
+                                        }
+                                        card?.fixedChatBinding()
+                                            ?: functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT)
+                                    }
                                 }
                                 ModelApiSettingsSection(
                                     config = config, configManager = configManager, saveCoordinator = saveCoordinator,
@@ -583,10 +588,14 @@ private fun activeChatBinding(global: FunctionConfigMapping?): FunctionConfigMap
         remember(context, active.id) { CharacterCardManager.getInstance(context).getCharacterCardFlow(active.id) }
             .collectAsState(initial = null).value
     } ?: return null
-    val fixedId = card.chatModelConfigId
-    if (CharacterCardChatModelBindingMode.normalize(card.chatModelBindingMode) != CharacterCardChatModelBindingMode.FIXED_CONFIG ||
-        fixedId.isNullOrBlank()) return global
-    return FunctionConfigMapping(fixedId, modelIndex = card.chatModelIndex.coerceAtLeast(0), modelId = card.chatModelId)
+    return card.fixedChatBinding() ?: global
+}
+
+private fun com.ai.assistance.operit.data.model.CharacterCard.fixedChatBinding(): FunctionConfigMapping? {
+    val fixedId = chatModelConfigId
+    if (CharacterCardChatModelBindingMode.normalize(chatModelBindingMode) != CharacterCardChatModelBindingMode.FIXED_CONFIG ||
+        fixedId.isNullOrBlank()) return null
+    return FunctionConfigMapping(fixedId, modelIndex = chatModelIndex.coerceAtLeast(0), modelId = chatModelId)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

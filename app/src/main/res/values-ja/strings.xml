@@ -2505,6 +2505,8 @@
     <string name="model_probe_failed">テスト失敗</string>
     <string name="model_probe_cancel">テストを中止</string>
     <string name="model_probe_retry">再テスト</string>
+    <string name="model_link_refresh_hint">更新ボタンでモデル一覧を取得します</string>
+    <string name="model_probe_choose_chat">機能別モデル設定で有効なメインチャットモデルを選択してください。</string>
     <string name="test_item_chat">チャット</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_audio">オーディオ</string>

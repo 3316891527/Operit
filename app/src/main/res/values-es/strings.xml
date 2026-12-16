@@ -804,6 +804,8 @@
     <string name="model_probe_failed">Prueba fallida</string>
     <string name="model_probe_cancel">Cancelar prueba</string>
     <string name="model_probe_retry">Repetir</string>
+    <string name="model_link_refresh_hint">Pulsa Actualizar para cargar los modelos.</string>
+    <string name="model_probe_choose_chat">Selecciona un modelo de chat principal válido en la configuración de modelos por función.</string>
     <string name="test">Probar</string>
     <string name="expand_desc">Expandir</string>
     <string name="selected_desc">Seleccionado</string>

@@ -2618,6 +2618,8 @@
     <string name="model_probe_failed">Test failed</string>
     <string name="model_probe_cancel">Cancel test</string>
     <string name="model_probe_retry">Test again</string>
+    <string name="model_link_refresh_hint">Tap Refresh to load available models.</string>
+    <string name="model_probe_choose_chat">Select a valid main chat model in Function Model Settings first.</string>
     <string name="test">Test</string>
     <string name="test_item_chat">Chat</string>
     <string name="test_item_toolcall">Tool Call</string>

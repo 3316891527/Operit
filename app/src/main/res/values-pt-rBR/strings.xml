@@ -2113,6 +2113,8 @@
     <string name="model_probe_failed">Falha no teste</string>
     <string name="model_probe_cancel">Cancelar teste</string>
     <string name="model_probe_retry">Testar de novo</string>
+    <string name="model_link_refresh_hint">Toque em Atualizar para carregar os modelos.</string>
+    <string name="model_probe_choose_chat">Selecione um modelo de conversa principal válido nas configurações de modelos por função.</string>
     <string name="test_item_chat">bater papo</string>
     <string name="test_item_toolcall">Chamada de ferramenta</string>
     <string name="test_item_image">foto</string>

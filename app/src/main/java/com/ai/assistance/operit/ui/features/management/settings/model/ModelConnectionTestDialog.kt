@@ -47,7 +47,8 @@ import com.ai.assistance.operit.api.chat.model.ModelConfigConnectionTester
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestItem
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestOutcome
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType
-import com.ai.assistance.operit.data.config.model.ModelConfigData
+import com.ai.assistance.operit.data.config.model.getModelByIndex
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.ui.features.management.settings.ModelConfigSaveCoordinator
 import com.ai.assistance.operit.ui.features.management.settings.components.ExpandableStatusText
@@ -66,11 +67,12 @@ private const val ChatPath = "M21 11.5a9 9 0 0 1-13 8L3 21l1.4-5A9 9 0 1 1 21 11
 
 @Composable
 internal fun ConnectionAction(
-    config: ModelConfigData,
+    editorId: String,
     manager: ModelConfigManager,
     coordinator: ModelConfigSaveCoordinator,
+    activeBinding: suspend () -> FunctionConfigMapping,
 ) {
-    var attempt by remember(config.id) { mutableIntStateOf(0) }
+    var attempt by remember(editorId) { mutableIntStateOf(0) }
     OutlinedButton(
         onClick = { attempt = 1 },
         shape = RoundedCornerShape(8.dp),
@@ -87,8 +89,9 @@ internal fun ConnectionAction(
     val dismiss = { attempt = 0 }
     // 重测只替换窗口内的内容；按配置和轮次隔离服务、进度与滚动状态。
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        key(config.id, round) {
-            var progress by remember { mutableStateOf(ConnectionTestProgress(config)) }
+        key(editorId, round) {
+            val mainChat = stringResource(R.string.mw_chat)
+            var progress by remember { mutableStateOf(ConnectionTestProgress(mainChat, emptyList())) }
             var service by remember { mutableStateOf<AIService?>(null) }
             DisposableEffect(Unit) {
                 onDispose { service?.cancelStreaming() }
@@ -96,11 +99,17 @@ internal fun ConnectionAction(
             LaunchedEffect(Unit) {
                 try {
                     coordinator.flushAll()
-                    val saved = manager.requireModelConfig(config.id)
+                    // 每轮读取主对话的完整绑定，不把另一个配置的模型名发到正在编辑的端点。
+                    val binding = activeBinding()
+                    val saved = manager.requireModelConfig(binding.configId)
                     ensureActive()
                     progress = ConnectionTestProgress(saved)
+                    val index = requireNotNull(saved.connectionTargetIndex(binding)) {
+                        context.getString(R.string.model_probe_choose_chat)
+                    }
+                    progress = progress.copy(targetModel = getModelByIndex(saved.modelName, index))
                     val report = ModelConfigConnectionTester.runWithProgress(
-                        context, manager, saved,
+                        context, manager, saved, requestedModelIndex = index,
                         onActiveServiceChanged = { service = it },
                         onItemFinished = { item -> progress = progress.copy(results = progress.results + item) },
                     )
@@ -116,7 +125,7 @@ internal fun ConnectionAction(
             // 只对展示设置最短驻留时间，不阻塞下一项请求；慢请求返回后立即更新。
             var revealLimit by remember { mutableIntStateOf(0) }
             val visible = progress.visible(revealLimit)
-            if (!visible.finished) {
+            if (!visible.finished && visible.plan.isNotEmpty()) {
                 LaunchedEffect(visible.results.size) {
                     delay(ResultRevealMillis)
                     revealLimit = visible.results.size + 1
@@ -232,7 +241,12 @@ private fun TestSummary(progress: ConnectionTestProgress) {
     }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(title), fontWeight = FontWeight.SemiBold,
             fontSize = 19.sp, lineHeight = 26.sp, textAlign = TextAlign.Center)
-        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (progress.targetModel.isNotEmpty()) {
+            Text(stringResource(R.string.mw_chat) + " · " + progress.targetModel,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+        }
+        if (progress.plan.isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(progress.configName, Modifier.weight(1f, fill = false), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(" · " + stringResource(R.string.model_probe_count, progress.passed, progress.plan.size),

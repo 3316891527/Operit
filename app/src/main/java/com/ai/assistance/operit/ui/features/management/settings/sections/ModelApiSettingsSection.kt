@@ -386,13 +386,6 @@ fun ModelApiSettingsSection(
     fun updateEndpoint(endpoint: String) {
         if (endpoint != apiEndpointInput) enablePersistentClockInput = false
         apiEndpointInput = endpoint
-        if (selectedApiProvider != ApiProviderType.MOONSHOT) return
-        val defaultModel = ApiProviderConfigs.getDefaultModelName(ApiProviderType.MOONSHOT)
-        if (endpoint.contains("api.kimi.com/coding/v1", ignoreCase = true)) {
-            if (modelNameInput.isEmpty() || modelNameInput == defaultModel) modelNameInput = "kimi-for-coding"
-        } else if (modelNameInput == "kimi-for-coding") {
-            modelNameInput = defaultModel
-        }
     }
     LaunchedEffect(config.id, selectedProviderTypeId) {
         val warningType = providerRegionWarningType(selectedApiProvider)
@@ -405,7 +398,7 @@ fun ModelApiSettingsSection(
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         selectedProviderTypeId = providerId
         apiEndpointInput = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
-        modelNameInput = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
+        modelNameInput = ""
         modelOrderInput = emptyList()
         if (provider == ApiProviderType.OPENAI_CODEX || provider == ApiProviderType.ANTIGRAVITY) {
             enableDirectImageProcessingInput = true
@@ -438,19 +431,6 @@ fun ModelApiSettingsSection(
         return when {
             isCodexProvider -> CodexModelListFetcher.getModelsList()
             isAntigravityProvider -> antigravityAuthManager.fetchModels()
-                .map { models ->
-                    models.ifEmpty {
-                        com.ai.assistance.operit.data.api.AntigravityOAuthProtocol.defaultModels.map { (id, name) ->
-                            ModelOption(id = id, name = name)
-                        }
-                    }
-                }
-                .recover { error ->
-                    AppLogger.e(TAG, "动态获取 Antigravity 模型失败，使用静态模型目录兜底", error)
-                    com.ai.assistance.operit.data.api.AntigravityOAuthProtocol.defaultModels.map { (id, name) ->
-                        ModelOption(id = id, name = name)
-                    }
-                }
             isMnnProvider -> ModelListFetcher.getMnnLocalModels(context)
             isLlamaProvider -> ModelListFetcher.getLlamaLocalModels(context)
             isToolPkgProvider -> runCatching {

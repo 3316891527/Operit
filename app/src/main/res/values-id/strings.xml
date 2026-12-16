@@ -2382,6 +2382,8 @@
     <string name="model_probe_failed">Pengujian gagal</string>
     <string name="model_probe_cancel">Batalkan pengujian</string>
     <string name="model_probe_retry">Uji lagi</string>
+    <string name="model_link_refresh_hint">Ketuk Segarkan untuk memuat daftar model.</string>
+    <string name="model_probe_choose_chat">Pilih model obrolan utama yang valid di pengaturan model fungsi.</string>
     <string name="test_item_chat">Obrolan</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Gambar</string>

@@ -10,6 +10,7 @@ import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType.IMAGE
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType.TOOL_CALL
 import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType.VIDEO
 import com.ai.assistance.operit.data.config.model.ModelConfigData
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +24,34 @@ class ConnectionTestProgressTest {
         enableDirectAudioProcessing = true, enableDirectVideoProcessing = true,
     )
     private val initial = ConnectionTestProgress(config)
+
+    @Test fun mainChatIdWinsAcrossReordersAndIsNotBorrowedByAnotherProfile() {
+        val main = config.copy(modelName = "first, actual, third", modelOrder = listOf("third", "first", "actual"))
+        val binding = FunctionConfigMapping(configId = main.id, modelIndex = 0, modelId = "actual")
+        assertEquals(1, main.connectionTargetIndex(binding))
+        assertEquals(2, main.copy(modelName = "third, first, actual").connectionTargetIndex(binding))
+        assertNull(main.copy(id = "other").connectionTargetIndex(binding))
+    }
+
+    @Test fun invalidBindingNeverProbesTheFirstModel() {
+        val legacy = FunctionConfigMapping(configId = config.id, modelIndex = 1)
+        val main = config.copy(modelName = "first, second")
+        assertEquals(1, main.connectionTargetIndex(legacy))
+        assertNull(main.connectionTargetIndex(legacy.copy(modelId = "removed", modelIndex = 0)))
+        assertNull(main.connectionTargetIndex(legacy.copy(modelIndex = 2)))
+        assertNull(main.copy(modelName = "").connectionTargetIndex(legacy.copy(modelIndex = 0)))
+    }
+
+    @Test fun newProfileHasNoModelsAndOnlyTokenSummaryEnabled() {
+        val fresh = ModelConfigData(id = "new", name = "新建")
+        assertTrue(fresh.modelName.isEmpty())
+        assertTrue(fresh.modelOrder.isEmpty())
+        assertEquals(500f, fresh.contextLength, 0f)
+        assertEquals(1000f, fresh.maxContextLength, 0f)
+        assertTrue(fresh.enableSummary)
+        assertFalse(fresh.enableSummaryByMessageCount)
+        assertEquals(0.7f, fresh.summaryTokenThreshold, 0f)
+    }
 
     @Test fun planFollowsOnlyEnabledProbesInExecutionOrder() {
         val optional = listOf(TOOL_CALL, IMAGE, AUDIO, VIDEO)
