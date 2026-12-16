@@ -2372,6 +2372,16 @@
     <string name="test_connection_success">Berhasil</string>
     <string name="test_connection_failed">Gagal: %1$s</string>
     <string name="test_connection_desc">Uji koneksi</string>
+    <string name="model_probe_chat">Obrolan</string>
+    <string name="model_probe_testing">Menguji…</string>
+    <string name="model_probe_count">%1$d dari %2$d lolos</string>
+    <string name="model_probe_waiting">Menunggu</string>
+    <string name="model_probe_passed">Lolos</string>
+    <string name="model_probe_unverified">Belum terverifikasi</string>
+    <string name="model_probe_partial">Sebagian lolos</string>
+    <string name="model_probe_failed">Pengujian gagal</string>
+    <string name="model_probe_cancel">Batalkan pengujian</string>
+    <string name="model_probe_retry">Uji lagi</string>
     <string name="test_item_chat">Obrolan</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Gambar</string>

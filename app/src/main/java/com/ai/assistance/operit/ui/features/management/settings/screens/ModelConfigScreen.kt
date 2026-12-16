@@ -6,7 +6,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
@@ -47,13 +46,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceMenu
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.EnhancedAIService
-import com.ai.assistance.operit.api.chat.AIService
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyPoolAvailabilityTester
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
-import com.ai.assistance.operit.api.chat.model.ModelConfigConnectionTester
-import com.ai.assistance.operit.api.chat.model.ModelConnectionTestOutcome
-import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType
-import com.ai.assistance.operit.ui.features.management.settings.components.ExpandableStatusText
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
@@ -81,7 +75,6 @@ import com.ai.assistance.operit.ui.features.management.settings.sections.Setting
 import com.ai.assistance.operit.ui.features.management.settings.sections.SettingsTextField
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -407,7 +400,7 @@ private fun ModelConfigContent(
                                 val tester = remember(config.id) { ApiKeyPoolAvailabilityTester(config.id, configManager) }
                                 DisposableEffect(tester) { onDispose { tester.close() } }
                                 WorkspaceHeading(config.name, provider = config.apiProviderTypeId) {
-                                    ConnectionAction(config.id, configManager, saveCoordinator)
+                                    ConnectionAction(config, configManager, saveCoordinator)
                                 }
                                 ModelApiSettingsSection(
                                     config = config, configManager = configManager, saveCoordinator = saveCoordinator,
@@ -539,102 +532,6 @@ private fun WorkspaceSettings(config: ModelConfigData, navigate: (ModelWorkspace
 }
 
 @Composable
-private fun ConnectionAction(id: String, manager: ModelConfigManager, coordinator: ModelConfigSaveCoordinator) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var job by remember { mutableStateOf<Job?>(null) }
-    var service by remember { mutableStateOf<AIService?>(null) }
-    var report by remember { mutableStateOf<List<ConnectionTestItem>?>(null) }
-    DisposableEffect(id) { onDispose { service?.cancelStreaming(); job?.cancel() } }
-    OutlinedButton(
-        onClick = {
-            if (job != null) {
-                service?.cancelStreaming(); job?.cancel()
-            } else {
-                val test = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-                    try {
-                        coordinator.flushAll()
-                        val result = ModelConfigConnectionTester.run(context, manager, manager.requireModelConfig(id),
-                            onActiveServiceChanged = { service = it })
-                        report = result.items.map { ConnectionTestItem(it.type.toLabelResId(), it.type, it.outcome, it.error) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        report = listOf(ConnectionTestItem(R.string.test_item_chat, ModelConnectionTestType.CHAT, ModelConnectionTestOutcome.FAILED, e.message))
-                    } finally {
-                        job = null; service = null
-                    }
-                }
-                job = test
-                test.start()
-            }
-        },
-        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-    ) {
-        if (job != null) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 1.5.dp)
-        else Icon(Icons.Default.ShowChart, null, Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(if (job != null) R.string.cancel else R.string.test_connection_desc), fontSize = 13.sp)
-    }
-    report?.let { results ->
-        ModelWorkspaceDialog(stringResource(R.string.test_connection_desc), { report = null }) {
-            results.forEachIndexed { index, item ->
-                val statusText = item.statusText(context)
-                val contentColor =
-                    when (item.outcome) {
-                        ModelConnectionTestOutcome.PASSED ->
-                            MaterialTheme.colorScheme.primary
-                        ModelConnectionTestOutcome.UNVERIFIED ->
-                            MaterialTheme.colorScheme.tertiary
-                        ModelConnectionTestOutcome.FAILED ->
-                            MaterialTheme.colorScheme.error
-                    }
-                val icon =
-                    when (item.outcome) {
-                        ModelConnectionTestOutcome.PASSED ->
-                            Icons.Default.CheckCircle
-                        ModelConnectionTestOutcome.UNVERIFIED ->
-                            Icons.Default.Info
-                        ModelConnectionTestOutcome.FAILED ->
-                            Icons.Default.Warning
-                    }
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(item.labelResId),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ExpandableStatusText(
-                        text = statusText,
-                        color = contentColor,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                if (index != results.lastIndex) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun HeaderEditor(config: ModelConfigData, dismiss: () -> Unit, save: (String) -> Unit) {
     var headers by remember(config.id) { mutableStateOf(parseHeaderEntries(config.customHeaders)) }
     var presets by remember { mutableStateOf(false) }
@@ -671,57 +568,6 @@ private fun HeaderEditor(config: ModelConfigData, dismiss: () -> Unit, save: (St
                 presets = false
             }
         }
-    }
-}
-
-private data class ConnectionTestItem(
-    val labelResId: Int,
-    val type: ModelConnectionTestType,
-    val outcome: ModelConnectionTestOutcome,
-    val error: String? = null
-) {
-    fun statusText(context: android.content.Context): String {
-        return when (outcome) {
-            ModelConnectionTestOutcome.PASSED ->
-                context.getString(
-                    when (type) {
-                        ModelConnectionTestType.IMAGE ->
-                            R.string.test_media_image_understood
-                        ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_understood
-                        ModelConnectionTestType.VIDEO ->
-                            R.string.test_media_video_understood
-                        else -> R.string.test_connection_success
-                    }
-                )
-            ModelConnectionTestOutcome.UNVERIFIED ->
-                context.getString(
-                    when (type) {
-                        ModelConnectionTestType.IMAGE ->
-                            R.string.test_media_image_unverified
-                        ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_unverified
-                        ModelConnectionTestType.VIDEO ->
-                            R.string.test_media_video_unverified
-                        else -> R.string.test_media_unverified
-                    }
-                )
-            ModelConnectionTestOutcome.FAILED ->
-                context.getString(
-                    R.string.test_connection_failed,
-                    error ?: ""
-                )
-        }
-    }
-}
-
-private fun ModelConnectionTestType.toLabelResId(): Int {
-    return when (this) {
-        ModelConnectionTestType.CHAT -> R.string.test_item_chat
-        ModelConnectionTestType.TOOL_CALL -> R.string.test_item_toolcall
-        ModelConnectionTestType.IMAGE -> R.string.test_item_image
-        ModelConnectionTestType.AUDIO -> R.string.test_item_audio
-        ModelConnectionTestType.VIDEO -> R.string.test_item_video
     }
 }
 

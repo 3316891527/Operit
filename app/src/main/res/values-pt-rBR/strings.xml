@@ -2103,6 +2103,16 @@
     <string name="test_connection_success">sucesso</string>
     <string name="test_connection_failed">Falha: %1$s</string>
     <string name="test_connection_desc">conexão de teste</string>
+    <string name="model_probe_chat">Conversa</string>
+    <string name="model_probe_testing">Testando…</string>
+    <string name="model_probe_count">%1$d de %2$d passaram</string>
+    <string name="model_probe_waiting">Aguardando</string>
+    <string name="model_probe_passed">Passou</string>
+    <string name="model_probe_unverified">Não verificado</string>
+    <string name="model_probe_partial">Sucesso parcial</string>
+    <string name="model_probe_failed">Falha no teste</string>
+    <string name="model_probe_cancel">Cancelar teste</string>
+    <string name="model_probe_retry">Testar de novo</string>
     <string name="test_item_chat">bater papo</string>
     <string name="test_item_toolcall">Chamada de ferramenta</string>
     <string name="test_item_image">foto</string>

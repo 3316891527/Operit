@@ -2744,6 +2744,16 @@
     <string name="test_connection_success">成功</string>
     <string name="test_connection_failed">失败: %1$s</string>
     <string name="test_connection_desc">测试连接</string>
+    <string name="model_probe_chat">对话</string>
+    <string name="model_probe_testing">正在测试…</string>
+    <string name="model_probe_count">%1$d / %2$d 项通过</string>
+    <string name="model_probe_waiting">等待</string>
+    <string name="model_probe_passed">通过</string>
+    <string name="model_probe_unverified">未验证</string>
+    <string name="model_probe_partial">部分通过</string>
+    <string name="model_probe_failed">测试失败</string>
+    <string name="model_probe_cancel">取消测试</string>
+    <string name="model_probe_retry">再测一次</string>
     <string name="test_item_chat">聊天</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">图片</string>

@@ -29,16 +29,17 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
-private const val ToolCallPath = "m14 6 4-4m-4 4 4 4 4-4a6 6 0 0 1-8.3 7.2l-7.4 7.4a2.1 2.1 0 0 1-3-3l7.4-7.4A6 6 0 0 1 18 2"
+internal const val ToolCallPath = "m14 6 4-4m-4 4 4 4 4-4a6 6 0 0 1-8.3 7.2l-7.4 7.4a2.1 2.1 0 0 1-3-3l7.4-7.4A6 6 0 0 1 18 2"
 private const val StreamPath = "M2 7h12m-9 5h13m-8 5h12M3 17h1"
-private const val ImagePath = "M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 14 5-5 4 4 3-3 6 6M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
-private const val AudioPath = "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
-private const val VideoPath = "M5 5h9q2 0 2 2v10q0 2-2 2H5q-3 0-3-3V8q0-3 3-3Zm11 5 6-3v10l-6-3"
+internal const val ImagePath = "M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Zm-3 14 5-5 4 4 3-3 6 6M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
+internal const val AudioPath = "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
+internal const val VideoPath = "M5 5h9q2 0 2 2v10q0 2-2 2H5q-3 0-3-3V8q0-3 3-3Zm11 5 6-3v10l-6-3"
 
 private const val SearchPath = "M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"
 private const val ClockPath = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2"
@@ -149,9 +150,9 @@ private fun CapabilityRow(
 }
 
 @Composable
-private fun CapabilityIcon(pathData: String, tint: Color) {
+internal fun CapabilityIcon(pathData: String, tint: Color, sizeDp: Dp = 16.dp) {
     val path = remember(pathData) { PathParser().parsePathString(pathData).toPath() }
-    Canvas(Modifier.size(16.dp)) {
+    Canvas(Modifier.size(sizeDp)) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             drawPath(path, tint, style = Stroke(width = 1.75f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }

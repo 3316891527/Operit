@@ -2531,6 +2531,16 @@
     <string name="test_connection_success">Succes</string>
     <string name="test_connection_failed">Eșec: %1$s</string>
     <string name="test_connection_desc">Testare conexiune</string>
+    <string name="model_probe_chat">Conversație</string>
+    <string name="model_probe_testing">Se testează…</string>
+    <string name="model_probe_count">%1$d din %2$d reușite</string>
+    <string name="model_probe_waiting">În așteptare</string>
+    <string name="model_probe_passed">Reușit</string>
+    <string name="model_probe_unverified">Neverificat</string>
+    <string name="model_probe_partial">Succes parțial</string>
+    <string name="model_probe_failed">Test eșuat</string>
+    <string name="model_probe_cancel">Anulează testul</string>
+    <string name="model_probe_retry">Repetă testul</string>
     <string name="test_item_chat">Conversație</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Imagine</string>
