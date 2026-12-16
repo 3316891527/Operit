@@ -53,6 +53,13 @@ internal fun buildModelConfigPreview(config: ModelConfigData): String {
             put("images", config.enableDirectImageProcessing)
             put("audio", config.enableDirectAudioProcessing)
             put("video", config.enableDirectVideoProcessing)
+            when (providerCapability(config.apiProviderType)) {
+                ProviderCapability.CODEX_SEARCH -> put("codexWebSearch", config.enableCodexWebSearch)
+                ProviderCapability.GOOGLE_SEARCH -> put("googleSearch", config.enableGoogleSearch)
+                ProviderCapability.CLAUDE_CACHE -> put("claude1hPromptCache", config.enableClaude1hPromptCache)
+                ProviderCapability.PERSISTENT_CLOCK -> put("persistentClock", config.enablePersistentClock)
+                null -> Unit
+            }
         }
         putJsonObject("parameters") {
             if (config.maxTokensEnabled) put("max_tokens", config.maxTokens)

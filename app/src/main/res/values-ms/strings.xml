@@ -2296,6 +2296,18 @@
     <string name="test_connection_success">Berjaya</string>
     <string name="test_connection_failed">Gagal: %1$s</string>
     <string name="test_connection_desc">Uji sambungan</string>
+    <string name="model_probe_chat">Sembang</string>
+    <string name="model_probe_testing">Sedang menguji…</string>
+    <string name="model_probe_count">%1$d daripada %2$d lulus</string>
+    <string name="model_probe_waiting">Menunggu</string>
+    <string name="model_probe_passed">Lulus</string>
+    <string name="model_probe_unverified">Belum disahkan</string>
+    <string name="model_probe_partial">Sebahagian lulus</string>
+    <string name="model_probe_failed">Ujian gagal</string>
+    <string name="model_probe_cancel">Batalkan ujian</string>
+    <string name="model_probe_retry">Uji semula</string>
+    <string name="model_link_refresh_hint">Ketik Muat semula untuk memuatkan senarai model.</string>
+    <string name="model_probe_choose_chat">Pilih model sembang utama yang sah dalam tetapan model fungsi.</string>
     <string name="test_item_chat">Sembang</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Imej</string>
@@ -8302,7 +8314,7 @@
     <string name="model_workspace_audio">pemahaman audio</string>
     <string name="model_workspace_video">pemahaman video</string>
     <string name="model_workspace_media_unavailable">Perkhidmatan ini tidak membenarkan penghantaran langsung bebas</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 dihidupkan</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d dihidupkan</string>
     <string name="model_workspace_service">Kaedah perkhidmatan: %1$s</string>
     <string name="model_workspace_more_actions">Lebih banyak operasi konfigurasi</string>
     <string name="model_workspace_config_preview">Lihat pratonton konfigurasi</string>

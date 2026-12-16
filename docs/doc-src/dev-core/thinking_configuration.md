@@ -2,6 +2,8 @@
 
 模型配置中的思考规则按列表顺序匹配提供商、模型和端点，第一条启用且匹配的规则决定行为。顺序由用户管理，不按模型名称、正则或匹配条件数量自动判断优先级。
 
+「模型参数 → 思考强度」只展示当前主对话模型按端点和规则匹配出的档位。当前角色卡固定模型时使用固定绑定，其他配置仍可通过「匹配规则」逐个预览和编辑。打开页面不会重写已保存的档位。
+
 ## 从预设开始编辑
 
 模型配置页面的“从预设添加”列出当前提供商的内置模板。可以添加一条，也可以添加全部；它们都是完整副本，追加到现有规则之后，不重置已保存的规则。每条规则的菜单提供“复制规则”和“置顶”，使用与模型配置页面一致的居中圆角菜单和带图标操作行，并保留上移、下移操作。
@@ -16,7 +18,9 @@
 
 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 使用独立必选规则。OpenAI Chat 和 Responses 及各自通用类型提供 low、medium、high、xhigh、max，不包含 Pro。旧型号的十档 Responses 规则不变。
 
-Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guides/persistent-reasoning) 是实验性持续推理，不是 effort 值。请求设置 `reasoning.experimental.persistent.deadline` 为 `24h`，合并 `clock` 和 `reasoning.encrypted_content`，移除互斥的 effort、Pro 模式和 truncation。原有工具不被替换。不会自动切换为后台任务，也不实现跨轮时限续期。代理超时和多轮时间项回放需单独验证。
+Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guides/persistent-reasoning) 是实验性持续推理，不是 effort 值。请求设置 `reasoning.experimental.persistent.deadline` 为 `24h`，保留 `reasoning.encrypted_content`，移除互斥的 effort、Pro 模式和 truncation。原有工具不被替换。不会自动切换为后台任务，也不实现跨轮时限续期。代理超时和多轮时间项回放需单独验证。
+
+「请求能力 → 持久推理 · Clock」默认关闭，旧配置也不会自动声明 `clock`。确认端点接受这个工具后才需要打开。仅选用持久档位时追加一次；普通档位与已有函数工具不受影响。切换服务或修改端点后需重新开启。能否在没有该工具的情况下使用持续推理取决于上游。
 
 模型配置从版本 7 升级至 8 时只刷新完整匹配旧内置指纹的四类列表。手动编辑过规则时，可从预设添加 GPT-6.3 Astra，并检查规则顺序。
 

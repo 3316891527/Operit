@@ -380,6 +380,7 @@ fun MarketBrowseCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = model.title,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

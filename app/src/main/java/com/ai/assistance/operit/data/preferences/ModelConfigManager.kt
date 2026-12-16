@@ -170,7 +170,6 @@ class ModelConfigManager internal constructor(
                     name = context.getString(R.string.model_config_default_name),
                     apiKey = "",
                     apiEndpoint = ApiPreferences.DEFAULT_API_ENDPOINT,
-                    modelName = ApiPreferences.DEFAULT_MODEL_NAME,
                     apiProviderType = DEFAULT_API_PROVIDER_TYPE,
                     apiProviderTypeId = DEFAULT_API_PROVIDER_TYPE.name,
                     enableToolCall = ModelConfigDefaults.DEFAULT_ENABLE_TOOL_CALL,
@@ -191,10 +190,7 @@ class ModelConfigManager internal constructor(
                     repetitionPenalty = StandardModelParameters.DEFAULT_REPETITION_PENALTY,
                     customParameters = "[]",
                     thinkingConfigurations = thinkingRulesForProvider(DEFAULT_API_PROVIDER_TYPE.name),
-                    thinkingOptionId = firstThinkingOptionIdForModel(
-                            DEFAULT_API_PROVIDER_TYPE.name,
-                            ApiPreferences.DEFAULT_MODEL_NAME
-                    )
+                    thinkingOptionId = firstThinkingOptionIdForProvider(DEFAULT_API_PROVIDER_TYPE.name)
             )
         }
 
@@ -804,11 +800,16 @@ class ModelConfigManager internal constructor(
             }
 
             val transformed = normalizeConfig(transform(normalizeConfig(current)))
-            val thinkingChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
-                current.apiEndpoint != transformed.apiEndpoint || current.modelName != transformed.modelName ||
+            val targetChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
+                current.apiEndpoint != transformed.apiEndpoint
+            val thinkingChanged = targetChanged || current.modelName != transformed.modelName ||
                 current.thinkingConfigurations != transformed.thinkingConfigurations
             val newConfig = if (thinkingChanged) {
-                transformed.copy(thinkingOptionId = resolveThinkingOptionIdForModels(transformed))
+                transformed.copy(
+                    thinkingOptionId = resolveThinkingOptionIdForModels(transformed),
+                    // 时钟兼容性属于端点。旧编辑入口切换服务时也不能沿用授权。
+                    enablePersistentClock = !targetChanged && transformed.enablePersistentClock,
+                )
             } else transformed
             preferences[configKey] = json.encodeToString(newConfig)
             previous = current
@@ -916,13 +917,12 @@ class ModelConfigManager internal constructor(
     internal suspend fun createWorkspaceConfig(name: String, groupId: String?, providerId: String): String {
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         val endpoint = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
-        val models = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
         return insertConfig(ModelConfigData(
             id = UUID.randomUUID().toString(), name = name, groupId = groupId,
             apiProviderType = provider ?: ApiProviderType.OTHER, apiProviderTypeId = providerId,
-            apiEndpoint = endpoint, modelName = models,
+            apiEndpoint = endpoint,
             thinkingConfigurations = thinkingRulesForProvider(providerId),
-            thinkingOptionId = firstThinkingOptionIdForModel(providerId, models, endpoint),
+            thinkingOptionId = firstThinkingOptionIdForModel(providerId, "", endpoint),
         ))
     }
 
@@ -1314,7 +1314,8 @@ class ModelConfigManager internal constructor(
             enableClaude1hPromptCache: Boolean,
             enableToolCall: Boolean,
             enableStreamOutput: Boolean,
-            clearApiKeys: Boolean = false,
+            providerSwitchSource: ModelConfigData? = null,
+            enablePersistentClock: Boolean? = null,
             expectedProviderId: String? = null,
             expectedEndpoint: String? = null,
             legacyApiKey: String? = null,
@@ -1325,7 +1326,11 @@ class ModelConfigManager internal constructor(
             require(expectedProviderId == null || it.apiProviderTypeId == expectedProviderId)
             require(expectedEndpoint == null || it.apiEndpoint == expectedEndpoint)
             val configWithKeys = when {
-                clearApiKeys -> it.withApiKeys(emptyList()).copy(customHeaders = "{}")
+                providerSwitchSource != null -> {
+                    // 确认后若又导入或编辑了凭据，不允许旧选择器清掉新数据。
+                    requireCredentialSource(it, providerSwitchSource)
+                    it.withApiKeys(emptyList()).copy(customHeaders = "{}")
+                }
                 legacyApiKey != null -> it.withLegacyProviderKey(apiProviderTypeId, legacyApiKey)
                 else -> it
             }
@@ -1347,6 +1352,7 @@ class ModelConfigManager internal constructor(
                     enableDirectVideoProcessing = enableDirectVideoProcessing,
                     enableGoogleSearch = enableGoogleSearch,
                     enableCodexWebSearch = enableCodexWebSearch,
+                    enablePersistentClock = enablePersistentClock ?: it.enablePersistentClock,
                     enableClaude1hPromptCache = enableClaude1hPromptCache,
                     enableToolCall = enableToolCall,
                     enableStreamOutput = enableStreamOutput,
