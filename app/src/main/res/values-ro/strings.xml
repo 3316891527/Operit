@@ -2531,6 +2531,18 @@
     <string name="test_connection_success">Succes</string>
     <string name="test_connection_failed">Eșec: %1$s</string>
     <string name="test_connection_desc">Testare conexiune</string>
+    <string name="model_probe_chat">Conversație</string>
+    <string name="model_probe_testing">Se testează…</string>
+    <string name="model_probe_count">%1$d din %2$d reușite</string>
+    <string name="model_probe_waiting">În așteptare</string>
+    <string name="model_probe_passed">Reușit</string>
+    <string name="model_probe_unverified">Neverificat</string>
+    <string name="model_probe_partial">Succes parțial</string>
+    <string name="model_probe_failed">Test eșuat</string>
+    <string name="model_probe_cancel">Anulează testul</string>
+    <string name="model_probe_retry">Repetă testul</string>
+    <string name="model_link_refresh_hint">Apasă pe Reîmprospătare pentru a încărca modelele.</string>
+    <string name="model_probe_choose_chat">Selectează un model valid pentru conversația principală în setările modelelor pe funcții.</string>
     <string name="test_item_chat">Conversație</string>
     <string name="test_item_toolcall">Tool Call</string>
     <string name="test_item_image">Imagine</string>
@@ -8895,7 +8907,7 @@
     <string name="model_workspace_audio">înțelegere audio</string>
     <string name="model_workspace_video">înțelegere video</string>
     <string name="model_workspace_media_unavailable">Acest serviciu nu permite transmiterea directă independentă</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 pornit</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d pornit</string>
     <string name="model_workspace_service">Metoda de service: %1$s</string>
     <string name="model_workspace_more_actions">Mai multe operațiuni de configurare</string>
     <string name="model_workspace_config_preview">Vizualizați previzualizarea configurației</string>

@@ -431,6 +431,7 @@ internal object ThinkingConfigurationApplier {
         enableThinking: Boolean,
         // The selected option belongs to the model configuration; never read a global preference here.
         optionId: String,
+        enablePersistentClock: Boolean = false,
     ) {
         apply(
             requestJson = requestJson,
@@ -440,6 +441,7 @@ internal object ThinkingConfigurationApplier {
             thinkingConfigurations = thinkingConfigurations,
             enableThinking = enableThinking,
             optionId = optionId,
+            enablePersistentClock = enablePersistentClock,
         )
     }
 
@@ -451,6 +453,7 @@ internal object ThinkingConfigurationApplier {
         thinkingConfigurations: String,
         enableThinking: Boolean,
         optionId: String,
+        enablePersistentClock: Boolean = false,
     ): ThinkingQualityMapping {
         val mapping = ThinkingQualityMappingRegistry.resolve(
             providerTypeId,
@@ -468,7 +471,7 @@ internal object ThinkingConfigurationApplier {
             val selected = requireNotNull(mapping.optionFor(thinking.thinkingOptionId))
             selected.actions.forEach { applyAction(requestJson, it) }
             if (providerTypeId.trim().uppercase(Locale.US) in responsesProviders) {
-                PersistentReasoning.apply(requestJson, mapping, selected)
+                PersistentReasoning.apply(requestJson, mapping, selected, enablePersistentClock)
             }
         }
         return mapping

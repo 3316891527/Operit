@@ -11,6 +11,9 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+
+- [模型请求能力、切换服务和市场标题](model-capabilities-theme/index.md)
+- [个人化唤醒与 Java 桥扫描缓冲的内存开销](wake-scanner-memory/index.md)
 - [聊天工具读图引用误显示](chat-image-markup/index.md)
 - [减少回复流中的卡片扫描和全文缓存](card-stream-memory/index.md)
 - [工作区 Markdown 锚点与折叠块](workspace-markdown-anchors-and-details/index.md)

@@ -113,6 +113,7 @@ internal fun providerSelectionGroups(
 internal fun ApiProviderDialog(
     selectedProviderTypeId: String,
     onDismissRequest: () -> Unit,
+    confirmCredentialRemoval: Boolean = false,
     onProviderSelected: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -124,6 +125,8 @@ internal fun ApiProviderDialog(
         )
     }
 
+    var pending by remember(selectedProviderTypeId, confirmCredentialRemoval) { mutableStateOf<String?>(null) }
+    val target = pending
     ModelWorkspaceDialog(
         title = stringResource(R.string.select_api_provider_title),
         onDismiss = onDismissRequest,
@@ -131,12 +134,34 @@ internal fun ApiProviderDialog(
     ) {
         ApiProviderPicker(
             groups = groups,
-            selectedProviderTypeId = selectedProviderTypeId,
-            onProviderSelected = onProviderSelected,
+            selectedProviderTypeId = target ?: selectedProviderTypeId,
+            onProviderSelected = { id ->
+                when {
+                    id.equals(selectedProviderTypeId, ignoreCase = true) -> onDismissRequest()
+                    confirmCredentialRemoval -> pending = id
+                    else -> onProviderSelected(id)
+                }
+            },
             modifier = Modifier.weight(1f, fill = false),
         )
-        TextButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.cancel))
+        if (target == null) {
+            TextButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.cancel))
+            }
+        } else {
+            // 在原选择器内确认，避免叠加弹窗；确认前不修改表单或触发自动保存。
+            Text(
+                stringResource(R.string.model_link_switch_service_title, providerShortName(getProviderDisplayName(target, context))),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                stringResource(R.string.model_link_switch_service_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            ModelConnectActions(stringResource(R.string.model_link_switch_service), onDismissRequest, { onProviderSelected(target) })
         }
     }
 }

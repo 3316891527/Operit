@@ -16,6 +16,8 @@ import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.ai.assistance.operit.api.chat.AIService
 import com.ai.assistance.operit.api.chat.AIServiceFactory
 import com.ai.assistance.operit.core.chat.media.MediaLinkBuilder
@@ -76,6 +78,15 @@ internal fun resolveConnectionTestThinking(
     )
 }
 
+// 测试列表与执行条件共用一个来源，流式输出和供应商开关不是独立测试项。
+internal fun ModelConfigData.connectionTestPlan(): List<ModelConnectionTestType> = buildList {
+    add(ModelConnectionTestType.CHAT)
+    if (enableToolCall) add(ModelConnectionTestType.TOOL_CALL)
+    if (enableDirectImageProcessing) add(ModelConnectionTestType.IMAGE)
+    if (enableDirectAudioProcessing) add(ModelConnectionTestType.AUDIO)
+    if (enableDirectVideoProcessing) add(ModelConnectionTestType.VIDEO)
+}
+
 object ModelConfigConnectionTester {
     /**
      * One complete tool-call round trip for the Tool Call probe: the user asks, the assistant calls
@@ -106,10 +117,22 @@ object ModelConfigConnectionTester {
         config: ModelConfigData,
         requestedModelIndex: Int = 0,
         onActiveServiceChanged: (AIService?) -> Unit = {}
+    ): ModelConnectionTestReport = runWithProgress(
+        context, modelConfigManager, config, requestedModelIndex, onActiveServiceChanged, onItemFinished = {}
+    )
+
+    internal suspend fun runWithProgress(
+        context: Context,
+        modelConfigManager: ModelConfigManager,
+        config: ModelConfigData,
+        requestedModelIndex: Int = 0,
+        onActiveServiceChanged: (AIService?) -> Unit,
+        onItemFinished: (ModelConnectionTestItem) -> Unit,
     ): ModelConnectionTestReport {
         val actualModelIndex = getValidModelIndex(config.modelName, requestedModelIndex)
         val testedModelName = getModelByIndex(config.modelName, actualModelIndex)
         val configForTest = config.copy(modelName = testedModelName)
+        val plan = configForTest.connectionTestPlan()
         val items = mutableListOf<ModelConnectionTestItem>()
 
         val service =
@@ -145,6 +168,7 @@ object ModelConfigConnectionTester {
                 type: ModelConnectionTestType,
                 block: suspend () -> ModelConnectionTestOutcome
             ) {
+                currentCoroutineContext().ensureActive()
                 val item =
                     try {
                         ModelConnectionTestItem(type = type, outcome = block())
@@ -157,7 +181,10 @@ object ModelConfigConnectionTester {
                             error = e.message
                         )
                     }
+                // 请求取消后，部分服务仍可能以普通异常结束，不能把它当成测试失败继续上报。
+                currentCoroutineContext().ensureActive()
                 items.add(item)
+                onItemFinished(item)
             }
 
             runCase(ModelConnectionTestType.CHAT) {
@@ -165,7 +192,7 @@ object ModelConfigConnectionTester {
                 ModelConnectionTestOutcome.PASSED
             }
 
-            if (configForTest.enableToolCall) {
+            if (ModelConnectionTestType.TOOL_CALL in plan) {
                 runCase(ModelConnectionTestType.TOOL_CALL) {
                     val availableTools =
                         listOf(
@@ -202,7 +229,7 @@ object ModelConfigConnectionTester {
                 }
             }
 
-            if (configForTest.enableDirectImageProcessing) {
+            if (ModelConnectionTestType.IMAGE in plan) {
                 runCase(ModelConnectionTestType.IMAGE) {
                     val imageFile =
                         AssetCopyUtils.copyAssetToCache(context, MediaCapabilityProbe.IMAGE_ASSET_PATH)
@@ -233,7 +260,7 @@ object ModelConfigConnectionTester {
                 }
             }
 
-            if (configForTest.enableDirectAudioProcessing) {
+            if (ModelConnectionTestType.AUDIO in plan) {
                 runCase(ModelConnectionTestType.AUDIO) {
                     val audioFile =
                         AssetCopyUtils.copyAssetToCache(context, MediaCapabilityProbe.AUDIO_ASSET_PATH)
@@ -264,7 +291,7 @@ object ModelConfigConnectionTester {
                 }
             }
 
-            if (configForTest.enableDirectVideoProcessing) {
+            if (ModelConnectionTestType.VIDEO in plan) {
                 runCase(ModelConnectionTestType.VIDEO) {
                     val videoFile =
                         AssetCopyUtils.copyAssetToCache(context, MediaCapabilityProbe.VIDEO_ASSET_PATH)

@@ -34,14 +34,17 @@ object ThemeSourceSchema {
     private fun SerialDescriptor.model(): String = serialName.removeSuffix("?").substringAfterLast('.')
     private fun range(min: Number, max: Number, unit: String = "", exclusive: Boolean = false) = Rule(min.toDouble(), max.toDouble(), exclusive, unit)
     private fun choices(vararg values: String) = Rule(choices = values.toList())
+    private val colorPattern = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
+    private val colorFields = setOf("color", "fillColor", "contentColor", "strokeColor", "tintColor", "backgroundColor")
+    private val imageOwners = setOf("ThemeScriptLayer", "ThemeAppearanceIcon")
     val states = listOf("pressed", "focused", "selected", "disabled", "error")
     val fontFamilies = listOf("default", "sans-serif", "serif", "monospace", "cursive")
 
     fun rule(owner: SerialDescriptor, name: String, path: ThemeJsonPath = emptyList()): Rule {
-        if (owner.model() == "ThemeScriptInsets" && path.dropLast(1).lastOrNull() == "slices") return range(0, 2048, "source pixels")
         val model = owner.model()
+        if (model == "ThemeScriptInsets" && path.getOrNull(path.lastIndex - 1) == "slices") return range(0, 2048, "source pixels")
         if (name == "apiVersion") return range(ThemeScriptContract.API_VERSION, ThemeScriptContract.API_VERSION)
-        if (name in setOf("color", "fillColor", "contentColor", "strokeColor", "tintColor", "backgroundColor")) return Rule(color = true)
+        if (name in colorFields) return Rule(color = true)
         if (name == "opacity") return range(0, 1)
         if (name == "strokeWidth") return range(0, 16, "dp")
         return when (model) {
@@ -72,7 +75,7 @@ object ThemeSourceSchema {
             }
             "ThemeScriptInsets" -> range(0, 48, "dp")
             "ThemeScriptPopupOffset" -> range(0, ThemeScriptContract.MAX_POPUP_OFFSET_DP, "dp; chat popups")
-            "ThemeScriptBounds" -> if (name in setOf("x", "y")) range(-1, 1) else range(0, 1, exclusive = true)
+            "ThemeScriptBounds" -> if (name == "x" || name == "y") range(-1, 1) else range(0, 1, exclusive = true)
             "ThemeAppearanceShape" -> if (name == "type") choices("rounded", "cut", "circle") else range(0, 128, "dp")
             "ThemeAppearanceIcon" -> if (name == "size") range(8, 64, "dp") else Rule()
             "ThemeAppearanceText", "ThemeTextDecoratorStyle" -> when (name) {
@@ -124,7 +127,7 @@ object ThemeSourceSchema {
         "textStyles" -> ThemeStyleTargets.textIds.toList()
         "modes" -> listOf("light", "dark")
         "states" -> states
-        "light", "dark" -> if (path.dropLast(1).lastOrNull() == "palette") ThemeScriptContract.colorTokens.toList() else null
+        "light", "dark" -> if (path.getOrNull(path.lastIndex - 1) == "palette") ThemeScriptContract.colorTokens.toList() else null
         else -> null
     }
 
@@ -155,29 +158,42 @@ object ThemeSourceSchema {
 
     fun check(value: JsonElement, descriptor: SerialDescriptor, assets: Map<String, String>, path: ThemeJsonPath = emptyList()) {
         fun ensure(ok: Boolean, reason: String, location: ThemeJsonPath = path) { if (!ok) throw ThemeContractException(location, reason) }
-        if (value == JsonNull) { ensure(descriptor.isNullable, "Expected ${descriptor.kind}; null is not allowed"); return }
+        if (value == JsonNull) {
+            if (!descriptor.isNullable) throw ThemeContractException(path, "Expected ${descriptor.kind}; null is not allowed")
+            return
+        }
         when (descriptor.kind) {
             StructureKind.CLASS -> {
                 ensure(value is JsonObject, "Expected an object")
                 val obj = value.jsonObject
                 obj.forEach { (name, child) ->
                     val index = descriptor.getElementIndex(name)
-                    ensure(index >= 0, "Unknown field '$name'. Allowed: ${(0 until descriptor.elementsCount).joinToString { descriptor.getElementName(it) }}", path + name)
-                    check(child, descriptor.getElementDescriptor(index), assets, path + name)
-                    if (child != JsonNull) checkRule(child, rule(descriptor, name, path + name), descriptor, name, assets, path + name)
+                    // 成功路径不拼接字段清单；同一字段的递归检查与规则检查共用路径。
+                    val childPath = path + name
+                    if (index < 0) {
+                        val fields = (0 until descriptor.elementsCount).joinToString { descriptor.getElementName(it) }
+                        throw ThemeContractException(childPath, "Unknown field '$name'. Allowed: $fields")
+                    }
+                    check(child, descriptor.getElementDescriptor(index), assets, childPath)
+                    if (child != JsonNull) checkRule(child, rule(descriptor, name, childPath), descriptor, name, assets, childPath)
                 }
                 for (index in 0 until descriptor.elementsCount) {
+                    if (descriptor.isElementOptional(index)) continue
                     val name = descriptor.getElementName(index)
-                    ensure(descriptor.isElementOptional(index) || name in obj, "Missing required field '$name'", path + name)
+                    if (name !in obj) throw ThemeContractException(path + name, "Missing required field '$name'")
                 }
             }
             StructureKind.MAP -> {
                 ensure(value is JsonObject, "Expected an object")
                 val allowed = allowedKeys(path)
+                val palette = path.getOrNull(path.lastIndex - 1) == "palette"
                 value.jsonObject.forEach { (key, child) ->
-                    ensure(allowed == null || key in allowed, "Unknown target '$key'. Allowed: ${allowed?.joinToString()}", path + key)
-                    check(child, descriptor.getElementDescriptor(1), assets, path + key)
-                    if (path.dropLast(1).lastOrNull() == "palette") ensure(child.jsonPrimitive.content.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")), "Expected #RRGGBB or #AARRGGBB", path + key)
+                    val childPath = path + key
+                    if (allowed != null && key !in allowed) {
+                        throw ThemeContractException(childPath, "Unknown target '$key'. Allowed: ${allowed.joinToString()}")
+                    }
+                    check(child, descriptor.getElementDescriptor(1), assets, childPath)
+                    if (palette) ensure(child.jsonPrimitive.content.matches(colorPattern), "Expected #RRGGBB or #AARRGGBB", childPath)
                 }
             }
             StructureKind.LIST -> {
@@ -193,20 +209,30 @@ object ThemeSourceSchema {
     }
 
     private fun checkRule(value: JsonElement, rule: Rule, owner: SerialDescriptor, name: String, assets: Map<String, String>, path: ThemeJsonPath) {
-        fun ensure(ok: Boolean, reason: String) { if (!ok) throw ThemeContractException(path, reason) }
         val primitive = value as? JsonPrimitive
         if (rule.minimum != null) {
             val number = primitive?.doubleOrNull
-            ensure(number != null && number.isFinite() && (if (rule.exclusiveMinimum) number > rule.minimum else number >= rule.minimum) && (rule.maximum == null || number <= rule.maximum), "Allowed range: ${rule.description()}")
+            if (number == null || !number.isFinite() ||
+                (if (rule.exclusiveMinimum) number <= rule.minimum else number < rule.minimum) ||
+                (rule.maximum != null && number > rule.maximum)
+            ) throw ThemeContractException(path, "Allowed range: ${rule.description()}")
         }
-        if (rule.color) ensure(primitive?.content?.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")) == true, "Expected ${rule.description()}")
-        if (rule.maxLength != null) ensure(primitive != null && primitive.content.length <= rule.maxLength, rule.description())
+        if (rule.color && primitive?.content?.matches(colorPattern) != true) {
+            throw ThemeContractException(path, "Expected ${rule.description()}")
+        }
+        if (rule.maxLength != null && (primitive == null || primitive.content.length > rule.maxLength)) {
+            throw ThemeContractException(path, rule.description())
+        }
         if (rule.choices.isNotEmpty()) {
             val accepted = if (name == "family") options(appearance, listOf("typography", "family"), assets) else rule.choices
-            ensure(primitive?.content in accepted, "Allowed values: ${accepted.joinToString()}")
+            if (primitive?.content !in accepted) throw ThemeContractException(path, "Allowed values: ${accepted.joinToString()}")
         }
-        if (name == "asset" && owner.model() in setOf("ThemeScriptLayer", "ThemeAppearanceIcon")) {
-            ensure(primitive?.content in assets.filterValues(ThemeAssetFormats::isImage).keys, "Expected an imported image asset ID. Available: ${assets.filterValues(ThemeAssetFormats::isImage).keys.joinToString()}")
+        if (name == "asset" && owner.model() in imageOwners) {
+            val file = primitive?.content?.let(assets::get)
+            if (file == null || !ThemeAssetFormats.isImage(file)) {
+                val ids = assets.filterValues(ThemeAssetFormats::isImage).keys.joinToString()
+                throw ThemeContractException(path, "Expected an imported image asset ID. Available: $ids")
+            }
         }
     }
 }

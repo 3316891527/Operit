@@ -6,7 +6,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
@@ -47,17 +46,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceMenu
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.EnhancedAIService
-import com.ai.assistance.operit.api.chat.AIService
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyPoolAvailabilityTester
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
-import com.ai.assistance.operit.api.chat.model.ModelConfigConnectionTester
-import com.ai.assistance.operit.api.chat.model.ModelConnectionTestOutcome
-import com.ai.assistance.operit.api.chat.model.ModelConnectionTestType
-import com.ai.assistance.operit.ui.features.management.settings.components.ExpandableStatusText
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
@@ -79,7 +75,6 @@ import com.ai.assistance.operit.ui.features.management.settings.sections.Setting
 import com.ai.assistance.operit.ui.features.management.settings.sections.SettingsTextField
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -270,9 +265,7 @@ private fun ModelConfigContent(
         if (enteredDirectly && selectedId.isEmpty() && selection.availableConfigs.isNotEmpty()) {
             val prompt = ActivePromptManager.getInstance(context).getActivePrompt()
             val card = (prompt as? ActivePrompt.CharacterCard)?.let { CharacterCardManager.getInstance(context).getCharacterCard(it.id) }
-            val fixed = card?.takeIf {
-                CharacterCardChatModelBindingMode.normalize(it.chatModelBindingMode) == CharacterCardChatModelBindingMode.FIXED_CONFIG
-            }?.chatModelConfigId?.takeIf { it.isNotBlank() }
+            val fixed = card?.fixedChatBinding()?.configId
             selectedId = resolveWorkspaceConfig(selection.availableConfigs.map { it.id }, null,
                 fixed ?: functionalConfigManager.getConfigIdForFunction(FunctionType.CHAT), selection.workspaceConfigId)
         } else if (selectedId.isBlank() || configManager.configSelectionFlow.first().availableConfigs.none { it.id == selectedId }) {
@@ -405,7 +398,14 @@ private fun ModelConfigContent(
                                 val tester = remember(config.id) { ApiKeyPoolAvailabilityTester(config.id, configManager) }
                                 DisposableEffect(tester) { onDispose { tester.close() } }
                                 WorkspaceHeading(config.name, provider = config.apiProviderTypeId) {
-                                    ConnectionAction(config.id, configManager, saveCoordinator)
+                                    ConnectionAction(config.id, configManager, saveCoordinator) {
+                                        val active = ActivePromptManager.getInstance(context).getActivePrompt()
+                                        val card = (active as? ActivePrompt.CharacterCard)?.let {
+                                            CharacterCardManager.getInstance(context).getCharacterCard(it.id)
+                                        }
+                                        card?.fixedChatBinding()
+                                            ?: functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT)
+                                    }
                                 }
                                 ModelApiSettingsSection(
                                     config = config, configManager = configManager, saveCoordinator = saveCoordinator,
@@ -419,7 +419,12 @@ private fun ModelConfigContent(
                             ModelWorkspaceTab.PARAMETERS -> ModelParametersSection(
                                 config = config, configManager = configManager, saveCoordinator = saveCoordinator,
                                 showNotification = ::showNotification,
-                                thinkingContent = { ThinkingConfigurationsSection(config, configManager, saveCoordinator, ::showNotification) },
+                                thinkingContent = {
+                                    ThinkingConfigurationsSection(
+                                        config, configManager, saveCoordinator, ::showNotification,
+                                        activeChatBinding(mappings[FunctionType.CHAT]),
+                                    )
+                                },
                                 requestSettingsContent = { AdvancedSettingsSection(config, configManager, saveCoordinator, ::showNotification) },
                             )
                             ModelWorkspaceTab.SUMMARY -> ModelContextSummaryContent(config, configManager, saveCoordinator, ::showNotification)
@@ -532,102 +537,6 @@ private fun WorkspaceSettings(config: ModelConfigData, navigate: (ModelWorkspace
 }
 
 @Composable
-private fun ConnectionAction(id: String, manager: ModelConfigManager, coordinator: ModelConfigSaveCoordinator) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var job by remember { mutableStateOf<Job?>(null) }
-    var service by remember { mutableStateOf<AIService?>(null) }
-    var report by remember { mutableStateOf<List<ConnectionTestItem>?>(null) }
-    DisposableEffect(id) { onDispose { service?.cancelStreaming(); job?.cancel() } }
-    OutlinedButton(
-        onClick = {
-            if (job != null) {
-                service?.cancelStreaming(); job?.cancel()
-            } else {
-                val test = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-                    try {
-                        coordinator.flushAll()
-                        val result = ModelConfigConnectionTester.run(context, manager, manager.requireModelConfig(id),
-                            onActiveServiceChanged = { service = it })
-                        report = result.items.map { ConnectionTestItem(it.type.toLabelResId(), it.type, it.outcome, it.error) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        report = listOf(ConnectionTestItem(R.string.test_item_chat, ModelConnectionTestType.CHAT, ModelConnectionTestOutcome.FAILED, e.message))
-                    } finally {
-                        job = null; service = null
-                    }
-                }
-                job = test
-                test.start()
-            }
-        },
-        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-    ) {
-        if (job != null) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 1.5.dp)
-        else Icon(Icons.Default.ShowChart, null, Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(if (job != null) R.string.cancel else R.string.test_connection_desc), fontSize = 13.sp)
-    }
-    report?.let { results ->
-        ModelWorkspaceDialog(stringResource(R.string.test_connection_desc), { report = null }) {
-            results.forEachIndexed { index, item ->
-                val statusText = item.statusText(context)
-                val contentColor =
-                    when (item.outcome) {
-                        ModelConnectionTestOutcome.PASSED ->
-                            MaterialTheme.colorScheme.primary
-                        ModelConnectionTestOutcome.UNVERIFIED ->
-                            MaterialTheme.colorScheme.tertiary
-                        ModelConnectionTestOutcome.FAILED ->
-                            MaterialTheme.colorScheme.error
-                    }
-                val icon =
-                    when (item.outcome) {
-                        ModelConnectionTestOutcome.PASSED ->
-                            Icons.Default.CheckCircle
-                        ModelConnectionTestOutcome.UNVERIFIED ->
-                            Icons.Default.Info
-                        ModelConnectionTestOutcome.FAILED ->
-                            Icons.Default.Warning
-                    }
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(item.labelResId),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ExpandableStatusText(
-                        text = statusText,
-                        color = contentColor,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                if (index != results.lastIndex) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun HeaderEditor(config: ModelConfigData, dismiss: () -> Unit, save: (String) -> Unit) {
     var headers by remember(config.id) { mutableStateOf(parseHeaderEntries(config.customHeaders)) }
     var presets by remember { mutableStateOf(false) }
@@ -667,55 +576,26 @@ private fun HeaderEditor(config: ModelConfigData, dismiss: () -> Unit, save: (St
     }
 }
 
-private data class ConnectionTestItem(
-    val labelResId: Int,
-    val type: ModelConnectionTestType,
-    val outcome: ModelConnectionTestOutcome,
-    val error: String? = null
-) {
-    fun statusText(context: android.content.Context): String {
-        return when (outcome) {
-            ModelConnectionTestOutcome.PASSED ->
-                context.getString(
-                    when (type) {
-                        ModelConnectionTestType.IMAGE ->
-                            R.string.test_media_image_understood
-                        ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_understood
-                        ModelConnectionTestType.VIDEO ->
-                            R.string.test_media_video_understood
-                        else -> R.string.test_connection_success
-                    }
-                )
-            ModelConnectionTestOutcome.UNVERIFIED ->
-                context.getString(
-                    when (type) {
-                        ModelConnectionTestType.IMAGE ->
-                            R.string.test_media_image_unverified
-                        ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_unverified
-                        ModelConnectionTestType.VIDEO ->
-                            R.string.test_media_video_unverified
-                        else -> R.string.test_media_unverified
-                    }
-                )
-            ModelConnectionTestOutcome.FAILED ->
-                context.getString(
-                    R.string.test_connection_failed,
-                    error ?: ""
-                )
-        }
-    }
+// 与聊天输入栏保持一致：当前角色卡固定模型时，以角色卡的绑定为准。
+@Composable
+private fun activeChatBinding(global: FunctionConfigMapping?): FunctionConfigMapping? {
+    val context = LocalContext.current
+    val prompt by remember(context) { ActivePromptManager.getInstance(context).activePromptFlow }
+        .collectAsState(initial = null)
+    val active = prompt ?: return null
+    if (active !is ActivePrompt.CharacterCard) return global
+    val card = key(active.id) {
+        remember(context, active.id) { CharacterCardManager.getInstance(context).getCharacterCardFlow(active.id) }
+            .collectAsState(initial = null).value
+    } ?: return null
+    return card.fixedChatBinding() ?: global
 }
 
-private fun ModelConnectionTestType.toLabelResId(): Int {
-    return when (this) {
-        ModelConnectionTestType.CHAT -> R.string.test_item_chat
-        ModelConnectionTestType.TOOL_CALL -> R.string.test_item_toolcall
-        ModelConnectionTestType.IMAGE -> R.string.test_item_image
-        ModelConnectionTestType.AUDIO -> R.string.test_item_audio
-        ModelConnectionTestType.VIDEO -> R.string.test_item_video
-    }
+private fun com.ai.assistance.operit.data.model.CharacterCard.fixedChatBinding(): FunctionConfigMapping? {
+    val fixedId = chatModelConfigId
+    if (CharacterCardChatModelBindingMode.normalize(chatModelBindingMode) != CharacterCardChatModelBindingMode.FIXED_CONFIG ||
+        fixedId.isNullOrBlank()) return null
+    return FunctionConfigMapping(fixedId, modelIndex = chatModelIndex.coerceAtLeast(0), modelId = chatModelId)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -724,7 +604,8 @@ private fun ThinkingConfigurationsSection(
     config: ModelConfigData,
     configManager: ModelConfigManager,
     saveCoordinator: ModelConfigSaveCoordinator,
-    showNotification: (String, OKToast.Kind) -> Unit
+    showNotification: (String, OKToast.Kind) -> Unit,
+    chatBinding: FunctionConfigMapping?,
 ) {
     val latestConfig by rememberUpdatedState(config)
     val parsedRules = remember(config.id, config.thinkingConfigurations) {
@@ -790,21 +671,19 @@ private fun ThinkingConfigurationsSection(
 
     var showRules by rememberSaveable(config.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val choices = remember(config.modelName, config.apiProviderTypeId, config.apiEndpoint, config.thinkingConfigurations) {
-        getModelList(config.modelName).flatMap { model ->
-            runCatching {
-                ThinkingQualityMappingRegistry.resolve(config.apiProviderTypeId, model, config.apiEndpoint, config.thinkingConfigurations).options
-            }.getOrElse { emptyList() }
-        }.distinctBy { it.id }
+    val chatMatch = remember(config.id, config.modelName, config.apiProviderTypeId, config.apiEndpoint,
+        config.thinkingConfigurations, chatBinding) {
+        runCatching { config.chatThinkingMapping(chatBinding) }
     }
+    val mapping = chatMatch.getOrNull()
     Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.mw_thinking), Modifier.weight(1f), fontSize = 14.sp)
         TextButton(onClick = { showRules = true }) { Text(stringResource(R.string.mw_rules), fontSize = 13.sp) }
     }
-    if (choices.isNotEmpty()) {
-        val active = config.thinkingOptionId
+    if (mapping != null && mapping.control == ThinkingQualityControl.LEVELS) {
+        val active = mapping.resolveOptionId(config.thinkingOptionId)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            choices.forEach { option ->
+            mapping.options.forEach { option ->
                 FilterChip(selected = active == option.id, onClick = {
                     scope.launch {
                         try {
@@ -818,7 +697,15 @@ private fun ThinkingConfigurationsSection(
                 }, label = { Text(option.displayLabel, fontSize = 13.sp) }, shape = RoundedCornerShape(7.dp))
             }
         }
-    } else Text(controlSummary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        val hint = when {
+            chatMatch.isFailure -> invalidConfigText
+            mapping == null -> stringResource(R.string.model_link_no_chat_binding)
+            mapping.control == ThinkingQualityControl.TOGGLE_ONLY -> stringResource(R.string.model_link_thinking_toggle)
+            else -> stringResource(R.string.thinking_config_unsupported)
+        }
+        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (showRules) ModelWorkspaceDialog(stringResource(R.string.thinking_config_title), { showRules = false }) {
         Text(
             text = "$enabledRuleCount/${rules.size} 条启用 · $controlSummary",

@@ -72,7 +72,9 @@ import com.ai.assistance.operit.ui.features.management.settings.DebouncedModelCo
 import com.ai.assistance.operit.ui.features.management.settings.ModelConfigSaveCoordinator
 import com.ai.assistance.operit.ui.features.management.settings.RegisterModelConfigSaveAction
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelRequestCapabilities
-import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
+import com.ai.assistance.operit.ui.features.management.settings.model.ProviderCapability
+import com.ai.assistance.operit.ui.features.management.settings.model.ProviderCapabilitySwitch
+import com.ai.assistance.operit.ui.features.management.settings.model.providerCapability
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceModelRow
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceProperty
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceSectionLabel
@@ -237,6 +239,7 @@ fun ModelApiSettingsSection(
     // Google Search Grounding 配置状态 (仅Gemini)
     var enableGoogleSearchInput by remember(config.id) { mutableStateOf(config.enableGoogleSearch) }
 
+    var enablePersistentClockInput by remember(config.id) { mutableStateOf(config.enablePersistentClock) }
     var enableCodexWebSearchInput by remember(config.id) {
         mutableStateOf(config.enableCodexWebSearch)
     }
@@ -266,6 +269,7 @@ fun ModelApiSettingsSection(
         val enableDirectVideoProcessing: Boolean,
         val enableGoogleSearch: Boolean,
         val enableCodexWebSearch: Boolean,
+        val enablePersistentClock: Boolean,
         val enableClaude1hPromptCache: Boolean,
         val enableToolCall: Boolean,
         val enableStreamOutput: Boolean,
@@ -288,6 +292,7 @@ fun ModelApiSettingsSection(
             enableDirectVideoProcessing = enableDirectVideoProcessingInput,
             enableGoogleSearch = enableGoogleSearchInput,
             enableCodexWebSearch = enableCodexWebSearchInput,
+            enablePersistentClock = enablePersistentClockInput,
             enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
             enableToolCall = enableToolCallInput,
             enableStreamOutput = enableStreamOutputInput,
@@ -296,11 +301,13 @@ fun ModelApiSettingsSection(
 
     // 退出页面、打开预览会触发保存；没有修改时不要重写配置或中断正在运行的会话。
     var lastSaved by remember(config.id) { mutableStateOf(buildAutoSaveState()) }
+    var switchSource by remember(config.id) { mutableStateOf<ModelConfigData?>(null) }
     // 保存设置的通用函数
     suspend fun persist(state: ApiAutoSaveState) {
         modelApiSettingsSaveMutex.withLock {
             // 等待锁期间若已切换服务，不再将上一服务的快照写回。
             if (state != buildAutoSaveState() || state == lastSaved) return@withLock
+            val source = switchSource
             withContext(Dispatchers.IO) {
                 val savedProviderId = lastSaved.providerTypeId
                 configManager.updateApiSettingsFull(
@@ -324,12 +331,15 @@ fun ModelApiSettingsSection(
                     enableStreamOutput = state.enableStreamOutput,
                     expectedProviderId = savedProviderId,
                     expectedEndpoint = lastSaved.apiEndpoint,
-                    clearApiKeys = !savedProviderId.equals(state.providerTypeId, ignoreCase = true),
+                    enablePersistentClock = state.enablePersistentClock,
+                    providerSwitchSource = if (savedProviderId.equals(state.providerTypeId, ignoreCase = true)) null
+                        else checkNotNull(source),
                     modelOrder = state.modelOrder,
                 )
 
                 lastSaved = state
             }
+            if (switchSource === source) switchSource = null
         }
     }
 
@@ -374,26 +384,21 @@ fun ModelApiSettingsSection(
                 .filter(String::isNotBlank).map { it to it }
     }.orEmpty()
     fun updateEndpoint(endpoint: String) {
+        if (endpoint != apiEndpointInput) enablePersistentClockInput = false
         apiEndpointInput = endpoint
-        if (selectedApiProvider != ApiProviderType.MOONSHOT) return
-        val defaultModel = ApiProviderConfigs.getDefaultModelName(ApiProviderType.MOONSHOT)
-        if (endpoint.contains("api.kimi.com/coding/v1", ignoreCase = true)) {
-            if (modelNameInput.isEmpty() || modelNameInput == defaultModel) modelNameInput = "kimi-for-coding"
-        } else if (modelNameInput == "kimi-for-coding") {
-            modelNameInput = defaultModel
-        }
     }
     LaunchedEffect(config.id, selectedProviderTypeId) {
         val warningType = providerRegionWarningType(selectedApiProvider)
         regionWarningType = warningType?.takeIf { LocationUtils.isDeviceInMainlandChina(context) }
     }
     var showApiProviderDialog by remember(config.id) { mutableStateOf(false) }
-    var pendingProviderId by remember(config.id) { mutableStateOf<String?>(null) }
     fun changeProvider(providerId: String) {
+        switchSource = config
+        enablePersistentClockInput = false
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         selectedProviderTypeId = providerId
         apiEndpointInput = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
-        modelNameInput = provider?.let(ApiProviderConfigs::getDefaultModelName).orEmpty()
+        modelNameInput = ""
         modelOrderInput = emptyList()
         if (provider == ApiProviderType.OPENAI_CODEX || provider == ApiProviderType.ANTIGRAVITY) {
             enableDirectImageProcessingInput = true
@@ -426,19 +431,6 @@ fun ModelApiSettingsSection(
         return when {
             isCodexProvider -> CodexModelListFetcher.getModelsList()
             isAntigravityProvider -> antigravityAuthManager.fetchModels()
-                .map { models ->
-                    models.ifEmpty {
-                        com.ai.assistance.operit.data.api.AntigravityOAuthProtocol.defaultModels.map { (id, name) ->
-                            ModelOption(id = id, name = name)
-                        }
-                    }
-                }
-                .recover { error ->
-                    AppLogger.e(TAG, "动态获取 Antigravity 模型失败，使用静态模型目录兜底", error)
-                    com.ai.assistance.operit.data.api.AntigravityOAuthProtocol.defaultModels.map { (id, name) ->
-                        ModelOption(id = id, name = name)
-                    }
-                }
             isMnnProvider -> ModelListFetcher.getMnnLocalModels(context)
             isLlamaProvider -> ModelListFetcher.getLlamaLocalModels(context)
             isToolPkgProvider -> runCatching {
@@ -569,14 +561,6 @@ fun ModelApiSettingsSection(
             },
         )
     }
-    if (isCodexProvider) {
-        SettingsSwitchRow(
-            title = stringResource(R.string.enable_codex_web_search),
-            subtitle = stringResource(R.string.enable_codex_web_search_desc),
-            checked = enableCodexWebSearchInput,
-            onCheckedChange = { enableCodexWebSearchInput = it },
-        )
-    }
     if (selectedApiProvider == ApiProviderType.DEEPSEEK) {
         Text(
             text = stringResource(R.string.deepseek_files_api_hint),
@@ -584,30 +568,6 @@ fun ModelApiSettingsSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    // Google Search Grounding 开关 (仅Gemini支持)
-    if (selectedApiProvider == ApiProviderType.GOOGLE ||
-        selectedApiProvider == ApiProviderType.GEMINI_GENERIC) {
-        SettingsSwitchRow(
-                title = stringResource(R.string.enable_google_search),
-                subtitle = stringResource(R.string.enable_google_search_desc),
-                    checked = enableGoogleSearchInput,
-                    onCheckedChange = { enableGoogleSearchInput = it }
-            )
-    }
-
-    // Claude 1小时提示缓存开关 (仅Claude支持)
-    if (selectedApiProvider == ApiProviderType.ANTHROPIC ||
-        selectedApiProvider == ApiProviderType.ANTHROPIC_GENERIC) {
-        SettingsSwitchRow(
-                title = stringResource(R.string.enable_claude_1h_prompt_cache),
-                subtitle = stringResource(R.string.enable_claude_1h_prompt_cache_desc),
-                checked = enableClaude1hPromptCacheInput,
-                onCheckedChange = { enableClaude1hPromptCacheInput = it }
-            )
-    }
-
-
-
     val modelNames = com.ai.assistance.operit.data.config.model.applySavedModelOrder(getModelList(modelNameInput), modelOrderInput)
     ModelDetailDivider()
     Row(
@@ -650,33 +610,46 @@ fun ModelApiSettingsSection(
         video = enableDirectVideoProcessingInput,
         onVideoChange = { enableDirectVideoProcessingInput = it },
         supportsAudioVideo = !isCodexProvider && !isAntigravityProvider,
+        providerSwitch = when (val capability = providerCapability(selectedApiProvider)) {
+            ProviderCapability.CODEX_SEARCH -> ProviderCapabilitySwitch(
+                capability, stringResource(R.string.enable_codex_web_search),
+                stringResource(R.string.enable_codex_web_search_desc), enableCodexWebSearchInput,
+            ) { enableCodexWebSearchInput = it }
+            ProviderCapability.GOOGLE_SEARCH -> ProviderCapabilitySwitch(
+                capability, stringResource(R.string.enable_google_search),
+                stringResource(R.string.enable_google_search_desc), enableGoogleSearchInput,
+            ) { enableGoogleSearchInput = it }
+            ProviderCapability.CLAUDE_CACHE -> ProviderCapabilitySwitch(
+                capability, stringResource(R.string.enable_claude_1h_prompt_cache),
+                stringResource(R.string.enable_claude_1h_prompt_cache_desc), enableClaude1hPromptCacheInput,
+            ) { enableClaude1hPromptCacheInput = it }
+            ProviderCapability.PERSISTENT_CLOCK -> if (targetSaved) ProviderCapabilitySwitch(
+                capability, stringResource(R.string.model_link_persistent_clock),
+                stringResource(R.string.model_link_persistent_clock_desc), enablePersistentClockInput,
+            ) { enablePersistentClockInput = it } else null
+            null -> null
+        },
     )
     if (showApiProviderDialog) {
-        ApiProviderDialog(
-            selectedProviderTypeId = selectedProviderTypeId,
-            onDismissRequest = { showApiProviderDialog = false },
-            onProviderSelected = { providerId ->
-                showApiProviderDialog = false
-                if (!providerId.equals(selectedProviderTypeId, ignoreCase = true)) pendingProviderId = providerId
-            },
-        )
-    }
-    pendingProviderId?.let { providerId ->
-        ModelWorkspaceDialog(
-            title = stringResource(R.string.model_link_switch_service_title, providerShortName(getProviderDisplayName(providerId, context))),
-            onDismiss = { pendingProviderId = null },
-        ) {
-            Text(stringResource(R.string.model_link_switch_service_message), style = MaterialTheme.typography.bodyMedium)
-            ModelConnectActions(
-                confirmLabel = stringResource(R.string.model_link_switch_service),
-                onDismiss = { pendingProviderId = null },
-                onConfirm = {
-                    changeProvider(providerId)
-                    pendingProviderId = null
-                    scope.launch { runCatching { flushSettings(showSuccess = false) }.onFailure { e ->
-                        if (e is CancellationException) throw e
-                        showNotification(context.getString(R.string.save_failed), OKToast.Kind.Error)
-                    } }
+        key(config.apiProviderTypeId, config.apiEndpoint, config.apiKeys, config.customHeaders) {
+            ApiProviderDialog(
+                selectedProviderTypeId = selectedProviderTypeId,
+                confirmCredentialRemoval = config.hasProviderCredentials,
+                onDismissRequest = { showApiProviderDialog = false },
+                onProviderSelected = { providerId ->
+                    showApiProviderDialog = false
+                    if (!providerId.equals(selectedProviderTypeId, ignoreCase = true)) {
+                        changeProvider(providerId)
+                        scope.launch {
+                            try {
+                                flushSettings(showSuccess = false)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                showNotification(context.getString(R.string.save_failed), OKToast.Kind.Error)
+                            }
+                        }
+                    }
                 },
             )
         }

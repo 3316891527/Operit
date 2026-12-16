@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,10 +35,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +67,7 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as O
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -239,7 +240,7 @@ internal fun ModelListEditor(
     onApply: (List<String>, List<String>) -> Unit,
 ) {
     val context = LocalContext.current
-    val latestFetch by rememberUpdatedState(onFetch)
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(initialModels.toSet()) }
     var manuallyAdded by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -247,26 +248,30 @@ internal fun ModelListEditor(
     var fetched by remember { mutableStateOf<List<ModelOption>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var fetchVersion by remember { mutableIntStateOf(0) }
+    var requested by remember { mutableStateOf(false) }
     var confirmRemoval by remember { mutableStateOf<List<Pair<String, List<String>>>?>(null) }
-    LaunchedEffect(fetchVersion, fetchBlocked) {
-        val reason = fetchBlocked
-        if (reason != null) {
-            loading = false
-            return@LaunchedEffect
+    // 打开窗口和凭据状态变化均不触发请求，只有明确点击刷新才加载目录。
+    fun refresh() {
+        if (loading) return
+        if (fetchBlocked != null) {
+            error = fetchBlocked
+            return
         }
+        requested = true
         loading = true
         error = null
-        try {
-            val result = latestFetch()
-            coroutineContext.ensureActive()
-            fetched = result.getOrThrow()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = ModelFetchErrorHelper.formatError(context, e)
-        } finally {
-            loading = false
+        scope.launch {
+            try {
+                val result = onFetch()
+                coroutineContext.ensureActive()
+                fetched = result.getOrThrow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = ModelFetchErrorHelper.formatError(context, e)
+            } finally {
+                loading = false
+            }
         }
     }
     val options = remember(initialModels, manuallyAdded, fetched, order) {
@@ -318,7 +323,7 @@ internal fun ModelListEditor(
             }) {
                 Text(stringResource(if (allSelected) R.string.model_link_deselect_all else R.string.model_link_select_all))
             }
-            IconButton(onClick = { if (fetchBlocked == null) fetchVersion++ else error = fetchBlocked }, enabled = !loading) {
+            IconButton(onClick = ::refresh, enabled = !loading) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Default.Refresh, stringResource(R.string.refresh_models_list), Modifier.size(18.dp))
             }
@@ -354,9 +359,14 @@ internal fun ModelListEditor(
                     }
                 }
             }
-            if (visible.isEmpty() && newIds.isEmpty() && !loading) {
+            if (visible.isEmpty() && newIds.isEmpty() && !loading && error == null) {
                 item {
-                    Text(stringResource(if (query.isBlank()) R.string.no_models_found else R.string.model_link_no_matching_models),
+                    val hint = when {
+                        query.isNotBlank() -> R.string.model_link_no_matching_models
+                        !requested -> R.string.model_link_refresh_hint
+                        else -> R.string.no_models_found
+                    }
+                    Text(stringResource(hint),
                         modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                 }
@@ -366,7 +376,9 @@ internal fun ModelListEditor(
                     val checked = option.id in selected
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = if (checked || dragging) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = if (checked || dragging) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Row(

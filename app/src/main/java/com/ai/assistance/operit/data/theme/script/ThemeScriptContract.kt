@@ -100,7 +100,7 @@ object ThemeScriptContract {
         return json.decodeFromJsonElement<ThemeScriptManifest>(root).also(::validate)
     }
 
-    val interactiveSurfaceIds: Set<String> get() = actionButtonIds + setOf("button", "iconButton", "navigationItem")
+    val interactiveSurfaceIds: Set<String> = actionButtonIds + setOf("button", "iconButton", "navigationItem")
 
     fun validate(result: ThemeScriptAppearance, manifest: ThemeScriptManifest) {
         ensure(emptyList(), manifest.apiVersion == API_VERSION, "Unsupported theme manifest API; expected $API_VERSION")
@@ -122,14 +122,20 @@ object ThemeScriptContract {
         surfaces.forEach { (id, surface) ->
             val p = path + id
             ensure(p + "placeholder", id == "input" || surface.placeholder == null, "Placeholder belongs to the chat input")
-            ensure(p + "transition", surface.transition == null || id in interactiveSurfaceIds, "State transitions require an interactive surface: ${interactiveSurfaceIds.joinToString()}")
-            ensure(p + "ripple", surface.ripple == null || id in interactiveSurfaceIds, "Ripple requires an interactive surface: ${interactiveSurfaceIds.joinToString()}")
+            if (surface.transition != null && id !in interactiveSurfaceIds) {
+                throw ThemeContractException(p + "transition", "State transitions require an interactive surface: ${interactiveSurfaceIds.joinToString()}")
+            }
+            if (surface.ripple != null && id !in interactiveSurfaceIds) {
+                throw ThemeContractException(p + "ripple", "Ripple requires an interactive surface: ${interactiveSurfaceIds.joinToString()}")
+            }
             surface.fillGradient?.let { validateGradient(it, p + "fillGradient") }
             ensure(p + "fillGradient", surface.fillGradient == null || surface.fillColor == null, "fillColor and fillGradient are mutually exclusive")
             ensure(p + "backgroundBlur", surface.backgroundBlur == 0f || id == "background" || id in pageBackgroundIds, "Background blur requires a global or page background")
             ensure(p + "size", surface.size == null || id in setOf("userAvatar", "assistantAvatar"), "Size belongs to userAvatar or assistantAvatar")
             ensure(p + "messageWidth", id in setOf("userMessage", "assistantMessage") || surface.messageWidth == 1f, "Width fraction belongs to messages")
-            ensure(p + "popupOffset", id in popupSurfaceIds || surface.popupOffset == ThemeScriptPopupOffset(), "Position offset belongs to chat popup menus: ${popupSurfaceIds.joinToString()}")
+            if (id !in popupSurfaceIds && surface.popupOffset != ThemeScriptPopupOffset()) {
+                throw ThemeContractException(p + "popupOffset", "Position offset belongs to chat popup menus: ${popupSurfaceIds.joinToString()}")
+            }
             ensure(p + "padding", (id != "background" && id !in pageBackgroundIds) || surface.padding == ThemeScriptInsets(), "Background cannot add content padding")
             surface.layers.forEachIndexed { index, layer ->
                 val l = p + listOf("layers", index.toString())
