@@ -804,11 +804,16 @@ class ModelConfigManager internal constructor(
             }
 
             val transformed = normalizeConfig(transform(normalizeConfig(current)))
-            val thinkingChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
-                current.apiEndpoint != transformed.apiEndpoint || current.modelName != transformed.modelName ||
+            val targetChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
+                current.apiEndpoint != transformed.apiEndpoint
+            val thinkingChanged = targetChanged || current.modelName != transformed.modelName ||
                 current.thinkingConfigurations != transformed.thinkingConfigurations
             val newConfig = if (thinkingChanged) {
-                transformed.copy(thinkingOptionId = resolveThinkingOptionIdForModels(transformed))
+                transformed.copy(
+                    thinkingOptionId = resolveThinkingOptionIdForModels(transformed),
+                    // 时钟兼容性属于端点。旧编辑入口切换服务时也不能沿用授权。
+                    enablePersistentClock = !targetChanged && transformed.enablePersistentClock,
+                )
             } else transformed
             preferences[configKey] = json.encodeToString(newConfig)
             previous = current
@@ -1314,7 +1319,8 @@ class ModelConfigManager internal constructor(
             enableClaude1hPromptCache: Boolean,
             enableToolCall: Boolean,
             enableStreamOutput: Boolean,
-            clearApiKeys: Boolean = false,
+            providerSwitchSource: ModelConfigData? = null,
+            enablePersistentClock: Boolean? = null,
             expectedProviderId: String? = null,
             expectedEndpoint: String? = null,
             legacyApiKey: String? = null,
@@ -1325,7 +1331,11 @@ class ModelConfigManager internal constructor(
             require(expectedProviderId == null || it.apiProviderTypeId == expectedProviderId)
             require(expectedEndpoint == null || it.apiEndpoint == expectedEndpoint)
             val configWithKeys = when {
-                clearApiKeys -> it.withApiKeys(emptyList()).copy(customHeaders = "{}")
+                providerSwitchSource != null -> {
+                    // 确认后若又导入或编辑了凭据，不允许旧选择器清掉新数据。
+                    requireCredentialSource(it, providerSwitchSource)
+                    it.withApiKeys(emptyList()).copy(customHeaders = "{}")
+                }
                 legacyApiKey != null -> it.withLegacyProviderKey(apiProviderTypeId, legacyApiKey)
                 else -> it
             }
@@ -1347,6 +1357,7 @@ class ModelConfigManager internal constructor(
                     enableDirectVideoProcessing = enableDirectVideoProcessing,
                     enableGoogleSearch = enableGoogleSearch,
                     enableCodexWebSearch = enableCodexWebSearch,
+                    enablePersistentClock = enablePersistentClock ?: it.enablePersistentClock,
                     enableClaude1hPromptCache = enableClaude1hPromptCache,
                     enableToolCall = enableToolCall,
                     enableStreamOutput = enableStreamOutput,

@@ -8147,7 +8147,7 @@
     <string name="model_workspace_audio">音声理解</string>
     <string name="model_workspace_video">動画理解</string>
     <string name="model_workspace_media_unavailable">このサービスは個別の直接送信に対応していません</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 が有効</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d が有効</string>
     <string name="model_workspace_service">サービス方式：%1$s</string>
     <string name="model_workspace_more_actions">その他の設定操作</string>
     <string name="model_workspace_config_preview">設定のプレビューを表示</string>

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -366,7 +367,9 @@ internal fun ModelListEditor(
                     val checked = option.id in selected
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = if (checked || dragging) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = if (checked || dragging) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Row(

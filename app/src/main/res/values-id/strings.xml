@@ -8300,7 +8300,7 @@
     <string name="model_workspace_audio">pemahaman audio</string>
     <string name="model_workspace_video">pemahaman video</string>
     <string name="model_workspace_media_unavailable">Layanan ini tidak mengizinkan transmisi langsung independen</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 dihidupkan</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d dihidupkan</string>
     <string name="model_workspace_service">Metode layanan: %1$s</string>
     <string name="model_workspace_more_actions">Operasi konfigurasi lainnya</string>
     <string name="model_workspace_config_preview">Lihat pratinjau konfigurasi</string>

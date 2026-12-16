@@ -8729,7 +8729,7 @@
     <string name="model_workspace_audio">Audio</string>
     <string name="model_workspace_video">Video</string>
     <string name="model_workspace_media_unavailable">Direct input unavailable for this provider</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 enabled</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d enabled</string>
     <string name="model_workspace_service">Service: %1$s</string>
     <string name="model_workspace_more_actions">More configuration actions</string>
     <string name="model_workspace_config_preview">View configuration preview</string>

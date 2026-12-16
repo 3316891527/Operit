@@ -58,6 +58,8 @@ import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
@@ -419,7 +421,12 @@ private fun ModelConfigContent(
                             ModelWorkspaceTab.PARAMETERS -> ModelParametersSection(
                                 config = config, configManager = configManager, saveCoordinator = saveCoordinator,
                                 showNotification = ::showNotification,
-                                thinkingContent = { ThinkingConfigurationsSection(config, configManager, saveCoordinator, ::showNotification) },
+                                thinkingContent = {
+                                    ThinkingConfigurationsSection(
+                                        config, configManager, saveCoordinator, ::showNotification,
+                                        activeChatBinding(mappings[FunctionType.CHAT]),
+                                    )
+                                },
                                 requestSettingsContent = { AdvancedSettingsSection(config, configManager, saveCoordinator, ::showNotification) },
                             )
                             ModelWorkspaceTab.SUMMARY -> ModelContextSummaryContent(config, configManager, saveCoordinator, ::showNotification)
@@ -718,13 +725,32 @@ private fun ModelConnectionTestType.toLabelResId(): Int {
     }
 }
 
+// 与聊天输入栏保持一致：当前角色卡固定模型时，以角色卡的绑定为准。
+@Composable
+private fun activeChatBinding(global: FunctionConfigMapping?): FunctionConfigMapping? {
+    val context = LocalContext.current
+    val prompt by remember(context) { ActivePromptManager.getInstance(context).activePromptFlow }
+        .collectAsState(initial = null)
+    val active = prompt ?: return null
+    if (active !is ActivePrompt.CharacterCard) return global
+    val card = key(active.id) {
+        remember(context, active.id) { CharacterCardManager.getInstance(context).getCharacterCardFlow(active.id) }
+            .collectAsState(initial = null).value
+    } ?: return null
+    val fixedId = card.chatModelConfigId
+    if (CharacterCardChatModelBindingMode.normalize(card.chatModelBindingMode) != CharacterCardChatModelBindingMode.FIXED_CONFIG ||
+        fixedId.isNullOrBlank()) return global
+    return FunctionConfigMapping(fixedId, modelIndex = card.chatModelIndex.coerceAtLeast(0), modelId = card.chatModelId)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ThinkingConfigurationsSection(
     config: ModelConfigData,
     configManager: ModelConfigManager,
     saveCoordinator: ModelConfigSaveCoordinator,
-    showNotification: (String, OKToast.Kind) -> Unit
+    showNotification: (String, OKToast.Kind) -> Unit,
+    chatBinding: FunctionConfigMapping?,
 ) {
     val latestConfig by rememberUpdatedState(config)
     val parsedRules = remember(config.id, config.thinkingConfigurations) {
@@ -790,21 +816,19 @@ private fun ThinkingConfigurationsSection(
 
     var showRules by rememberSaveable(config.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val choices = remember(config.modelName, config.apiProviderTypeId, config.apiEndpoint, config.thinkingConfigurations) {
-        getModelList(config.modelName).flatMap { model ->
-            runCatching {
-                ThinkingQualityMappingRegistry.resolve(config.apiProviderTypeId, model, config.apiEndpoint, config.thinkingConfigurations).options
-            }.getOrElse { emptyList() }
-        }.distinctBy { it.id }
+    val chatMatch = remember(config.id, config.modelName, config.apiProviderTypeId, config.apiEndpoint,
+        config.thinkingConfigurations, chatBinding) {
+        runCatching { config.chatThinkingMapping(chatBinding) }
     }
+    val mapping = chatMatch.getOrNull()
     Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.mw_thinking), Modifier.weight(1f), fontSize = 14.sp)
         TextButton(onClick = { showRules = true }) { Text(stringResource(R.string.mw_rules), fontSize = 13.sp) }
     }
-    if (choices.isNotEmpty()) {
-        val active = config.thinkingOptionId
+    if (mapping != null && mapping.control == ThinkingQualityControl.LEVELS) {
+        val active = mapping.resolveOptionId(config.thinkingOptionId)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            choices.forEach { option ->
+            mapping.options.forEach { option ->
                 FilterChip(selected = active == option.id, onClick = {
                     scope.launch {
                         try {
@@ -818,7 +842,15 @@ private fun ThinkingConfigurationsSection(
                 }, label = { Text(option.displayLabel, fontSize = 13.sp) }, shape = RoundedCornerShape(7.dp))
             }
         }
-    } else Text(controlSummary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        val hint = when {
+            chatMatch.isFailure -> invalidConfigText
+            mapping == null -> stringResource(R.string.model_link_no_chat_binding)
+            mapping.control == ThinkingQualityControl.TOGGLE_ONLY -> stringResource(R.string.model_link_thinking_toggle)
+            else -> stringResource(R.string.thinking_config_unsupported)
+        }
+        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (showRules) ModelWorkspaceDialog(stringResource(R.string.thinking_config_title), { showRules = false }) {
         Text(
             text = "$enabledRuleCount/${rules.size} 条启用 · $controlSummary",

@@ -5,6 +5,9 @@ import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 
+// 无法确认为空对象的请求头也需要在切换前提示，不能按空配置处理。
+private val emptyHeaders = Regex("""\s*\{\s*\}\s*""")
+
 /** API提供商类型枚举 */
 @kotlinx.serialization.SerialName("com.ai.assistance.operit.data.model.ApiProviderType")
 @Serializable
@@ -269,9 +272,15 @@ data class ModelConfigData(
         // null 表示旧格式；显式空列表不会重新读取旧字段。
         @kotlinx.serialization.SerialName("apiKeys")
         internal val storedApiKeys: List<ApiKeyInfo>? = null,
+
+        // 持久推理和服务端时钟是两项能力，旧配置不主动声明时钟工具。
+        internal val enablePersistentClock: Boolean = false,
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()
+
+    internal val hasProviderCredentials: Boolean
+        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders))
 
     internal val usesApiKeyPool: Boolean
         get() = apiKeys.size > 1

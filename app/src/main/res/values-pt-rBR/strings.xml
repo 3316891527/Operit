@@ -8140,7 +8140,7 @@
     <string name="model_workspace_audio">compreensão de áudio</string>
     <string name="model_workspace_video">compreensão do vídeo</string>
     <string name="model_workspace_media_unavailable">Este serviço não permite transmissão direta independente</string>
-    <string name="model_workspace_capabilities_count">%1$d/5 ligado</string>
+    <string name="model_workspace_capabilities_count">%1$d/%2$d ligado</string>
     <string name="model_workspace_service">Método de serviço: %1$s</string>
     <string name="model_workspace_more_actions">Mais operações de configuração</string>
     <string name="model_workspace_config_preview">Ver visualização da configuração</string>
