@@ -166,6 +166,21 @@ internal fun TokenStatsRequestDialog(
                             Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 StatsText(stringResource(label), size = 10, color = p.muted)
                                 StatsText(count?.let { String.format(Locale.getDefault(), "%,d", it) } ?: unknown, size = 16, weight = FontWeight.SemiBold)
+                                if (label == R.string.token_insights_output) {
+                                    val reasoning = row.reasoningTokens
+                                    val body = row.nonReasoningOutputTokens
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        if (body != null) {
+                                            StatsText(stringResource(R.string.token_insights_body_tools, body), size = 11, color = p.muted)
+                                        }
+                                        StatsText(
+                                            if (reasoning != null && (count == null || body != null)) {
+                                                stringResource(R.string.token_insights_reasoning, reasoning)
+                                            } else stringResource(R.string.token_insights_reasoning_unknown),
+                                            size = 11, color = p.muted,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
 class TokenStatsInsightsSqlTest {
     private fun database(): SQLiteDatabase = SQLiteDatabase.create(null).apply {
         execSQL("CREATE TABLE token_usage_records (id INTEGER PRIMARY KEY, requestId TEXT UNIQUE, importKey TEXT, occurredAtMs INTEGER, configId TEXT, provider TEXT, model TEXT, requestCount INTEGER, uncachedInputTokens INTEGER, cachedInputTokens INTEGER, cacheWriteTokens INTEGER, totalInputTokens INTEGER, outputTokens INTEGER)")
-        execSQL("CREATE TABLE token_request_logs (requestId TEXT PRIMARY KEY, startedAtMs INTEGER, configId TEXT, provider TEXT, model TEXT, status TEXT, functionType TEXT, executionModel TEXT, firstTokenLatencyMs INTEGER, durationMs INTEGER, successfulAttempt INTEGER, observedAttemptNumbers TEXT, uncachedInputTokens INTEGER, cachedInputTokens INTEGER, cacheWriteTokens INTEGER, totalInputTokens INTEGER, outputTokens INTEGER, callId TEXT, attemptNumber INTEGER, errorDomain TEXT, errorCode TEXT, errorType TEXT, errorMessage TEXT, httpStatus INTEGER)")
+        execSQL("CREATE TABLE token_request_logs (requestId TEXT PRIMARY KEY, startedAtMs INTEGER, configId TEXT, provider TEXT, model TEXT, status TEXT, functionType TEXT, executionModel TEXT, firstTokenLatencyMs INTEGER, durationMs INTEGER, successfulAttempt INTEGER, observedAttemptNumbers TEXT, uncachedInputTokens INTEGER, cachedInputTokens INTEGER, cacheWriteTokens INTEGER, totalInputTokens INTEGER, outputTokens INTEGER, callId TEXT, attemptNumber INTEGER, errorDomain TEXT, errorCode TEXT, errorType TEXT, errorMessage TEXT, httpStatus INTEGER, usageSource TEXT, reasoningTokens INTEGER)")
         execSQL("INSERT INTO token_request_logs (requestId, startedAtMs, configId, provider, model, status, functionType, executionModel, firstTokenLatencyMs, durationMs, successfulAttempt, observedAttemptNumbers, uncachedInputTokens, cachedInputTokens, cacheWriteTokens, totalInputTokens, outputTokens) VALUES ('r1',100,'c','OPENAI','m','SUCCESS','CHAT',NULL,10,30,1,'1',90,0,0,90,10)")
         execSQL("INSERT INTO token_usage_records VALUES (1,'r1',NULL,100,'c','OPENAI','m',1,90,0,0,90,10)")
         execSQL("INSERT INTO token_request_logs (requestId, startedAtMs, configId, provider, model, status, functionType, executionModel, firstTokenLatencyMs, durationMs, successfulAttempt, observedAttemptNumbers, uncachedInputTokens, cachedInputTokens, cacheWriteTokens, totalInputTokens, outputTokens) VALUES ('r2',200,'c','OPENAI','m','CANCELLED','CHAT',NULL,NULL,40,NULL,'1',NULL,NULL,NULL,NULL,NULL)")
@@ -32,6 +32,22 @@ class TokenStatsInsightsSqlTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("r2", cursor.getString(0))
                 assertFalse(cursor.moveToNext())
+            }
+        }
+    }
+
+    @Test fun reasoningComesFromLogWithoutChangingUsageTotals() {
+        database().use { db ->
+            db.execSQL("UPDATE token_request_logs SET reasoningTokens = 3 WHERE requestId = 'r1'")
+            val sql = TokenStatsInsightsService.UNIFIED +
+                " SELECT reasoningTokens, outputTokens, totalTokens FROM unified WHERE id IN ('r1', 'history:2') ORDER BY occurredAtMs"
+            db.rawQuery(sql, null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(3L, cursor.getLong(0))
+                assertEquals(10L, cursor.getLong(1))
+                assertEquals(100L, cursor.getLong(2))
+                assertTrue(cursor.moveToNext())
+                assertTrue(cursor.isNull(0))
             }
         }
     }

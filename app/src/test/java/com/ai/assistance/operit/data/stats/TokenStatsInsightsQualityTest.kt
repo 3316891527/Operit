@@ -9,6 +9,18 @@ import org.junit.Test
 
 class TokenStatsInsightsQualityTest {
     @Test
+    fun outputBreakdownRequiresKnownConsistentCounts() {
+        val output = row.copy(outputTokens = 100)
+        assertEquals(75L, output.copy(reasoningTokens = 25).nonReasoningOutputTokens)
+        assertEquals(100L, output.copy(reasoningTokens = 0).nonReasoningOutputTokens)
+        assertEquals(0L, output.copy(reasoningTokens = 100).nonReasoningOutputTokens)
+        assertNull(output.nonReasoningOutputTokens)
+        assertNull(output.copy(reasoningTokens = -1).nonReasoningOutputTokens)
+        assertNull(output.copy(reasoningTokens = 101).nonReasoningOutputTokens)
+        assertNull(output.copy(outputTokens = null, reasoningTokens = 25).nonReasoningOutputTokens)
+    }
+
+    @Test
     fun tpsUsesPostFirstTokenTimeAndAllowsKnownZeroOutput() {
         assertEquals(25.0, requireNotNull(tokenStatsOutputTokensPerSecond(row)), 0.0)
         assertEquals(0.0, requireNotNull(tokenStatsOutputTokensPerSecond(row.copy(outputTokens = 0))), 0.0)
