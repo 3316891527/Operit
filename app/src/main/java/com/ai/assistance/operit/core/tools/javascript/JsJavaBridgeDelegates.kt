@@ -13,6 +13,7 @@ import java.lang.reflect.Proxy
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
+import java.util.Scanner
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -254,7 +255,12 @@ internal object JsJavaBridgeDelegates {
                     jsCallbackInvoker = jsCallbackInvoker,
                     bridgeClassLoader = bridgeClassLoader
                 )
-            ConstructedJavaObject(constructorMatch.constructor.newInstance(*constructorMatch.args))
+            val instance = if (clazz == Scanner::class.java) {
+                JsBridgeScanner.create(constructorMatch.constructor.parameterTypes[0], constructorMatch.args)
+            } else {
+                constructorMatch.constructor.newInstance(*constructorMatch.args)
+            }
+            ConstructedJavaObject(instance)
         }
     }
 
@@ -322,6 +328,10 @@ internal object JsJavaBridgeDelegates {
             val normalizedMethodName = methodName.trim()
             require(normalizedMethodName.isNotEmpty()) { "method name is required" }
 
+            // 低内存拒绝不再分配异常栈和 JSON 对象，保留原来的失败回执结构。
+            if (instance is Scanner && !JsBridgeScanner.canInvoke(normalizedMethodName)) {
+                return JsBridgeScanner.LIMIT_RESPONSE
+            }
             val rawArgs = parseArgsJson(argsJson, objectRegistry)
             val methodMatch =
                 selectMethod(
@@ -333,7 +343,14 @@ internal object JsJavaBridgeDelegates {
                     jsCallbackInvoker = jsCallbackInvoker,
                     bridgeClassLoader = bridgeClassLoader
                 )
-            methodMatch.method.invoke(instance, *methodMatch.args)
+            try {
+                methodMatch.method.invoke(instance, *methodMatch.args)
+            } catch (error: InvocationTargetException) {
+                if (instance !is Scanner || error.targetException !is ScannerWindowExceeded) throw error
+                // 读源中断后 Scanner 没有恢复缓冲位置，继续读取可能返回残缺结果。
+                instance.close()
+                return JsBridgeScanner.LIMIT_RESPONSE
+            }
         }
     }
 
