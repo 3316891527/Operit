@@ -13,7 +13,7 @@ class ClockCompatibilityTest {
 
     @Test
     fun switchesOnlyOnceAndKeepsSiblingFieldsAndNonClockTools() {
-        val protocol = ClockCompatibility()
+        val protocol = ClockCompatibility
         val root = persistent()
         root.getJSONObject("reasoning").getJSONObject("experimental").put("other", true)
         root.put("tools", org.json.JSONArray("""[{"type":"function","name":"clock"},{"type":"clock"},{"type":"video_read"}]"""))
@@ -33,25 +33,29 @@ class ClockCompatibilityTest {
     }
 
     @Test
-    fun missingHostedClockIsRecognizedAndOnlySuccessChangesFutureRequests() {
-        val protocol = ClockCompatibility()
+    fun missingHostedClockSwitchesAndFixedEffortIsNotRewritten() {
         val error = """Include a hosted clock ({"type":"clock"}) in tools when using persistent reasoning."""
-        assertTrue(protocol.switchIfRejected(persistent(), 400, error))
-        val next = persistent()
-        protocol.prepare(next)
-        assertTrue(next.getJSONObject("reasoning").has("experimental"))
-        protocol.rememberSuccess()
-        protocol.prepare(next)
-        assertFalse(next.getJSONObject("reasoning").has("experimental"))
-        assertEquals("disabled", next.getJSONObject("reasoning").getString("effort"))
+        val request = persistent()
+        assertTrue(ClockCompatibility.isPersistent(request))
+        assertTrue(ClockCompatibility.switchIfRejected(request, 400, error))
+        assertFalse(ClockCompatibility.isPersistent(request))
+        assertEquals("disabled", request.getJSONObject("reasoning").getString("effort"))
         val fixed = JSONObject("""{"reasoning":{"effort":"max"}}""")
-        protocol.prepare(fixed)
+        assertFalse(ClockCompatibility.useCodex(fixed))
         assertEquals("max", fixed.getJSONObject("reasoning").getString("effort"))
     }
 
     @Test
+    fun onlyExplicitEffortRejectionInvalidatesTheRoute() {
+        val error = """{"error":{"param":"reasoning.effort","message":"Unsupported value: 'disabled'"}}"""
+        assertTrue(ClockCompatibility.rejectsDisabled(400, error))
+        assertFalse(ClockCompatibility.rejectsDisabled(503, error))
+        assertFalse(ClockCompatibility.rejectsDisabled(400, "Unsupported tool type: video_read"))
+    }
+
+    @Test
     fun unrelatedErrorsNeverSwitch() {
-        val protocol = ClockCompatibility()
+        val protocol = ClockCompatibility
         val message = "Unsupported tool type: clock"
         assertFalse(protocol.switchIfRejected(persistent(), 429, message))
         assertFalse(protocol.switchIfRejected(JSONObject(), 400, message))

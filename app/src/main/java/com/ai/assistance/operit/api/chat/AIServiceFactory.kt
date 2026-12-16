@@ -490,6 +490,7 @@ object AIServiceFactory {
                     client = httpClient,
                     customHeaders = customHeaders,
                     responsesProviderType = providerType,
+                    clockProfileId = config.id,
                     enablePersistentClock = config.enablePersistentClock,
                     supportsVision = supportsVision,
                     supportsAudio = supportsAudio,

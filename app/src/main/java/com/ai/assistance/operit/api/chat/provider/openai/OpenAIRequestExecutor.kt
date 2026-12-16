@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.provider.openai
 
 import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.ClockCompatibility
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.ClockProtocolStore
 import com.ai.assistance.operit.api.chat.provider.openai.astra.AstraClientVideo
 import com.ai.assistance.operit.api.chat.provider.openai.astra.AstraMedia
 import com.ai.assistance.operit.api.chat.provider.openai.astra.AstraVideoReader
@@ -61,6 +62,7 @@ import org.json.JSONObject
 
 internal class OpenAIRequestExecutor(
     private val calls: ProviderCallState,
+    private val clockProfileId: String?,
     private val useResponsesApi: Boolean,
     private val apiEndpoint: String,
     private val apiKeyProvider: ApiKeyProvider,
@@ -77,7 +79,6 @@ internal class OpenAIRequestExecutor(
     private val prepareMediaForRequestHook: suspend (Context, List<PromptTurn>) -> Unit,
     private val streamProcessor: OpenAIStreamProcessor,
 ) {
-    private val clockCompatibility = ClockCompatibility()
 
     fun applyAuthenticationHeaders(
         builder: Request.Builder,
@@ -174,12 +175,12 @@ internal class OpenAIRequestExecutor(
 
     // 创建请求
     private suspend fun createRequest(
+        currentApiKey: String,
         requestBody: RequestBody,
         requestTraceId: String,
         stream: Boolean,
         attemptNumber: Int
     ): Pair<Request, AstraClientVideo?> {
-        val currentApiKey = apiKeyProvider.getApiKey().trim()
         val endpointUrl = EndpointCompleter.completeEndpoint(apiEndpoint, providerType)
         val traceContext =
             LlmRequestTraceContext(
@@ -313,7 +314,7 @@ internal class OpenAIRequestExecutor(
 
             val session = apiKeyProvider.createRequestSession(modelName, stream)
             val maxRetries = (session.maxAttempts() - 1).coerceAtLeast(0)
-            var switchedProtocol = false
+            var switchedRoute: String? = null
             var retryCount = 0
             var lastException: Exception? = null
             val watchdog = FirstTokenWatchdog(CoroutineScope(currentCoroutineContext() + SupervisorJob()))
@@ -364,14 +365,22 @@ internal class OpenAIRequestExecutor(
                 )
                 val attemptNumber = retryCount + 1
                 val requestTraceId = "llm_${attemptNumber}_${UUID.randomUUID().toString().substring(0, 8)}"
+                // 每个常规尝试只选钥一次，协议记录必须对应此刻实际使用的凭据。
+                val currentApiKey = apiKeyProvider.getApiKey().trim()
                 val astraBody = (requestBody as? StreamingJsonRequestBody)?.takeIf {
-                    useResponsesApi && AstraMedia.matches(modelName)
+                    useResponsesApi && AstraMedia.matches(modelName) && ClockCompatibility.isPersistent(it.root)
                 }
-                if (astraBody != null) {
-                    if (switchedProtocol) clockCompatibility.useCodex(astraBody.root)
-                    else clockCompatibility.prepare(astraBody.root)
+                val route = astraBody?.let {
+                    ClockProtocolStore.key(clockProfileId.orEmpty(), providerType.name, apiEndpoint, modelName,
+                        currentApiKey, ClockCompatibility.hasClock(it.root), customHeaders)
                 }
-                val (request, clientVideo) = createRequest(requestBody, requestTraceId, stream, attemptNumber)
+                val records = if (route != null && clockProfileId != null) ClockProtocolStore.local(context) else null
+                val revision = if (route != null) records?.revision(route) else null
+                val cached = route != null && records?.lookup(route) == true
+                if (astraBody != null && (cached || route == switchedRoute)) {
+                    ClockCompatibility.useCodex(astraBody.root)
+                }
+                val (request, clientVideo) = createRequest(currentApiKey, requestBody, requestTraceId, stream, attemptNumber)
                 checkCancellation(context)
                 AppLogger.d(
                     "AIService",
@@ -400,15 +409,15 @@ internal class OpenAIRequestExecutor(
                     var response = execute()
                     try {
                         // 只处理首个请求的参数拒绝。复用已上传的媒体和本次密钥，不消耗普通重试次数。
-                        if (!switchedProtocol && astraBody != null && response.code == 400 &&
-                            clockCompatibility.switchIfRejected(astraBody.root, response.code, response.peekBody(8192L).string())
+                        if (switchedRoute == null && !cached && astraBody != null && response.code == 400 &&
+                            ClockCompatibility.switchIfRejected(astraBody.root, response.code, response.peekBody(8192L).string())
                         ) {
                             response.close()
                             calls.activeResponse = null
                             calls.activeCall = null
                             watchdog.cancel()
                             checkCancellation(context)
-                            switchedProtocol = true
+                            switchedRoute = checkNotNull(route)
                             onNonFatalError(context.getString(R.string.astra_switch_request_protocol))
                             // 旧请求体缓存了字节长度，切换协议后重新计长。
                             val nextBody = StreamingJsonRequestBody(astraBody.root, astraBody.contentType())
@@ -423,6 +432,9 @@ internal class OpenAIRequestExecutor(
                             val errorBody =
                                 response.body?.string()
                                     ?: context.getString(R.string.openai_error_no_error_details)
+                            if (cached && route != null && ClockCompatibility.rejectsDisabled(response.code, errorBody)) {
+                                records?.forget(route)
+                            }
                             AppLogger.e(
                                 "AIService",
                                 "【发送消息】API请求失败，状态码: ${response.code}，错误信息: $errorBody"
@@ -477,7 +489,6 @@ internal class OpenAIRequestExecutor(
                 calls.activeCall = null
                 calls.activeResponse = null
                 AppLogger.d("AIService", "【发送消息】响应处理完成，已清理活跃引用")
-                if (switchedProtocol) clockCompatibility.rememberSuccess()
                 logFinalOutput("AIService", receivedContent, "Final output summary: ")
 
                 // 成功处理后返回
@@ -498,6 +509,10 @@ internal class OpenAIRequestExecutor(
                     )
                 )
                 onUsageFinalized?.invoke(attemptNumber)
+                // 命中时不续期，避免高频使用导致永远无法重新确认官方协议。
+                if (route != null && route == switchedRoute && !cached && revision != null) {
+                    records?.remember(route, revision)
+                }
                 AppLogger.d(
                     "AIService",
                     "【发送消息】请求成功完成，输入token: ${tokenCacheManager.totalInputTokenCount}(缓存:${tokenCacheManager.cachedInputTokenCount})，输出token: ${tokenCacheManager.outputTokenCount}"

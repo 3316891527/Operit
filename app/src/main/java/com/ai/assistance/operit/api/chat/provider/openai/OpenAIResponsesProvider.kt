@@ -31,6 +31,7 @@ open class OpenAIResponsesProvider(
     thinkingConfigurations: String = "",
     thinkingOptionId: String = "",
     private val enablePersistentClock: Boolean = false,
+    clockProfileId: String? = null,
 ) : OpenAIProvider(
     apiEndpoint = responsesApiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -44,7 +45,8 @@ open class OpenAIResponsesProvider(
     supportsFiles = supportsFiles,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
-    thinkingOptionId = thinkingOptionId
+    thinkingOptionId = thinkingOptionId,
+    clockProfileId = clockProfileId,
 ) {
     override val useResponsesApi: Boolean = true
 

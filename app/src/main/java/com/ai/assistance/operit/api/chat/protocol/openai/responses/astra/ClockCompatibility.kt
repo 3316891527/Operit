@@ -2,16 +2,22 @@ package com.ai.assistance.operit.api.chat.protocol.openai.responses.astra
 
 import org.json.JSONObject
 
-/** 只记住这个服务实例上已成功的协议，不把某条线路的能力写回用户配置。 */
-internal class ClockCompatibility {
-    @Volatile private var preferCodex = false
+/** 协议改写只作用于当前持久推理请求；线路选择由 ClockProtocolStore 保存。 */
+internal object ClockCompatibility {
+    fun isPersistent(request: JSONObject): Boolean = request.optJSONObject("reasoning")
+        ?.optJSONObject("experimental")?.optJSONObject("persistent")?.optString("deadline") == "24h"
 
-    fun prepare(request: JSONObject) {
-        if (preferCodex) useCodex(request)
+    fun hasClock(request: JSONObject): Boolean {
+        val tools = request.optJSONArray("tools") ?: return false
+        return (0 until tools.length()).any { tools.optJSONObject(it)?.optString("type") == "clock" }
     }
 
-    fun rememberSuccess() {
-        preferCodex = true
+    fun rejectsDisabled(status: Int, body: String): Boolean {
+        if (status != 400 && status != 422) return false
+        val error = runCatching { JSONObject(body) }.getOrNull()?.optJSONObject("error")
+        val message = (error?.optString("message") ?: body).lowercase()
+        val effort = error?.optString("param") == "reasoning.effort" || "reasoning.effort" in message
+        return effort && "disabled" in message && listOf("unsupported", "not supported", "invalid", "not allowed").any { it in message }
     }
 
     fun switchIfRejected(request: JSONObject, status: Int, body: String): Boolean {
@@ -39,8 +45,6 @@ internal class ClockCompatibility {
         return true
     }
 
-    private companion object {
-        val unsupported = Regex("""(?:unsupported|unsupproted) tool type\s*:\s*["'`]?clock["'`]?\.?""", RegexOption.IGNORE_CASE)
-        val required = Regex("""include a hosted clock(?:\s*\([^)]*\))? in tools when using persistent reasoning\.?""", RegexOption.IGNORE_CASE)
-    }
+    private val unsupported = Regex("""(?:unsupported|unsupproted) tool type\s*:\s*["'`]?clock["'`]?\.?""", RegexOption.IGNORE_CASE)
+    private val required = Regex("""include a hosted clock(?:\s*\([^)]*\))? in tools when using persistent reasoning\.?""", RegexOption.IGNORE_CASE)
 }

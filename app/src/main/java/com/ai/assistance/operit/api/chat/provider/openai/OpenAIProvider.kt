@@ -94,6 +94,7 @@ open class OpenAIProvider(
     private val includeUsageInStream: Boolean = false,
     protected val thinkingConfigurations: String = "",
     protected val thinkingOptionId: String = "",
+    private val clockProfileId: String? = null,
 ) : AIService {
     private val calls = ProviderCallState()
 
@@ -150,6 +151,7 @@ open class OpenAIProvider(
 
     private val executor by lazy {
         OpenAIRequestExecutor(
+            clockProfileId = clockProfileId,
             useResponsesApi = useResponsesApi,
             calls = calls,
             apiEndpoint = apiEndpoint,
