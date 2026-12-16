@@ -2608,6 +2608,18 @@
     <string name="test_connection_success">Success</string>
     <string name="test_connection_failed">Failed: %1$s</string>
     <string name="test_connection_desc">Test Connection</string>
+    <string name="model_probe_chat">Chat</string>
+    <string name="model_probe_testing">Testing…</string>
+    <string name="model_probe_count">%1$d / %2$d passed</string>
+    <string name="model_probe_waiting">Waiting</string>
+    <string name="model_probe_passed">Passed</string>
+    <string name="model_probe_unverified">Unverified</string>
+    <string name="model_probe_partial">Partially passed</string>
+    <string name="model_probe_failed">Test failed</string>
+    <string name="model_probe_cancel">Cancel test</string>
+    <string name="model_probe_retry">Test again</string>
+    <string name="model_link_refresh_hint">Tap Refresh to load available models.</string>
+    <string name="model_probe_choose_chat">Select a valid main chat model in Function Model Settings first.</string>
     <string name="test">Test</string>
     <string name="test_item_chat">Chat</string>
     <string name="test_item_toolcall">Tool Call</string>
@@ -8729,7 +8741,7 @@
     <string name="model_workspace_audio">Audio</string>
     <string name="model_workspace_video">Video</string>
     <string name="model_workspace_media_unavailable">Direct input unavailable for this provider</string>
-    <string name="model_workspace_capabilities_count">%1$d / 5 enabled</string>
+    <string name="model_workspace_capabilities_count">%1$d / %2$d enabled</string>
     <string name="model_workspace_service">Service: %1$s</string>
     <string name="model_workspace_more_actions">More configuration actions</string>
     <string name="model_workspace_config_preview">View configuration preview</string>

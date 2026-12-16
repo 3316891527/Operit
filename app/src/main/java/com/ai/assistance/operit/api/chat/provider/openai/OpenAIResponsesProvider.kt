@@ -29,7 +29,8 @@ open class OpenAIResponsesProvider(
     supportsFiles: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    private val enablePersistentClock: Boolean = false,
 ) : OpenAIProvider(
     apiEndpoint = responsesApiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -112,6 +113,7 @@ open class OpenAIResponsesProvider(
             thinkingConfigurations = thinkingConfigurations,
             enableThinking = enableThinking,
             optionId = thinkingOptionId ?: this.thinkingOptionId,
+            enablePersistentClock = enablePersistentClock,
         )
     }
 

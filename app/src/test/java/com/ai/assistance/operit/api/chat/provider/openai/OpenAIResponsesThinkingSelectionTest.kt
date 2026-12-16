@@ -30,10 +30,29 @@ class OpenAIResponsesThinkingSelectionTest {
         }
     }
 
-    private class ExposedProvider : OpenAIResponsesProvider(
+    @Test
+    fun clockIsOptInAndConfinedToPersistentRequests() {
+        val systemLog = AppLogger.enableSystemLog
+        val fileLog = AppLogger.enableFileLogging
+        AppLogger.enableSystemLog = false
+        AppLogger.enableFileLogging = false
+        try {
+            val default = ExposedProvider("gpt-6.3-astra")
+            val enabled = ExposedProvider("gpt-6.3-astra", clock = true)
+            assertEquals(0, default.json("persistent").optJSONArray("tools")?.length() ?: 0)
+            assertEquals(0, enabled.json("max").optJSONArray("tools")?.length() ?: 0)
+            assertEquals("clock", enabled.json("persistent").getJSONArray("tools").getJSONObject(0).getString("type"))
+        } finally {
+            AppLogger.enableSystemLog = systemLog
+            AppLogger.enableFileLogging = fileLog
+        }
+    }
+
+    private class ExposedProvider(model: String = "gpt-6.1-sol", clock: Boolean = false) : OpenAIResponsesProvider(
         responsesApiEndpoint = "https://example.test/v1/responses",
         apiKeyProvider = SingleApiKeyProvider("test-key"),
-        modelName = "gpt-6.1-sol",
+        modelName = model,
+        enablePersistentClock = clock,
         client = OkHttpClient(),
         thinkingConfigurations = ModelThinkingConfigDefaults.forProvider("OPENAI_RESPONSES"),
         thinkingOptionId = "high",

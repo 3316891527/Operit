@@ -337,6 +337,41 @@ class ModelConfigSummariesFlowTest {
     }
 
     @Test
+    fun `persistent clock opt in survives model edits but not connection changes`() = runBlocking {
+        val store = emptyStore()
+        val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
+        val original = ModelConfigData(
+            id = "responses", name = "Responses", modelName = "gpt-6.3-astra",
+            apiProviderType = ApiProviderType.OPENAI_RESPONSES, apiEndpoint = "https://a.invalid/v1/responses",
+        )
+        manager.importConfigs(Json.encodeToString(listOf(original)))
+        assertEquals(false, manager.requireModelConfig(original.id).enablePersistentClock)
+        suspend fun save(source: ModelConfigData, provider: ApiProviderType) = manager.updateApiSettingsFull(
+            configId = source.id, apiEndpoint = source.apiEndpoint, modelName = source.modelName,
+            apiProviderType = provider, expectedEndpoint = source.apiEndpoint, expectedProviderId = source.apiProviderTypeId,
+            providerSwitchSource = source.takeIf { provider != it.apiProviderType }, enablePersistentClock = true,
+            mnnForwardType = 0, mnnThreadCount = 4, llamaThreadCount = 4, llamaContextSize = 2048, llamaGpuLayers = 0,
+            enableDirectImageProcessing = false, enableDirectAudioProcessing = false, enableDirectVideoProcessing = false,
+            enableGoogleSearch = false, enableCodexWebSearch = false, enableClaude1hPromptCache = false,
+            enableToolCall = true, enableStreamOutput = true,
+        )
+        save(original, original.apiProviderType)
+        assertEquals(true, manager.requireModelConfig(original.id).enablePersistentClock)
+        val edited = manager.updateModelConfig(original.id, "", original.apiEndpoint, "gpt-6.3-astra, gpt-6.1-sol")
+        assertEquals(true, edited.enablePersistentClock)
+        val moved = manager.updateModelConfig(original.id, "", "https://b.invalid/v1/responses", original.modelName)
+        assertEquals(false, moved.enablePersistentClock)
+        val optedIn = save(moved, moved.apiProviderType)
+        val withHeaders = manager.updateWorkspaceHeaders(optedIn, """{"X-Test":"sample"}""")
+        val target = ApiProviderType.OPENAI_RESPONSES_GENERIC
+        assertEquals(true, runCatching { save(optedIn, target) }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(withHeaders, manager.requireModelConfig(original.id))
+        val switched = save(withHeaders, target)
+        assertEquals(false, switched.enablePersistentClock)
+        assertEquals(false, switched.hasProviderCredentials)
+    }
+
+    @Test
     fun `connection drafts cannot update an imported replacement or a deleted profile`() = runBlocking {
         val store = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
         val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})

@@ -5,6 +5,9 @@ import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 
+// 无法确认为空对象的请求头也需要在切换前提示，不能按空配置处理。
+private val emptyHeaders = Regex("""\s*\{\s*\}\s*""")
+
 /** API提供商类型枚举 */
 @kotlinx.serialization.SerialName("com.ai.assistance.operit.data.model.ApiProviderType")
 @Serializable
@@ -99,14 +102,14 @@ enum class ApiProviderType {
 }
 
 object ModelConfigDefaults {
-        const val DEFAULT_CONTEXT_LENGTH = 200.0f
+        const val DEFAULT_CONTEXT_LENGTH = 500.0f
         const val DEFAULT_MAX_CONTEXT_LENGTH = 1000.0f
         const val DEFAULT_ENABLE_MAX_CONTEXT_MODE = false
         const val DEFAULT_ENABLE_TOOL_CALL = true
         const val DEFAULT_ENABLE_STREAM_OUTPUT = true
         const val DEFAULT_SUMMARY_TOKEN_THRESHOLD = 0.70f
         const val DEFAULT_ENABLE_SUMMARY = true
-        const val DEFAULT_ENABLE_SUMMARY_BY_MESSAGE_COUNT = true
+        const val DEFAULT_ENABLE_SUMMARY_BY_MESSAGE_COUNT = false
         const val DEFAULT_SUMMARY_MESSAGE_COUNT_THRESHOLD = 16
         const val MAX_SUMMARY_MESSAGE_COUNT_THRESHOLD = 50
 }
@@ -269,9 +272,15 @@ data class ModelConfigData(
         // null 表示旧格式；显式空列表不会重新读取旧字段。
         @kotlinx.serialization.SerialName("apiKeys")
         internal val storedApiKeys: List<ApiKeyInfo>? = null,
+
+        // 持久推理和服务端时钟是两项能力，旧配置不主动声明时钟工具。
+        internal val enablePersistentClock: Boolean = false,
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()
+
+    internal val hasProviderCredentials: Boolean
+        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders))
 
     internal val usesApiKeyPool: Boolean
         get() = apiKeys.size > 1

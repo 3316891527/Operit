@@ -24,7 +24,8 @@ class AstraThinkingTest {
         body: JSONObject = JSONObject(),
         name: String = model,
         rules: String = ModelThinkingConfigDefaults.forProvider(provider),
-    ) = ThinkingConfigurationApplier.apply(body, provider, name, "", rules, false, option)
+        clock: Boolean = false,
+    ) = ThinkingConfigurationApplier.apply(body, provider, name, "", rules, false, option, enablePersistentClock = clock)
 
     @Test
     fun fixedLevelsUseProtocolSpecificFieldsAndNeverOfferPro() {
@@ -49,10 +50,38 @@ class AstraThinkingTest {
     }
 
     @Test
+    fun persistentDoesNotDeclareAClockByDefault() {
+        for (provider in responses) {
+            val body = JSONObject()
+            apply(provider, "persistent", body)
+            assertFalse(body.has("tools"))
+            assertEquals("24h", body.getJSONObject("reasoning").getJSONObject("experimental")
+                .getJSONObject("persistent").getString("deadline"))
+            assertEquals("reasoning.encrypted_content", body.getJSONArray("include").getString(0))
+            val functions = JSONArray().put(JSONObject().put("type", "function").put("name", "lookup"))
+            apply(provider, "persistent", body.put("tools", functions))
+            assertEquals(1, body.getJSONArray("tools").length())
+            assertEquals("lookup", body.getJSONArray("tools").getJSONObject(0).getString("name"))
+        }
+    }
+
+    @Test
+    fun clockOptInDoesNotAffectFixedEffortOrOlderModels() {
+        for (provider in responses) {
+            val fixed = JSONObject()
+            apply(provider, "xhigh", fixed, clock = true)
+            assertFalse(fixed.has("tools"))
+            val older = JSONObject()
+            apply(provider, "pro-high", older, name = "gpt-6.2-astra", clock = true)
+            assertFalse(older.has("tools"))
+        }
+    }
+
+    @Test
     fun persistentMergesClockAndEncryptedContentWithoutFixedEffort() {
         for (provider in responses) {
             val body = JSONObject("""{"tools":[{"type":"function","name":"lookup"}],"include":["message.output_text.logprobs"],"reasoning":{"mode":"pro","effort":"max"},"reasoning_effort":"high","truncation":"auto"}""")
-            repeat(2) { apply(provider, "persistent", body) }
+            repeat(2) { apply(provider, "persistent", body, clock = true) }
             val reasoning = body.getJSONObject("reasoning")
             assertEquals("24h", reasoning.getJSONObject("experimental").getJSONObject("persistent").getString("deadline"))
             assertFalse(reasoning.has("effort"))
@@ -75,7 +104,7 @@ class AstraThinkingTest {
         val saved = serializeThinkingRuleEditors(parseThinkingRuleEditors(rules), rules)
         ThinkingQualityMappingRegistry.validateConfigurations(saved)
         val body = JSONObject()
-        apply(responses.first(), "persistent", body, rules = saved)
+        apply(responses.first(), "persistent", body, rules = saved, clock = true)
         assertEquals("clock", body.getJSONArray("tools").getJSONObject(0).getString("type"))
         assertFalse(body.getJSONObject("reasoning").has("effort"))
     }
