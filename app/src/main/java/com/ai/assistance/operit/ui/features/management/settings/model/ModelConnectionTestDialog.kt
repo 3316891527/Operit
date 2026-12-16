@@ -111,7 +111,8 @@ internal fun ConnectionAction(
                     val report = ModelConfigConnectionTester.runWithProgress(
                         context, manager, saved, requestedModelIndex = index,
                         onActiveServiceChanged = { service = it },
-                        onItemFinished = { item -> progress = progress.copy(results = progress.results + item) },
+                        onItemFinished = { item -> progress = progress.copy(results = progress.results + item, notice = null) },
+                        onNotice = { progress = progress.copy(notice = it) },
                     )
                     progress = progress.copy(results = report.items, finished = true)
                 } catch (e: CancellationException) {
@@ -166,6 +167,9 @@ private fun ConnectionTestContent(
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 TestSummary(progress)
+                if (!progress.finished) progress.notice?.let { notice ->
+                    Text(notice, Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
+                }
                 progress.error?.let { message ->
                     ExpandableStatusText(message.ifBlank { stringResource(R.string.unknown_error) },
                         color = colors.error, style = MaterialTheme.typography.bodySmall,

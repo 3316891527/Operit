@@ -124,10 +124,26 @@ class AstraThinkingTest {
     }
 
     @Test
-    fun migrationOnlyChangesUnmodifiedVersionSevenPresets() {
+    fun migrationOnlyChangesUnmodifiedVersionSevenAndNinePresets() {
         for (provider in responses + chat) {
             val current = ModelThinkingConfigDefaults.forProvider(provider)
             val previous = JSONArray(current)
+            for (i in previous.length() - 1 downTo 0) {
+                val rule = previous.getJSONObject(i)
+                when (rule.getString("id").substringAfterLast('-')) {
+                    "terra", "luna" -> previous.remove(i)
+                }
+                if (rule.getString("id").endsWith("latest-optional")) {
+                    rule.put("name", "GPT-5.6 Luna / Sol / Terra · GPT-6 Luna / Sol · 6.1 Terra")
+                    val ids = listOf("gpt-5.6-luna", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-sol", "gpt-6.1-terra")
+                    rule.getJSONObject("match").put("lastSegmentRegex", JSONArray(ids.map {
+                        "^(?:" + it.replace(".", "[.]") + "(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?)$"
+                    }))
+                }
+            }
+            assertEquals(current, LegacyThinkingPresets.replacementFromVersionNine(provider, previous.toString()))
+            val custom = JSONArray(previous.toString()).apply { getJSONObject(0).put("name", "custom") }
+            assertNull(LegacyThinkingPresets.replacementFromVersionNine(provider, custom.toString()))
             val index = (0 until previous.length()).single { previous.getJSONObject(it).getString("id").endsWith("astra-63") }
             previous.remove(index)
             assertEquals(current, LegacyThinkingPresets.replacementFromVersionSeven(provider, previous.toString()))

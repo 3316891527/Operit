@@ -11,7 +11,7 @@ import org.junit.Test
 
 class ModelConfigConnectionTesterThinkingTest {
     @Test
-    fun levelMappingUsesTheFirstConfiguredOptionForConnectionTests() {
+    fun levelMappingWithoutSelectionUsesTheRuleDefault() {
         val config = configFor(
             provider = ApiProviderType.OPENAI,
             model = "gpt-6.1-sol",
@@ -50,11 +50,11 @@ class ModelConfigConnectionTesterThinkingTest {
     }
 
     @Test
-    fun testUsesLowestLevelEvenWhenSavedChoiceIsHighOrStale() {
+    fun testUsesSavedChoiceIfStillAvailable() {
         for (saved in listOf("high", "outdated", "")) {
             val config = configFor(ApiProviderType.OPENAI_RESPONSES, "gpt-6.1-sol").copy(thinkingOptionId = saved)
             val request = resolveConnectionTestThinking(config, config.modelName)
-            assertEquals("low", request.thinkingOptionId)
+            assertEquals(if (saved == "high") "high" else "low", request.thinkingOptionId)
             assertEquals(saved, config.thinkingOptionId)
         }
     }
@@ -68,11 +68,17 @@ class ModelConfigConnectionTesterThinkingTest {
     }
 
     @Test
-    fun antigravityProbeUsesFirstLevelEvenWithAnExplicitHighModelVariant() {
+    fun persistentSelectionSurvivesTheProbe() {
+        val config = configFor(ApiProviderType.OPENAI_RESPONSES, "gpt-6.3-astra").copy(thinkingOptionId = "persistent")
+        assertEquals("persistent", resolveConnectionTestThinking(config, config.modelName).thinkingOptionId)
+    }
+
+    @Test
+    fun antigravityProbeUsesTheExplicitHighModelVariant() {
         val config = configFor(ApiProviderType.ANTIGRAVITY, "gemini-3.8-flash-high")
         val request = resolveConnectionTestThinking(config, config.modelName)
         assertTrue(request.enableThinking)
-        assertEquals("LOW", request.thinkingOptionId)
+        assertEquals("HIGH", request.thinkingOptionId)
     }
 
     @Test

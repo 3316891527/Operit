@@ -14,13 +14,19 @@
 
 升级时会刷新与旧内置模板完全一致的规则列表，保留仍有效的已选档位。手工规则、规则顺序和显式空列表继续按现有配置使用。
 
+## Terra 和 Luna
+
+OpenAI Chat、Responses 和对应的通用服务分别提供 Terra、Luna 独立预设。支持 GPT-5.6 Terra、GPT-6.1 Terra、GPT-5.6 Luna、GPT-6 Luna、日期快照和 `-fast` 别名。模型配置从版本 9 升级至 10 时只替换完整匹配旧预设的列表。自定义列表可按需从预设添加。
+
 ## GPT-6.3 Astra
 
 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 使用独立必选规则。OpenAI Chat 和 Responses 及各自通用类型提供 low、medium、high、xhigh、max，不包含 Pro。旧型号的十档 Responses 规则不变。
 
 Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guides/persistent-reasoning) 是实验性持续推理，不是 effort 值。请求设置 `reasoning.experimental.persistent.deadline` 为 `24h`，保留 `reasoning.encrypted_content`，移除互斥的 effort、Pro 模式和 truncation。原有工具不被替换。不会自动切换为后台任务，也不实现跨轮时限续期。代理超时和多轮时间项回放需单独验证。
 
-「请求能力 → 持久推理 · Clock」默认关闭，旧配置也不会自动声明 `clock`。确认端点接受这个工具后才需要打开。仅选用持久档位时追加一次；普通档位与已有函数工具不受影响。切换服务或修改端点后需重新开启。能否在没有该工具的情况下使用持续推理取决于上游。
+「请求能力 → 持久推理 · Clock」默认关闭，旧配置也不会自动声明 `clock`。确认端点接受这个工具后才需要打开。仅选用持久档位时追加一次；普通档位与已有函数工具不受影响。切换服务或修改端点后需重新开启。官方公开 API 需要打开此项。
+
+如果 GPT-6.3 Astra 的持久请求在生成前收到 HTTP 400，且明确拒绝 Clock 或要求携带托管 Clock，客户端提示协议切换，移除 `clock` 和 `experimental.persistent`，以 `reasoning.effort=disabled` 立即重发一次。沿用本次密钥、文件引用和其他工具，不等待常规退避。成功后仅在当前服务实例内记住兼容协议。连接测试同样允许这一次切换。收到思考摘要不代表服务端已承诺 24 小时推理。
 
 模型配置从版本 7 升级至 8 时只刷新完整匹配旧内置指纹的四类列表。手动编辑过规则时，可从预设添加 GPT-6.3 Astra，并检查规则顺序。
 
@@ -46,7 +52,7 @@ Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guide
 
 ## 连接测试
 
-聊天、工具、图片、音频和视频连接测试统一使用当前模型规则。存在档位时启用思考，选择配置列表第一档；开关型规则启用思考；没有规则或命中 `unsupported` 时不添加思考控制参数。这里的最低档按用户配置顺序定义，不对任意字符串或预算值进行猜测排序。
+聊天、工具、图片、音频和视频连接测试统一使用当前模型规则。存在档位时启用思考，沿用模型配置页选中的档位，选择失效时按模型默认值或规则首档解析；开关型规则启用思考；没有规则或命中 `unsupported` 时不添加思考控制参数。
 
 测试调用不修改已保存的聊天档位。统一解析器同时供功能调用和 Provider 使用；Responses Provider 必须传递单次请求的档位，不能忽略测试或功能调用的选择。
 
@@ -56,6 +62,6 @@ Responses 的第六档 [persistent](https://developers.openai.com/api/docs/guide
 
 ## 验证边界
 
-回归用例覆盖全部内置规则的编辑保存、未知字段和复合条件、复制、字符串类型、规则顺序、失效档位、端点匹配、最低档连接测试和 Responses 单次请求覆盖。
+回归用例覆盖全部内置规则的编辑保存、未知字段和复合条件、复制、字符串类型、规则顺序、失效档位、端点匹配、选中档位连接测试和 Responses 单次请求覆盖。
 
 离线 JVM 测试覆盖 Astra 预设、媒体探测和模拟上传；不能替代 Android 实机或真实模型验证。参数在服务端是否受支持仍须以对应服务的实际响应为准。

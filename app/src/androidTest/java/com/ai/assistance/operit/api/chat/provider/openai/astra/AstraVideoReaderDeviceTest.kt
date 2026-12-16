@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.chat.provider.openai
+package com.ai.assistance.operit.api.chat.provider.openai.astra
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4

@@ -69,6 +69,17 @@ internal object LegacyThinkingPresets {
         "OPENAI_RESPONSES" to RESPONSES_V7, "OPENAI_RESPONSES_GENERIC" to RESPONSES_V7,
     )
 
+    // 327ad82ba 的 v9 列表，包含 Astra 6.3 以及合并在一条规则中的 Sol、Terra、Luna。
+    private const val CHAT_V9 = "ccee05cd034a758dd7f88139c83d6bc2feadf9921c9df0dff7bc67339be6ce47"
+    private const val RESPONSES_V9 = "910d90c8386c9a21edd6ad68e53c276a6178980cf89d38032206acb91d00856e"
+    private val versionNineHashes = mapOf(
+        "OPENAI" to CHAT_V9, "OPENAI_GENERIC" to CHAT_V9,
+        "OPENAI_RESPONSES" to RESPONSES_V9, "OPENAI_RESPONSES_GENERIC" to RESPONSES_V9,
+    )
+
+    fun replacementFromVersionNine(providerTypeId: String, stored: String): String? =
+        replaceUnmodified(providerTypeId, stored, versionNineHashes)
+
     fun replacement(providerTypeId: String, stored: String): String? =
         replaceUnmodified(providerTypeId, stored, versionSixHashes)
 

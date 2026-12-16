@@ -58,7 +58,7 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 9,
+                currentVersion = 10,
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -74,6 +74,7 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                     6 -> ModelConfigManager.migratePreferencesFromVersionSix(preferences)
                     7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
                     8 -> ModelConfigManager.migratePreferencesFromVersionEight(preferences)
+                    9 -> ModelConfigManager.migratePreferencesFromVersionNine(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
@@ -361,6 +362,9 @@ class ModelConfigManager internal constructor(
 
         internal fun migratePreferencesFromVersionSeven(preferences: MutablePreferences) =
             migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
+
+        internal fun migratePreferencesFromVersionNine(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionNine)
 
         private fun migrateThinkingPresets(
             preferences: MutablePreferences,
