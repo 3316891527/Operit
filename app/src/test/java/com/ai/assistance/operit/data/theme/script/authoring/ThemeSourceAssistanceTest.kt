@@ -12,6 +12,27 @@ class ThemeSourceAssistanceTest {
         throw AssertionError("应拒绝无效字段")
     }
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class, kotlinx.serialization.SealedSerializationApi::class)
+    @Test fun validOptionalFieldsDoNotEnumerateNamesForDiagnostics() {
+        val original = ThemeScriptSurface.serializer().descriptor
+        var enumerated = 0
+        val counted = object : kotlinx.serialization.descriptors.SerialDescriptor by original {
+            override fun getElementName(index: Int): String {
+                enumerated++
+                return original.getElementName(index)
+            }
+        }
+        val valid = buildJsonObject { put("strokeWidth", 0.75); put("fillColor", "#abcdef") }
+        ThemeSourceSchema.check(valid, counted, emptyMap())
+        assertEquals(0, enumerated)
+        val failure = assertThrows(ThemeContractException::class.java) {
+            ThemeSourceSchema.check(buildJsonObject { put("unknown", true) }, counted, emptyMap())
+        }
+        assertEquals(listOf("unknown"), failure.path)
+        assertTrue(failure.reason.contains("fillColor"))
+        assertEquals(original.elementsCount, enumerated)
+    }
+
     @Test fun identifiesRangeAndUtf16LocationWithDottedTarget() {
         val text = "{\r\n  \"apiVersion\": 1,\r\n  \"surfaces\": {\r\n    \"composer.send\": {\"placeholder\": null, \"strokeWidth\": 30}\r\n  }\r\n}"
         val failure = rejected(text)
