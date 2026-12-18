@@ -6,6 +6,7 @@ import com.ai.assistance.operit.util.stream.TextStreamEventCarrier
 import com.ai.assistance.operit.util.stream.TextStreamEventType
 import com.ai.assistance.operit.util.stream.collectRevisionAppliedText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -43,7 +44,12 @@ internal sealed interface PhoneLiveCommand {
     data class Swipe(val start: String, val end: String) : PhoneLiveCommand
 }
 
-internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boolean = false) {
+internal class PhoneLiveTurn(
+    private val budget: Int,
+    private val virtual: Boolean = false,
+    private val observation: Long? = null,
+    private val controls: PhoneControls? = null,
+) {
     private val node = Regex("""(tap|type) ([1-9][0-9]{0,17}) ([1-9][0-9]{0,3})(?: (.+))?""")
     private val point = Regex("""point ([0-9]{1,3}) ([0-9]{1,3})""")
     private val control = Regex("""(launch|done|help) (.+)""")
@@ -52,13 +58,17 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
         if (!quoted.matches(value)) throw PhoneUiException("Expected one quoted argument")
         return org.json.JSONArray("[$value]").getString(0)
     }
-    private val named = Regex("""(open|keys) ([1-9][0-9]{0,17}) "([^"\\\r\n]{1,60})""" + "\"")
+    private val selector = Regex("""click (?:(id|desc) )?(.+)""")
+    private val named = Regex("""(open|keys) (?:([1-9][0-9]{0,17}) )?"([^"\\\r\n]{1,60})""" + "\"")
     private val scroll = Regex("""scroll ([1-9][0-9]{0,17}) ([1-9][0-9]{0,3}) (up|down)""")
     private val swipe = Regex("""swipe ([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})""")
     var formatError = false
         private set
     private var count = 0
-    private var routing = false
+    private var first: PhoneLiveCommand? = null
+    private var sealed = false
+    private fun sealsTurn(action: PhoneLiveCommand) = !virtual && (action is PhoneLiveCommand.Keys ||
+        action is PhoneLiveCommand.Control && action.verb in setOf("back", "done", "help"))
     @Volatile var claimed = false
         private set
     var stopped: String? = null
@@ -66,6 +76,8 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
 
     private fun parse(line: String): PhoneLiveCommand {
         val fields = named.matchEntire(line)?.groupValues
+        val click = if (virtual) null else selector.matchEntire(line)?.groupValues
+        fun screen() = fields?.get(2)?.toLongOrNull() ?: observation ?: throw PhoneUiException("No current screen")
         val coords = swipe.matchEntire(line)?.groupValues
         val list = scroll.matchEntire(line)?.groupValues
         val target = node.matchEntire(line)?.groupValues
@@ -74,23 +86,33 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
         val action = when {
             target != null && (target[1] == "type") == target[4].isNotEmpty() -> PhoneLiveCommand.Node(
                 target[2].toLong(), target[3].toInt(), target[4].takeIf { it.isNotEmpty() }?.let(::argument))
+            click != null && controls != null -> {
+                val ref = controls.uniqueRef(click[1], argument(click[2]))
+                PhoneLiveCommand.Node(screen(), ref, null)
+            }
             position != null -> PhoneLiveCommand.Point("${position[1]},${position[2]}")
             command != null -> PhoneLiveCommand.Control(command[1], argument(command[2]).also {
                 if (it.isBlank()) throw PhoneUiException("Missing action argument")
             })
+            !virtual && line == "press BACK" -> PhoneLiveCommand.Control("back")
             line in setOf("back", "home", "wait") -> PhoneLiveCommand.Control(line)
-            fields != null && fields[1] == "open" -> PhoneLiveCommand.Open(fields[2].toLong(), fields[3])
-            fields != null -> PhoneLiveCommand.Keys(fields[2].toLong(), fields[3])
+            fields != null && fields[1] == "open" -> PhoneLiveCommand.Open(screen(), fields[3])
+            fields != null -> PhoneLiveCommand.Keys(screen(), fields[3].filterNot(Char::isWhitespace))
             list != null -> PhoneLiveCommand.Scroll(list[1].toLong(), list[2].toInt(), list[3] == "down")
             coords != null -> PhoneLiveCommand.Swipe("${coords[1]},${coords[2]}", "${coords[3]},${coords[4]}")
             else -> throw PhoneUiException("Invalid live command")
         }
-        if (count == 0 && action is PhoneLiveCommand.Control && action.verb in setOf("done", "help")) {
-            count++
-            return action
+        val start = first
+        if (start != null) {
+            val route = start is PhoneLiveCommand.Open && action is PhoneLiveCommand.Open && start.screen == action.screen
+            val taps = !virtual && start is PhoneLiveCommand.Node && start.text == null &&
+                action is PhoneLiveCommand.Node && action.text == null && start.screen == action.screen
+            if (!route && !taps) throw PhoneUiException("Mixed live commands")
         }
-        if (count > 0 && (!routing || action !is PhoneLiveCommand.Open)) throw PhoneUiException("Mixed live commands")
-        routing = action is PhoneLiveCommand.Open
+        first = start ?: action
+        // 封口只影响主屏。返回、整组按键和结束指令之后，即便同一块还有下一页的指令也不派发。
+        sealed = sealsTurn(action)
+        if (action is PhoneLiveCommand.Control && action.verb in setOf("done", "help")) return action
         count += if (action is PhoneLiveCommand.Keys) action.keys.length else 1
         if (count > minOf(16, budget)) throw PhoneUiException("Live action budget exceeded")
         return action
@@ -103,6 +125,7 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
         request: suspend () -> Stream<String>,
         revoked: () -> Boolean,
         onModelEnd: () -> Unit = {},
+        onDrained: suspend (suspend () -> Unit) -> Unit = {},
         dispatch: suspend (PhoneLiveCommand, suspend () -> Unit) -> Unit,
     ): String = collect(
         receive = { emit ->
@@ -119,6 +142,7 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
         },
         invalid = { carrier?.eventChannel?.replayCache?.any { it.eventType == TextStreamEventType.ROLLBACK } == true },
         revoked = revoked,
+        onDrained = onDrained,
         dispatch = dispatch,
     )
 
@@ -127,6 +151,7 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
         receive: suspend (suspend (String) -> Unit) -> String,
         invalid: () -> Boolean,
         revoked: () -> Boolean = { false },
+        onDrained: suspend (suspend () -> Unit) -> Unit = {},
         dispatch: suspend (PhoneLiveCommand, suspend () -> Unit) -> Unit,
     ): String = coroutineScope {
         val queue = Channel<PhoneLiveCommand>(16)
@@ -141,7 +166,7 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
             if (revoked() || invalid()) throw PhoneUiException("Plan revoked; observe again before further input")
         }
         suspend fun accept(raw: String) {
-            if (virtualAnswer) return
+            if (virtualAnswer || sealed) return
             var line = raw.trim()
             if (!virtual && atStart) {
                 if (line.startsWith("<think>")) thinking = true
@@ -191,15 +216,15 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
                         throw PhoneUiException("Observation revoked before model request")
                     }
                     response = receive { chunk ->
-                        if (!virtualAnswer) {
+                        if (!virtualAnswer && !sealed) {
                             pending.append(if (virtual) chunk else projection.append(chunk))
-                            while (!virtualAnswer) {
+                            while (!virtualAnswer && !sealed) {
                                 val cut = pending.indexOf("\n")
                                 if (cut < 0) break
                                 accept(pending.substring(0, cut))
                                 pending.delete(0, cut + 1)
                             }
-                            if (pending.length > 8192 && !virtualAnswer) {
+                            if (pending.length > 8192 && !virtualAnswer && !sealed) {
                                 if (virtual && !claimed) virtualAnswer = true else {
                                     claimed = true
                                     formatError = true
@@ -208,7 +233,7 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
                             }
                         }
                     }
-                    if (!virtual) {
+                    if (!virtual && !sealed) {
                         val end = projection.checkpoint()
                         if (end.hiding || end.openingLength != 0) {
                             claimed = true
@@ -231,8 +256,17 @@ internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boole
                 for (action in queue) {
                     guard()
                     withContext(PhoneInputFence(guard)) { dispatch(action, guard) }
+                    // 完成封口动作后不要等待供应商的空尾流；动作执行期间仍然监听修订和接管。
+                    if (sealsTurn(action)) {
+                        producer.cancelAndJoin()
+                        break
+                    }
                 }
                 producer.join()
+                if (!virtual && claimed) {
+                    guard()
+                    withContext(PhoneInputFence(guard)) { onDrained(guard) }
+                }
                 monitor.cancel()
                 if (claimed) guard()
             }

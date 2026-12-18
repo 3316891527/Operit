@@ -69,8 +69,12 @@ internal class MainScreenUiDriver(
             parser.setInput(StringReader(xml))
             val nodes = mutableListOf<PhoneUiNode>()
             val parents = mutableListOf<Int>()
+            var windowId: String? = null
             try {
                 while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType == XmlPullParser.START_TAG && nodes.isEmpty()) {
+                        parser.getAttributeValue(null, "window-id")?.let { windowId = it }
+                    }
                     if (parser.eventType == XmlPullParser.START_TAG && parser.name == "node") {
                         if (nodes.size >= 5000) throw PhoneUiException("Accessibility hierarchy exceeds 5000 nodes")
                         fun attr(name: String): String = parser.getAttributeValue(null, name).orEmpty()
@@ -87,6 +91,7 @@ internal class MainScreenUiDriver(
                             ref = nodes.size + 1, parentRef = parents.lastOrNull(),
                             visibleToUser = listOf("visible-to-user", "visible", "visibleToUser")
                                 .map { attr(it) }.firstOrNull { it == "true" || it == "false" }?.toBoolean(),
+                            checkable = attr("checkable") == "true",
                             hint = attr("hint"), scrollable = attr("scrollable") == "true",
                         )
                         parents += nodes.size
@@ -107,7 +112,8 @@ internal class MainScreenUiDriver(
             val size = Point()
             @Suppress("DEPRECATION")
             display.getRealSize(size)
-            return PhoneUiSnapshot(revision.incrementAndGet(), packageName, nodes, PhoneBounds(0, 0, size.x, size.y))
+            return PhoneUiSnapshot(revision.incrementAndGet(), packageName, nodes, PhoneBounds(0, 0, size.x, size.y),
+                activity = if (shell) null else UIHierarchyManager.getCurrentActivityName(context), windowId = windowId)
         } finally {
             performance?.let { it.parseNs += System.nanoTime() - parseStarted }
         }

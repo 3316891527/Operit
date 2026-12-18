@@ -13,7 +13,8 @@ internal data class PhoneUiSummary(
         private const val CHARACTER_BUDGET = 3000
         private const val LABEL_LIMIT = 60
 
-        fun build(state: PhoneUiSnapshot, task: String): PhoneUiSummary {
+        // 逐键只需合并真实控件标签，不重复排序、压缩或序列化模型用的 JSON。
+        fun candidates(state: PhoneUiSnapshot): List<PhoneUiNode> {
             val numbered = state.nodes.mapIndexed { index, node -> node.copy(ref = index + 1) }
             val visible = numbered.filter { it.packageName == state.packageName && state.isVisible(it) }
             val parentsWithControls = visible.filter { it.clickable || it.editable }.mapNotNull { it.parentRef }.toHashSet()
@@ -36,7 +37,7 @@ internal data class PhoneUiSummary(
                     consumed += node.ref
                 }
             }
-            val candidates = visible.mapNotNull { node ->
+            return visible.mapNotNull { node ->
                 if (node.ref in consumed) return@mapNotNull null
                 val labels = linkedSetOf<String>()
                 words(node).takeIf { it.isNotEmpty() }?.let { labels += it }
@@ -50,6 +51,10 @@ internal data class PhoneUiSummary(
                 val clipped = if (state.screenBounds != null) node.bounds?.intersect(state.screenBounds) else node.bounds
                 node.copy(bounds = clipped, modelLabel = label)
             }
+        }
+
+        fun build(state: PhoneUiSnapshot, task: String): PhoneUiSummary {
+            val candidates = candidates(state)
             // Only the displayed list is deduplicated. Resolution keeps every candidate so two
             // indistinguishable native controls cannot become an apparently unique target.
             val displayCandidates = candidates.distinctBy { it.copy(ref = 0) }

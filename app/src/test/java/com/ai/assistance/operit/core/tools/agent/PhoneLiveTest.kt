@@ -154,21 +154,21 @@ class PhoneLiveTest {
         }
     }
 
-    @Test fun calculatorRequiresTheCompleteExpressionAndReadoutAfterEachTap() = runTest {
+    @Test fun calculatorRequiresAnExplicitExpressionAndConfirmedFinalReadout() = runTest {
         val keys = page(*"0123456789+=".map { it.toString() }.toTypedArray())
         fun keypad(value: String) = keys.copy(nodes = keys.nodes + PhoneUiNode(
             "app", text = value, bounds = PhoneBounds(0, 650, 150, 710),
         ))
         for ((task, update, expected) in listOf(
-            Triple("计算11+2", true, ""), Triple("计算1+2", false, "1"), Triple("计算1+2", true, "1+2="),
+            Triple("计算11+2", true, ""), Triple("计算1+2", false, "1+2="), Triple("计算1+2", true, "1+2="),
         )) {
             val driver = Driver(keypad("0"))
-            if (update) driver.after = { driver.page = keypad(driver.taps.joinToString("")) }
+            if (update) driver.after = { driver.page = keypad(if (driver.taps.size == 4) "3" else driver.taps.joinToString("")) }
             val nodes = PhoneLiveNodes(driver, driver.page, task) {}
             val turn = PhoneLiveTurn(4)
             turn.collect({ emit -> emit("keys 1 \"1+2=\"\n"); "" }, { false }, dispatch = nodes::dispatch)
             assertEquals(expected, driver.taps.joinToString(""))
-            assertEquals(expected.length != 4, turn.stopped != null)
+            assertEquals(!update || expected.isEmpty(), turn.stopped != null)
         }
     }
 

@@ -32,6 +32,7 @@ internal class PhoneMainSession(
     private var requireVisual = false
     private var corrected = false
     private var calculatorInput = false
+    private val enteredKeys = StringBuilder()
     private var expressionResult: List<String>? = null
     private val recent = ArrayDeque<String>()
     private val english = !LocaleUtils.usesChineseContent(context)
@@ -63,6 +64,7 @@ internal class PhoneMainSession(
         feedback = "User took over. Recheck the current screen. Do not replay earlier input."
         recent.clear()
         calculatorInput = false
+        enteredKeys.clear()
         expressionResult = null
         failures = 0
         requireVisual = false
@@ -125,6 +127,8 @@ internal class PhoneMainSession(
     }
 
     private suspend fun runTurn(goal: String, correction: String?, revoked: () -> Boolean): StepResult {
+        val readsBefore = performance.nodeReads
+        val shotsBefore = performance.screenshotAttempts
         status(PhoneAgentUiStatus.Scanning)
         if (correction != null) {
             invalidate()
@@ -161,12 +165,26 @@ internal class PhoneMainSession(
         performance.observationMs += (System.nanoTime() - start) / 1_000_000
         val canLaunch = launch.packageName?.let { !launch.suppressesLaunch(it) } ?: true
         val canType = !visual && summary?.shown?.any { it.editable && it.focused && !it.password } == true
-        val prompt = PhoneMainProtocol.prompt(english, visual, canLaunch, canType)
+        val controls = if (!visual && page != null && summary != null) PhoneControls(page, summary.candidates, summary.shown) else null
+        val visibleKeys = controls?.visibleKeys.orEmpty()
+        val keypad = "=" in visibleKeys && visibleKeys.any { it.single().isDigit() } &&
+            visibleKeys.any { it.single() in "+-×÷%" } && expressionResult == null
+        val candidate = if (keypad && page != null && enteredKeys.isEmpty() && !corrected) {
+            explicitKeyGroup(goal, visibleKeys, remaining, page)
+        } else null
+        val prompt = PhoneMainProtocol.prompt(english, visual, canLaunch, canType, keypad)
         val input = buildString {
             appendLine((if (corrected) "[USER_CORRECTION] " else "[GOAL] ") + JSONObject.quote(goal))
             appendLine("[ACTION_BUDGET] $remaining")
             if (recent.isNotEmpty()) appendLine("[RECENT] ${recent.joinToString("; ")}")
             if (feedback.isNotBlank()) appendLine("[STATUS] $feedback")
+            if (expressionResult != null) appendLine("[STATUS] Expression entered. Read the observed result. Do not press keys again.")
+            if (keypad) {
+                appendLine("[visibleKeys] ${org.json.JSONArray(visibleKeys)}")
+                candidate?.let {
+                    appendLine("[KEYPAD_ACTION] keys ${JSONObject.quote(it)}")
+                }
+            }
             append(actual)
         }
         AppLogger.d("PhoneAgent", "main_observation: source=$source visual=$visual nodes=${page?.nodes?.size} shown=${summary?.shown?.size} budget=$remaining")
@@ -178,7 +196,20 @@ internal class PhoneMainSession(
             performance.actions++
             attempts += label
         }
-        val nodes = if (visual || page == null || device == null) null else PhoneLiveNodes(device, page, goal,
+        var accepted = 0
+        var firstTap = 0L
+        var tapSpanMs = 0L
+        var singleOnly = false
+        var grouped = false
+        fun acceptedTap() {
+            val now = System.nanoTime()
+            if (accepted++ == 0) firstTap = now
+            tapSpanMs = (now - firstTap) / 1_000_000
+            performance.acceptedTaps++
+        }
+        val nodes = if (controls == null || page == null || device == null) null else PhoneLiveNodes(device, page, goal,
+            controls = controls, onTapAccepted = ::acceptedTap,
+            explicitGroup = candidate,
             scroll = { bounds, down, guard ->
                 guard()
                 handler.scrollMain(bounds.listGesture(down), source == PhoneMainSource.ACCESSIBILITY)
@@ -187,7 +218,7 @@ internal class PhoneMainSession(
         var note = ""
         var verified = false
         var kind = "none"
-        val turn = PhoneLiveTurn(remaining)
+        val turn = PhoneLiveTurn(remaining, observation = controls?.page?.revision, controls = controls)
         status(PhoneAgentUiStatus.Planning)
         performance.modelCalls++
         val modelStart = System.nanoTime()
@@ -195,6 +226,29 @@ internal class PhoneMainSession(
             turn.collectModel(
                 request = { request(listOf("system" to prompt, "user" to input)) },
                 revoked = revoked,
+                onDrained = { guard ->
+                    if (nodes != null && !singleOnly && kind in setOf("tap", "keys")) {
+                        val drainStart = System.nanoTime()
+                        try {
+                            nodes.finishTaps(guard)
+                        } finally {
+                            grouped = nodes.completedExplicitGroup
+                            val elapsed = (System.nanoTime() - drainStart) / 1_000_000
+                            performance.executionMs += elapsed
+                            performance.liveDispatchMs += elapsed
+                        }
+                        cached = nodes.after
+                        verified = cached?.sameVisiblePage(nodes.origin) == false
+                        val sequence = nodes.calculatorSequence
+                        if (sequence.isNotEmpty()) {
+                            enteredKeys.append(sequence)
+                            if (sequence.endsWith('=')) {
+                                expressionResult = cached?.calculatorReadout()
+                                calculatorInput = requestedExpression(enteredKeys.toString(), goal)
+                            }
+                        }
+                    }
+                },
                 onModelEnd = {
                     val elapsed = (System.nanoTime() - modelStart) / 1_000_000
                     performance.modelMs += elapsed
@@ -224,6 +278,11 @@ internal class PhoneMainSession(
                         terminal = cmd
                         return@collectModel
                     }
+                    if (expressionResult != null && (cmd is PhoneLiveCommand.Keys ||
+                        cmd is PhoneLiveCommand.Node && controls?.shown(cmd.ref)?.keySymbol() != null)) {
+                        throw PhoneUiException("Expression already entered. Verify the readout; do not repeat input.")
+                    }
+                    if (singleOnly) throw PhoneUiException("Single action ended this turn")
                     checkBackend()
                     guard()
                     status(when (sent) {
@@ -240,9 +299,15 @@ internal class PhoneMainSession(
                             if (nodes == null || page == null || summary == null || device == null || cmd.text != null && !canType) {
                                 throw PhoneUiException("Node input is not available")
                             }
+                            if (nodes.streamable(cmd)) {
+                                nodes.dispatch(cmd, guard)
+                                return@collectModel
+                            }
+                            singleOnly = true
                             val result = PhoneNodeActionExecutor(device).execute(cmd, page, summary.shown.associateBy { it.ref }, goal, remaining, guard) {
                                 mark("$sent ref=${cmd.ref}")
                             }
+                            if (cmd.text == null && result.lastActionAccepted) acceptedTap()
                             cached = result.snapshot
                             performance.conditionWaitMs += result.conditionWaitMs
                             if (!result.success) throw PhoneUiException(result.message)
@@ -253,7 +318,6 @@ internal class PhoneMainSession(
                             if (nodes == null) throw PhoneUiException("No node observation")
                             nodes.dispatch(cmd, guard)
                             cached = nodes.after
-                            if (cmd is PhoneLiveCommand.Keys) expressionResult = nodes.after?.calculatorReadout()
                             verified = true
                         }
                         is PhoneLiveCommand.Control -> when (sent) {
@@ -295,14 +359,21 @@ internal class PhoneMainSession(
             performance.longestBatch = maxOf(performance.longestBatch, attempts.size)
             if (turn.formatError) performance.formatErrors++
             if (turn.stopped != null) performance.liveInterruptions++
-            AppLogger.d("PhoneAgent", "main_turn: kind=$kind inputs=${attempts.size} format_error=${turn.formatError} stopped=${turn.stopped != null}")
+            if (accepted > performance.longestTapBatch) {
+                performance.longestTapBatch = accepted
+                performance.longestTapBatchMs = tapSpanMs
+            }
+            AppLogger.d("PhoneAgent", "main_turn: backend=${performance.mainBackend} request=${performance.modelCalls} " +
+                "kind=$kind explicit_group=$grouped inputs=${attempts.size} accepted_taps=$accepted tap_span_ms=$tapSpanMs " +
+                "node_reads=${performance.nodeReads - readsBefore} screenshot_attempts=${performance.screenshotAttempts - shotsBefore} " +
+                "visible_keys=${visibleKeys.size} format_error=${turn.formatError} stopped=${turn.stopped != null}")
         }
         checkpoint()
         val problem = turn.stopped
         if (problem == null) terminal?.let { result ->
             if (result.verb == "help") return StepResult(false, true, null, null, result.argument)
-            if (needsCalculatorInput(goal) && !calculatorInput) {
-                return StepResult(false, true, null, null, "未在计算器上执行输入，不能报告计算成功。")
+            if ((candidate != null || needsCalculatorInput(goal) || expressionResult != null) && !calculatorInput) {
+                return StepResult(false, true, null, null, "未确认已按要求输入完整算式，不能报告计算成功。")
             }
             val readings = expressionResult ?: if (!visual && needsCalculatorInput(goal)) page?.calculatorReadout() else null
             if (readings != null && (page == null || !confirmsReadout(readings, page.calculatorReadout(), result.argument))) {
@@ -311,9 +382,15 @@ internal class PhoneMainSession(
             return StepResult(true, true, null, null, result.argument)
         }
         if (attempts.isNotEmpty()) {
-            if (kind in setOf("tap", "keys", "point", "type")) calculatorInput = true
+            if (kind == "point" || kind == "type" && verified) calculatorInput = true
             recent.addLast("$kind: ${attempts.joinToString(",").take(160)}")
             if (recent.size > 6) recent.removeFirst()
+        }
+        if (problem != null && nodes?.navigationChanged == true && accepted > 0 && !turn.formatError) {
+            cached = null
+            failures = 0
+            feedback = "Page changed after a confirmed tap. Old queue discarded. Observe the new page; do not replay previous input."
+            return StepResult(true, false, null, null, feedback)
         }
         if (problem != null && (attempts.isNotEmpty() || kind == "launch")) {
             val reason = if (kind == "launch") "启动未确认，未重试。" else "已尝试 ${attempts.size} 次输入，状态未确认，未重放。"
@@ -326,7 +403,7 @@ internal class PhoneMainSession(
         if (failures >= (if (turn.formatError) 2 else 3)) {
             return StepResult(false, true, null, null, problem ?: "未观察到可验证的进展。")
         }
-        requireVisual = images && !visual && problem != null && !turn.formatError
+        requireVisual = images && !visual && problem != null && !turn.formatError && expressionResult == null
         feedback = problem ?: note.ifEmpty { "Check actual outcome. Do not repeat previous inputs." }
         return StepResult(problem == null, false, null, null, feedback)
     }

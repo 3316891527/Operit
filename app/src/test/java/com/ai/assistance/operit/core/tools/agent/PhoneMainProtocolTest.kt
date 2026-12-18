@@ -8,7 +8,11 @@ import org.junit.Test
 class PhoneMainProtocolTest {
     @Test fun mainOnlyAdvertisesCurrentCapabilities() {
         for (en in listOf(true, false)) {
-            val node = PhoneMainProtocol.prompt(en, visual = false, canLaunch = false, canType = false)
+            val node = PhoneMainProtocol.prompt(en, visual = false, canLaunch = false, canType = false, keypad = true)
+            val menu = PhoneMainProtocol.prompt(en, false, false, false)
+            assertFalse("visibleKeys" in menu || "keys " in menu)
+            assertTrue("visibleKeys" in node && "click " in node && "press BACK" in node)
+            assertFalse("只输出一条" in node || "Output one plain command" in node)
             val image = PhoneMainProtocol.prompt(en, visual = true, canLaunch = true, canType = false)
             for (prompt in listOf(node, image)) {
                 for (old in listOf("Inspect", "Observe", "Sequence", "Replay", "do(", "finish(", "<answer>", "\"action\"")) {
@@ -62,7 +66,7 @@ class PhoneMainProtocolTest {
         }
     }
 
-    @Test fun onlyOneCurrentLineAndQuotedArgumentsAreAccepted() = runTest {
+    @Test fun currentLineAndQuotedArgumentsAreAccepted() = runTest {
         val commands = mutableListOf<PhoneLiveCommand>()
         for (line in listOf("tap 2 8", "type 3 9 \"a\\\"b\"", "point 0 999", "<think>checking</think>\ndone \"显示 7\"")) {
             val turn = PhoneLiveTurn(1)
@@ -97,6 +101,7 @@ class PhoneMainProtocolTest {
         assertFalse(needsCalculatorInput("读取计算器当前显示的结果"))
         assertTrue(confirmsReadout(listOf("4,608"), listOf("4608"), "显示 4608"))
         assertFalse(confirmsReadout(listOf("0"), listOf("0"), "4608"))
+        assertFalse(confirmsReadout(listOf("36"), listOf("36"), "128×36=999"))
         assertFalse(confirmsReadout(listOf("128×36"), listOf("128×36"), "128×36"))
         assertFalse(confirmsReadout(listOf("4608"), listOf("0"), "4608"))
     }

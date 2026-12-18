@@ -6,6 +6,9 @@ internal class PhoneAgentPerformance {
     var firstActionMs = -1L
     var liveBatches = 0
     var longestBatch = 0
+    var acceptedTaps = 0
+    var longestTapBatch = 0
+    var longestTapBatchMs = 0L
     var liveInterruptions = 0
     var liveDispatchMs = 0L
     fun markInput() {
@@ -39,6 +42,7 @@ internal class PhoneAgentPerformance {
 
     fun summary(): String =
         "first_action_ms=$firstActionMs live_batches=$liveBatches longest_batch=$longestBatch " +
+            "accepted_taps=$acceptedTaps longest_tap_batch=$longestTapBatch longest_tap_batch_ms=$longestTapBatchMs " +
             "live_interruptions=$liveInterruptions live_dispatch_ms=$liveDispatchMs " +
         "observations=$observations screenshots=$screenshots model_calls=$modelCalls actions=$actions " +
             "backend=$mainBackend format_errors=$formatErrors observation_ms=$observationMs model_ms=$modelMs " +
@@ -52,6 +56,7 @@ internal class PhoneAgentPerformance {
 
     fun reset() {
         startedAt = System.nanoTime(); firstActionMs = -1L; liveBatches = 0
+        acceptedTaps = 0; longestTapBatch = 0; longestTapBatchMs = 0L
         longestBatch = 0; liveInterruptions = 0; liveDispatchMs = 0L
         observations = 0; screenshots = 0; modelCalls = 0; actions = 0; mainBackend = "virtual"; formatErrors = 0
         observationMs = 0; modelMs = 0; executionMs = 0; conditionWaitMs = 0; pausedMs = 0

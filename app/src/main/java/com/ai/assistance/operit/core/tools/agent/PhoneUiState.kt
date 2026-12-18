@@ -40,6 +40,7 @@ internal data class PhoneUiNode(
     val hint: String = "",
     val scrollable: Boolean = false,
     val modelLabel: String = "",
+    val checkable: Boolean = false,
 ) {
     // Re-resolve coordinates, but reject a changed label, type, focus or selection state.
     fun sameTargetAs(other: PhoneUiNode): Boolean = identity() == other.identity()
@@ -53,6 +54,8 @@ internal data class PhoneUiSnapshot(
     val nodes: List<PhoneUiNode>,
     val screenBounds: PhoneBounds? = null,
     val capturedAtMs: Long = System.nanoTime() / 1_000_000,
+    val activity: String? = null,
+    val windowId: String? = null,
 ) {
     private val byRef by lazy { nodes.mapIndexed { index, node -> (index + 1) to node }.toMap() }
 

@@ -5,9 +5,12 @@ import kotlinx.coroutines.delay
 /** 每轮只绑定一次原始观察；跨页只重新解析任务明确给出的菜单名，绝不沿用旧坐标。 */
 internal class PhoneLiveNodes(
     private val driver: PhoneUiDriver,
-    private val origin: PhoneUiSnapshot,
+    val origin: PhoneUiSnapshot,
     private val task: String,
     private val scroll: (suspend (PhoneBounds, Boolean, suspend () -> Unit) -> Boolean)? = null,
+    private val controls: PhoneControls = origin.summary(task).let { PhoneControls(origin, it.candidates, it.shown) },
+    private val onTapAccepted: () -> Unit = {},
+    private val explicitGroup: String? = null,
     private val onInput: (String) -> Unit,
 ) {
     var after: PhoneUiSnapshot? = null
@@ -15,7 +18,6 @@ internal class PhoneLiveNodes(
     private var expected = origin
     private var preceding: PhoneUiSnapshot? = null
     private var offset = 0
-    private val sensitive = Regex("发送|支付|付款|转账|删除|提交|发布|购买|确认|同意|授权|允许|登录|密码|验证码|拨打|下单|安装|卸载|清空|订阅|分享|退出|注销|重置|保存|send|pay|transfer|delete|submit|publish|purchase|confirm|agree|allow|login|password|install|reset|subscribe|share|save|remove|buy|accept|sign in|post", RegexOption.IGNORE_CASE)
     private fun checkPage(page: PhoneUiSnapshot) {
         if (page.packageName != origin.packageName || page.screenBounds != origin.screenBounds ||
             page.nodes.any { page.isVisible(it) && (it.packageName != origin.packageName || it.password ||
@@ -30,41 +32,147 @@ internal class PhoneLiveNodes(
         checkPage(page)
         return page
     }
-    private fun resolve(page: PhoneUiSnapshot, label: String, summary: PhoneUiSummary = page.summary(task)): PhoneUiNode {
-        val target = summary.candidates.singleOrNull {
-            it.modelLabel == label || it.text == label || it.description == label
-        } ?: throw PhoneUiException("Target absent or ambiguous")
-        val bounds = target.bounds ?: throw PhoneUiException("Missing bounds")
-        if (!target.clickable || !target.enabled || target.editable || target.scrollable || target.password ||
-            target.className.substringAfterLast('.') in setOf("Switch", "SwitchCompat", "CheckBox", "RadioButton", "ToggleButton") ||
-            !bounds.isUsable || target !in summary.shown || page.nodes[target.ref - 1].bounds != bounds ||
-            sensitive.containsMatchIn("${target.text} ${target.description} ${target.modelLabel} ${target.resourceId}") ||
-            summary.candidates.any { other ->
-                other.ref != target.ref && other.clickable && other.bounds?.let {
-                    bounds.centerX in it.left until it.right && bounds.centerY in it.top until it.bottom
-                } == true
-            }) throw PhoneUiException("Not an isolated, available navigation control")
-        return target
+    private var streamed = 0
+    private var plannedGroup: List<PhoneUiNode>? = null
+    var navigationChanged = false
+        private set
+    var completedExplicitGroup = false
+        private set
+    private val entered = StringBuilder()
+    private var beforeLast = origin
+    private val originalReadout by lazy { origin.calculatorReadout() }
+    val calculatorSequence get() = entered.toString()
+
+    // 单独的输入框、开关、敏感动作仍由单步执行器核实，不能成为连续点击的下一步。
+    fun streamable(command: PhoneLiveCommand.Node): Boolean {
+        if (streamed > 0) return true
+        if (command.text != null) return false
+        val node = controls.shown(command.ref)
+        return controls.batchCandidate(node) && origin.nodes.none { origin.isVisible(it) && it.editable && it.focused }
     }
+
     private suspend fun tap(node: PhoneUiNode, label: String, guard: suspend () -> Unit) {
         guard()
         onInput(label)
         if (!driver.tap(node)) throw PhoneUiException("Tap unconfirmed; inspect before retrying")
+        onTapAccepted()
     }
+    private fun preflight(keys: String, current: PhoneControls): List<PhoneUiNode> {
+        if ("=" !in current.visibleKeys || !current.page.sameVisiblePage(origin)) {
+            throw PhoneUiException("Calculator changed during planning")
+        }
+        return keys.map { symbol ->
+            val target = controls.key(symbol)
+            if (current.key(symbol) != controls.checkedTap(target, current)) {
+                throw PhoneUiException("Key changed during preflight")
+            }
+            target
+        }
+    }
+
+    private suspend fun streamTap(target: PhoneUiNode, current: PhoneControls, guard: suspend () -> Unit) {
+        val live = controls.checkedTap(target, current)
+        if (streamed == 0 && !current.page.sameVisiblePage(origin)) throw PhoneUiException("Page changed during planning")
+        beforeLast = current.page
+        val key = live.keySymbol()
+        if (entered.endsWith("=")) throw PhoneUiException("Observe the result before further input")
+        if (key != null && "=" in controls.visibleKeys) {
+            if ("=" !in current.visibleKeys) throw PhoneUiException("Keypad changed; remaining keys discarded")
+            if (current.key(key.single()) != live) throw PhoneUiException("Ambiguous key")
+            entered.append(key)
+        }
+        tap(live, "tap ref=${target.ref}", guard)
+        streamed++
+        // 随包无障碍服务的短按手势为 50ms。受理不是完成，不能让下一次派发取消尚未结束的手势。
+        delay(60)
+        guard()
+    }
+
+    /** 队列排空后才取最终读数；中途只检查下一键所在的面板，不要求每按一下显示区就同步刷新。 */
+    suspend fun finishTaps(guard: suspend () -> Unit) {
+        if (streamed == 0 || after != null) return
+        // 只在正常收流、整轮确实仅一条正确首键时消费任务本身写明的剩余按键。
+        // 多行输出按原顺序执行，不拼接、不重复首键；失败、回滚和接管不会进入收尾。
+        val plan = plannedGroup
+        if (streamed == 1 && plan != null) {
+            for (i in 1 until plan.size) {
+                var live = PhoneControls(fresh(guard))
+                if (i == 1) {
+                    // 只有首键单独完成后才需要这份证据。显示区异步刷新时只等读数，不再派发首键。
+                    for (attempt in 0..2) {
+                        controls.checkedTap(plan[i], live)
+                        val values = live.page.calculatorReadout()
+                        if (values != originalReadout && values.singleOrNull() == entered.toString()) break
+                        if (values != originalReadout || attempt == 2) {
+                            throw PhoneUiException("First key not observed; remaining keys discarded")
+                        }
+                        delay(60)
+                        live = PhoneControls(fresh(guard))
+                    }
+                }
+                streamTap(plan[i], live, guard)
+            }
+            completedExplicitGroup = true
+        }
+        val equals = entered.endsWith("=")
+        for (attempt in 0..3) {
+            guard()
+            val result = driver.read()
+            guard()
+            if (equals) {
+                checkPage(result)
+                if (!controls.stableControls(PhoneControls(result))) throw PhoneUiException("Keypad changed after input")
+                val values = result.calculatorReadout()
+                if (values.any(::numericReadout) && values != beforeLast.calculatorReadout()) {
+                    after = result
+                    return
+                }
+                if (attempt == 3) throw PhoneUiException("No confirmed calculator readout; do not repeat input")
+                delay(85)
+            } else {
+                if (attempt == 0 && entered.isEmpty() && result.sameVisiblePage(beforeLast)) {
+                    delay(225)
+                    continue
+                }
+                after = result
+                return
+            }
+        }
+    }
+
     suspend fun dispatch(action: PhoneLiveCommand, guard: suspend () -> Unit) {
         checkPage(origin)
         when (action) {
+            is PhoneLiveCommand.Node -> {
+                if (action.text != null || action.screen != origin.revision) throw PhoneUiException("Wrong observation or input type")
+                val current = PhoneControls(fresh(guard))
+                // 已受理的普通导航允许回到观察；按键、跨应用、弹窗和未确认输入不能据此自动续跑。
+                if (streamed > 0 && entered.isEmpty() && !controls.stableControls(current)) {
+                    navigationChanged = true
+                    throw PhoneUiException("Page changed after navigation; discard the old queue and observe the new page")
+                }
+                val target = controls.shown(action.ref)
+                if (streamed == 0 && explicitGroup != null && target.keySymbol() != null) {
+                    if (target != controls.key(explicitGroup.first())) throw PhoneUiException("Unexpected first key")
+                    plannedGroup = preflight(explicitGroup, current)
+                }
+                if (plannedGroup != null && plannedGroup?.getOrNull(streamed) != target) {
+                    throw PhoneUiException("Key does not match the requested expression")
+                }
+                streamTap(target, current, guard)
+            }
             is PhoneLiveCommand.Open -> {
                 val index = task.indexOf(action.label, offset, ignoreCase = true)
                 if (action.screen != origin.revision || index < 0 || action.label.isBlank() ||
-                    sensitive.containsMatchIn(action.label)) throw PhoneUiException("Only explicit menu paths are allowed")
+                    sensitivePhoneAction.containsMatchIn(action.label)) throw PhoneUiException("Only explicit menu paths are allowed")
                 val current = fresh(guard)
                 if (!current.sameVisiblePage(expected)) throw PhoneUiException("Menu changed during planning")
-                if (preceding?.summary(task)?.candidates?.any {
+                if (preceding?.let(PhoneUiSummary::candidates)?.any {
                     it.modelLabel == action.label || it.text == action.label || it.description == action.label
                 } == true) throw PhoneUiException("Next target was already on the previous page")
                 preceding = current
-                val target = resolve(current, action.label)
+                val target = if (current.sameVisiblePage(origin)) controls.menu(action.label)
+                    else PhoneControls(current).menu(action.label)
                 offset = index + action.label.length
                 tap(target, action.label, guard)
                 // 连续两次读到同一个新页面才允许使用下一条指令。
@@ -85,50 +193,22 @@ internal class PhoneLiveNodes(
             }
             is PhoneLiveCommand.Keys -> {
                 val keys = action.keys
-                fun canonical(value: String) = value.replace('×', '*').replace('÷', '/').replace('−', '-').replace(" ", "")
-                val expression = canonical(keys.removeSuffix("="))
-                val number = "[0-9]+(?:[.][0-9]+)?"
-                val explicit = Regex("(?<![0-9.+*/%()-])${Regex.escape(expression)}(?![0-9.+*/%()-])")
-                if (action.screen != origin.revision || ' ' in keys || !expression.matches(Regex("$number(?:[+*/%-]$number)+")) ||
-                    !explicit.containsMatchIn(canonical(task))) throw PhoneUiException("Expected a complete, explicit calculator expression")
-                // 不以十键数字盘作为计算器的充分证据，必须有运算符和等号，整组先检查再触碰。
-                val initial = origin.summary(task)
-                val labels = initial.shown.filter { it.clickable }.map { it.keySymbol() }.toSet()
-                if ("=" !in labels || (0..9).any { it.toString() !in labels } || "+" !in labels) {
-                    throw PhoneUiException("No complete calculator keypad")
+                if (action.screen != origin.revision || !requestedExpression(keys, task) ||
+                    (explicitGroup != null && keys.map(::canonicalKey).joinToString("") != explicitGroup)) {
+                    throw PhoneUiException("Expected a complete, explicit calculator expression")
                 }
-                if (origin.calculatorReadout().any { it !in setOf("0", "0.", "0.0") }) throw PhoneUiException("Calculator is not empty")
-                fun key(page: PhoneUiSnapshot, symbol: Char, view: PhoneUiSummary): PhoneUiNode {
-                    val canonicalKey = canonical(symbol.toString())
-                    val exact = view.candidates.singleOrNull { it.clickable && it.keySymbol()?.let(::canonical) == canonicalKey }
-                        ?: throw PhoneUiException("Key missing or ambiguous")
-                    return resolve(page, exact.modelLabel, view)
+                // 与原版的 group 检查一致：值域由本页决定，不要求无关的数字键、加号或空白显示区。
+                var current = PhoneControls(fresh(guard))
+                val planned = preflight(keys, current)
+                for ((i, target) in planned.withIndex()) {
+                    if (i > 0) current = PhoneControls(fresh(guard))
+                    streamTap(target, current, guard)
                 }
-                val planned = keys.map { key(origin, it, initial) }
-                var current = fresh(guard)
-                if (!current.sameVisiblePage(origin)) throw PhoneUiException("Calculator changed during planning")
-                for ((i, symbol) in keys.withIndex()) {
-                    val target = key(current, symbol, current.summary(task))
-                    if (!origin.sameKeypad(current) || !target.sameTargetAs(planned[i]) || target.bounds != planned[i].bounds) {
-                        throw PhoneUiException("Keypad changed")
-                    }
-                    tap(target, symbol.toString(), guard)
-                    // 输入受理不等于按键生效。读数未变化，或者键盘布局改变时，不继续按下一键。
-                    val before = current
-                    for (attempt in 0..3) {
-                        delay(if (attempt == 0) 55L else 85L)
-                        current = fresh(guard)
-                        if (!origin.sameKeypad(current)) throw PhoneUiException("Keypad changed after input")
-                        if (before.calculatorReadout() != current.calculatorReadout()) break
-                    }
-                    after = current
-                    if (before.calculatorReadout() == current.calculatorReadout()) throw PhoneUiException("No calculator readout change; inspect before continuing")
-                }
+                finishTaps(guard)
             }
             is PhoneLiveCommand.Scroll -> {
                 val scrollList = scroll ?: throw PhoneUiException("Node scrolling unavailable")
-                val node = origin.summary(task).shown.singleOrNull { it.ref == action.ref }
-                    ?: throw PhoneUiException("List was not shown")
+                val node = controls.shown(action.ref)
                 val current = fresh(guard)
                 if (action.screen != origin.revision || !node.scrollable || !node.enabled ||
                     !current.sameVisiblePage(origin)) throw PhoneUiException("List changed or unavailable")
@@ -159,31 +239,17 @@ internal fun PhoneBounds.listGesture(down: Boolean): PhoneListGesture {
 }
 
 internal fun PhoneUiSnapshot.sameVisiblePage(other: PhoneUiSnapshot): Boolean =
-    packageName == other.packageName && screenBounds == other.screenBounds && nodes == other.nodes
-
-/** 清除键在输入后可能从 AC 变为 C；仅放行这一个标签变化，仍复核每个实际目标。 */
-private fun PhoneUiSnapshot.sameKeypad(other: PhoneUiSnapshot): Boolean {
-    fun controls(page: PhoneUiSnapshot) = page.nodes.filter {
-        page.isVisible(it) && (it.clickable || it.editable || it.scrollable || it.password)
-    }.map { node ->
-        val clear = setOf("AC", "C", "清除", "全清", "全部清除")
-        if (node.clickable && !node.editable && (node.text in clear || node.description in clear)) {
-            node.copy(text = if (node.text in clear) "C" else node.text,
-                description = if (node.description in clear) "C" else node.description)
-        } else node
-    }
-    return packageName == other.packageName && screenBounds == other.screenBounds && controls(this) == controls(other)
-}
+    sameWindow(other) && nodes == other.nodes
 
 internal fun PhoneUiSnapshot.sameControls(other: PhoneUiSnapshot): Boolean {
     fun controls(page: PhoneUiSnapshot) = page.nodes.filter {
         page.isVisible(it) && (it.clickable || it.editable || it.scrollable || it.password)
     }
-    return packageName == other.packageName && screenBounds == other.screenBounds && controls(this) == controls(other)
+    return sameWindow(other) && controls(this) == controls(other)
 }
 
 /** 只归一化明确的按键标签，不根据包名和屏幕位置猜测。 */
-internal fun PhoneUiNode.keySymbol(): String? = when (val label = modelLabel.trim()) {
+internal fun PhoneUiNode.keySymbol(): String? = when (val label = modelLabel.ifBlank { text.ifBlank { description } }.trim().lowercase()) {
     "乘", "乘以", "乘号", "×", "*", "multiply" -> "×"
     "除", "除以", "除号", "÷", "/", "divide" -> "÷"
     "等于", "等号", "=", "equals" -> "="
