@@ -152,7 +152,9 @@ fun WorkspaceManager(
         }
     }
     var filePreviewStates by remember(workspacePath, workspaceEnv) {
-        mutableStateOf(if (initialFile?.mimeType == "text/html") mapOf(initialFile.key to true) else emptyMap())
+        mutableStateOf<Map<String, Boolean>>(
+            if (initialFile?.mimeType == "text/html") mapOf(initialFile.key to true) else emptyMap()
+        )
     }
     var fileLineNavigationRequests by remember(workspacePath, workspaceEnv) { mutableStateOf(mapOf<String, Int>()) }
     var markdownLinkTarget by remember(workspacePath, workspaceEnv) { mutableStateOf<WorkspaceFileLink?>(null) }
