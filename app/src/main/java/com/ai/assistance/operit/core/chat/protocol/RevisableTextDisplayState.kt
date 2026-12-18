@@ -1,12 +1,13 @@
 package com.ai.assistance.operit.core.chat.protocol
 
+import com.ai.assistance.operit.util.stream.StreamingTextRevisions
 import com.ai.assistance.operit.util.stream.TextStreamEvent
 import com.ai.assistance.operit.util.stream.TextStreamEventType
-import com.ai.assistance.operit.util.stream.TextStreamRevisionTracker
 
 /** Owned by the background stream consumer; all calls are serialized with its mutex. */
 internal class RevisableTextDisplayState {
-    private val tracker = TextStreamRevisionTracker()
+    // 显示层按序对账，从不替换整份修订历史，不需要再保留一份含已撤销文本的原始缓冲。
+    private val tracker = StreamingTextRevisions()
     private val filter = ProtocolMetaDisplayFilter()
     private val visible = StringBuilder()
     private var parsedLength = 0
@@ -24,6 +25,12 @@ internal class RevisableTextDisplayState {
     )
 
     fun append(chunk: String): String {
+        // 大多数块不跨待处理的保存点，直接过滤可见增量，避免先切片再拼回。
+        if (pending.isEmpty()) {
+            val delta = tracker.appendDelta(chunk)
+            parsedLength = tracker.visibleBuffer.length
+            return filter.append(delta).also { visible.append(it) }
+        }
         tracker.append(chunk)
         return buildString {
             val ready = pending.entries.filter { it.value <= tracker.rawContentLength }.sortedBy { it.value }
@@ -33,7 +40,7 @@ internal class RevisableTextDisplayState {
                 checkpoints[id] = capture(rawOffset)
                 pending.remove(id)
             }
-            append(parseUntil(tracker.currentContent().length))
+            append(parseUntil(tracker.visibleBuffer.length))
         }
     }
 
@@ -64,7 +71,7 @@ internal class RevisableTextDisplayState {
                 filter.restore(checkpoint.parser)
                 visible.setLength(checkpoint.visibleLength)
                 parsedLength = checkpoint.sourceOffset
-                parseUntil(tracker.currentContent().length)
+                parseUntil(tracker.visibleBuffer.length)
                 return visible.toString()
             }
         }
@@ -93,7 +100,7 @@ internal class RevisableTextDisplayState {
 
     private fun parseUntil(offset: Int): String {
         if (offset == parsedLength) return ""
-        val text = tracker.contentRange(parsedLength, offset)
+        val text = tracker.visibleBuffer.substring(parsedLength, offset)
         parsedLength = offset
         return filter.append(text).also { visible.append(it) }
     }
@@ -109,7 +116,7 @@ internal class RevisableTextDisplayState {
         }
         val projection = ProtocolMetaDisplayFilter()
         projection.restore(earlier.parser)
-        val delta = projection.append(tracker.contentRange(earlier.sourceOffset, offset))
+        val delta = projection.append(tracker.visibleBuffer.substring(earlier.sourceOffset, offset))
         return Checkpoint(rawOffset, offset, earlier.visibleLength + delta.length, projection.checkpoint())
     }
 }

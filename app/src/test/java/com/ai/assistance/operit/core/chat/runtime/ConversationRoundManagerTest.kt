@@ -6,12 +6,19 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversationRoundManagerTest {
+    private val previousLogging = AppLogger.enableSystemLog
+
+    @After fun restoreLogging() {
+        AppLogger.enableSystemLog = previousLogging
+    }
+
     private fun rounds() = ConversationRoundManager().also { AppLogger.enableSystemLog = false }
 
     @Test fun currentBufferIsSharedOnlyUntilTheRoundIsSealed() {

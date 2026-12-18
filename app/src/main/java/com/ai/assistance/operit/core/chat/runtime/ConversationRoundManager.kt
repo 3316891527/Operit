@@ -82,7 +82,8 @@ class ConversationRoundManager {
 
 /** 每次调用只消费一个已采样的响应。先退出上一轮的挂起帧，再处理新响应。 */
 internal suspend fun runResponseRounds(processRound: suspend () -> Boolean) {
-    do {
+    while (true) {
         currentCoroutineContext().ensureActive()
-    } while (processRound())
+        if (!processRound()) return
+    }
 }
