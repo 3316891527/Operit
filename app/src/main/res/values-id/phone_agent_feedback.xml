@@ -19,4 +19,6 @@
     <string name="phone_agent_resume_task">Lanjutkan tugas</string>
     <string name="phone_agent_stop_task">Hentikan tugas</string>
     <string name="phone_agent_screen_unavailable">Layar belum dapat dibaca</string>
+    <string name="phone_agent_enter_warning">Enter dapat mengirim konten. Lanjutkan?</string>
+    <string name="phone_agent_allow_enter">Izinkan Enter</string>
 </resources>

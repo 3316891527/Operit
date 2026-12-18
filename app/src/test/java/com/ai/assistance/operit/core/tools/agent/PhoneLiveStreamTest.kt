@@ -47,7 +47,7 @@ class PhoneLiveStreamTest {
         val turn = PhoneLiveTurn(2)
         val entered = CompletableDeferred<Unit>()
         launch { entered.await(); epoch++ }
-        turn.collectModel({ stream { emit("open 1 \"菜单\"\nopen 1 \"显示\"\n") } }, { epoch != 0 }) { _, _ ->
+        turn.collectModel({ stream { emit("open \"菜单\"\nopen \"显示\"\n") } }, { epoch != 0 }) { _, _ ->
             entered.complete(Unit)
             delay(5)
             checkPhoneInput()
@@ -59,7 +59,7 @@ class PhoneLiveStreamTest {
     @Test fun rollbackWithoutANextChunkRevokesAndStopsReading() = runTest {
         val events = MutableSharedStream<TextStreamEvent>(replay = 16)
         val dispatched = CompletableDeferred<Unit>()
-        val line = "scroll 1 3 down\n"
+        val line = "drag 1 3 4 5\n"
         var released = false
         val source = stream {
             try {
@@ -72,7 +72,7 @@ class PhoneLiveStreamTest {
         }.withEventChannel(events)
         val turn = PhoneLiveTurn(2)
         turn.collectModel({ source }, { false }) { cmd, _ ->
-            assertEquals(PhoneLiveCommand.Scroll(1, 3, true), cmd)
+            assertEquals(PhoneLiveCommand.Drag(PhoneLiveCommand.Point(1, 3), PhoneLiveCommand.Point(4, 5)), cmd)
             dispatched.complete(Unit)
         }
         assertTrue(released)
@@ -82,7 +82,7 @@ class PhoneLiveStreamTest {
     @Test fun rollbackDuringDispatchDoesNotReplayReplacement() = runTest {
         val events = MutableSharedStream<TextStreamEvent>(replay = 16)
         val entered = CompletableDeferred<Unit>()
-        val line = "open 1 \"设置\"\n"
+        val line = "open \"设置\"\n"
         val turn = PhoneLiveTurn(3)
         val source = stream {
             events.emit(TextStreamEvent(TextStreamEventType.SAVEPOINT, "b", 0))
@@ -121,7 +121,7 @@ class PhoneLiveStreamTest {
         val dispatched = CompletableDeferred<Unit>()
         var count = 0
         turn.collectModel({ stream {
-            emit("open 1 \"设置\"\nopen 1 \"显示\"")
+            emit("open \"设置\"\nopen \"显示\"")
             dispatched.await()
             throw java.io.IOException()
         } }, { false }) { _, _ -> count++; dispatched.complete(Unit) }

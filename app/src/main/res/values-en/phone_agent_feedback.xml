@@ -23,4 +23,6 @@
     <string name="phone_agent_launch_confirmed">Confirmed %1$s is in the foreground. Launch task completed.</string>
     <string name="phone_agent_launch_unconfirmed">Requested launch of %1$s, but the foreground activity was not confirmed. Task completion is unverified.</string>
     <string name="phone_agent_screen_unavailable">Unable to read the screen right now</string>
+    <string name="phone_agent_enter_warning">Enter may submit content. Continue?</string>
+    <string name="phone_agent_allow_enter">Allow Enter</string>
 </resources>

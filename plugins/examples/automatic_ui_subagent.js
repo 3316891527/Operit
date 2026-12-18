@@ -431,10 +431,10 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                     name: "usage_advice"
                     description: {
                         zh: '''
- 主屏串行执行。把完整目标交给 run_subagent_main。要打开应用时传 target_app（准确包名优先，或应用名称），操作当前页面时省略。不要自行查应用列表或重复未确认的操作。
+ 主屏一次只运行一个任务。把完整目标原样交给 run_subagent_main 一次；控制模型开启直接图片输入时使用画面与节点快速执行，纯文本模型按节点逐步执行。要打开应用时传 target_app（准确包名优先，或应用名称），操作当前页面时省略。不要自行查应用列表。取消、失败或状态未确认时报告进度并停止，不要重发任务或改用独立点击。
  ''',
                         en: '''
- Pass the full task to run_subagent_main once. Supply target_app (exact package preferred, or app label) to open an app; omit it for the current page. Do not enumerate apps or replay unconfirmed input.
+ Pass the full task to run_subagent_main once. Supply target_app (exact package preferred, or app label) to open an app; omit it for the current page. Use fast image and tree control with direct image input, otherwise serial tree control. Do not enumerate apps. On cancellation, failure or uncertain input, report progress and stop; never retry or switch to manual click tools.
  '''
                     }
                     advice: true
@@ -572,7 +572,7 @@ const UIAutomationSubAgentTools = (function () {
             message: 'UI子代理使用建议',
             data: {
                 advice: isMainScreen
-                    ? "主屏串行执行。一次传入完整任务，启动应用时传 target_app（优先准确包名，或应用名称），操作当前页面时省略。不要盲目重试。"
+                    ? "主屏单任务执行。直接图片输入启用时使用画面与节点快速执行，纯文本模型逐步执行。一次传入完整任务，启动应用时传 target_app（优先准确包名，或应用名称），操作当前页面时省略。用户取消或任务失败时报告进度并停止，不得重新发起。"
                     : ("虚拟屏模式：尽量复用 agent_id（沿用 data.agentId）保持同一虚拟屏/同一应用上下文。\n" +
                         "屏幕选择规则：不传 agent_id 或传 'default' => 主屏幕；传入且不为 'default' => 对应虚拟屏会话（虚拟屏必须可用，否则失败）。为避免误操作主屏，虚拟屏模式下首次调用建议显式传入 agent_id。\n" +
                         "启动前置（非常重要）：当你第一次使用某个 agent_id（新建或更换 agent_id）时，intent 开头必须写“启动XXX应用 ...”，让子代理直接执行 Launch，而不是在桌面自己找。\n" +

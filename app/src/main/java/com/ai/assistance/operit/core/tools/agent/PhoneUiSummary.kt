@@ -13,44 +13,18 @@ internal data class PhoneUiSummary(
         private const val CHARACTER_BUDGET = 3000
         private const val LABEL_LIMIT = 60
 
-        // 逐键只需合并真实控件标签，不重复排序、压缩或序列化模型用的 JSON。
-        fun candidates(state: PhoneUiSnapshot): List<PhoneUiNode> {
-            val numbered = state.nodes.mapIndexed { index, node -> node.copy(ref = index + 1) }
-            val visible = numbered.filter { it.packageName == state.packageName && state.isVisible(it) }
-            val parentsWithControls = visible.filter { it.clickable || it.editable }.mapNotNull { it.parentRef }.toHashSet()
-            val owners = mutableMapOf<Int, Int?>()
-            val merged = mutableMapOf<Int, LinkedHashSet<String>>()
-            val consumed = mutableSetOf<Int>()
-            for (node in visible) {
-                val parentOwner = node.parentRef?.let { owners[it] }
-                val interactive = node.clickable || node.editable || node.scrollable
-                owners[node.ref] = when {
-                    node.editable -> node.ref
-                    node.scrollable -> null
-                    node.clickable -> node.ref
-                    else -> parentOwner
-                }
-                val words = words(node)
-                if (!interactive && parentOwner != null && words.isNotEmpty()) {
-                    val labels = merged.getOrPut(parentOwner) { linkedSetOf() }
-                    if (labels.size < 8) labels += words
-                    consumed += node.ref
-                }
+        // 一行对应一个真实节点。子项文字由父项代理触摸时也必须保留原文，不能拼出树中不存在的选择器。
+        private fun candidates(state: PhoneUiSnapshot): List<PhoneUiNode> = state.nodes.mapIndexedNotNull { i, node ->
+            if (node.packageName != state.packageName || !state.isVisible(node)) return@mapIndexedNotNull null
+            val label = when {
+                node.password -> ""
+                node.text.isNotBlank() -> node.text
+                node.description.isNotBlank() -> node.description
+                else -> node.hint
             }
-            return visible.mapNotNull { node ->
-                if (node.ref in consumed) return@mapNotNull null
-                val labels = linkedSetOf<String>()
-                words(node).takeIf { it.isNotEmpty() }?.let { labels += it }
-                merged[node.ref]?.let { labels += it }
-                if (labels.isEmpty() && node.hint.isNotBlank()) labels += node.hint.trim()
-                val label = if (node.password) "" else labels.joinToString(" · ")
-                val interactive = node.clickable || node.editable || node.scrollable
-                if (!interactive && label.isEmpty() && !node.focused && !node.selected && !node.checked) return@mapNotNull null
-                // A shell around independent child controls does not need a second empty entry.
-                if (node.clickable && !node.editable && !node.scrollable && label.isEmpty() && node.ref in parentsWithControls) return@mapNotNull null
-                val clipped = if (state.screenBounds != null) node.bounds?.intersect(state.screenBounds) else node.bounds
-                node.copy(bounds = clipped, modelLabel = label)
-            }
+            if (!node.clickable && !node.editable && !node.scrollable && node.resourceId.isBlank() &&
+                label.isEmpty() && !node.focused && !node.selected && !node.checked) return@mapIndexedNotNull null
+            node.copy(ref = i + 1, modelLabel = label)
         }
 
         fun build(state: PhoneUiSnapshot, task: String): PhoneUiSummary {
@@ -72,18 +46,13 @@ internal data class PhoneUiSummary(
                     else -> "content"
                 }
             }
-            // 拥挤的科学计算器仍需在摘要中展示按键和读数，不能让历史列表挤掉本次结果。
-            val hasEquals = candidates.any { it.clickable && it.keySymbol() == "=" }
             fun rank(node: PhoneUiNode): Int {
                 val label = (node.modelLabel + " " + node.resourceId).lowercase()
                 return when {
                     node.focused && node.editable -> 0
-                    hasEquals && node.modelLabel.isCalculatorValue() && node.isReadoutField() &&
-                        !node.resourceId.contains("history", ignoreCase = true) -> 0
-                    hasEquals && !node.clickable && numericReadout(node.modelLabel) -> 2
                     terms.any { it in label } -> 1
                     node.modelLabel.isNotBlank() && node.modelLabel.lowercase() in goal -> 1
-                    node.clickable && node.keySymbol() != null -> 2
+                    node.modelLabel.length == 1 -> 2
                     node.editable -> 2
                     node.clickable && zone(node) != "content" -> 3
                     node.clickable || node.scrollable || node.selected -> 4
@@ -92,20 +61,27 @@ internal data class PhoneUiSummary(
             }
             // 只传派发需要的字段。短键盘、列表和读数不再被重复类名与包名前缀挤出预算。
             fun item(node: PhoneUiNode): JSONObject = JSONObject().apply {
-                put("ref", node.ref)
                 put("role", when {
                     node.editable -> "input"
-                    hasEquals && node.isReadoutField() && node.modelLabel.isCalculatorValue() -> "readout"
                     node.scrollable -> "list"
                     node.clickable -> "button"
                     else -> "text"
                 })
-                if (node.clickable) node.keySymbol()?.takeIf { it != node.modelLabel }?.let { put("key", it) }
-                if (!node.password && node.modelLabel.isNotBlank()) {
-                    put("label", node.modelLabel.take(LABEL_LIMIT))
-                    if (node.modelLabel.length > LABEL_LIMIT) put("truncated", true)
-                } else if (!node.password) {
-                    put("id", node.resourceId.substringAfterLast('/').ifEmpty { node.className.substringAfterLast('.') }.take(LABEL_LIMIT))
+                if (!node.password) {
+                    if (node.resourceId.isNotBlank() && node.resourceId.length <= 160) put("id", node.resourceId)
+                    if (node.description.isNotBlank()) put("desc", node.description.take(LABEL_LIMIT))
+                    if (node.text.isNotBlank()) put("text", node.text.take(LABEL_LIMIT))
+                    if (node.modelLabel.isNotBlank() && node.text.isBlank() && node.description.isBlank()) {
+                        put("hint", node.hint.take(LABEL_LIMIT))
+                    }
+                    if (node.modelLabel.length > LABEL_LIMIT || node.description.length > LABEL_LIMIT) put("truncated", true)
+                    node.bounds?.let { box ->
+                        if (state.screenBounds != null && box.intersect(state.screenBounds) != box) put("partial", true)
+                        else put("bounds", box.selector())
+                    }
+                }
+                if (!node.password && node.modelLabel.isBlank() && node.resourceId.isBlank()) {
+                    put("class", node.className.substringAfterLast('.').take(LABEL_LIMIT))
                 }
                 if (node.scrollable) put("scrollable", true)
                 if (node.focused) put("focused", true)
@@ -116,7 +92,7 @@ internal data class PhoneUiSummary(
             }
             // Select by useful role/goal before ordering by position. A long feed cannot consume
             // the entire budget before the search entry, input or navigation is considered.
-            val payload = JSONObject().put("screen", state.revision).put("package", state.packageName)
+            val payload = JSONObject().put("package", state.packageName)
                 .put("nodes", JSONArray()).put("read_nodes", state.nodes.size).put("candidates", candidates.size)
                 .put("shown", 0).put("truncated", true)
                 .put("age_ms", (System.nanoTime() / 1_000_000 - state.capturedAtMs).coerceAtLeast(0L))
@@ -135,13 +111,6 @@ internal data class PhoneUiSummary(
             ordered.forEach { items.put(it.second) }
             payload.put("nodes", items).put("shown", ordered.size).put("truncated", ordered.size < candidates.size)
             return PhoneUiSummary(candidates, ordered.map { it.first }, payload.toString())
-        }
-
-        private fun words(node: PhoneUiNode): String = when {
-            node.password -> ""
-            node.text.isNotBlank() -> node.text.trim()
-            node.description.isNotBlank() -> node.description.trim()
-            else -> ""
         }
     }
 }

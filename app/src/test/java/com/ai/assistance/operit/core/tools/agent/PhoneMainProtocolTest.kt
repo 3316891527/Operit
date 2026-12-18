@@ -7,32 +7,15 @@ import org.junit.Test
 
 class PhoneMainProtocolTest {
     @Test fun mainOnlyAdvertisesCurrentCapabilities() {
-        for (en in listOf(true, false)) {
-            val node = PhoneMainProtocol.prompt(en, visual = false, canLaunch = false, canType = false, keypad = true)
-            val menu = PhoneMainProtocol.prompt(en, false, false, false)
-            assertFalse("visibleKeys" in menu || "keys " in menu)
-            assertTrue("visibleKeys" in node && "click " in node && "press BACK" in node)
-            assertFalse("只输出一条" in node || "Output one plain command" in node)
-            val image = PhoneMainProtocol.prompt(en, visual = true, canLaunch = true, canType = false)
-            for (prompt in listOf(node, image)) {
-                for (old in listOf("Inspect", "Observe", "Sequence", "Replay", "do(", "finish(", "<answer>", "\"action\"")) {
-                    assertFalse(old, old in prompt)
-                }
-            }
-            assertTrue("keys" in node && "tap " in node && "point " !in node && "swipe " !in node)
-            assertTrue("keys" !in image && "point " in image && "swipe " in image)
-            assertTrue("type " !in node && "launch " !in node && "launch " in image)
-            assertTrue("type " in PhoneMainProtocol.prompt(en, false, true, true))
-        }
-    }
-
-    @Test fun hostChoosesObservationByCapabilities() {
-        for (images in listOf(false, true)) {
-            assertNull(phoneMainSource(false, false, images))
-            for (shell in listOf(false, true)) assertEquals(PhoneMainSource.ACCESSIBILITY, phoneMainSource(true, shell, images))
-        }
-        assertEquals(PhoneMainSource.IMAGE, phoneMainSource(false, true, true))
-        assertEquals(PhoneMainSource.SHELL, phoneMainSource(false, true, false))
+        val fast = PhoneMainProtocol.prompt(true, listOf("A", "B"))
+        val serial = PhoneMainProtocol.prompt(false, listOf("A", "B"))
+        assertTrue("keys" in fast && "click X Y" in fast && "drag" in fast && "open" in fast)
+        assertFalse("visibleKeys" in PhoneMainProtocol.prompt(true, listOf("A")))
+        assertTrue("ONE command" in serial && "click bounds" in serial)
+        assertFalse("keys" in serial || "drag" in serial || "click X Y" in serial)
+        assertNull(phoneMainSource(false, false))
+        assertEquals(PhoneMainSource.SHELL, phoneMainSource(false, true))
+        assertEquals(PhoneMainSource.ACCESSIBILITY, phoneMainSource(true, true))
     }
 
     @Test fun extractsOnlyExplicitOpeningApp() {
@@ -48,12 +31,12 @@ class PhoneMainProtocolTest {
         val turn = PhoneLiveTurn(9)
         val commands = mutableListOf<PhoneLiveCommand>()
         turn.collect({ emit ->
-            for (piece in (metadata + "\nkeys 4 \"128×36=\"\n").chunked(3)) emit(piece)
+            for (piece in (metadata + "\nkeys \"128×36=\"\n").chunked(3)) emit(piece)
             first.await()
             ""
         }, { false }) { cmd, _ -> commands += cmd; first.complete(Unit) }
         assertNull(turn.stopped)
-        assertEquals(listOf(PhoneLiveCommand.Keys(4, "128×36=")), commands)
+        assertEquals(listOf(PhoneLiveCommand.Keys("128×36=")), commands)
     }
 
     @Test fun incompleteMetadataOldFormatsAndFreeTextCannotTriggerInput() = runTest {
@@ -66,52 +49,56 @@ class PhoneMainProtocolTest {
         }
     }
 
-    @Test fun currentLineAndQuotedArgumentsAreAccepted() = runTest {
+    private suspend fun parse(raw: String, serial: Boolean = false, budget: Int = 16): List<PhoneLiveCommand> {
         val commands = mutableListOf<PhoneLiveCommand>()
-        for (line in listOf("tap 2 8", "type 3 9 \"a\\\"b\"", "point 0 999", "<think>checking</think>\ndone \"显示 7\"")) {
-            val turn = PhoneLiveTurn(1)
-            turn.collect({ emit -> emit(line); line }, { false }) { cmd, _ -> commands += cmd }
-            assertNull(turn.stopped)
+        PhoneLiveTurn(budget, serial = serial).collect({ emit ->
+            for (fragment in raw.chunked(2)) emit(fragment)
+            ""
+        }, { false }) { action, _ -> commands.add(action) }
+        return commands
+    }
+
+    @Test fun absolutePointsAndQuotedTypesUseTheReferenceGrammar() = runTest {
+        assertEquals(listOf(PhoneLiveCommand.Point(2, 46)), parse("tap 2 46"))
+        assertEquals(listOf(PhoneLiveCommand.Point(2, 46)), parse("click 2 46"))
+        assertEquals(listOf(PhoneLiveCommand.Control("type", "a\"b")), parse("type \"a\\\"b\"", true))
+        assertEquals(listOf(PhoneLiveCommand.Control("done", "结果")), parse("<think>ignored</think>\ndone \"结果\""))
+        assertEquals(listOf(PhoneLiveCommand.Click("id", "a")), parse("click id \"a\"", true))
+        assertEquals(listOf(PhoneLiveCommand.Click("desc", "乐谱")), parse("click desc \"乐谱\""))
+    }
+    @Test fun serialRejectsWholeMultilineReplyBeforeDispatch() = runTest {
+        for (raw in listOf("click \"a\"\nclick \"b\"", "tap 2 46", "keys \"abc\"", "open \"目录\"", "drag 2 3 4 5")) {
+            assertTrue(raw, parse(raw, true).isEmpty())
         }
-        assertEquals(listOf(PhoneLiveCommand.Node(2, 8, null), PhoneLiveCommand.Node(3, 9, "a\"b"),
-            PhoneLiveCommand.Point("0,999"), PhoneLiveCommand.Control("done", "显示 7")), commands)
     }
-
-    @Test fun compactChineseKeypadKeepsReadoutAndValidatesEveryPress() = runTest {
-        val labels = (0..9).map(Int::toString) + listOf("加", "等于", "乘以") + List(19) { "辅助按钮$it" }
-        val taps = mutableListOf<String>()
-        fun page() = PhoneUiSnapshot(4, "sample", labels.mapIndexed { i, label ->
-            PhoneUiNode("sample", resourceId = "sample:id/test_button_$i", description = label,
-                bounds = PhoneBounds(0, 50 * i, 40, 50 * i + 45), clickable = true)
-        } + PhoneUiNode("sample", text = if (taps.size == 7) "4608" else taps.joinToString("").ifEmpty { "0" }, bounds = PhoneBounds(0, 1700, 200, 1750)))
-        val driver = object : PhoneUiDriver {
-            override suspend fun read() = page()
-            override suspend fun tap(node: PhoneUiNode): Boolean { taps += requireNotNull(node.keySymbol()); return true }
-            override suspend fun type(node: PhoneUiNode, text: String) = false
-        }
-        assertEquals(33, page().summary().shown.size)
-        val nodes = PhoneLiveNodes(driver, page(), "输入 128×36 并按等号") {}
-        nodes.dispatch(PhoneLiveCommand.Keys(4, "128×36=")) {}
-        assertEquals("128×36=", taps.joinToString(""))
-        assertEquals(listOf("4608"), nodes.after?.calculatorReadout())
+    @Test fun acceptsOnlyBoundedWaitAndGroups() = runTest {
+        assertEquals(2, parse("click \"A\"\nwait 2000").size)
+        assertEquals(1, parse("wait 0").size)
+        assertTrue(parse("wait 2001").isEmpty())
+        assertTrue(parse("keys \"ABC\"", budget = 2).isEmpty())
+        assertTrue(parse("keys \"12345678901234567\"", budget = 20).isEmpty())
+        assertEquals(listOf(PhoneLiveCommand.Keys("AAB")), parse("keys \"A AB\"\nclick \"B\""))
     }
-
-    @Test fun numericReadbackIsNotASubstringOrAnExpression() {
-        assertTrue(needsCalculatorInput("在计算器输入128×36并按等号"))
-        assertFalse(needsCalculatorInput("读取计算器当前显示的结果"))
-        assertTrue(confirmsReadout(listOf("4,608"), listOf("4608"), "显示 4608"))
-        assertFalse(confirmsReadout(listOf("0"), listOf("0"), "4608"))
-        assertFalse(confirmsReadout(listOf("36"), listOf("36"), "128×36=999"))
-        assertFalse(confirmsReadout(listOf("128×36"), listOf("128×36"), "128×36"))
-        assertFalse(confirmsReadout(listOf("4608"), listOf("0"), "4608"))
+    @Test fun backAndTerminalSealTheStream() = runTest {
+        assertEquals(listOf(PhoneLiveCommand.Control("press", "BACK")), parse("press BACK\npress TAB"))
+        assertEquals(listOf(PhoneLiveCommand.Control("ask", "需要确认")), parse("ask \"需要确认\"\nclick \"A\""))
+        assertEquals(listOf(PhoneLiveCommand.Open("首页")), parse("open \"首页\"\nclick \"A\""))
     }
-
-    @Test fun keypadChildrenAreNotCalculatorReadouts() {
-        val rect = PhoneBounds(0, 0, 150, 150)
-        val parent = PhoneUiNode("app", clickable = true, bounds = rect)
-        val label = PhoneUiNode("app", parentRef = 1, text = "9", bounds = rect)
-        val readout = PhoneUiNode("app", text = "0", bounds = rect)
-        val page = PhoneUiSnapshot(3, "app", listOf(parent, label, readout))
-        assertEquals(listOf("0"), page.calculatorReadout())
+    @Test fun noImageOrMarkupFromPreviousObservation() {
+        val frame = PhoneSurface(50, 90, PhoneFrame(100, 180, intArrayOf(0)), "<current>")
+        val page = PhoneUiSnapshot(9, "app", emptyList())
+        val turns = PhoneMainProtocol.turns("<link>", listOf("assistant" to "press BACK"), page,
+            "{\"label\":\"<link>\"}", frame, listOf("A", "B"), "", 8, "app")
+        assertEquals(listOf("system", "user", "assistant", "user"), turns.map { it.first })
+        assertTrue(turns.last().second.endsWith("<current>"))
+        assertFalse(turns.any { "<link>" in it.second })
+        assertTrue("visibleKeys" in turns.last().second)
+        assertTrue("one level" in turns.last().second)
+    }
+    @Test fun instantOnlyAcceptsSingleOperation() {
+        assertNull(PhoneMainProtocol.instant("点击搜索，然后输入文字", null))
+        assertNull(PhoneMainProtocol.instant("打开浏览器搜索", null))
+        assertEquals("press BACK", PhoneMainProtocol.instant("返回", null))
+        assertEquals("click \"乐谱\"", PhoneMainProtocol.instant("点击乐谱", null))
     }
 }

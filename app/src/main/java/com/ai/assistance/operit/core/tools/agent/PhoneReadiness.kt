@@ -46,11 +46,11 @@ internal suspend fun PhoneAppLaunchState.awaitScreenshotGrace(now: () -> Long = 
 
 /** 采样图只在本地比较，不写入图片池或历史。 */
 internal data class PhoneFrame(val width: Int, val height: Int, val luma: IntArray) {
-    fun changed(next: PhoneFrame): Boolean {
+    fun changed(next: PhoneFrame, fraction: Double = .02): Boolean {
         if (width != next.width || height != next.height || luma.size != next.luma.size) return true
-        val limit = luma.size / 50
+        val limit = luma.size * fraction
         var changed = 0
-        for (i in luma.indices) if (abs(luma[i] - next.luma[i]) >= 24 && ++changed > limit) return true
+        for (i in luma.indices) if (luma[i] >= 0 && next.luma[i] >= 0 && abs(luma[i] - next.luma[i]) >= 24 && ++changed > limit) return true
         return false
     }
 }

@@ -2841,11 +2841,15 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
             executor = { tool ->
                 val id = tool.parameters.find { it.name == "agent_id" }?.value
                 // JS 回调在独立线程；切换到 IO 之前接上发起这次工具调用的任务，不能绑定当前选中的对话。
-                val caller = if (id.isNullOrBlank() || id == "default") {
-                    ToolExecutionManager.currentToolRuntimeContext()?.cancellationJob
+                val runtime = if (id.isNullOrBlank() || id == "default") {
+                    ToolExecutionManager.currentToolRuntimeContext()
                 } else null
-                val owner = caller ?: kotlin.coroutines.EmptyCoroutineContext
-                runBlocking(Dispatchers.IO + owner) { uiTools.runUiSubAgent(tool) }
+                val owner = runtime?.cancellationJob ?: kotlin.coroutines.EmptyCoroutineContext
+                val stop = runtime?.mainUiStopped?.let { com.ai.assistance.operit.core.tools.agent.MainUiStop(it) }
+                runBlocking(Dispatchers.IO + owner + (stop ?: kotlin.coroutines.EmptyCoroutineContext)) {
+                    stop?.checkActive()
+                    uiTools.runUiSubAgent(tool)
+                }
             }
     )
 

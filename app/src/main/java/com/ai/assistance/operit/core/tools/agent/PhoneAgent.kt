@@ -308,24 +308,25 @@ class PhoneAgent(
         return Pair(true, null)
     }
 
-    /** 仅主屏创建单一流式会话；主屏失败绝不交给虚拟屏的旧解析器。 */
+    /** 主屏根据控制模型配置固定快速或串行模式；主屏失败绝不交给虚拟屏的旧解析器。 */
     private suspend fun runMain(
         task: String, targetApp: String?, initialEpoch: Long, onStep: (suspend (StepResult) -> Unit)?,
     ): String {
         val overlay = UIAutomationProgressOverlay.getInstance(context)
-        val main = PhoneMainSession(context, actionHandler, performance, config.maxSteps, allowImages,
+        val device = AndroidPhoneMainDevice(context, actionHandler, performance)
+        device.prepare()
+        val main = PhoneMainSession(device, performance, config.maxSteps, allowImages,
             status = { overlay.updateProgress(_stepCount, config.maxSteps, it) },
             request = { history ->
                 withContext(TokenRequestSource(FunctionType.UI_CONTROLLER)) {
                     uiService.sendMessage(context = context, chatHistory = history.toPromptTurns(),
-                        enableThinking = false, stream = true, preserveThinkInHistory = false)
+                        enableThinking = false, stream = allowImages, preserveThinkInHistory = false)
                 }
             })
-        main.prepare()
         val target = targetApp?.trim()?.takeIf { it.isNotEmpty() }
         var goal = task
         var previous = initialEpoch
-        while (_stepCount < config.maxSteps) {
+        while (_stepCount < minOf(config.maxSteps, 12)) {
             awaitIfPaused()
             val epoch = takeoverEpoch.get()
             if (epoch != previous) main.invalidate()
@@ -407,6 +408,8 @@ class PhoneAgent(
         val progress = if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context) else null
         val virtualProgress = if (progress == null) VirtualDisplayOverlay.getInstance(context, agentId) else null
         val runJob = requireNotNull(currentCoroutineContext()[Job])
+        val stop = currentCoroutineContext()[MainUiStop]
+        stop?.checkActive()
         var feedbackSessionStarted = false
         var closed = false
         // 仅在主线程调用。叉号立即收窗；正常、取消和异常收尾共享同一个释放入口。
@@ -439,6 +442,7 @@ class PhoneAgent(
                             if (!closed) {
                                 takeoverEpoch.incrementAndGet()
                                 // 只取消持有此卡片的任务，旧窗口的回调不能取消下一轮。
+                                stop?.stop()
                                 runJob.cancel(CancellationException("User cancelled UI automation"))
                                 closeMainUi()
                             }
@@ -1037,7 +1041,7 @@ class ActionHandler(
     private var screenshotHiddenDepth = 0
 
     internal suspend fun tapNode(x: Int, y: Int, backend: PhoneMainSource): Boolean {
-        check(isMainScreenAgent() && backend != PhoneMainSource.IMAGE)
+        check(isMainScreenAgent())
         // 节点驱动已在本次输入前核实会话授权，不能在点击途中改选输入通道。
         return dispatchMainTap(x, y, context.getString(R.string.phone_agent_source_nodes),
             backend == PhoneMainSource.ACCESSIBILITY).success
@@ -1359,19 +1363,62 @@ class ActionHandler(
 
     internal suspend fun typeMainText(text: String): Boolean = mainAction("Type", mapOf("text" to text)).success
 
-    internal suspend fun scrollMain(gesture: PhoneListGesture, accessibility: Boolean): Boolean = withAgentInputFeedback {
+    internal suspend fun dragMain(x: Int, y: Int, xx: Int, yy: Int, source: PhoneMainSource) = withAgentInputFeedback {
         check(isMainScreenAgent())
         checkPhoneInput()
-        with(gesture) {
-            if (accessibility) {
-                com.ai.assistance.operit.data.repository.UIHierarchyManager.performSwipe(context, x, startY, x, endY, 200L)
-            } else {
-                toolImplementations.swipe(AITool("swipe", listOf(
-                    ToolParameter("start_x", x.toString()), ToolParameter("start_y", startY.toString()),
-                    ToolParameter("end_x", x.toString()), ToolParameter("end_y", endY.toString())
-                ))).success
+        if (source == PhoneMainSource.ACCESSIBILITY) {
+            com.ai.assistance.operit.data.repository.UIHierarchyManager.performSwipe(context, x, y, xx, yy, 260L)
+        } else {
+            toolImplementations.swipe(AITool("swipe", listOf(
+                ToolParameter("start_x", x.toString()), ToolParameter("start_y", y.toString()),
+                ToolParameter("end_x", xx.toString()), ToolParameter("end_y", yy.toString()),
+                ToolParameter("duration", "260"),
+            ))).success
+        }
+    }
+
+    internal suspend fun pressMain(key: String): Boolean = withAgentInputFeedback {
+        check(isMainScreenAgent())
+        val code = when (key) {
+            "UP", "DOWN", "LEFT", "RIGHT" -> "KEYCODE_DPAD_$key"
+            "TAB", "ESCAPE", "BACK", "ENTER" -> "KEYCODE_$key"
+            else -> throw PhoneUiException("需要确认或不支持的按键")
+        }
+        checkPhoneInput()
+        toolImplementations.pressKey(AITool("press_key", listOf(ToolParameter("key_code", code)))).success
+    }
+
+    // 快速模式的本地灰度采样不入池，不反复隐藏停止按钮。模型只接收已隐藏卡片的当前一帧。
+    private var lastCaptureMs = 0L
+    internal suspend fun mainFrame(forModel: Boolean, registered: (String) -> Unit): PhoneSurface = withContext(Dispatchers.IO) {
+        check(isMainScreenAgent())
+        val overlay = UIAutomationProgressOverlay.getInstance(context)
+        val card = withContext(Dispatchers.Main.immediate) { overlay.sampleExclusion() }
+        val capture: suspend () -> PhoneSurface = {
+            // 无障碍截图服务限制相邻调用间隔。只串行采一帧，不累积计时器请求。
+            val wait = lastCaptureMs + 400L - System.nanoTime() / 1_000_000
+            if (wait > 0) delay(wait)
+            checkPhoneInput()
+            val (image, dimensions) = toolImplementations.captureScreenshotBitmap(buildScreenshotTool())
+            lastCaptureMs = System.nanoTime() / 1_000_000
+            val bitmap = image ?: throw PhoneUiException("无法获取主屏画面，未继续执行")
+            try {
+                checkPhoneInput()
+                val width = dimensions?.first ?: bitmap.width
+                val height = dimensions?.second ?: bitmap.height
+                val sample = sampleMainBitmap(bitmap, width, height, card)
+                if (forModel) {
+                    val link = saveCompressedScreenshotFromBitmap(bitmap).first ?: throw PhoneUiException("画面注册失败")
+                    val id = link.substringAfter("id=\"").substringBefore('"')
+                    registered(id)
+                    val info = ImagePoolManager.getImage(id) ?: throw PhoneUiException("本轮图片不可用")
+                    PhoneSurface(info.width, info.height, sample, link)
+                } else PhoneSurface(bitmap.width, bitmap.height, sample, "")
+            } finally {
+                bitmap.recycle()
             }
         }
+        if (forModel) withAgentUiHiddenForScreenshot(resolveShowerUsageContext(), capture) else capture()
     }
 
     suspend fun executeAgentAction(parsed: ParsedAgentAction): ActionExecResult {

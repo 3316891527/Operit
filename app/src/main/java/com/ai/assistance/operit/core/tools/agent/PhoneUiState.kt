@@ -1,12 +1,14 @@
 package com.ai.assistance.operit.core.tools.agent
 
 
-internal class PhoneUiException(message: String) : IllegalStateException(message)
+internal open class PhoneUiException(message: String) : IllegalStateException(message)
 
 internal data class PhoneBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val isUsable: Boolean get() = left >= 0 && top >= 0 && right > left && bottom > top
     val centerX: Int get() = left + (right - left) / 2
     val centerY: Int get() = top + (bottom - top) / 2
+
+    fun selector(): String = "[$left,$top][$right,$bottom]"
 
     fun intersect(other: PhoneBounds): PhoneBounds? = PhoneBounds(
         maxOf(left, other.left), maxOf(top, other.top), minOf(right, other.right), minOf(bottom, other.bottom),

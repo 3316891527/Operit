@@ -19,4 +19,6 @@
     <string name="phone_agent_resume_task">Reanudar tarea</string>
     <string name="phone_agent_stop_task">Detener tarea</string>
     <string name="phone_agent_screen_unavailable">No se puede leer la pantalla en este momento</string>
+    <string name="phone_agent_enter_warning">Intro puede enviar contenido. ¿Continuar?</string>
+    <string name="phone_agent_allow_enter">Permitir Intro</string>
 </resources>

@@ -19,4 +19,6 @@
     <string name="phone_agent_resume_task">Retomar tarefa</string>
     <string name="phone_agent_stop_task">Parar tarefa</string>
     <string name="phone_agent_screen_unavailable">Não foi possível ler a tela no momento</string>
+    <string name="phone_agent_enter_warning">Enter pode enviar conteúdo. Continuar?</string>
+    <string name="phone_agent_allow_enter">Permitir Enter</string>
 </resources>

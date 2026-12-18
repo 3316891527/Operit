@@ -50,3 +50,22 @@ internal suspend fun samplePhoneSurface(view: SurfaceView?): PhoneFrame? = withC
         }
     }
 }
+
+/** 采样位置由原始主屏坐标确定，不使用压缩后模型图片的尺寸。 */
+internal fun sampleMainBitmap(bitmap: Bitmap, width: Int, height: Int, card: IntArray?): PhoneFrame {
+    val small = Bitmap.createScaledBitmap(bitmap, 32, 24, true)
+    try {
+        val values = IntArray(32 * 24)
+        small.getPixels(values, 0, 32, 0, 0, 32, 24)
+        for (i in values.indices) {
+            val x = (2 * (i % 32) + 1) * width / 64
+            val y = (2 * (i / 32) + 1) * height / 48
+            val pixel = values[i]
+            values[i] = if (card != null && x in card[0] until card[2] && y in card[1] until card[3]) -1
+                else (77 * ((pixel ushr 16) and 255) + 150 * ((pixel ushr 8) and 255) + 29 * (pixel and 255)) ushr 8
+        }
+        return PhoneFrame(width, height, values)
+    } finally {
+        if (small !== bitmap) small.recycle()
+    }
+}

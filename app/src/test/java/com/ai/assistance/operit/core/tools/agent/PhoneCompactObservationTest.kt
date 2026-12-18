@@ -15,13 +15,13 @@ class PhoneCompactObservationTest {
         assertEquals(listOf("Search"), summary.shown.map { it.modelLabel })
     }
 
-    @Test fun clickableParentReceivesItsTextButKeepsIndependentChildControls() {
+    @Test fun clickableParentLeavesBothChildrenIndividuallyAddressable() {
         val parent = PhoneUiNode(pkg, clickable = true, bounds = PhoneBounds(0, 0, 500, 100))
         val text = PhoneUiNode(pkg, text = "搜索", parentRef = 1, bounds = PhoneBounds(0, 0, 100, 100))
         val child = PhoneUiNode(pkg, text = "更多", parentRef = 1, clickable = true, bounds = PhoneBounds(400, 0, 500, 100))
         val summary = state(parent, text, child).summary()
-        assertEquals(setOf(1, 3), summary.candidates.map { it.ref }.toSet())
-        assertEquals("搜索", summary.candidates.first { it.ref == 1 }.modelLabel)
+        assertEquals(setOf(1, 2, 3), summary.candidates.map { it.ref }.toSet())
+        assertEquals("搜索", summary.candidates.first { it.ref == 2 }.modelLabel)
     }
 
     @Test fun aLateSearchEntrySurvivesTheFeedTextBudget() {
@@ -48,18 +48,24 @@ class PhoneCompactObservationTest {
         assertTrue(state(parent, child).summary().shown.isEmpty())
     }
 
-    @Test fun parentAndChildWordsAreBothKeptInTheMergedLabel() {
+    @Test fun modelOnlyReceivesRealLabelsAndRawDescriptions() {
         val parent = PhoneUiNode(pkg, text = "入口", clickable = true, bounds = frame)
         val child = PhoneUiNode(pkg, text = "搜索", parentRef = 1, bounds = PhoneBounds(0, 0, 100, 100))
         val summary = state(parent, child).summary()
-        assertEquals(1, summary.candidates.size)
-        assertEquals("入口 · 搜索", summary.candidates.single().modelLabel)
+        assertEquals(listOf("入口", "搜索"), summary.candidates.map { it.modelLabel })
+        assertFalse("入口 · 搜索" in summary.payload)
+        val desc = state(child.copy(parentRef = null, text = "", description = "打开目录")).summary()
+        val item = org.json.JSONObject(desc.payload).getJSONArray("nodes").getJSONObject(0)
+        assertEquals("打开目录", item.getString("desc"))
+        assertFalse(item.has("text") || item.has("ref"))
     }
 
-    @Test fun partiallyOffscreenTargetsUseTheVisibleIntersection() {
+    @Test fun partiallyOffscreenTargetsDoNotInventBounds() {
         val node = PhoneUiNode(pkg, text = "入口", clickable = true, bounds = PhoneBounds(-200, 0, 50, 100))
         val snapshot = state(node)
-        assertEquals(PhoneBounds(0, 0, 50, 100), snapshot.summary().shown.single().bounds)
+        val item = org.json.JSONObject(snapshot.summary().payload).getJSONArray("nodes").getJSONObject(0)
+        assertTrue(item.getBoolean("partial"))
+        assertFalse(item.has("bounds"))
     }
 
     @Test fun displayDeduplicationDoesNotRemoveExecutionAmbiguity() {

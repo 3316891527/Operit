@@ -1,107 +1,81 @@
 package com.ai.assistance.operit.core.tools.agent
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 
-internal data class PhoneNodeResult(
-    val completed: Int,
-    val attempted: Int,
-    val lastActionAccepted: Boolean,
-    val lastActionMayHaveRun: Boolean,
-    val success: Boolean,
-    val message: String,
-    val conditionWaitMs: Long,
-    val verifiedActions: Int = 0,
-    val snapshot: PhoneUiSnapshot? = null,
-)
+/** 仅在驱动确认受理后记录轨迹；受理不代表任务完成，结果由下一轮观察确认。 */
+internal class PhoneNodeActionExecutor(
+    private val driver: PhoneUiDriver,
+    private val point: suspend (Int, Int) -> Boolean,
+    private val drag: suspend (Int, Int, Int, Int) -> Boolean,
+    private val press: suspend (String) -> Boolean,
+    private val before: suspend (String) -> Unit,
+    private val record: (String, Boolean) -> Unit,
+) {
+    var delivered = 0
+        private set
+    var attempts = 0
+        private set
+    var awaitingReceipt = false
+        private set
 
+    private suspend fun send(kind: String, line: String, guard: suspend () -> Unit, input: suspend () -> Boolean) {
+        guard()
+        before(kind)
+        guard()
+        attempts++
+        awaitingReceipt = true
+        if (!input()) throw PhoneUiException("输入未确认；请检查当前界面，不要重放")
+        awaitingReceipt = false
+        delivered++
+        record(line, kind == "tap")
+        // 无障碍只返回手势受理。下一次派发不能取消尚在进行的手势。
+        when (kind) {
+            "tap" -> delay(60)
+            "drag" -> delay(270)
+        }
+        guard()
+    }
 
-internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
-    suspend fun execute(
-        command: PhoneLiveCommand.Node,
-        observed: PhoneUiSnapshot,
-        shown: Map<Int, PhoneUiNode>,
-        task: String,
-        remainingActions: Int,
-        checkpoint: suspend () -> Unit,
-        markInput: () -> Unit = {},
-    ): PhoneNodeResult {
-        var attempted = 0
-        var accepted = false
-        var mayHaveRun = false
-        var latest: PhoneUiSnapshot? = null
-        var settleMs = 0L
-        try {
-            if (remainingActions < 1) throw PhoneUiException("No actions remain")
-            if (command.screen != observed.revision) throw PhoneUiException("Element reference belongs to another observation")
-            val previous = shown[command.ref] ?: throw PhoneUiException("ref was not present in the latest model observation")
-            checkpoint()
-            val before = driver.read().also { latest = it }
-            checkpoint()
-            if (before.packageName != observed.packageName) throw PhoneUiException("Active app changed before dispatch")
-            val matches = before.summary(task).candidates.filter {
-                it.sameTargetAs(previous) && it.modelLabel == previous.modelLabel
+    suspend fun tap(node: PhoneUiNode, line: String, guard: suspend () -> Unit) =
+        send("tap", line, guard) { driver.tap(node) }
+
+    suspend fun coordinates(action: PhoneLiveCommand, frame: PhoneSurface, controls: PhoneControls, guard: suspend () -> Unit) {
+        when (action) {
+            is PhoneLiveCommand.Point -> {
+                val (x, y) = frame.point(action)
+                controls.checkPoint(x, y)
+                send("tap", "click ${action.x} ${action.y}", guard) { point(x, y) }
             }
-            if (matches.size != 1) throw PhoneUiException("Observed control changed or became ambiguous; no action was sent")
-            val node = matches.single()
-            if (command.text == null && !node.clickable && !node.editable) throw PhoneUiException("Target is not interactive")
-            if (!node.enabled || node.password || node.bounds?.isUsable != true) throw PhoneUiException("Control is not available for this action")
-            if (command.text != null) {
-                if (!node.editable || !node.focused) throw PhoneUiException("Type requires a focused ordinary input; tap it first")
-                if (before.nodes.count { it.editable && it.focused && before.isVisible(it) } != 1) {
-                    throw PhoneUiException("Input focus is ambiguous")
-                }
+            is PhoneLiveCommand.Drag -> {
+                val (x, y) = frame.point(action.from)
+                val (xx, yy) = frame.point(action.to)
+                controls.checkPoint(x, y)
+                controls.checkPoint(xx, yy)
+                val line = "drag ${action.from.x} ${action.from.y} ${action.to.x} ${action.to.y}"
+                send("drag", line, guard) { drag(x, y, xx, yy) }
             }
-            checkpoint()
-            markInput()
-            attempted = 1
-            mayHaveRun = true
-            latest = null
-            accepted = if (command.text == null) driver.tap(node) else driver.type(node, command.text)
-            if (!accepted) throw PhoneUiException("Action delivery was not confirmed; do not resend without inspection")
-            // 第一次读回若已发生交互变化即可继续；旧页面或异步输入再等到原先的观察时点。
-            delay(75)
-            settleMs = 75
-            checkpoint()
-            var after = driver.read().also { latest = it }
-            checkpoint()
-            if (before.sameVisiblePage(after)) {
-                delay(225)
-                settleMs += 225
-                checkpoint()
-                after = driver.read().also { latest = it }
-                checkpoint()
-            }
-            val verified = when {
-                command.text != null -> {
-                    val inputs = after.nodes.filter {
-                        after.packageName == node.packageName && after.isVisible(it) &&
-                            it.packageName == node.packageName && it.editable && it.focused && !it.password &&
-                            it.className == node.className &&
-                            (if (node.resourceId.isNotEmpty()) it.resourceId == node.resourceId
-                             else it.description == node.description && it.hint == node.hint)
-                    }
-                    if (inputs.size != 1 || inputs.single().text != command.text) {
-                        return PhoneNodeResult(0, 1, true, true, false,
-                            "Text was delivered but exact readback was not confirmed; inspect the new state", settleMs, snapshot = after)
-                    }
-                    if (node.text != command.text) 1 else 0
-                }
-                else -> if (interactionState(before) != interactionState(after)) 1 else 0
-            }
-            return PhoneNodeResult(1, 1, true, true, true,
-                if (command.text != null) "Input readback matches; verify the user's task outcome"
-                else "Tap dispatched; inspect the returned state to determine whether it reached the intended page", settleMs, verified, after)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return PhoneNodeResult(0, attempted, accepted, mayHaveRun, false,
-                "Node action stopped: ${e.message}." + if (mayHaveRun) " The action may have taken effect; inspect before repeating." else " No input was dispatched.", settleMs, snapshot = latest)
+            else -> error("需要画面动作")
         }
     }
 
-    private fun interactionState(state: PhoneUiSnapshot): Pair<String, List<String>> = state.packageName to state.nodes
-        .filter { it.packageName == state.packageName && state.isVisible(it) && (it.clickable || it.editable || it.scrollable) }
-        .map { "${it.resourceId}|${it.className}|${it.editable}|${it.focused}|${it.selected}|${it.checked}|${it.enabled}" }
-        .sorted()
+    suspend fun control(cmd: PhoneLiveCommand.Control, controls: PhoneControls, guard: suspend () -> Unit) {
+        val value = cmd.argument
+        when (cmd.verb) {
+            "type" -> {
+                val node = controls.input()
+                send("type", "type " + JSONObject.quote(value), guard) { driver.type(node, value) }
+            }
+            "press" -> {
+                send("press", "press $value", guard) { press(value) }
+            }
+            "wait" -> {
+                guard()
+                delay(value.toLong())
+                guard()
+                record("wait $value", false)
+            }
+            else -> error("不能派发终止指令")
+        }
+    }
 }

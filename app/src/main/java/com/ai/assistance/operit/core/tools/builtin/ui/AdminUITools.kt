@@ -519,8 +519,7 @@ open class AdminUITools(context: Context) : StandardUITools(context) {
         return try {
             val screenshotDir = OperitPaths.cleanOnExitDir()
 
-            val shortName = System.currentTimeMillis().toString().takeLast(4)
-            val file = File(screenshotDir, "$shortName.png")
+            val file = File(screenshotDir, "${java.util.UUID.randomUUID()}.png")
 
             // 1) Debugger 模式下优先尝试 Shell 模式 (ADB) 截图
             AppLogger.d(TAG, "captureScreenshotToFile: Attempting shell screencap")
@@ -553,14 +552,18 @@ open class AdminUITools(context: Context) : StandardUITools(context) {
     }
 
     override suspend fun captureScreenshotBitmap(tool: AITool): Pair<Bitmap?, Pair<Int, Int>?> {
-        val (filePath, dimensions) = captureScreenshot(tool)
-        if (filePath == null) {
-            return Pair(null, dimensions)
+        val (path, dimensions) = captureScreenshot(tool)
+        if (path == null) return null to dimensions
+        // 需要位图的调用不转交文件所有权。每次采样独占文件并在解码后立即释放。
+        return try {
+            val bitmap = BitmapFactory.decodeFile(path) ?: return null to dimensions
+            bitmap to (dimensions ?: (bitmap.width to bitmap.height))
+        } finally {
+            val file = File(path)
+            if (file.parentFile == OperitPaths.cleanOnExitDir() && !file.delete()) {
+                AppLogger.w(TAG, "主屏采样临时文件未能移除")
+            }
         }
-
-        val bitmap = BitmapFactory.decodeFile(filePath) ?: return Pair(null, dimensions)
-        val resolvedDimensions = dimensions ?: Pair(bitmap.width, bitmap.height)
-        return Pair(bitmap, resolvedDimensions)
     }
 
     /** 使用Shell命令获取页面信息 */
@@ -2065,8 +2068,7 @@ open class AdminUITools(context: Context) : StandardUITools(context) {
         return try {
             val screenshotDir = OperitPaths.cleanOnExitDir()
 
-            val shortName = System.currentTimeMillis().toString().takeLast(4)
-            val file = File(screenshotDir, "$shortName.png")
+            val file = File(screenshotDir, "${java.util.UUID.randomUUID()}.png")
 
             val success = UIHierarchyManager.takeScreenshot(context, file.absolutePath, "png")
             if (!success) {
