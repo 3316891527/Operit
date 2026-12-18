@@ -2,6 +2,7 @@ package com.ai.assistance.operit.api.chat
 
 import com.ai.assistance.operit.api.chat.error.RequestFailureTrace
 import com.ai.assistance.operit.api.chat.error.RequestPhase
+import com.ai.assistance.operit.api.chat.model.requestEffortSnapshot
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.decorator.ConfiguredStreamingAIService
@@ -334,6 +335,8 @@ object AIServiceFactory {
             delegate = ConfiguredStreamingAIService(rawService, config.enableStreamOutput),
             context = context,
             configId = config.id,
+            effortForRequest = requestEffortSnapshot(config.apiProviderTypeId, config.modelName,
+                config.apiEndpoint, config.thinkingConfigurations, config.thinkingOptionId),
         )
     }
 

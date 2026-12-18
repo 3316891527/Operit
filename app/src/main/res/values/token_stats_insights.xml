@@ -35,9 +35,13 @@
     <string name="token_insights_cached">缓存读取</string>
     <string name="token_insights_cache_write">缓存写入</string>
     <string name="token_insights_output">输出</string>
-    <string name="token_insights_body_tools">正文及工具  %1$,d</string>
-    <string name="token_insights_reasoning">思考  %1$,d</string>
-    <string name="token_insights_reasoning_unknown">思考用量未知</string>
+    <string name="token_insights_effort">思考程度</string>
+    <string name="token_effort_enabled">开启</string>
+    <string name="token_effort_disabled">关闭</string>
+    <string name="token_output_split">(思考: %1$s | 正文: %2$s)</string>
+    <string name="token_output_compact">(思考%1$s|正文%2$s)</string>
+    <string name="token_output_reasoning">(思考: %1$s)</string>
+    <string name="token_output_note">正文包含工具调用等非思考输出。— 表示用量未知。</string>
     <string name="token_insights_per_request">按次计费</string>
     <string name="token_insights_unallocated_input">输入明细未分配</string>
     <string name="token_insights_cost_composition">费用花在了哪里</string>

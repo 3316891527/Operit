@@ -18,6 +18,16 @@ class AstraThinkingTest {
     private val responses = listOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")
     private val chat = listOf("OPENAI", "OPENAI_GENERIC")
 
+    @Test
+    fun requestLogUsesSelectedLevelBeforeProtocolSwitch() {
+        for (provider in responses) {
+            val snapshot = requestEffortSnapshot(provider, model, "", ModelThinkingConfigDefaults.forProvider(provider), "persistent")
+            assertEquals("persistent", snapshot(false, null))
+            assertEquals("high", snapshot(true, "high")?.lowercase())
+            assertEquals("persistent", snapshot(true, null))
+        }
+    }
+
     private fun apply(
         provider: String,
         option: String,

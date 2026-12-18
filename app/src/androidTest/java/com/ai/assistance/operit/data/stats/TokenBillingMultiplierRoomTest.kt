@@ -93,7 +93,7 @@ class TokenBillingMultiplierRoomTest {
                 fixture.close()
             }
             val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33).build()
+                .addMigrations(AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33, AppDatabase.MIGRATION_33_34).build()
             try {
                 val dao = migrated.tokenUsageDao()
                 val manager = TokenStatsSettingsManager(TokenUsageRepository(context, migrated, preferences))
