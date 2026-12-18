@@ -1539,7 +1539,7 @@ class MessageProcessingDelegate(
                                     incrementCurrentTurnToolInvocationCount(chatId)
                                 }
                             },
-                            onToolExecutionBoundary = boundary@ { boundarySnapshot ->
+                            onToolExecutionBoundary = if (!effectivePersistTurn || isWaifuModeEnabled || chatId == null) null else boundary@ { boundarySnapshot ->
                                 val snapshotMessage = toolBoundaryMessageReady.await() ?: return@boundary
                                 val targetChatId = chatId ?: return@boundary
                                 steering.transcriptMutex.withLock {
