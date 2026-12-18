@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /** A missing UI observation cannot revoke an accepted launch request. */
 internal class PhoneAppLaunchState(
-    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     companion object { const val STARTUP_WINDOW_MS = 15_000L }
 

@@ -45,7 +45,10 @@ internal suspend fun PhoneAppLaunchState.awaitScreenshotGrace(now: () -> Long = 
 }
 
 /** 采样图只在本地比较，不写入图片池或历史。 */
-internal data class PhoneFrame(val width: Int, val height: Int, val luma: IntArray) {
+internal data class PhoneFrame(
+    val width: Int, val height: Int, val luma: IntArray,
+    val targets: PhoneTargetMap? = null,
+) {
     fun changed(next: PhoneFrame, fraction: Double = .02): Boolean {
         if (width != next.width || height != next.height || luma.size != next.luma.size) return true
         val limit = luma.size * fraction

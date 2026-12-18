@@ -74,14 +74,15 @@ internal class PhoneMainSession(
         ownsTransition = true
     }
 
-    private suspend fun prepareLaunch(checkpoint: suspend () -> Unit) {
-        val target = launch.pendingPackage ?: return
+    private suspend fun prepareLaunch(checkpoint: suspend () -> Unit): PhoneUiSnapshot? {
+        val target = launch.pendingPackage ?: return null
         val deadline = requireNotNull(launch.deadlineMs)
-        val page = PhoneStartupObservation().read(deadline, checkpoint) {
-            PhoneStartupGate().read(target, deadline, checkpoint, read = driver::read)
+        val page = PhoneStartupObservation(launch.nowMs).read(deadline, checkpoint) {
+            PhoneStartupGate().read(target, deadline, checkpoint, launch.nowMs, driver::read)
         }
         if (page.packageName != target || page.hasStartupBlocker()) throw PhoneUiUnavailableException("目标窗口尚未就绪")
         launch.observationAvailable(target)
+        return page
     }
 
     private suspend fun capture(forModel: Boolean): PhoneSurface {
@@ -96,42 +97,72 @@ internal class PhoneMainSession(
         }
     }
 
-    private suspend fun settle(launching: Boolean, checkpoint: suspend () -> Unit) {
-        var frame = capture(false).sample
-        val deadline = System.nanoTime() + 2_200_000_000L
-        while (System.nanoTime() < deadline) {
-            checkpoint()
-            delay(80)
-            val live = capture(false).sample
-            val blank = launching && live.luma.filter { it >= 0 }.let { values ->
-                values.isEmpty() || values.all { kotlin.math.abs(it - values.first()) < 4 }
-            }
-            if (!blank && !frame.changed(live)) return
-            frame = live
-        }
-        throw PhoneUiException("目标画面未稳定，已停止操作")
+    private data class Observation(val page: PhoneUiSnapshot, val frame: PhoneSurface?, val earlier: PhoneFrame?)
+
+    private fun releaseImage() {
+        imageId?.let { device.release(it) }
+        imageId = null
     }
 
-    private suspend fun observe(checkpoint: suspend () -> Unit): Pair<PhoneUiSnapshot, PhoneSurface?> = coroutineScope {
-        val launching = launch.pendingPackage != null
-        prepareLaunch(checkpoint)
-        if (images && needsSettle) settle(launching, checkpoint)
-        needsSettle = false
-        checkpoint()
-        val pending = if (images) async { capture(true) } else null
-        val page = driver.read()
-        val frame = pending?.await()
-        checkpoint()
-        // 未传启动目标时也要绑定首次观察的应用，不能把旧任务带进刚刚切换的另一个应用。
+    private fun validatePage(page: PhoneUiSnapshot) {
         if (observedPackage == null) observedPackage = launch.packageName ?: page.packageName
         if (observedPackage != page.packageName) throw PhoneUiException("目标应用已切换，未派发新输入")
         if (page.nodes.any { page.isVisible(it) && it.password }) throw PhoneUiException("存在密码控件，需要手动接管")
-        if (frame != null && page.screenBounds != PhoneBounds(0, 0, frame.sample.width, frame.sample.height)) {
-            throw PhoneUiException("屏幕尺寸已变化，请重新观察")
-        }
-        return@coroutineScope page to frame
     }
 
+    private suspend fun observe(checkpoint: suspend () -> Unit): Observation {
+        val launchPage = prepareLaunch(checkpoint)
+        val launching = launchPage != null
+        checkpoint()
+        if (!images) {
+            needsSettle = false
+            return Observation(driver.read().also(::validatePage), null, null)
+        }
+        // 直接让模型图参与最后一次稳定比较。换页期间的候选图必须先释放，不能放进下一次请求。
+        var prior = when {
+            !needsSettle -> null
+            launchPage != null -> launchPage.also(::validatePage)
+            else -> driver.read().also(::validatePage)
+        }
+        var previous = if (needsSettle) capture(false).sample else null
+        val deadline = launch.nowMs() + 2200L
+        repeat(4) {
+            checkpoint()
+            val (page, frame) = coroutineScope {
+                val pending = async { capture(true) }
+                val page = driver.read().also(::validatePage)
+                page to pending.await()
+            }
+            checkpoint()
+            val current = frame.sample
+            if (page.screenBounds != PhoneBounds(0, 0, current.width, current.height)) {
+                throw PhoneUiException("屏幕尺寸已变化，请重新观察")
+            }
+            val before = previous
+            val oldPage = prior
+            val blank = launching && current.isBlankFrame()
+            val same = oldPage == null || oldPage.sameVisiblePage(page) || PhoneControls(oldPage).sameScene(PhoneControls(page))
+            val settled = before == null || !before.changed(current) ||
+                before.sharesLayout(current) && PhoneControls(page).hasSurface()
+            if (!blank && !page.hasStartupBlocker() && same && settled) {
+                needsSettle = false
+                return Observation(page, frame, before)
+            }
+            val reason = when {
+                blank -> "blank"
+                page.hasStartupBlocker() -> "blocker"
+                !same -> "scene"
+                else -> "layout"
+            }
+            AppLogger.d("PhoneAgent", "main_settle: retry=$it reason=$reason")
+            releaseImage()
+            if (launch.nowMs() >= deadline || it == 3) throw PhoneUiException("目标画面未稳定，已停止操作：$reason")
+            previous = current
+            prior = page
+            delay(80)
+        }
+        error("未取得主屏观察")
+    }
     private fun record(line: String) {
         val safe = line.replace("<", "\\u003c")
         val previous = trace.lastOrNull()
@@ -142,8 +173,7 @@ internal class PhoneMainSession(
     suspend fun step(goal: String, correction: String?, revoked: () -> Boolean): StepResult = try {
         runTurn(goal, correction, revoked)
     } finally {
-        imageId?.let { device.release(it) }
-        imageId = null
+        releaseImage()
     }
 
     private suspend fun runTurn(goal: String, correction: String?, revoked: () -> Boolean): StepResult {
@@ -163,7 +193,7 @@ internal class PhoneMainSession(
         status(PhoneAgentUiStatus.Scanning)
         checkpoint()
         device.checkBackend()
-        val (page, frame) = observe(checkpoint)
+        val (page, frame, earlier) = observe(checkpoint)
         val summarizing = System.nanoTime()
         val summary = page.summary(goal)
         performance.summaryNs += System.nanoTime() - summarizing
@@ -203,15 +233,18 @@ internal class PhoneMainSession(
                 }
             })
         val nodes = PhoneLiveNodes(driver, page, goal, executor, frame, { capture(false).sample },
-            confirmEnter = device::confirmEnter, corrected = corrected)
+            confirmEnter = device::confirmEnter, corrected = corrected, earlier = earlier,
+            watchTree = source == PhoneMainSource.ACCESSIBILITY)
         val keys = nodes.visibleKeys
         val history = PhoneMainProtocol.turns(requireNotNull(initialGoal), trace, page, summary.payload, frame,
             keys, feedback, remaining, launch.packageName)
-        val local = if (images && !corrected && performance.observations == 1) PhoneMainProtocol.instant(goal, frame) else null
+        val local = if (images && !corrected && performance.observations == 1) PhoneMainProtocol.instant(goal, frame, page) else null
         val turn = PhoneLiveTurn(remaining, serial = !images)
         var terminal: PhoneLiveCommand.Control? = null
         var first: PhoneLiveCommand? = null
         var stale = false
+        var staleStage = "none"
+        var staleReason = "none"
         val dispatch: suspend (PhoneLiveCommand, suspend () -> Unit) -> Unit = { cmd, guard ->
             guard()
             if (cmd is PhoneLiveCommand.Control && cmd.verb in setOf("done", "ask")) {
@@ -259,6 +292,8 @@ internal class PhoneMainSession(
             }
         } catch (e: PhonePlanChanged) {
             stale = true
+            staleStage = e.stage
+            staleReason = e.reason.name.lowercase()
         } finally {
             if (executor.delivered > 0) {
                 needsSettle = true
@@ -273,7 +308,10 @@ internal class PhoneMainSession(
             if (stale || turn.stopped != null) performance.liveInterruptions++
             AppLogger.d("PhoneAgent", "main_turn: mode=$mode kind=$kind inputs=${executor.attempts} delivered=${executor.delivered} " +
                 "accepted_taps=$taps tap_span_ms=$span visible_keys=${keys.size} node_reads=${performance.nodeReads - reads} " +
-                "screenshot_attempts=${performance.screenshotAttempts - shots} format_error=${turn.formatError} stale=$stale stop_reason=${turn.stopped}")
+                "screenshot_attempts=${performance.screenshotAttempts - shots} format_error=${turn.formatError} stale=$stale " +
+                "stale_stage=$staleStage stale_reason=$staleReason watch_frames=${nodes.watches} " +
+                "motion_checks=${nodes.motionChecks} local_checks=${nodes.localChecks} " +
+                "turn_ms=${(System.nanoTime() - start) / 1_000_000} stop_reason=${turn.stopped}")
         }
         checkpoint()
         val problem = turn.stopped

@@ -51,21 +51,27 @@ internal suspend fun samplePhoneSurface(view: SurfaceView?): PhoneFrame? = withC
     }
 }
 
-/** 采样位置由原始主屏坐标确定，不使用压缩后模型图片的尺寸。 */
+/** 从同一次采集提取全屏变化与触点细节。局部图长边不超过 576，不保留原位图。 */
 internal fun sampleMainBitmap(bitmap: Bitmap, width: Int, height: Int, card: IntArray?): PhoneFrame {
-    val small = Bitmap.createScaledBitmap(bitmap, 32, 24, true)
-    try {
-        val values = IntArray(32 * 24)
-        small.getPixels(values, 0, 32, 0, 0, 32, 24)
-        for (i in values.indices) {
-            val x = (2 * (i % 32) + 1) * width / 64
-            val y = (2 * (i / 32) + 1) * height / 48
-            val pixel = values[i]
-            values[i] = if (card != null && x in card[0] until card[2] && y in card[1] until card[3]) -1
-                else (77 * ((pixel ushr 16) and 255) + 150 * ((pixel ushr 8) and 255) + 29 * (pixel and 255)) ushr 8
+    fun gray(columns: Int, rows: Int): IntArray {
+        val small = Bitmap.createScaledBitmap(bitmap, columns, rows, true)
+        try {
+            val values = IntArray(columns * rows)
+            small.getPixels(values, 0, columns, 0, 0, columns, rows)
+            for (i in values.indices) {
+                val x = (2 * (i % columns) + 1) * width / (2 * columns)
+                val y = (2 * (i / columns) + 1) * height / (2 * rows)
+                val pixel = values[i]
+                values[i] = if (card != null && x in card[0] until card[2] && y in card[1] until card[3]) -1
+                    else (77 * ((pixel ushr 16) and 255) + 150 * ((pixel ushr 8) and 255) + 29 * (pixel and 255)) ushr 8
+            }
+            return values
+        } finally {
+            if (small !== bitmap) small.recycle()
         }
-        return PhoneFrame(width, height, values)
-    } finally {
-        if (small !== bitmap) small.recycle()
     }
+    val scale = minOf(1.0, 256.0 / minOf(width, height), 576.0 / maxOf(width, height))
+    val columns = maxOf(1, (width * scale).toInt())
+    val rows = maxOf(1, (height * scale).toInt())
+    return PhoneFrame(width, height, gray(32, 24), PhoneTargetMap(columns, rows, gray(columns, rows)))
 }

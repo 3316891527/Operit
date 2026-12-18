@@ -230,10 +230,13 @@ internal class PhoneLiveTurn(
                     }
                 }
                 val observer = watch?.let { sample -> launch {
+                    // 主屏仅在较长的模型等待期间预采一次，之后低频查窗口。接管和回滚独立监测。
+                    var interval = if (virtual) 180L else 900L
                     while (true) {
-                        delay(180)
+                        delay(interval)
                         guard()
                         sample()
+                        if (!virtual) interval = 2100L
                     }
                 } }
                 val producer = launch {

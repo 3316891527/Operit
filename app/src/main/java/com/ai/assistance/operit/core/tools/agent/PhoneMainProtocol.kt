@@ -23,6 +23,7 @@ open "Theme"
 The first must be visible now. Each subsequent target must appear on a NEW page. The host checks each live page. Never mix open with other commands. Never use open for sensitive actions.
 open "label"              exact text or description, only for a named navigation path
 To go back one level output only press BACK, even if a back button is visible. For other stable controls stream the full sequence. End the turn after other navigation. No explicit wait is needed.
+On animated screens prefer a unique visible selector. Otherwise click only a fixed, clearly visible icon, never moving content. Stop the turn after a page change.
 click X Y                 pixel coordinates in the supplied image, origin top left
 click "exact label"       unique accessible text on this page
 click id "resourceId"     unique accessible resource ID
@@ -92,9 +93,14 @@ Report which steps were executed and what could not be verified. Use the user's 
         add("user" to state)
     }
 
-    fun instant(goal: String, frame: PhoneSurface?): String? {
+    fun instant(goal: String, frame: PhoneSurface?, page: PhoneUiSnapshot? = null): String? {
         val label = Regex("""(?:点击\s*|click )([^，。！？,;；\n]{1,60})""", RegexOption.IGNORE_CASE).matchEntire(goal.trim())
-        if (label != null) return "click " + JSONObject.quote(label.groupValues[1])
+        // 只有已知文字控件才是本地单击指令。纯图标目标需要模型从当前图片定位，不能捏造文字选择器。
+        if (label != null) {
+            val text = label.groupValues[1]
+            if (page != null && page.nodes.none { it.text == text }) return null
+            return "click " + JSONObject.quote(text)
+        }
         return when (val task = goal.trim().lowercase()) {
             "返回", "back" -> "press BACK"
             "回车", "enter" -> "press ENTER"

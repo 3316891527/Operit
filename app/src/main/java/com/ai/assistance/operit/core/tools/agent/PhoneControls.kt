@@ -17,7 +17,30 @@ internal fun PhoneUiSnapshot.sameControls(other: PhoneUiSnapshot): Boolean {
     return sameWindow(other) && controls(this) == controls(other)
 }
 
-internal class PhonePlanChanged(message: String) : PhoneUiException(message)
+internal enum class PhoneStaleReason {
+    PACKAGE, WINDOW, SIZE, BLOCKER, PASSWORD, FOREIGN, NODES, LAYOUT, TRANSITION, TARGET, LOCAL_PIXELS, ROUTE,
+    NODE_COUNT, NODE_BOUNDS, NODE_FOCUS, NODE_LABEL, NODE_STATE,
+}
+// 只记录第一个不一致字段的类别，不输出节点身份、文案或图片内容。
+internal fun PhoneUiSnapshot.difference(other: PhoneUiSnapshot): PhoneStaleReason {
+    if (!sameWindow(other)) return PhoneStaleReason.WINDOW
+    if (nodes.size != other.nodes.size) return PhoneStaleReason.NODE_COUNT
+    for (i in nodes.indices) {
+        val old = nodes[i]
+        val current = other.nodes[i]
+        if (old == current) continue
+        return when {
+            old.bounds != current.bounds -> PhoneStaleReason.NODE_BOUNDS
+            old.focused != current.focused -> PhoneStaleReason.NODE_FOCUS
+            old.text != current.text || old.description != current.description -> PhoneStaleReason.NODE_LABEL
+            else -> PhoneStaleReason.NODE_STATE
+        }
+    }
+    return PhoneStaleReason.NODES
+}
+
+internal class PhonePlanChanged(val reason: PhoneStaleReason, val stage: String) :
+    PhoneUiException("页面已变化，丢弃旧队列")
 
 internal data class PhoneSurface(val width: Int, val height: Int, val sample: PhoneFrame, val link: String) {
     fun point(p: PhoneLiveCommand.Point): Pair<Int, Int> {
@@ -101,6 +124,59 @@ internal class PhoneControls(val page: PhoneUiSnapshot) {
                 (other.clickable || other.editable || other.isSwitch() || other.password || other.text.isNotBlank() ||
                     other.description.isNotBlank() || other.packageName != page.packageName)
         }) throw PhoneUiException("目标中心存在重叠控件")
+    }
+
+    // 仅允许原位置、原类型的非交互显示文字刷新，不能忽略父按钮的标签、警告和输入框状态。
+    private fun passive(n: PhoneUiNode): Boolean = n.className.endsWith("TextView") &&
+        n.resourceId.isNotBlank() && page.isVisible(n) && ancestors(n).none {
+            it.clickable || it.editable || it.isSwitch() || it.focused || it.selected || it.isProtectedAction()
+        } && !n.scrollable
+
+    // 仅接受数字读数的刷新。标题、作者、控件描述或布局变化仍然是场景变化。
+    private fun sameReadout(a: String, b: String): Boolean = a.length == b.length &&
+        a.indices.all { i -> a[i] == b[i] || a[i].isDigit() && b[i].isDigit() }
+
+    fun sameScene(other: PhoneControls, point: Pair<Int, Int>? = null): Boolean {
+        if (!page.sameWindow(other.page) || nodes.size != other.nodes.size) return false
+        return nodes.indices.all { i ->
+            val a = nodes[i]
+            val b = other.nodes[i]
+            a == b || (point == null || a.bounds?.contains(point.first, point.second) != true) &&
+                passive(a) && other.passive(b) && sameReadout(a.text, b.text) && a.copy(text = b.text) == b
+        }
+    }
+
+    // 自绘界面可能只有一棵不带可点击属性的窗口树。窗口范围只证明页面归属，不授权触摸。
+    fun hasSurface(): Boolean = nodes.any { n ->
+        n.packageName == page.packageName && page.isVisible(n) && n.enabled && !n.password
+    }
+
+    fun hasAnchor(): Boolean = nodes.any { n ->
+        (n.clickable || n.scrollable || n.editable) && available(n) && !n.isProtectedAction()
+    }
+
+    fun coversPoint(x: Int, y: Int): Boolean {
+        val hits = nodes.filter { it.bounds?.contains(x, y) == true && page.isVisible(it) }
+        if (hits.none { available(it) } || hits.any { !it.enabled || it.isProtectedAction() }) return false
+        val targets = hits.filter { it.clickable || it.editable || it.isSwitch() || it.text.isNotBlank() || it.description.isNotBlank() }
+        val leaf = targets.lastOrNull() ?: return true
+        return targets.all { it == leaf || page.isAncestor(it, leaf) }
+    }
+
+    /** 运动区域只允许明确的长距离滚动。整个手势的外接框必须留在唯一滚动区，不能穿过其他目标。 */
+    fun scrollTarget(from: Pair<Int, Int>, to: Pair<Int, Int>): PhoneUiNode? {
+        val screen = page.screenBounds ?: return null
+        val span = PhoneBounds(minOf(from.first, to.first), minOf(from.second, to.second),
+            maxOf(from.first, to.first) + 1, maxOf(from.second, to.second) + 1)
+        val dx = span.right - span.left - 1
+        val dy = span.bottom - span.top - 1
+        if (maxOf(dx, dy) < minOf(screen.right, screen.bottom) / 4 || maxOf(dx, dy) < 3 * minOf(dx, dy)) return null
+        val owner = nodes.singleOrNull { it.scrollable && available(it) && it.bounds?.intersect(span) == span }
+            ?: return null
+        if (ancestors(owner).any { it.isProtectedAction() || it.editable || it.isSwitch() }) return null
+        if (nodes.any { it != owner && page.isVisible(it) && it.bounds?.intersect(span) != null &&
+                (it.isProtectedAction() || it.clickable || it.editable || it.isSwitch() || it.scrollable) }) return null
+        return owner
     }
 
     // 比较控件本身、代理区域和状态，不把焦点闪动、非交互显示文本变化当作整个面板换页。

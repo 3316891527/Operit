@@ -1097,12 +1097,11 @@ class ActionHandler(
             return result
         } finally {
             val end = System.nanoTime()
-            withContext(NonCancellable) {
-                withContext(Dispatchers.Main.immediate) {
-                    if (covered) progress.setInputPassthrough(false)
-                    if (ready != 0L) feedback.showAgentTap(x, y, delivered, source)
-                }
+            // 只等待必须恢复的触摸状态。反馈层自行投递到主线程，并在显示前检查会话是否仍在。
+            if (covered) withContext(NonCancellable + Dispatchers.Main.immediate) {
+                progress.setInputPassthrough(false)
             }
+            if (ready != 0L) feedback.showAgentTap(x, y, delivered, source)
             val prepared = if (ready == 0L) end else ready
             AppLogger.d("ActionHandler", "main_tap_timing: backend=$inputSource covered=$covered delivered=$delivered " +
                 "prepare_ms=${(prepared - start) / 1_000_000} inject_ms=${(end - prepared) / 1_000_000} " +
