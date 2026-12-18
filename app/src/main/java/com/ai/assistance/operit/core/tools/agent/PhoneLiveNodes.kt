@@ -10,6 +10,8 @@ internal class PhoneLiveNodes(
     private val scroll: (suspend (PhoneBounds, Boolean, suspend () -> Unit) -> Boolean)? = null,
     private val onInput: (String) -> Unit,
 ) {
+    var after: PhoneUiSnapshot? = null
+        private set
     private var expected = origin
     private var preceding: PhoneUiSnapshot? = null
     private var offset = 0
@@ -44,12 +46,6 @@ internal class PhoneLiveNodes(
             }) throw PhoneUiException("Not an isolated, available navigation control")
         return target
     }
-    private fun PhoneUiSnapshot.readout() = nodes.filter {
-        isVisible(it) && !it.clickable && !it.password
-    }.map { it.text.ifBlank { it.description }.trim() }.filter { text ->
-        text.any(Char::isDigit) && text.all { it.isDigit() || it in " ,.+-−×÷*/%=()" }
-    }
-
     private suspend fun tap(node: PhoneUiNode, label: String, guard: suspend () -> Unit) {
         guard()
         onInput(label)
@@ -78,6 +74,7 @@ internal class PhoneLiveNodes(
                     val next = fresh(guard)
                     if (!next.sameControls(current) && next.nodes.any { it.clickable && next.isVisible(it) }) {
                         if (previous?.sameVisiblePage(next) == true) {
+                            after = next
                             expected = next
                             return
                         }
@@ -96,28 +93,36 @@ internal class PhoneLiveNodes(
                     !explicit.containsMatchIn(canonical(task))) throw PhoneUiException("Expected a complete, explicit calculator expression")
                 // 不以十键数字盘作为计算器的充分证据，必须有运算符和等号，整组先检查再触碰。
                 val initial = origin.summary(task)
-                val labels = initial.shown.filter { it.clickable }.map { it.modelLabel }.toSet()
+                val labels = initial.shown.filter { it.clickable }.map { it.keySymbol() }.toSet()
                 if ("=" !in labels || (0..9).any { it.toString() !in labels } || "+" !in labels) {
                     throw PhoneUiException("No complete calculator keypad")
                 }
-                val planned = keys.map { resolve(origin, it.toString(), initial) }
+                if (origin.calculatorReadout().any { it !in setOf("0", "0.", "0.0") }) throw PhoneUiException("Calculator is not empty")
+                fun key(page: PhoneUiSnapshot, symbol: Char, view: PhoneUiSummary): PhoneUiNode {
+                    val canonicalKey = canonical(symbol.toString())
+                    val exact = view.candidates.singleOrNull { it.clickable && it.keySymbol()?.let(::canonical) == canonicalKey }
+                        ?: throw PhoneUiException("Key missing or ambiguous")
+                    return resolve(page, exact.modelLabel, view)
+                }
+                val planned = keys.map { key(origin, it, initial) }
                 var current = fresh(guard)
                 if (!current.sameVisiblePage(origin)) throw PhoneUiException("Calculator changed during planning")
-                for ((i, key) in keys.withIndex()) {
-                    val target = resolve(current, key.toString())
-                    if (!origin.sameControls(current) || !target.sameTargetAs(planned[i]) || target.bounds != planned[i].bounds) {
+                for ((i, symbol) in keys.withIndex()) {
+                    val target = key(current, symbol, current.summary(task))
+                    if (!origin.sameKeypad(current) || !target.sameTargetAs(planned[i]) || target.bounds != planned[i].bounds) {
                         throw PhoneUiException("Keypad changed")
                     }
-                    tap(target, key.toString(), guard)
+                    tap(target, symbol.toString(), guard)
                     // 输入受理不等于按键生效。读数未变化，或者键盘布局改变时，不继续按下一键。
                     val before = current
                     for (attempt in 0..3) {
                         delay(if (attempt == 0) 55L else 85L)
                         current = fresh(guard)
-                        if (!origin.sameControls(current)) throw PhoneUiException("Keypad changed after input")
-                        if (before.readout() != current.readout()) break
+                        if (!origin.sameKeypad(current)) throw PhoneUiException("Keypad changed after input")
+                        if (before.calculatorReadout() != current.calculatorReadout()) break
                     }
-                    if (before.readout() == current.readout()) throw PhoneUiException("No calculator readout change; inspect before continuing")
+                    after = current
+                    if (before.calculatorReadout() == current.calculatorReadout()) throw PhoneUiException("No calculator readout change; inspect before continuing")
                 }
             }
             is PhoneLiveCommand.Scroll -> {
@@ -137,9 +142,10 @@ internal class PhoneLiveNodes(
                 onInput(if (action.down) "scroll down" else "scroll up")
                 if (!scrollList(rect, action.down, guard)) throw PhoneUiException("Scroll unconfirmed; inspect the result")
                 delay(250)
-                if (fresh(guard).sameVisiblePage(current)) throw PhoneUiException("No visible scroll change; inspect before any repeat")
+                after = fresh(guard)
+                if (requireNotNull(after).sameVisiblePage(current)) throw PhoneUiException("No visible scroll change; inspect before any repeat")
             }
-            is PhoneLiveCommand.Swipe -> throw PhoneUiException("Swipe requires a fresh image")
+            else -> throw PhoneUiException("Not a node batch")
         }
     }
 }
@@ -155,9 +161,49 @@ internal fun PhoneBounds.listGesture(down: Boolean): PhoneListGesture {
 internal fun PhoneUiSnapshot.sameVisiblePage(other: PhoneUiSnapshot): Boolean =
     packageName == other.packageName && screenBounds == other.screenBounds && nodes == other.nodes
 
+/** 清除键在输入后可能从 AC 变为 C；仅放行这一个标签变化，仍复核每个实际目标。 */
+private fun PhoneUiSnapshot.sameKeypad(other: PhoneUiSnapshot): Boolean {
+    fun controls(page: PhoneUiSnapshot) = page.nodes.filter {
+        page.isVisible(it) && (it.clickable || it.editable || it.scrollable || it.password)
+    }.map { node ->
+        val clear = setOf("AC", "C", "清除", "全清", "全部清除")
+        if (node.clickable && !node.editable && (node.text in clear || node.description in clear)) {
+            node.copy(text = if (node.text in clear) "C" else node.text,
+                description = if (node.description in clear) "C" else node.description)
+        } else node
+    }
+    return packageName == other.packageName && screenBounds == other.screenBounds && controls(this) == controls(other)
+}
+
 internal fun PhoneUiSnapshot.sameControls(other: PhoneUiSnapshot): Boolean {
     fun controls(page: PhoneUiSnapshot) = page.nodes.filter {
         page.isVisible(it) && (it.clickable || it.editable || it.scrollable || it.password)
     }
     return packageName == other.packageName && screenBounds == other.screenBounds && controls(this) == controls(other)
+}
+
+/** 只归一化明确的按键标签，不根据包名和屏幕位置猜测。 */
+internal fun PhoneUiNode.keySymbol(): String? = when (val label = modelLabel.trim()) {
+    "乘", "乘以", "乘号", "×", "*", "multiply" -> "×"
+    "除", "除以", "除号", "÷", "/", "divide" -> "÷"
+    "等于", "等号", "=", "equals" -> "="
+    "加", "加号", "+", "plus" -> "+"
+    "减", "减去", "减号", "−", "-", "minus" -> "-"
+    "小数点", "." -> "."
+    else -> label.takeIf { it.length == 1 && it[0] in "0123456789%" }
+}
+
+/** 可点击按钮下的数字子节点是键名，不是显示屏。 */
+internal fun PhoneUiSnapshot.calculatorReadout(): List<String> = nodes.filter { node ->
+    if (node.packageName != packageName || !isVisible(node) || node.password || node.clickable && !node.editable) return@filter false
+    var parent = node.parentRef
+    var depth = 0
+    while (parent != null && depth++ < nodes.size) {
+        val ancestor = nodes.getOrNull(parent - 1) ?: break
+        if (ancestor.clickable || ancestor.password) return@filter false
+        parent = ancestor.parentRef
+    }
+    true
+}.map { it.text.ifBlank { it.description }.trim() }.filter { text ->
+    text.any(Char::isDigit) && text.all { it.isDigit() || it in " ,.+-−×÷*/%=()" }
 }

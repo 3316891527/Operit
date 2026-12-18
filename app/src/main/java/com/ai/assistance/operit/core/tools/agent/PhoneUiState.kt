@@ -69,57 +69,11 @@ internal data class PhoneUiSnapshot(
         return if (screenBounds != null) bounds.intersect(screenBounds) != null else bounds.isUsable
     }
 
-    fun matches(target: PhoneTarget): List<PhoneUiNode> = nodes.filter {
-        it.packageName == packageName && isVisible(it) && target.matches(it)
-    }.map { node ->
-        if (screenBounds == null) node else node.copy(bounds = node.bounds?.intersect(screenBounds))
-    }
-
     fun summary(task: String = ""): PhoneUiSummary = PhoneUiSummary.build(this, task)
-
-    fun toPrompt(): String = summary().payload
 }
 
-internal data class PhoneTarget(
-    val id: String? = null,
-    val text: String? = null,
-    val desc: String? = null,
-    val className: String? = null,
-    val editable: Boolean? = null,
-    val focused: Boolean? = null,
-    val enabled: Boolean? = null,
-    val checked: Boolean? = null,
-    val selected: Boolean? = null,
-) {
-    fun matches(node: PhoneUiNode): Boolean =
-        (id == null || id == node.resourceId) &&
-            (text == null || (!node.password && text == node.text)) &&
-            (desc == null || (!node.password && desc == node.description)) &&
-            (className == null || className == node.className) &&
-            (editable == null || editable == node.editable) &&
-            (focused == null || focused == node.focused) &&
-            (enabled == null || enabled == node.enabled) &&
-            (checked == null || checked == node.checked) &&
-            (selected == null || selected == node.selected)
-
-    fun bind(arguments: Map<String, String>): PhoneTarget = copy(
-        id = id?.let { bindPhoneArguments(it, arguments) },
-        text = text?.let { bindPhoneArguments(it, arguments) },
-        desc = desc?.let { bindPhoneArguments(it, arguments) },
-        className = className?.let { bindPhoneArguments(it, arguments) },
-    )
+internal interface PhoneUiDriver {
+    suspend fun read(): PhoneUiSnapshot
+    suspend fun tap(node: PhoneUiNode): Boolean
+    suspend fun type(node: PhoneUiNode, text: String): Boolean
 }
-
-// Android's ICU regex parser requires literal closing braces to be escaped too.
-private val phoneArgumentPattern = Regex("""\{\{([A-Za-z][A-Za-z0-9_]*)\}\}""")
-
-internal fun bindPhoneArguments(template: String, arguments: Map<String, String>): String =
-    phoneArgumentPattern.replace(template) { match ->
-        arguments[match.groupValues[1]]
-            ?: throw PhoneUiException("Missing sequence argument: ${match.groupValues[1]}")
-    }
-
-internal fun isPhoneArgument(template: String): Boolean = phoneArgumentPattern.matches(template)
-
-internal fun phoneArgumentNames(template: String): Set<String> =
-    phoneArgumentPattern.findAll(template).map { it.groupValues[1] }.toSet()

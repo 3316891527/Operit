@@ -56,7 +56,7 @@ class PhoneLiveTest {
         }
         val legacy = PhoneLiveTurn(2)
         legacy.collect({ emit -> emit("<think>\nopen 1 \"设置\"\n</think>"); "old" }, { false }) { _, _ -> fail() }
-        assertFalse(legacy.claimed)
+        assertTrue(legacy.formatError)
     }
 
     @Test fun keyboardPreflightAndInterruptionPreventBlindPresses() = runTest {

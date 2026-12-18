@@ -29,7 +29,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(observed)
         driver.afterTap = { driver.state = state(input) }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertTrue(result.success)
@@ -43,7 +43,7 @@ class PhoneNodeActionExecutorTest {
         val observed = state(button)
         val driver = Driver(observed)
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 2, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 2, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertFalse(result.success)
@@ -55,7 +55,7 @@ class PhoneNodeActionExecutorTest {
         val observed = state(button)
         val driver = Driver(state(button.copy(text = "另一个入口")))
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertFalse(result.success)
@@ -66,7 +66,7 @@ class PhoneNodeActionExecutorTest {
         val observed = state(button, button)
         val driver = Driver(observed)
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertFalse(result.success)
@@ -79,7 +79,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(state(PhoneUiNode(pkg, text = "新文字", bounds = PhoneBounds(0, 200, 100, 300)), moved))
         driver.afterTap = { driver.state = state(input) }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertTrue(result.success)
@@ -91,7 +91,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(observed)
         driver.afterType = { driver.state = state(input.copy(text = "wrong")) }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Type, "coffee"), observed,
+            PhoneLiveCommand.Node(1, 1, "coffee"), observed,
             observed.summary().shown.associateBy { it.ref }, "输入", 1, {},
         )
         assertFalse(result.success)
@@ -106,7 +106,7 @@ class PhoneNodeActionExecutorTest {
         val observed = state(input, input.copy(resourceId = "another-input"))
         val driver = Driver(observed)
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Type, "coffee"), observed,
+            PhoneLiveCommand.Node(1, 1, "coffee"), observed,
             observed.summary().shown.associateBy { it.ref }, "输入", 1, {},
         )
         assertFalse(result.success)
@@ -119,7 +119,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(observed)
         driver.afterTap = { driver.state = state(button, caption.copy(text = "caption two")) }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertTrue(result.success)
@@ -132,7 +132,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(observed)
         driver.afterTap = { throw IllegalStateException("remote disconnected") }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1, {},
         )
         assertFalse(result.success)
@@ -146,7 +146,7 @@ class PhoneNodeActionExecutorTest {
         val driver = Driver(observed)
         driver.afterType = { driver.state = state(input.copy(text = it)) }
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Type, "coffee"), observed,
+            PhoneLiveCommand.Node(1, 1, "coffee"), observed,
             observed.summary().shown.associateBy { it.ref }, "输入", 1, {},
         )
         assertTrue(result.success)
@@ -160,7 +160,7 @@ class PhoneNodeActionExecutorTest {
         val observed = state(button)
         val driver = Driver(observed)
         val result = PhoneNodeActionExecutor(driver).execute(
-            PhoneLocalCommand.Node(1, 1, PhoneLocalAction.Tap, null), observed,
+            PhoneLiveCommand.Node(1, 1, null), observed,
             observed.summary().shown.associateBy { it.ref }, "搜索", 1,
             { if (driver.reads > 0) throw PhoneUiException("Observation invalidated during takeover") },
         )

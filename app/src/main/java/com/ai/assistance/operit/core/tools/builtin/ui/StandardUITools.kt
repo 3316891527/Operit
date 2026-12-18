@@ -28,7 +28,6 @@ import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.android.LocaleUtils
 import com.ai.assistance.operit.util.files.OperitPaths
-import com.ai.assistance.operit.core.tools.permissions.PermissionCapabilityResolver
 import com.ai.assistance.operit.core.tools.agent.ActionHandler
 import com.ai.assistance.operit.core.tools.agent.AgentConfig
 import com.ai.assistance.operit.core.tools.agent.PhoneAgent
@@ -400,11 +399,7 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
         )
     }
 
-    /**
-     * Executes a lightweight UI automation subagent loop using the UI_CONTROLLER function type.
-     * This subagent uses the UI_AUTOMATION_AGENT_PROMPT and returns an AutomationExecutionResult
-     * that contains a log of all <think>/<answer> pairs and parsed actions.
-     */
+    /** 主屏由宿主选择能力与协议，虚拟屏保持独立。 */
     open suspend fun runUiSubAgent(tool: AITool): ToolResult {
         val intent = tool.parameters.find { it.name == "intent" }?.value
         val maxSteps = tool.parameters.find { it.name == "max_steps" }?.value?.toIntOrNull() ?: 20
@@ -422,20 +417,14 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
 
         val uiConfig = EnhancedAIService.getModelConfigForFunction(context, FunctionType.UI_CONTROLLER)
         val mainDisplay = requestedAgentId.isNullOrBlank() || requestedAgentId == "default"
-        if (!uiConfig.enableDirectImageProcessing &&
-            (!mainDisplay || !PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility)) {
-            return ToolResult(
-                toolName = tool.name,
-                success = false,
-                result = StringResultData(""),
-                error = "纯文本 UI 控制器需要主屏无障碍服务；虚拟屏或仅截图模式需要启用图片输入。"
-            )
+        if (!mainDisplay && !uiConfig.enableDirectImageProcessing) {
+            return ToolResult(tool.name, false, StringResultData(""), "虚拟屏需要启用图片输入。")
         }
-
+        if (maxSteps < 1) return ToolResult(tool.name, false, StringResultData(""), "max_steps 必须为正数。")
         return try {
             // 获取专用于 UI_CONTROLLER 的 AIService 实例
             val uiService = EnhancedAIService.getAIServiceForFunction(context, FunctionType.UI_CONTROLLER)
-            val systemPrompt = buildUiAutomationSystemPrompt()
+            val systemPrompt = if (mainDisplay) "" else buildUiAutomationSystemPrompt()
 
             val metrics = context.resources.displayMetrics
             val screenWidth = metrics.widthPixels
@@ -483,7 +472,7 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
                 appendLine("Performance: ${agent.performanceSummary}")
                 appendLine("Final message: $finalMessage")
                 appendLine()
-                appendLine("Full conversation history:")
+                if (!mainDisplay) appendLine("Full conversation history:")
                 agent.contextHistory.forEach { (role, content) ->
                     appendLine("[$role]: ${content.take(200)}")
                 }
@@ -510,7 +499,8 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
                 executionSteps = agent.stepCount
             )
 
-            ToolResult(toolName = tool.name, success = true, result = resultData, error = "")
+            ToolResult(toolName = tool.name, success = !mainDisplay || success, result = resultData,
+                error = if (mainDisplay && !success) finalMessage else "")
         } catch (e: CancellationException) {
             AppLogger.e(TAG, "UI subagent cancelled", e)
             ToolResult(

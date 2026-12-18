@@ -130,8 +130,8 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                 {
                     name: "run_subagent_main"
                     description: {
-                        zh: "在主屏幕运行 UI 子代理（强制主屏）。",
-                        en: "Run the UI sub-agent on the main screen (forced main screen)."
+                        zh: "在主屏幕实际执行完整任务。需要启动应用时传 target_app，支持系统应用。",
+                        en: "Execute the full task on the main screen. Pass target_app to open an app, including system apps."
                     }
                     parameters: [
                         {
@@ -386,8 +386,8 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                 {
                     name: "run_subagent_main"
                     description: {
-                        zh: "在主屏幕运行 UI 子代理（强制主屏）。",
-                        en: "Run the UI sub-agent on the main screen (forced main screen)."
+                        zh: "在主屏幕实际执行完整任务。需要启动应用时传 target_app，支持系统应用。",
+                        en: "Execute the full task on the main screen. Pass target_app to open an app, including system apps."
                     }
                     parameters: [
                         {
@@ -431,32 +431,11 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                     name: "usage_advice"
                     description: { 
                         zh: '''
- UI子代理使用建议（主屏模式）：
-
- - 屏幕选择规则（重要）：主屏模式始终在主屏幕执行；agent_id 会被忽略/不适用。
-
- - 启动前置（非常重要）：当你第一次需要操作某个应用时，intent 开头必须写“启动XXX应用 ...”，让子代理直接执行 Launch，而不是在桌面自己找。
- - 对话无状态（重要）：每次调用对子代理都是全新对话，intent 必须自带上下文，建议固定模板：
-   当前任务已经完成: ...
-   你需要在此基础上进一步完成: ...
-   可能用到的信息: ...
- - 意图必须自包含（重要）：禁止使用“这五个/继续/同上/刚才说的”等指代.
- - 严格串行（重要）：主屏模式不支持并行工具；一次只做一个明确子目标，必要时拆成多次调用.
- - 不支持会话复用（重要）：主屏模式不支持 agent_id，会话复用相关策略不适用.
- - 失败与完成（重要）：半成功不算完成；应继续纠错推进.仅在连续 2-3 次失败仍无法推进时才停止，并明确失败原因与可选替代方案.
- ''', 
+ 主屏串行执行。把完整目标交给 run_subagent_main。要打开应用时传 target_app（准确包名优先，或应用名称），操作当前页面时省略。不要自行查应用列表或重复未确认的操作。
+ ''',
                         en: '''
- UI sub-agent usage advice (main-screen mode):
-
- - Screen selection rule (important): main-screen mode always operates on the main screen; agent_id is ignored / not applicable.
-
- - Launch first (very important): when you need to operate an app for the first time, the intent must start with "Launch <app> ..." so the sub-agent performs Launch directly.
- - Stateless per call (important): each call is a new conversation; include all context. Recommended template: Completed so far / Next objective / Useful info.
- - Self-contained intent (important): do not use references like "those five / continue / same as above".
- - Strictly serial (important): main-screen mode does not support parallel tools; do one clear sub-goal per call.
- - No session reuse (important): main-screen mode does not support agent_id; session reuse strategies do not apply.
- - Failure vs done (important): partial success is not done; keep progressing. Only stop after 2-3 consecutive failures with a clear reason and alternatives.
-''' 
+ Pass the full task to run_subagent_main once. Supply target_app (exact package preferred, or app label) to open an app; omit it for the current page. Do not enumerate apps or replay unconfirmed input.
+ '''
                     }
                     advice: true
                     parameters: []
@@ -466,12 +445,12 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                     name: "run_subagent_main"
                     description: { 
                         zh: '''
- 在主屏幕运行 UI 子代理（强制主屏）。
+ 在主屏幕实际执行完整任务；要启动应用就传 target_app，系统应用也适用。
 
  注意：主屏模式不支持虚拟屏会话与并行工具。
  ''', 
                         en: '''
- Run the UI sub-agent on the main screen (forced main screen).
+ Execute the full task on the main screen. Pass target_app to open an app, including system apps.
 
  Note: main-screen mode does not support virtual sessions and does not support parallel tools.
  ''' 
@@ -489,8 +468,8 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
                         {
                             name: "target_app"
                             description: { 
-                                zh: "目标应用名/包名（建议传入，用于在虚拟屏未创建时先执行一次默认 Launch 预热虚拟屏，避免在主屏误操作；约定：当用户要求分析当前屏幕/页面内容时不要传 target_app，也不要预热虚拟屏）", 
-                                en: "Target app name/package (recommended). Helps with a default Launch/warm-up and avoids operating on the wrong screen. Convention: when the user asks to analyze the current screen/page, do not pass target_app and do not prewarm the virtual display." 
+                                zh: "要启动的应用名称或准确包名。只操作当前页面时省略。",
+                                en: "App name or exact package to open. Omit for the current page."
                             }
                             type: "string"
                             required: false
@@ -601,12 +580,7 @@ const UIAutomationSubAgentTools = (function () {
             message: 'UI子代理使用建议',
             data: {
                 advice: isMainScreen
-                    ? ("主屏模式：不支持 agent_id，会话复用策略不适用；不支持并行工具，一次只做一个明确子目标（必要时拆多次）。\n" +
-                        "屏幕选择规则：不传 agent_id 或传 'default' => 主屏幕；传入且不为 'default' => 虚拟屏（主屏模式下会忽略并强制主屏）。\n" +
-                        "启动前置（非常重要）：当你第一次需要操作某个应用时，intent 开头必须写“启动XXX应用 ...”，让子代理直接执行 Launch，而不是在桌面自己找。\n" +
-                        "对话无状态：每次调用是新对话，intent 写清 已完成/下一步/关键信息。\n" +
-                        "自包含：别用‘这五个/继续/同上’；多对象要么列清单+当前目标，要么先让子代理在当前页识别并复述清单。\n" +
-                        "失败与完成：半成功不算完成；未达成目标继续推进，连续 2-3 次失败再停并说明原因。")
+                    ? "主屏串行执行。一次传入完整任务，启动应用时传 target_app（优先准确包名，或应用名称），操作当前页面时省略。不要盲目重试。"
                     : ("虚拟屏模式：尽量复用 agent_id（沿用 data.agentId）保持同一虚拟屏/同一应用上下文。\n" +
                         "屏幕选择规则：不传 agent_id 或传 'default' => 主屏幕；传入且不为 'default' => 对应虚拟屏会话（虚拟屏必须可用，否则失败）。为避免误操作主屏，虚拟屏模式下首次调用建议显式传入 agent_id。\n" +
                         "启动前置（非常重要）：当你第一次使用某个 agent_id（新建或更换 agent_id）时，intent 开头必须写“启动XXX应用 ...”，让子代理直接执行 Launch，而不是在桌面自己找。\n" +
@@ -642,7 +616,9 @@ const UIAutomationSubAgentTools = (function () {
         }
 
         let targetAppForRun = target_app;
-        if (target_app && String(target_app).trim().length > 0) {
+        // 主屏交给原生启动器确认，避免用第三方应用列表误拦系统应用。
+        const main = agentIdToUse === 'default';
+        if (!main && target_app && String(target_app).trim().length > 0) {
             const installed = await getInstalledApps();
             const matched = matchTarget(target_app, installed.entries);
             if (!matched) {
@@ -658,7 +634,23 @@ const UIAutomationSubAgentTools = (function () {
             targetAppForRun = matched.run;
         }
 
-        const result = await Tools.UI.runSubAgent(intent, max_steps, agentIdToUse, targetAppForRun) as unknown;
+        let result: unknown;
+        try {
+            result = await Tools.UI.runSubAgent(intent, max_steps, agentIdToUse, targetAppForRun);
+        } catch (error: unknown) {
+            if (!main) throw error;
+            const detail = error as { message?: string, data?: unknown } | null;
+            return { success: false, message: detail?.message || errorMessage(error), data: detail?.data };
+        }
+        if (main) {
+            const data = result as { executionSuccess?: boolean, executionError?: string } | null;
+            const success = data?.executionSuccess === true;
+            return {
+                success,
+                message: success ? '主屏任务已完成' : (data?.executionError || '主屏任务未确认完成，请检查当前页面，勿重复已执行的输入。'),
+                data: result,
+            };
+        }
         const agentId = (result as { agentId?: unknown } | null)?.agentId;
         if (agentId && String(agentId).trim().length > 0 && String(agentId).trim().toLowerCase() !== 'default') {
             setCachedAgentId(agentId);

@@ -1748,7 +1748,7 @@ object SystemToolPromptsInternal {
                         ),
                         ToolPrompt(
                             name = "run_ui_subagent",
-                            description = "Run a lightweight UI automation subagent.",
+                            description = "Run a complete phone UI task. An app is not a tool. Pass target_app to open an app on the main screen; omit it for the current page. Do not replay unconfirmed input.",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(
@@ -1773,7 +1773,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "target_app",
                                         type = "string",
-                                        description = "optional, target app package name",
+                                        description = "Optional target package; on main screen a unique app label is also supported.",
                                         required = false
                                     )
                                 )
@@ -4778,7 +4778,7 @@ object SystemToolPromptsInternal {
                         ),
                         ToolPrompt(
                             name = "run_ui_subagent",
-                            description = "运行轻量 UI 自动化子代理。",
+                            description = "实际操作手机，完整自然语言任务一次交给 UI 子代理。应用名称不是工具名。主屏需打开应用时传 target_app，支持系统应用；操作当前页面时省略。不要盲目重试。",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(
@@ -4803,7 +4803,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "target_app",
                                         type = "string",
-                                        description = "可选，目标应用包名",
+                                        description = "可选，优先准确包名；主屏也支持可启动应用的名称。",
                                         required = false
                                     )
                                 )

@@ -15,7 +15,8 @@ internal class PhoneAgentPerformance {
     var screenshots = 0
     var modelCalls = 0
     var actions = 0
-    var localSequences = 0
+    var mainBackend = "virtual"
+    var formatErrors = 0
     var observationMs = 0L
     var modelMs = 0L
     var executionMs = 0L
@@ -40,7 +41,7 @@ internal class PhoneAgentPerformance {
         "first_action_ms=$firstActionMs live_batches=$liveBatches longest_batch=$longestBatch " +
             "live_interruptions=$liveInterruptions live_dispatch_ms=$liveDispatchMs " +
         "observations=$observations screenshots=$screenshots model_calls=$modelCalls actions=$actions " +
-            "local_sequences=$localSequences observation_ms=$observationMs model_ms=$modelMs " +
+            "backend=$mainBackend format_errors=$formatErrors observation_ms=$observationMs model_ms=$modelMs " +
             "execution_ms=$executionMs condition_wait_ms=$conditionWaitMs paused_ms=$pausedMs " +
             "total_ms=$totalMs node_reads=$nodeReads node_read_failures=$nodeReadFailures " +
             "node_read_ms=${nodeReadNs / 1_000_000} hierarchy_ms=${hierarchyNs / 1_000_000} " +
@@ -52,7 +53,7 @@ internal class PhoneAgentPerformance {
     fun reset() {
         startedAt = System.nanoTime(); firstActionMs = -1L; liveBatches = 0
         longestBatch = 0; liveInterruptions = 0; liveDispatchMs = 0L
-        observations = 0; screenshots = 0; modelCalls = 0; actions = 0; localSequences = 0
+        observations = 0; screenshots = 0; modelCalls = 0; actions = 0; mainBackend = "virtual"; formatErrors = 0
         observationMs = 0; modelMs = 0; executionMs = 0; conditionWaitMs = 0; pausedMs = 0
         totalMs = 0; nodeReads = 0; nodeReadFailures = 0; nodeReadNs = 0; hierarchyNs = 0
         parseNs = 0; summaryNs = 0; reusedObservations = 0; screenshotAttempts = 0; screenshotNs = 0

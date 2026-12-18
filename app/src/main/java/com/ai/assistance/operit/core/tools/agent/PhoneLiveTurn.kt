@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.agent
 
+import com.ai.assistance.operit.core.chat.protocol.ProtocolMetaDisplayFilter
 import com.ai.assistance.operit.util.stream.Stream
 import com.ai.assistance.operit.util.stream.TextStreamEventCarrier
 import com.ai.assistance.operit.util.stream.TextStreamEventType
@@ -31,19 +32,31 @@ internal suspend fun checkPhoneInput() {
 internal fun samePhoneVirtualDisplay(expected: Int?, current: Int?): Boolean =
     expected != null && expected > 0 && expected == current
 
-/** 仅在回答以专用动词开头时接管。旧 JSON、思考块和普通回复绝不按行执行。 */
+/** 主屏仅接受完整指令行，设备派发不再解析模型文本。 */
 internal sealed interface PhoneLiveCommand {
+    data class Node(val screen: Long, val ref: Int, val text: String?) : PhoneLiveCommand
+    data class Point(val position: String) : PhoneLiveCommand
+    data class Control(val verb: String, val argument: String = "") : PhoneLiveCommand
     data class Open(val screen: Long, val label: String) : PhoneLiveCommand
     data class Keys(val screen: Long, val keys: String) : PhoneLiveCommand
     data class Scroll(val screen: Long, val ref: Int, val down: Boolean) : PhoneLiveCommand
     data class Swipe(val start: String, val end: String) : PhoneLiveCommand
 }
 
-internal class PhoneLiveTurn(private val budget: Int) {
-    private val verb = Regex("^(open|keys|swipe|scroll)(?:\\s|$)")
+internal class PhoneLiveTurn(private val budget: Int, private val virtual: Boolean = false) {
+    private val node = Regex("""(tap|type) ([1-9][0-9]{0,17}) ([1-9][0-9]{0,3})(?: (.+))?""")
+    private val point = Regex("""point ([0-9]{1,3}) ([0-9]{1,3})""")
+    private val control = Regex("""(launch|done|help) (.+)""")
+    private val quoted = Regex(""""(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"""")
+    private fun argument(value: String): String {
+        if (!quoted.matches(value)) throw PhoneUiException("Expected one quoted argument")
+        return org.json.JSONArray("[$value]").getString(0)
+    }
     private val named = Regex("""(open|keys) ([1-9][0-9]{0,17}) "([^"\\\r\n]{1,60})""" + "\"")
     private val scroll = Regex("""scroll ([1-9][0-9]{0,17}) ([1-9][0-9]{0,3}) (up|down)""")
     private val swipe = Regex("""swipe ([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})""")
+    var formatError = false
+        private set
     private var count = 0
     private var routing = false
     @Volatile var claimed = false
@@ -55,12 +68,26 @@ internal class PhoneLiveTurn(private val budget: Int) {
         val fields = named.matchEntire(line)?.groupValues
         val coords = swipe.matchEntire(line)?.groupValues
         val list = scroll.matchEntire(line)?.groupValues
+        val target = node.matchEntire(line)?.groupValues
+        val position = point.matchEntire(line)?.groupValues
+        val command = control.matchEntire(line)?.groupValues
         val action = when {
+            target != null && (target[1] == "type") == target[4].isNotEmpty() -> PhoneLiveCommand.Node(
+                target[2].toLong(), target[3].toInt(), target[4].takeIf { it.isNotEmpty() }?.let(::argument))
+            position != null -> PhoneLiveCommand.Point("${position[1]},${position[2]}")
+            command != null -> PhoneLiveCommand.Control(command[1], argument(command[2]).also {
+                if (it.isBlank()) throw PhoneUiException("Missing action argument")
+            })
+            line in setOf("back", "home", "wait") -> PhoneLiveCommand.Control(line)
             fields != null && fields[1] == "open" -> PhoneLiveCommand.Open(fields[2].toLong(), fields[3])
             fields != null -> PhoneLiveCommand.Keys(fields[2].toLong(), fields[3])
             list != null -> PhoneLiveCommand.Scroll(list[1].toLong(), list[2].toInt(), list[3] == "down")
             coords != null -> PhoneLiveCommand.Swipe("${coords[1]},${coords[2]}", "${coords[3]},${coords[4]}")
             else -> throw PhoneUiException("Invalid live command")
+        }
+        if (count == 0 && action is PhoneLiveCommand.Control && action.verb in setOf("done", "help")) {
+            count++
+            return action
         }
         if (count > 0 && (!routing || action !is PhoneLiveCommand.Open)) throw PhoneUiException("Mixed live commands")
         routing = action is PhoneLiveCommand.Open
@@ -71,7 +98,7 @@ internal class PhoneLiveTurn(private val budget: Int) {
 
     @Volatile private var carrier: TextStreamEventCarrier? = null
 
-    /** 将创建请求也纳入接管监测。旧协议仍使用应用修订后的正文，流式输入一旦撤销就不再重放。 */
+    /** 将创建请求也纳入接管监测。虚拟屏保留原有正文，流式输入一旦撤销就不再重放。 */
     suspend fun collectModel(
         request: suspend () -> Stream<String>,
         revoked: () -> Boolean,
@@ -82,7 +109,10 @@ internal class PhoneLiveTurn(private val budget: Int) {
             try {
                 val stream = request()
                 carrier = stream as? TextStreamEventCarrier
-                stream.collectRevisionAppliedText(emit)
+                if (virtual) stream.collectRevisionAppliedText(emit) else {
+                    stream.collect { emit(it) }
+                    ""
+                }
             } finally {
                 onModelEnd()
             }
@@ -101,22 +131,43 @@ internal class PhoneLiveTurn(private val budget: Int) {
     ): String = coroutineScope {
         val queue = Channel<PhoneLiveCommand>(16)
         val pending = StringBuilder()
-        var legacy = false
+        var virtualAnswer = false
+        val projection = ProtocolMetaDisplayFilter(preserveCodeExamples = false)
+        var thinking = false
+        var atStart = true
         var response = ""
         val guard: suspend () -> Unit = {
             currentCoroutineContext().ensureActive()
             if (revoked() || invalid()) throw PhoneUiException("Plan revoked; observe again before further input")
         }
         suspend fun accept(raw: String) {
-            val line = raw.trim()
-            if (line.isEmpty() || legacy) return
-            if (!claimed && !verb.containsMatchIn(line)) {
-                legacy = true
+            if (virtualAnswer) return
+            var line = raw.trim()
+            if (!virtual && atStart) {
+                if (line.startsWith("<think>")) thinking = true
+                if (thinking) {
+                    if ("</think>" !in line) return
+                    line = line.substringAfter("</think>").trim()
+                    thinking = false
+                }
+            }
+            if (line.isEmpty()) return
+            atStart = false
+            if (virtual && !claimed && !line.startsWith("swipe ")) {
+                virtualAnswer = true
                 return
             }
             claimed = true
             guard()
-            queue.send(parse(line))
+            val command = try {
+                if (line.length > 1024) throw PhoneUiException("Command too long")
+                parse(line)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                formatError = true
+                throw PhoneUiException("Invalid or mixed command. Use only the listed plain command lines.")
+            }
+            queue.send(command)
         }
         try {
             coroutineScope {
@@ -124,7 +175,10 @@ internal class PhoneLiveTurn(private val budget: Int) {
                 val monitor = launch {
                     while (true) {
                         delay(100)
-                        if (claimed && invalid()) throw PhoneUiException("Stream rollback: discard outstanding inputs")
+                        if ((claimed || !virtual) && invalid()) {
+                            claimed = true
+                            throw PhoneUiException("Stream rollback: discard outstanding inputs")
+                        }
                         if (revoked()) {
                             claimed = true
                             throw PhoneUiException("User takeover: cancel pending actions")
@@ -137,24 +191,38 @@ internal class PhoneLiveTurn(private val budget: Int) {
                         throw PhoneUiException("Observation revoked before model request")
                     }
                     response = receive { chunk ->
-                        if (!legacy) {
-                            pending.append(chunk)
-                            while (!legacy) {
+                        if (!virtualAnswer) {
+                            pending.append(if (virtual) chunk else projection.append(chunk))
+                            while (!virtualAnswer) {
                                 val cut = pending.indexOf("\n")
                                 if (cut < 0) break
                                 accept(pending.substring(0, cut))
                                 pending.delete(0, cut + 1)
                             }
-                            if (pending.length > 1024) {
-                                if (claimed || verb.containsMatchIn(pending.toString().trimStart())) {
+                            if (pending.length > 8192 && !virtualAnswer) {
+                                if (virtual && !claimed) virtualAnswer = true else {
                                     claimed = true
-                                    throw PhoneUiException("Live command too long")
+                                    formatError = true
+                                    throw PhoneUiException("Command too long")
                                 }
-                                legacy = true
                             }
                         }
                     }
-                    if (!legacy) accept(pending.toString())
+                    if (!virtual) {
+                        val end = projection.checkpoint()
+                        if (end.hiding || end.openingLength != 0) {
+                            claimed = true
+                            formatError = true
+                            throw PhoneUiException("Incomplete protocol metadata")
+                        }
+                        pending.append(projection.finish())
+                    }
+                    if (!virtualAnswer) accept(pending.toString())
+                    if (!virtual && !claimed) {
+                        claimed = true
+                        formatError = true
+                        throw PhoneUiException("No command received")
+                    }
                     if (claimed) guard()
                 }
                 producer.invokeOnCompletion { cause ->
@@ -176,6 +244,6 @@ internal class PhoneLiveTurn(private val budget: Int) {
         } finally {
             queue.cancel()
         }
-        response
+        if (virtual) response else ""
     }
 }

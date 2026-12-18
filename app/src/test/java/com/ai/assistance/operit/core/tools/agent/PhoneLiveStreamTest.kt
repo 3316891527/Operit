@@ -103,9 +103,9 @@ class PhoneLiveStreamTest {
         assertNotNull(turn.stopped)
     }
 
-    @Test fun legacyRevisionKeepsOnlyTheRevisedAnswer() = runTest {
+    @Test fun virtualRevisionKeepsOnlyTheRevisedAnswer() = runTest {
         val events = MutableSharedStream<TextStreamEvent>(replay = 16)
-        val turn = PhoneLiveTurn(2)
+        val turn = PhoneLiveTurn(2, virtual = true)
         val source = stream {
             events.emit(TextStreamEvent(TextStreamEventType.SAVEPOINT, "c", 0))
             emit("old\n")

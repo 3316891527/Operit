@@ -72,37 +72,31 @@ internal data class PhoneUiSummary(
                 return when {
                     node.focused && node.editable -> 0
                     terms.any { it in label } -> 1
+                    node.modelLabel.isNotBlank() && node.modelLabel.lowercase() in goal -> 1
+                    node.clickable && node.keySymbol() != null -> 2
                     node.editable -> 2
                     node.clickable && zone(node) != "content" -> 3
                     node.clickable || node.scrollable || node.selected -> 4
                     else -> 5
                 }
             }
+            // 只传派发需要的字段。短键盘、列表和读数不再被重复类名与包名前缀挤出预算。
             fun item(node: PhoneUiNode): JSONObject = JSONObject().apply {
                 put("ref", node.ref)
                 put("role", when {
                     node.editable -> "input"
                     node.scrollable -> "list"
-                    node.className.contains("Tab") -> "tab"
                     node.clickable -> "button"
                     else -> "text"
                 })
-                put("zone", zone(node))
-                if (node.resourceId.isNotBlank()) put("id", node.resourceId)
-                if (node.editable || node.resourceId.isBlank()) put("class", node.className)
-                if (!node.password) {
-                    if (node.text.isNotEmpty()) put("text", node.text.take(LABEL_LIMIT))
-                    if (node.description.isNotEmpty() && node.description != node.text) put("desc", node.description.take(LABEL_LIMIT))
-                    if (node.modelLabel.isNotEmpty() && node.modelLabel != node.text && node.modelLabel != node.description) {
-                        put("label", node.modelLabel.take(LABEL_LIMIT))
-                        if (node.modelLabel.length > LABEL_LIMIT) put("label_truncated", true)
-                    }
-                    if (node.text.length > LABEL_LIMIT) put("text_truncated", true)
-                    if (node.description.length > LABEL_LIMIT) put("desc_truncated", true)
+                if (!node.password && node.modelLabel.isNotBlank()) {
+                    put("label", node.modelLabel.take(LABEL_LIMIT))
+                    if (node.modelLabel.length > LABEL_LIMIT) put("truncated", true)
+                    if (node.clickable) node.keySymbol()?.takeIf { it != node.modelLabel }?.let { put("key", it) }
+                } else if (!node.password) {
+                    put("id", node.resourceId.substringAfterLast('/').ifEmpty { node.className.substringAfterLast('.') }.take(LABEL_LIMIT))
                 }
-                if (node.clickable) put("clickable", true)
                 if (node.scrollable) put("scrollable", true)
-                if (node.editable) put("editable", true)
                 if (node.focused) put("focused", true)
                 if (node.selected) put("selected", true)
                 if (node.checked) put("checked", true)

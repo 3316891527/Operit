@@ -111,13 +111,9 @@ class PhoneAgent(
     private val cleanupOnFinish: Boolean = (agentId != "default"),
 ) {
     private val performance = PhoneAgentPerformance()
-    private val observationHistory = PhoneObservationHistory()
-    private val planProgress = PhonePlanProgress()
     val performanceSummary: String get() = performance.summary()
     var completedSuccessfully: Boolean = false
         private set
-    private var localSession: PhoneAgentLocalSession? = null
-    private var imageOnlyRequested = false
     internal var allowImages = true
     private val takeoverEpoch = java.util.concurrent.atomic.AtomicLong()
     private val corrections = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -125,14 +121,12 @@ class PhoneAgent(
         takeoverEpoch.incrementAndGet()
         corrections.add(text)
     }
-    private var observedEpoch = -1L
 
     private fun toggleTakeover(flow: MutableStateFlow<Boolean>?, paused: Boolean) {
         if (paused) takeoverEpoch.incrementAndGet()
         flow?.value = paused
     }
     private var lastActionFeedback = ""
-    private var mainInputLease: AutoCloseable? = null
     private var _stepCount = 0
     val stepCount: Int
         get() = _stepCount
@@ -168,7 +162,6 @@ class PhoneAgent(
         "Home" -> PhoneAgentUiStatus.Home
         "Wait" -> PhoneAgentUiStatus.Waiting
         "Take_over" -> PhoneAgentUiStatus.NeedsUser
-        "Inspect", "Observe" -> PhoneAgentUiStatus.Scanning
         else -> PhoneAgentUiStatus.Working
     }
 
@@ -184,7 +177,6 @@ class PhoneAgent(
         if (!flow.value) {
             return
         }
-        localSession?.invalidate()
         AppLogger.d("PhoneAgent", "[$agentId] awaitIfPaused: entering pause loop, delay starting")
         val pausedAt = System.nanoTime()
         try {
@@ -316,80 +308,100 @@ class PhoneAgent(
         return Pair(true, null)
     }
 
-    private suspend fun prewarmMainScreenShowerIfPossible(): Boolean {
-        if (!isMainScreenAgent) return false
-
-        val permissionState = resolvePrivilegedExecutionState(
-            context = context,
-            androidPermissionPreferences = androidPermissionPreferences
-        )
-        if (!permissionState.isAdbOrHigher) return false
-        val okServer = try {
-            ShowerServerManager.ensureServerStarted(context)
-        } catch (e: Exception) {
-            AppLogger.e("PhoneAgent", "[$agentId] prewarmMainScreenShower: ensureServerStarted failed", e)
-            false
+    /** 仅主屏创建单一流式会话；主屏失败绝不交给虚拟屏的旧解析器。 */
+    private suspend fun runMain(
+        task: String, targetApp: String?, initialEpoch: Long, onStep: (suspend (StepResult) -> Unit)?,
+    ): String {
+        val overlay = UIAutomationProgressOverlay.getInstance(context)
+        val main = PhoneMainSession(context, actionHandler, performance, config.maxSteps, allowImages,
+            status = { overlay.updateProgress(_stepCount, config.maxSteps, it) },
+            request = { history ->
+                withContext(TokenRequestSource(FunctionType.UI_CONTROLLER)) {
+                    uiService.sendMessage(context = context, chatHistory = history.toPromptTurns(),
+                        enableThinking = false, stream = true, preserveThinkInHistory = false)
+                }
+            })
+        main.prepare()
+        val target = targetApp?.trim()?.takeIf { it.isNotEmpty() }
+        var goal = task
+        var previous = initialEpoch
+        while (_stepCount < config.maxSteps) {
+            awaitIfPaused()
+            val epoch = takeoverEpoch.get()
+            if (epoch != previous) main.invalidate()
+            previous = epoch
+            var change: String? = null
+            while (true) change = corrections.poll() ?: break
+            if (change != null) goal = change
+            fun revoked() = takeoverEpoch.get() != epoch || pauseFlow?.value == true
+            try {
+                val result = withContext(inputFence(epoch)) {
+                    if (_stepCount == 0 && epoch == initialEpoch) {
+                        val query = target ?: PhoneLaunchRequest.initialQuery(task)
+                        if (query != null) {
+                            val app = actionHandler.resolveMainTarget(query)
+                            if (app != null) {
+                                checkPhoneInput()
+                                main.start(app)
+                                if (PhoneLaunchRequest.matchesInstalledApp(task, app.label, app.packageName) &&
+                                    PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility &&
+                                    actionHandler.confirmMainForeground(app.packageName, ::checkPhoneInput)) {
+                                    return@withContext StepResult(true, true, null, null,
+                                        context.getString(R.string.phone_agent_launch_confirmed, app.label))
+                                }
+                            } else if (target != null) {
+                                throw PhoneUiException("无法唯一确认可启动的目标应用：$target。请检查名称、包名或应用可见性。")
+                            }
+                        }
+                    }
+                    _stepCount++
+                    main.step(goal, change, ::revoked)
+                }
+                if (revoked()) continue
+                onStep?.invoke(result)
+                if (result.finished && !revoked()) {
+                    completedSuccessfully = result.success
+                    overlay.updateProgress(_stepCount, config.maxSteps,
+                        if (result.success) PhoneAgentUiStatus.Completed else PhoneAgentUiStatus.Unconfirmed)
+                    return result.message.orEmpty()
+                }
+            } catch (e: PhoneUiException) {
+                if (!revoked()) throw e
+            }
         }
-        if (!okServer) return false
-
-        val okMainDisplay = try {
-            ShowerController.prepareMainDisplay(agentId, context)
-        } catch (e: Exception) {
-            AppLogger.e("PhoneAgent", "[$agentId] prewarmMainScreenShower: prepareMainDisplay failed", e)
-            false
-        }
-        if (okMainDisplay) {
-            mainInputLease = ShowerController.acquireInputClient(agentId)
-            AppLogger.d("PhoneAgent", "[$agentId] main-screen Shower prewarm ready (displayId=0), input client registered")
-        }
-        return okMainDisplay
+        return "主屏操作已达到轮次上限，任务未完成。"
     }
 
-    private suspend fun prewarmMainScreenLaunchIfNeeded(targetApp: String?): String? {
-        if (!isMainScreenAgent) return null
-        val targetAppForPrewarm = targetApp?.takeIf { it.isNotBlank() } ?: return null
-
-        AppLogger.d(
-            "PhoneAgent",
-            "[$agentId] run: prewarming main-screen launch via Launch(app='$targetAppForPrewarm')"
-        )
-        val prewarmResult = try {
-            actionHandler.executeAgentAction(
-                ParsedAgentAction(
-                    metadata = "do",
-                    actionName = "Launch",
-                    fields = mapOf(
-                        "action" to "Launch",
-                        "app" to targetAppForPrewarm
-                    )
-                )
-            )
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            return "Exception while prewarming main-screen app launch: ${e.message}"
-        }
-
-        return if (prewarmResult.success) {
-            null
-        } else {
-            prewarmResult.message ?: "Failed to prewarm main-screen app launch"
-        }
+    private companion object {
+        // 同一块主屏只允许一个任务持有输入和悬浮层，不能排队执行过期任务。
+        val mainSession = kotlinx.coroutines.sync.Mutex()
     }
 
-    /**
-     * Run the agent to complete a task.
-     *
-     * @param task Natural language description of the task.
-     * @param systemPrompt System prompt for the UI automation agent.
-     * @param onStep Optional callback invoked after each step with the StepResult.
-     * @return Final message from the agent.
-     */
     suspend fun run(
         task: String,
         systemPrompt: String,
         onStep: (suspend (StepResult) -> Unit)? = null,
         isPausedFlow: StateFlow<Boolean>? = null,
-        targetApp: String? = null
+        targetApp: String? = null,
+    ): String {
+        if (!isMainScreenAgent) return runExclusive(task, systemPrompt, onStep, isPausedFlow, targetApp)
+        if (!mainSession.tryLock()) {
+            completedSuccessfully = false
+            return "主屏已有自动化任务运行，本次未派发。"
+        }
+        return try {
+            runExclusive(task, systemPrompt, onStep, isPausedFlow, targetApp)
+        } finally {
+            mainSession.unlock()
+        }
+    }
+
+    private suspend fun runExclusive(
+        task: String,
+        systemPrompt: String,
+        onStep: (suspend (StepResult) -> Unit)?,
+        isPausedFlow: StateFlow<Boolean>?,
+        targetApp: String?
     ): String {
         val runStarted = System.nanoTime()
         val progress = if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context) else null
@@ -429,16 +441,6 @@ class PhoneAgent(
                     if (virtualProgress != null && virtualProgress.voiceGuide === guide) virtualProgress.voiceGuide = null
                 }
             }
-            val lease = mainInputLease
-            mainInputLease = null
-            if (lease != null) withContext(NonCancellable + Dispatchers.IO) {
-                try {
-                    lease.close()
-                    AppLogger.d("PhoneAgent", "[$agentId] main-screen input client released")
-                } catch (e: Exception) {
-                    AppLogger.e("PhoneAgent", "[$agentId] Failed to release main-screen input client", e)
-                }
-            }
             pauseFlow = null
             if (progress != null) withContext(NonCancellable + Dispatchers.Main.immediate) {
                 if (feedbackSessionStarted) UIOperationOverlay.getInstance(context).endAgentSession()
@@ -471,30 +473,27 @@ class PhoneAgent(
         }
 
         awaitIfPaused()
-        val requiredVirtualScreenError = ensureRequiredVirtualScreenOrError()
-        if (requiredVirtualScreenError != null) {
-            return requiredVirtualScreenError
-        }
-
         if (isMainScreenAgent) {
-            val launchOnly = actionHandler.resolveLaunchOnlyTarget(task)
-            if (launchOnly != null && takeoverEpoch.get() == initialEpoch) {
-                val outcome = actionHandler.executeLaunchOnly(launchOnly, ::awaitIfPaused)
-                if (takeoverEpoch.get() == initialEpoch) {
-                    completedSuccessfully = outcome.first
-                    return outcome.second
+            try {
+                floatingService?.setFloatingWindowVisible(false)
+                return runMain(task, targetApp, initialEpoch, onStep)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val reason = when (e) {
+                    is PhoneUiException, is PhoneUiUnavailableException -> e.message.orEmpty()
+                    else -> "主屏操作中断：${e.javaClass.simpleName}"
+                }
+                AppLogger.w("PhoneAgent", "main_failed: ${e.javaClass.simpleName}")
+                return reason
+            } finally {
+                withContext(NonCancellable) {
+                    floatingService?.setFloatingWindowVisible(true)
+                    floatingService?.setStatusIndicatorVisible(false)
                 }
             }
         }
-        val mainScreenShowerReady = prewarmMainScreenShowerIfPossible()
-        actionHandler.setMainScreenShowerPrepared(mainScreenShowerReady)
-        if (mainScreenShowerReady && takeoverEpoch.get() == initialEpoch) {
-            val mainScreenPrewarmError = prewarmMainScreenLaunchIfNeeded(targetApp)
-            if (mainScreenPrewarmError != null && takeoverEpoch.get() == initialEpoch) {
-                return mainScreenPrewarmError
-            }
-        }
-
+        ensureRequiredVirtualScreenOrError()?.let { return it }
         var hasShowerDisplayAtStart = hasShowerDisplay("Error checking Shower virtual display state")
         val (prewarmedShowerDisplay, prewarmError) = prewarmShowerIfNeeded(hasShowerDisplayAtStart, targetApp)
         if (prewarmError != null) {
@@ -543,31 +542,9 @@ class PhoneAgent(
                 )
             }
 
-            // The installed provider is main-display-only. Select capabilities once for this run.
-            if (isMainScreenAgent && PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility) {
-                localSession = PhoneAgentLocalSession(
-                    context,
-                    task = task,
-                    performance = performance,
-                    inputScope = { block -> actionHandler.withLocalInputFeedback(block) },
-                    tapAt = { x, y -> actionHandler.tapNode(x, y) },
-                    onStep = { _, _, action ->
-                        if (action != PhoneLocalAction.Wait) performance.markInput()
-                        val status = when (action) {
-                            PhoneLocalAction.Tap -> PhoneAgentUiStatus.Tapping
-                            PhoneLocalAction.Type -> PhoneAgentUiStatus.Typing
-                            PhoneLocalAction.Wait -> PhoneAgentUiStatus.Waiting
-                        }
-                        progressOverlay.updateProgress(stepCount, config.maxSteps, status)
-                    }
-                )
-            }
             val useEnglish = !LocaleUtils.usesChineseContent(context)
-            val localPrompt = if (localSession != null) {
-                PhoneLocalProtocol.prompt(useEnglish)
-            } else ""
-            _contextHistory.add("system" to systemPrompt + PhoneLocalProtocol.launchPrompt(useEnglish) +
-                localPrompt + PhoneLocalProtocol.livePrompt(useEnglish, localSession != null, allowImages))
+            _contextHistory.add("system" to systemPrompt + PhoneVirtualProtocol.launchPrompt(useEnglish) +
+                PhoneVirtualProtocol.livePrompt(useEnglish))
             pauseFlow = isPausedFlow
 
             // First step with user prompt
@@ -718,80 +695,34 @@ class PhoneAgent(
         _contextHistory.clear()
         _stepCount = 0
         performance.reset()
-        observationHistory.reset()
-        planProgress.reset()
         actionHandler.resetTaskState()
-        localSession = null
-        imageOnlyRequested = false
         lastActionFeedback = ""
     }
 
     /** Execute a single step of the agent loop. */
     private suspend fun _executeStep(userPrompt: String?, isFirst: Boolean): StepResult {
         val epoch = takeoverEpoch.get()
-        // 即使暂停和恢复之间没有执行过 awaitIfPaused，也不能复用接管前的缓存快照。
-        if (observedEpoch != epoch) {
-            localSession?.invalidate()
-            imageOnlyRequested = false
-            observedEpoch = epoch
-        }
         return try {
-            withContext(inputFence(epoch)) { executeObservedStep(userPrompt, isFirst, epoch) }
+            withContext(inputFence(epoch)) { executeVirtualStep(userPrompt, isFirst, epoch) }
         } catch (error: PhoneUiException) {
             if (epoch == takeoverEpoch.get() && pauseFlow?.value != true) throw error
-            localSession?.invalidate()
             lastActionFeedback = "User took over. Input may have run; inspect the new state, do not replay."
             StepResult(false, false, null, null, lastActionFeedback)
         }
     }
 
-    private suspend fun executeObservedStep(userPrompt: String?, isFirst: Boolean, turnEpoch: Long): StepResult {
+    private suspend fun executeVirtualStep(userPrompt: String?, isFirst: Boolean, turnEpoch: Long): StepResult {
         _stepCount++
-        val imageOnly = localSession != null && imageOnlyRequested
-        imageOnlyRequested = false
-        if (imageOnly) localSession?.invalidate()
-        AppLogger.d("PhoneAgent", "[$agentId] _executeStep: begin, step=$_stepCount")
-        if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context).updateProgress(
-            _stepCount, config.maxSteps, PhoneAgentUiStatus.Scanning
-        )
-
+        check(!isMainScreenAgent)
         val observationStarted = System.nanoTime()
-        val includeImage = imageOnly || localSession == null
-        if (includeImage && !allowImages) return StepResult(false, true, null, null,
-            "Text-only controller requires an accessible main-display window; no screenshot was requested.")
         val changes = buildList<String> {
             while (true) add(corrections.poll() ?: break)
         }
-        if (changes.isNotEmpty()) {
-            localSession?.correctTask(changes.last())
-            planProgress.reset()
-        }
         var screenshotAvailable = false
         val screenInfo = buildString {
-            appendLine("[OBSERVATION_MODE] " + if (localSession != null && !imageOnly) "ACCESSIBILITY_MAIN" else "SCREENSHOT")
+            appendLine("[OBSERVATION_MODE] SCREENSHOT")
             appendLine("[ACTION_BUDGET] ${config.maxSteps - performance.actions}")
-            val session = localSession
-            if (session != null && !imageOnly) {
-                try {
-                    val expectedPackage = actionHandler.launchState.pendingPackage
-                    if (expectedPackage != null) actionHandler.awaitStartupForeground(::awaitIfPaused)
-                    val state = PhoneStartupObservation().read(
-                        deadlineMs = if (expectedPackage != null) actionHandler.launchState.deadlineMs else null,
-                        checkpoint = ::awaitIfPaused,
-                    ) { session.observe(expectedPackage, actionHandler.launchState.deadlineMs, ::awaitIfPaused) }
-                    actionHandler.launchState.observationAvailable(requireNotNull(session.lastPackageName))
-                    val stateLine = state.lineSequence().firstOrNull { it.startsWith("[UI_STATE] ") }
-                    if (stateLine != null) observationHistory.record(_contextHistory.size, stateLine)
-                    appendLine(state)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    actionHandler.launchState.observationUnavailable()
-                    val next = if (allowImages) "Wait or Inspect" else "Wait or Take_over"
-                    appendLine("[UI_STATE_ERROR] ${e.message}. Missing nodes do not mean launch failure. Use $next, not another Launch. No node input without a valid state.")
-                }
-            }
-            if (includeImage) {
+            run {
                 val screenshotStarted = System.nanoTime()
                 performance.screenshotAttempts++
                 val screenshotLink = try {
@@ -821,23 +752,8 @@ class PhoneAgent(
 
         _contextHistory.add("user" to userMessage)
 
-        if (isMainScreenAgent) {
-            // Keep observation diagnostics out of the floating task status.
-            AppLogger.d("PhoneAgent", "[$agentId] observation_ready: nodes=${localSession?.lastNodeCount} candidates=${localSession?.lastCandidateCount} sent=${localSession?.lastSentCount} image_only=$imageOnly screenshot_available=$screenshotAvailable")
-            val observationAvailable = if (includeImage) screenshotAvailable else localSession?.lastNodeCount != null
-            UIAutomationProgressOverlay.getInstance(context).updateProgress(
-                _stepCount, config.maxSteps,
-                if (observationAvailable) PhoneAgentUiStatus.Planning else PhoneAgentUiStatus.ScreenUnavailable
-            )
-        }
-        val live = PhoneLiveTurn(config.maxSteps - performance.actions)
+        val live = PhoneLiveTurn(config.maxSteps - performance.actions, virtual = true)
         val sent = mutableListOf<String>()
-        val nodes = localSession?.liveNodes { label ->
-            performance.markInput()
-            sent += label
-            val status = if (label.startsWith("scroll ")) PhoneAgentUiStatus.Swiping else PhoneAgentUiStatus.Tapping
-            UIAutomationProgressOverlay.getInstance(context).updateProgress(_stepCount, config.maxSteps, status)
-        }
         val modelStarted = System.nanoTime()
         var modelFinished = 0L
         performance.modelCalls++
@@ -847,7 +763,7 @@ class PhoneAgent(
                     withContext(TokenRequestSource(FunctionType.UI_CONTROLLER)) {
                         uiService.sendMessage(
                             context = context,
-                            chatHistory = observationHistory.forModel(_contextHistory).toPromptTurns(),
+                            chatHistory = _contextHistory.toPromptTurns(),
                             enableThinking = false,
                             stream = true,
                             preserveThinkInHistory = true,
@@ -869,10 +785,7 @@ class PhoneAgent(
                         sent += "swipe ${command.start} ${command.end}"
                         val outcome = actionHandler.executeAgentAction(swipe)
                         if (!outcome.success) throw PhoneUiException("Swipe unconfirmed; inspect before repeating")
-                    } else {
-                        if (includeImage || nodes == null) throw PhoneUiException("Current node observation required")
-                        nodes.dispatch(command, guard)
-                    }
+                    } else throw PhoneUiException("Virtual input requires a swipe")
                 } finally {
                     performance.liveDispatchMs += (System.nanoTime() - started) / 1_000_000
                 }
@@ -880,13 +793,8 @@ class PhoneAgent(
         } finally {
             val elapsed = ((modelFinished.takeIf { it != 0L } ?: System.nanoTime()) - modelStarted) / 1_000_000
             performance.modelMs += elapsed
-            if (includeImage) {
-                performance.imageModelCalls++
-                performance.imageModelMs += elapsed
-            } else {
-                performance.nodeModelCalls++
-                performance.nodeModelMs += elapsed
-            }
+            performance.imageModelCalls++
+            performance.imageModelMs += elapsed
         }
         if (live.claimed || turnEpoch != takeoverEpoch.get() || pauseFlow?.value == true) {
             val stop = live.stopped ?: if (turnEpoch != takeoverEpoch.get() || pauseFlow?.value == true)
@@ -896,32 +804,24 @@ class PhoneAgent(
             performance.longestBatch = maxOf(performance.longestBatch, sent.size)
             if (stop != null) performance.liveInterruptions++
             actionHandler.removeImagesFromLastUserMessage(_contextHistory)
-            localSession?.invalidate()
-            imageOnlyRequested = imageOnly
             val trace = org.json.JSONArray(sent).toString()
             _contextHistory.add("assistant" to "[LIVE_ATTEMPTS] $trace")
             lastActionFeedback = "Live attempts=$trace; ${stop ?: "inputs dispatched"}. Inspect the new state; do not replay."
-            val stalled = if (turnEpoch != takeoverEpoch.get() || pauseFlow?.value == true) false
-                else planProgress.record(if (stop == null && sent.isNotEmpty()) 1 else 0, false)
-            val action = ParsedAgentAction("do", if (includeImage) "Swipe" else "Sequence", emptyMap())
-            if (stalled) lastActionFeedback += " Repeated unverified attempts; task not completed."
-            return StepResult(!stalled && stop == null, stalled, action, null, lastActionFeedback)
+            val action = ParsedAgentAction("do", "Swipe", emptyMap())
+            return StepResult(stop == null, false, action, null, lastActionFeedback)
         }
         AppLogger.d("PhoneAgent", "[$agentId] _executeStep: AI response collected, length=${fullResponse.length}")
 
-        val (thinking, answer) = parseThinkingAndAction(fullResponse)
+        val (thinking, answer) = parseVirtualAnswer(fullResponse)
         val historyEntry = "<think>$thinking</think><answer>$answer</answer>"
         _contextHistory.add("assistant" to historyEntry)
 
-        val isLocalCommand = answer.trim().startsWith("{")
-        val parsedAction = if (isLocalCommand) {
-            ParsedAgentAction("do", "Sequence", emptyMap())
-        } else parseAgentAction(answer)
+        val parsedAction = parseVirtualAction(answer)
         actionHandler.removeImagesFromLastUserMessage(_contextHistory)
 
         checkPhoneInput()
         if (parsedAction.metadata == "finish") {
-            if (includeImage && !screenshotAvailable || !includeImage && localSession?.lastNodeCount == null) {
+            if (!screenshotAvailable) {
                 return StepResult(false, true, parsedAction, thinking, "Unable to verify completion without a current observation.")
             }
             val message = parsedAction.fields["message"] ?: "Task finished."
@@ -929,84 +829,25 @@ class PhoneAgent(
         }
 
         if (parsedAction.metadata == "do") {
-            if (!isLocalCommand && parsedAction.actionName !in PhoneLocalProtocol.executableActions) {
-                lastActionFeedback = "Unsupported action ${parsedAction.actionName}; use only ${PhoneLocalProtocol.executableActions.joinToString()}. No input was dispatched."
+            if (parsedAction.actionName !in PhoneVirtualProtocol.executableActions) {
+                lastActionFeedback = "Unsupported action ${parsedAction.actionName}; use only ${PhoneVirtualProtocol.executableActions.joinToString()}. No input was dispatched."
                 return StepResult(false, false, parsedAction, thinking, lastActionFeedback)
             }
             awaitIfPaused()
             if (turnEpoch != takeoverEpoch.get()) {
-                localSession?.invalidate()
                 lastActionFeedback = "Plan interrupted by user; observe again."
                 return StepResult(false, false, parsedAction, thinking, lastActionFeedback)
             }
-            if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context).updateProgress(
-                _stepCount, config.maxSteps,
-                progressStatusForAction(parsedAction.actionName)
-            )
             val executionStarted = System.nanoTime()
             val pausedBefore = performance.pausedMs
-            if (isLocalCommand) {
-                val localResult = try {
-                    val session = localSession
-                    if (session == null) {
-                        PhoneAgentLocalSession.Result("Local sequences require a main-screen accessibility session.", 0, 0, false, false, false)
-                    } else {
-                        if (!allowImages && runCatching { PhoneLocalPlanParser.parse(answer.trim()) }.getOrNull() == PhoneLocalCommand.Inspect) {
-                            return StepResult(false, true, parsedAction, thinking, "Text-only UI control cannot inspect images. User takeover required.")
-                        }
-                        session.execute(answer.trim(), config.maxSteps - performance.actions) {
-                            awaitIfPaused()
-                            if (turnEpoch != takeoverEpoch.get()) throw PhoneUiException("User takeover invalidated the plan")
-                        }
-                    }
-                } finally {
-                    performance.executionMs += ((System.nanoTime() - executionStarted) / 1_000_000 - (performance.pausedMs - pausedBefore)).coerceAtLeast(0L)
-                }
-                performance.actions += localResult.attempted
-                performance.conditionWaitMs += localResult.waitMs
-                if (localResult.sequence) performance.localSequences++
-                val stalled = planProgress.record(localResult.verifiedActions, localResult.inspect)
-                // Observation changes are explicit; rejected node actions do not silently request
-                // an image and discard the result snapshot that is already available.
-                imageOnlyRequested = when (localResult.actionName) {
-                    "Inspect" -> true
-                    "Observe", "Tap", "Type", "Sequence" -> false
-                    else -> imageOnly
-                }
-                lastActionFeedback = localResult.feedback
-                if (!localResult.inspect && localResult.verifiedActions == 0) {
-                    lastActionFeedback += " No verified UI change in ${planProgress.stalledPlans} plan(s). Check the returned node state."
-                }
-                AppLogger.d("PhoneAgent", "[$agentId] local_result: success=${localResult.success}, attempted=${localResult.attempted}, verified=${localResult.verifiedActions}, inspect=${localResult.inspect}, stalled=${planProgress.stalledPlans}")
-                val reportedAction = parsedAction.copy(actionName = localResult.actionName ?: if (localResult.inspect) "Inspect" else "Sequence")
-                if (stalled) {
-                    return StepResult(false, true, reportedAction, thinking,
-                        "Stopped after three local plans without a verified UI action. Task not completed. " + localResult.feedback)
-                }
-                return StepResult(localResult.success, false, reportedAction, thinking, lastActionFeedback)
-            }
             if (!isMainScreenAgent && !screenshotAvailable && parsedAction.actionName !in setOf("Launch", "Wait", "Take_over")) {
                 return StepResult(false, true, parsedAction, thinking, "Virtual display image unavailable; no input was sent.")
-            }
-            if (!allowImages && parsedAction.actionName == "Type") {
-                lastActionFeedback = "Use node Type with a fresh, focused non-password ref."
-                return StepResult(false, false, parsedAction, thinking, lastActionFeedback)
-            }
-            if (!screenshotAvailable && parsedAction.actionName in setOf("Tap", "Swipe")) {
-                imageOnlyRequested = imageOnly
-                localSession?.invalidate()
-                lastActionFeedback = if (allowImages) "No screenshot. Use a current node ref or request Inspect before selecting coordinates."
-                    else "No coordinate input allowed. Use a current node ref or Take_over."
-                return StepResult(false, false, parsedAction, thinking, lastActionFeedback)
             }
             if (performance.actions >= config.maxSteps && parsedAction.actionName != "Take_over") {
                 return StepResult(false, true, parsedAction, thinking, "Max steps reached")
             }
             performance.actions++
-            planProgress.reset()
             if (parsedAction.actionName !in setOf("Wait", "Take_over")) performance.markInput()
-            imageOnlyRequested = imageOnly
-            localSession?.invalidate()
             val execResult = try {
                 actionHandler.executeAgentAction(parsedAction)
             } finally {
@@ -1029,11 +870,10 @@ class PhoneAgent(
         return pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
     }
 
-    private fun parseThinkingAndAction(content: String): Pair<String?, String> {
+    private fun parseVirtualAnswer(content: String): Pair<String?, String> {
         val full = content.trim()
         val taggedAnswer = extractTagContent(full, "answer")
         if (taggedAnswer != null) return extractTagContent(full, "think") to taggedAnswer
-        if (full.startsWith("{")) return null to full
         val finishMarker = "finish(message="
         val finishIndex = full.indexOf(finishMarker)
         if (finishIndex >= 0) {
@@ -1056,7 +896,7 @@ class PhoneAgent(
         return null to full
     }
 
-    private fun parseAgentAction(raw: String): ParsedAgentAction {
+    private fun parseVirtualAction(raw: String): ParsedAgentAction {
         val original = raw.trim()
         val finishIndex = original.lastIndexOf("finish(")
         val doIndex = original.lastIndexOf("do(")
@@ -1130,7 +970,6 @@ class ActionHandler(
     private val toolImplementations: ToolImplementations
 ) {
     private var agentId: String = "default"
-    private var mainScreenShowerPrepared: Boolean = false
     private var appPackagesSyncedFromTool = false
     private val aiToolManager: AIToolHandler by lazy { AIToolHandler.getInstance(context) }
 
@@ -1138,19 +977,11 @@ class ActionHandler(
         agentId = id
     }
 
-    fun setMainScreenShowerPrepared(prepared: Boolean) {
-        mainScreenShowerPrepared = prepared
-    }
-
     data class ActionExecResult(
         val success: Boolean,
         val shouldFinish: Boolean,
         val message: String?
     )
-
-    companion object {
-        private const val POST_NON_WAIT_ACTION_DELAY_MS = 500L
-    }
 
     private data class ShowerUsageContext(
         val isAdbOrHigher: Boolean,
@@ -1162,14 +993,7 @@ class ActionHandler(
     private fun isMainScreenAgent(): Boolean = agentId.isBlank() || agentId == "default"
 
     private fun resolveShowerUsageContext(): ShowerUsageContext {
-        if (isMainScreenAgent()) {
-            val canUseShower = mainScreenShowerPrepared &&
-                resolvePrivilegedExecutionState(context, androidPermissionPreferences).isAdbOrHigher
-            return ShowerUsageContext(
-                isAdbOrHigher = canUseShower,
-                showerDisplayId = if (canUseShower) 0 else null
-            )
-        }
+        if (isMainScreenAgent()) return ShowerUsageContext(false, null)
         val permissionState = resolvePrivilegedExecutionState(
             context = context,
             androidPermissionPreferences = androidPermissionPreferences,
@@ -1259,7 +1083,7 @@ class ActionHandler(
     private suspend fun checkDisplayInput() {
         checkPhoneInput()
         val current = ShowerController.getDisplayId(agentId)
-        val matches = if (isMainScreenAgent()) current == 0 else samePhoneVirtualDisplay(observedDisplay, current)
+        val matches = samePhoneVirtualDisplay(observedDisplay, current)
         if (!matches) {
             throw PhoneUiException("Display changed since observation; no further input allowed")
         }
@@ -1288,7 +1112,7 @@ class ActionHandler(
     }
 
     private suspend fun settleInput() {
-        if (isMainScreenAgent()) delay(POST_NON_WAIT_ACTION_DELAY_MS)
+        if (isMainScreenAgent()) delay(180)
         else settlePhoneFrame(observedFrame, launching = false, sample = ::frame)
     }
 
@@ -1416,7 +1240,6 @@ class ActionHandler(
         observedDisplay = null
         observedFrame = null
         launchState.reset()
-        mainScreenShowerPrepared = false
     }
 
     private suspend fun isAppForeground(packageName: String): Boolean? = withContext(Dispatchers.IO) {
@@ -1432,10 +1255,8 @@ class ActionHandler(
         }
     }
 
-    private suspend fun awaitForeground(
+    internal suspend fun confirmMainForeground(
         packageName: String,
-        deadlineMs: Long,
-        waitForUnavailable: Boolean,
         checkpoint: suspend () -> Unit,
     ): Boolean {
         while (true) {
@@ -1445,50 +1266,72 @@ class ActionHandler(
                 launchState.foregroundConfirmed()
                 return true
             }
-            if (foreground == null && !waitForUnavailable) return false
-            val remaining = deadlineMs - System.nanoTime() / 1_000_000
+            if (foreground == null) return false
+            val remaining = requireNotNull(launchState.deadlineMs) - System.nanoTime() / 1_000_000
             if (remaining <= 0) return false
             delay(minOf(200L, remaining))
         }
     }
 
-    internal suspend fun awaitStartupForeground(checkpoint: suspend () -> Unit) {
-        val packageName = launchState.pendingPackage ?: return
-        val deadline = requireNotNull(launchState.deadlineMs)
-        awaitForeground(packageName, deadline, waitForUnavailable = false, checkpoint = checkpoint)
-    }
-
-    internal suspend fun resolveLaunchOnlyTarget(task: String): PhoneLaunchTarget? = withContext(Dispatchers.IO) {
-        val query = PhoneLaunchRequest.appQuery(task) ?: return@withContext null
-        if (!PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility) return@withContext null
-        try {
-            val pkg = resolveAppPackageName(query)
-            val info = context.packageManager.getApplicationInfo(pkg, 0)
-            val label = context.packageManager.getApplicationLabel(info).toString()
-            if (!PhoneLaunchRequest.matchesInstalledApp(task, label, pkg) || context.packageManager.getLaunchIntentForPackage(pkg) == null) {
-                return@withContext null
+    /** 包名直接检查启动入口；名称只从可启动应用中唯一匹配，包含系统应用。 */
+    internal suspend fun resolveMainTarget(query: String): PhoneLaunchTarget? = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val requested = query.trim()
+        if (requested.isEmpty()) return@withContext null
+        val direct = if ('.' in requested) pm.getLaunchIntentForPackage(requested) else null
+        if (direct != null) {
+            val label = try {
+                pm.getApplicationLabel(pm.getApplicationInfo(requested, 0)).toString()
+            } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                requested
             }
-            PhoneLaunchTarget(pkg, label)
-        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-            null
+            return@withContext PhoneLaunchTarget(requested, label)
         }
+        // 包名没有启动入口时不能误选同名标签。
+        if (Regex("""[A-Za-z][\w]*(?:\.[A-Za-z][\w]*)+""").matches(requested)) return@withContext null
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val candidates = pm.queryIntentActivities(launcher, 0).mapNotNull { entry ->
+            val app = entry.activityInfo ?: return@mapNotNull null
+            val label = entry.loadLabel(pm).toString()
+            val name = if (label.equals(requested, true) || label.equals(requested.removePrefix("系统"), true)) label
+                else pm.getApplicationLabel(app.applicationInfo).toString()
+            if (name.equals(requested, true) || name.equals(requested.removePrefix("系统"), true)) {
+                PhoneLaunchTarget(app.packageName, name)
+            } else null
+        }.distinctBy { it.packageName }
+        val exact = candidates.filter { it.label.equals(requested, true) }
+        (if (exact.isEmpty()) candidates else exact).singleOrNull()
     }
 
-    internal suspend fun executeLaunchOnly(target: PhoneLaunchTarget, checkpoint: suspend () -> Unit): Pair<Boolean, String> {
-        checkpoint()
-        val launched = executeAgentAction(ParsedAgentAction("do", "Launch", mapOf("app" to target.packageName)))
-        if (!launched.success) return false to launched.message.orEmpty()
-        val confirmed = awaitForeground(target.packageName, requireNotNull(launchState.deadlineMs),
-            waitForUnavailable = true, checkpoint = checkpoint)
-        return confirmed to context.getString(
-            if (confirmed) R.string.phone_agent_launch_confirmed else R.string.phone_agent_launch_unconfirmed,
-            target.label,
-        )
+    internal suspend fun mainAction(name: String, fields: Map<String, String> = emptyMap()): ActionExecResult {
+        check(isMainScreenAgent())
+        checkPhoneInput()
+        return dispatchDeviceAction(name, fields)
+    }
+
+    internal suspend fun typeMainText(text: String): Boolean = mainAction("Type", mapOf("text" to text)).success
+
+    internal suspend fun scrollMain(gesture: PhoneListGesture, accessibility: Boolean): Boolean = withAgentInputFeedback {
+        check(isMainScreenAgent())
+        checkPhoneInput()
+        with(gesture) {
+            if (accessibility) {
+                com.ai.assistance.operit.data.repository.UIHierarchyManager.performSwipe(context, x, startY, x, endY, 200L)
+            } else {
+                toolImplementations.swipe(AITool("swipe", listOf(
+                    ToolParameter("start_x", x.toString()), ToolParameter("start_y", startY.toString()),
+                    ToolParameter("end_x", x.toString()), ToolParameter("end_y", endY.toString())
+                ))).success
+            }
+        }
     }
 
     suspend fun executeAgentAction(parsed: ParsedAgentAction): ActionExecResult {
         val actionName = parsed.actionName ?: return fail(message = "Missing action name")
-        val fields = parsed.fields
+        return dispatchDeviceAction(actionName, parsed.fields)
+    }
+
+    private suspend fun dispatchDeviceAction(actionName: String, fields: Map<String, String>): ActionExecResult {
 
         val showerCtx = resolveShowerUsageContext()
         if (!isMainScreenAgent() && actionName !in setOf("Launch", "Take_over", "Wait") &&
@@ -1501,14 +1344,14 @@ class ActionHandler(
         return when (actionName) {
             "Launch" -> {
                 val app = fields["app"]?.takeIf { it.isNotBlank() } ?: return fail(message = "No app name specified for Launch")
-                val packageName = resolveAppPackageName(app)
+                val packageName = if (isMainScreenAgent()) app else resolveAppPackageName(app)
                 if (launchState.suppressesLaunch(packageName)) {
                     return ok(message = "No Launch dispatched: this task is already tracking $packageName. Continue from the current page with Wait or Inspect; unavailable nodes do not authorize a restart.")
                 }
                 try {
                     // A new tool invocation clears launch history, including after user takeover.
                     // Observe the real foreground before prewarm/Launch can send another launcher Intent.
-                    if (isMainScreenAgent() && isAppForeground(packageName) == true) {
+                    if (isMainScreenAgent() && PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility && isAppForeground(packageName) == true) {
                         launchState.reuseForeground(packageName)
                         AppLogger.d("PhoneAgent", "[$agentId] launch_reused_foreground: package=$packageName; no start_app dispatched")
                         return ok(message = "Target app $packageName is already in the foreground. No launch was dispatched; continue from the current page, including steps completed by the user.")

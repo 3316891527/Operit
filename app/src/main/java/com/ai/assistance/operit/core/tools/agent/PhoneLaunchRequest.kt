@@ -9,6 +9,14 @@ internal object PhoneLaunchRequest {
     private val suffixes = listOf("的软件", "的应用", "的App", " application", " app", "软件", "应用", " App")
         .sortedByDescending { it.length }
 
+    /** 仅接受开头明确的启动请求，不从任意页面文字和任务后文猜包名。 */
+    fun initialQuery(task: String): String? {
+        val first = task.substringBefore('，').substringBefore(',').substringBefore('。').substringBefore('\n')
+        val name = appQuery(first) ?: return null
+        val specified = Regex("""[（(]\s*(?:包名[:：]?\s*)?([A-Za-z][\w]*(?:\.[A-Za-z][\w]*)+)[）)]$""").find(name)
+        return specified?.groupValues?.get(1) ?: name
+    }
+
     fun appQuery(task: String): String? {
         var text = task.substringAfterLast("进一步完成:", task)
         text = text.substringAfterLast("进一步完成：", text).trim().trimEnd('。', '.', '!', '！').trim()

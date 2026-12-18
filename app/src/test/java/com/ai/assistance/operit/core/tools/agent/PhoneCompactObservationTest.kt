@@ -34,20 +34,6 @@ class PhoneCompactObservationTest {
         assertTrue(summary.payload.length <= 3000)
     }
 
-    @Test fun numberedTapNeedsNoUnseenPageSelectorAndCannotBeSavedAsATemplate() {
-        val parsed = PhoneLocalPlanParser.parse("""{"action":"Tap","screen":3,"ref":17}""") as PhoneLocalCommand.Node
-        assertEquals(3L, parsed.screen)
-        assertEquals(17, parsed.ref)
-        assertThrows(PhoneUiException::class.java) {
-            PhoneLocalPlanParser.parse("""{"action":"Tap","screen":3,"ref":17,"save_as":"bad"}""")
-        }
-    }
-
-    @Test fun imageAndNodeRequestsAreSeparateCommands() {
-        assertEquals(PhoneLocalCommand.Inspect, PhoneLocalPlanParser.parse("""{"action":"Inspect"}"""))
-        assertEquals(PhoneLocalCommand.Observe, PhoneLocalPlanParser.parse("""{"action":"Observe"}"""))
-    }
-
     @Test fun launchOnlyScopeDoesNotSwallowAdditionalInstructions() {
         assertTrue(PhoneLaunchRequest.matchesInstalledApp("启动名为Mika的软件。", "Mika", pkg))
         assertTrue(PhoneLaunchRequest.matchesInstalledApp("当前任务已经完成:无。你需要在此基础上进一步完成:启动名为Mika的软件。", "Mika", pkg))
@@ -60,7 +46,6 @@ class PhoneCompactObservationTest {
         val child = PhoneUiNode(pkg, text = "隐藏搜索", clickable = true, parentRef = 1,
             visibleToUser = true, bounds = PhoneBounds(0, 0, 100, 100))
         assertTrue(state(parent, child).summary().shown.isEmpty())
-        assertTrue(state(parent, child).matches(PhoneTarget(text = "隐藏搜索")).isEmpty())
     }
 
     @Test fun parentAndChildWordsAreBothKeptInTheMergedLabel() {
@@ -75,7 +60,6 @@ class PhoneCompactObservationTest {
         val node = PhoneUiNode(pkg, text = "入口", clickable = true, bounds = PhoneBounds(-200, 0, 50, 100))
         val snapshot = state(node)
         assertEquals(PhoneBounds(0, 0, 50, 100), snapshot.summary().shown.single().bounds)
-        assertEquals(PhoneBounds(0, 0, 50, 100), snapshot.matches(PhoneTarget(text = "入口")).single().bounds)
     }
 
     @Test fun displayDeduplicationDoesNotRemoveExecutionAmbiguity() {

@@ -3,16 +3,29 @@ package com.ai.assistance.operit.core.tools.agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** A single observed control does not require predicting selectors on the next page. */
+internal data class PhoneNodeResult(
+    val completed: Int,
+    val attempted: Int,
+    val lastActionAccepted: Boolean,
+    val lastActionMayHaveRun: Boolean,
+    val success: Boolean,
+    val message: String,
+    val conditionWaitMs: Long,
+    val verifiedActions: Int = 0,
+    val snapshot: PhoneUiSnapshot? = null,
+)
+
+
 internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
     suspend fun execute(
-        command: PhoneLocalCommand.Node,
+        command: PhoneLiveCommand.Node,
         observed: PhoneUiSnapshot,
         shown: Map<Int, PhoneUiNode>,
         task: String,
         remainingActions: Int,
         checkpoint: suspend () -> Unit,
-    ): PhonePlanResult {
+        markInput: () -> Unit = {},
+    ): PhoneNodeResult {
         var attempted = 0
         var accepted = false
         var mayHaveRun = false
@@ -31,21 +44,20 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
             }
             if (matches.size != 1) throw PhoneUiException("Observed control changed or became ambiguous; no action was sent")
             val node = matches.single()
+            if (command.text == null && !node.clickable && !node.editable) throw PhoneUiException("Target is not interactive")
             if (!node.enabled || node.password || node.bounds?.isUsable != true) throw PhoneUiException("Control is not available for this action")
-            if (command.action == PhoneLocalAction.Type) {
+            if (command.text != null) {
                 if (!node.editable || !node.focused) throw PhoneUiException("Type requires a focused ordinary input; tap it first")
                 if (before.nodes.count { it.editable && it.focused && before.isVisible(it) } != 1) {
                     throw PhoneUiException("Input focus is ambiguous")
                 }
             }
+            checkpoint()
+            markInput()
             attempted = 1
             mayHaveRun = true
             latest = null
-            accepted = when (command.action) {
-                PhoneLocalAction.Tap -> driver.tap(node)
-                PhoneLocalAction.Type -> driver.type(node, requireNotNull(command.text))
-                PhoneLocalAction.Wait -> throw PhoneUiException("A numbered node action cannot be Wait")
-            }
+            accepted = if (command.text == null) driver.tap(node) else driver.type(node, command.text)
             if (!accepted) throw PhoneUiException("Action delivery was not confirmed; do not resend without inspection")
             // 第一次读回若已发生交互变化即可继续；旧页面或异步输入再等到原先的观察时点。
             delay(75)
@@ -60,8 +72,8 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
                 after = driver.read().also { latest = it }
                 checkpoint()
             }
-            val verified = when (command.action) {
-                PhoneLocalAction.Type -> {
+            val verified = when {
+                command.text != null -> {
                     val inputs = after.nodes.filter {
                         after.packageName == node.packageName && after.isVisible(it) &&
                             it.packageName == node.packageName && it.editable && it.focused && !it.password &&
@@ -70,21 +82,20 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
                              else it.description == node.description && it.hint == node.hint)
                     }
                     if (inputs.size != 1 || inputs.single().text != command.text) {
-                        return PhonePlanResult(0, 1, true, true, false,
+                        return PhoneNodeResult(0, 1, true, true, false,
                             "Text was delivered but exact readback was not confirmed; inspect the new state", settleMs, snapshot = after)
                     }
                     if (node.text != command.text) 1 else 0
                 }
-                PhoneLocalAction.Tap -> if (interactionState(before) != interactionState(after)) 1 else 0
-                PhoneLocalAction.Wait -> 0
+                else -> if (interactionState(before) != interactionState(after)) 1 else 0
             }
-            return PhonePlanResult(1, 1, true, true, true,
-                if (command.action == PhoneLocalAction.Type) "Input readback matches; verify the user's task outcome"
+            return PhoneNodeResult(1, 1, true, true, true,
+                if (command.text != null) "Input readback matches; verify the user's task outcome"
                 else "Tap dispatched; inspect the returned state to determine whether it reached the intended page", settleMs, verified, after)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return PhonePlanResult(0, attempted, accepted, mayHaveRun, false,
+            return PhoneNodeResult(0, attempted, accepted, mayHaveRun, false,
                 "Node action stopped: ${e.message}." + if (mayHaveRun) " The action may have taken effect; inspect before repeating." else " No input was dispatched.", settleMs, snapshot = latest)
         }
     }
