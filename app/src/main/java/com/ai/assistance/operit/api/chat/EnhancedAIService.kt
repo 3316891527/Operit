@@ -2163,6 +2163,8 @@ class EnhancedAIService private constructor(context: Context) {
         val config = getModelExecutionSnapshot(
             context, functionType, chatModelConfigIdOverride, chatModelIndexOverride,
         ).config
+        // 作用域限定到本次工具批次，跨 JS 调用共享，不靠字符串、包名或当前选中的聊天推断取消。
+        val mainUiStopped = java.util.concurrent.atomic.AtomicBoolean(false)
         val processToolJob = toolProcessingScope.async(start = CoroutineStart.LAZY) {
             ensureExecutionIsActive()
             val batchJob = currentCoroutineContext().job
@@ -2191,6 +2193,7 @@ class EnhancedAIService private constructor(context: Context) {
                     toolOutputCountingCollector.emit(suffix)
                 },
                 toolCallOffset = callOffset,
+                mainUiStopped = mainUiStopped,
                 onToolTiming = timing@{ record ->
                     if (!batchJob.isActive || !isExecutionContextActive(context)) return@timing
                     context.onToolTiming(record)
@@ -2214,16 +2217,30 @@ class EnhancedAIService private constructor(context: Context) {
         val toolBatch = awaitToolBatch(processToolJob)
         currentCoroutineContext().ensureActive()
         ensureExecutionIsActive()
-        if (toolBatch.results.isNotEmpty() || !toolResultOverrideMessage.isNullOrEmpty()) {
-            processToolResults(
-                toolBatch.results, context, functionType, promptFunctionType, collector, enableThinking,
-                enableMemoryAutoUpdate, onNonFatalError, onTokenLimitExceeded, maxTokens, tokenUsageThreshold, isSubTask,
-                characterName, avatarUri, roleCardId, chatId, onToolInvocation, notifyReplyOverride,
-                chatModelConfigIdOverride, chatModelIndexOverride, memorySpaceIdOverride, stream, enableGroupOrchestrationHint,
-                toolResultMessageOverride = if (toolBatch.results.isNotEmpty()) toolBatch.message else toolResultOverrideMessage,
-                disableWarning = disableWarning,
-            )
-        }
+        // 结果已按序发布。主动关闭不是模型可恢复的工具错误，不再从该结果派生新调用。
+        com.ai.assistance.operit.core.tools.agent.MainUiStop(mainUiStopped).afterBatch(
+            finish = {
+                finalizeAssistantResponse(
+                    context = context, content = context.roundManager.getDisplayContent(),
+                    enableMemoryAutoUpdate = enableMemoryAutoUpdate, onNonFatalError = onNonFatalError,
+                    isSubTask = isSubTask, chatId = chatId, characterName = characterName,
+                    avatarUri = avatarUri, notifyReplyOverride = notifyReplyOverride,
+                    memorySpaceIdOverride = memorySpaceIdOverride,
+                )
+            },
+            resume = {
+                if (toolBatch.results.isNotEmpty() || !toolResultOverrideMessage.isNullOrEmpty()) {
+                    processToolResults(
+                        toolBatch.results, context, functionType, promptFunctionType, collector, enableThinking,
+                        enableMemoryAutoUpdate, onNonFatalError, onTokenLimitExceeded, maxTokens, tokenUsageThreshold, isSubTask,
+                        characterName, avatarUri, roleCardId, chatId, onToolInvocation, notifyReplyOverride,
+                        chatModelConfigIdOverride, chatModelIndexOverride, memorySpaceIdOverride, stream, enableGroupOrchestrationHint,
+                        toolResultMessageOverride = if (toolBatch.results.isNotEmpty()) toolBatch.message else toolResultOverrideMessage,
+                        disableWarning = disableWarning,
+                    )
+                }
+            },
+        )
         logMessageTiming(
             stage = "enhanced.handleToolInvocation.complete",
             startTimeMs = startTime,

@@ -71,6 +71,7 @@ object ToolExecutionManager {
         val callerName: String? = null,
         val workspaceChatId: String? = callerChatId,
         val subagentExecutionId: String? = null,
+        internal val mainUiStopped: java.util.concurrent.atomic.AtomicBoolean? = null,
     )
 
     private data class ToolExecutionOutput(
@@ -512,6 +513,7 @@ object ToolExecutionManager {
         a2uiRunId: String? = null,
         onA2uiCard: (suspend (String) -> Unit)? = null,
         toolCallOffset: Int = 0,
+        mainUiStopped: java.util.concurrent.atomic.AtomicBoolean? = null,
         onToolTiming: suspend (ToolCallExecution) -> Unit = {},
     ): ToolExecutionBatch = PermissionCapabilityResolver.withSession(permissionSession) {
         val outputMutex = Mutex()
@@ -577,6 +579,7 @@ object ToolExecutionManager {
                 workspaceEnv = workspaceEnv,
                 memorySpaceId = memorySpaceId,
                 publishA2ui = publishA2ui,
+                mainUiStopped = mainUiStopped,
             )
 
         // 1. 顶层工具暴露模式拦截
@@ -763,6 +766,13 @@ object ToolExecutionManager {
 
                 toolHandler.notifyToolExecutionStarted(invocation.tool)
 
+                // 只阻止同批中尚未启动的调用；已交给系统的输入没有撤销语义。
+                if (invocationRuntimeContext.mainUiStopped?.get() == true) {
+                    timing.completed(index)
+                    val cancelled = ToolResult(displayToolName, false, StringResultData(""), "用户已停止本轮操作")
+                    toolHandler.notifyToolExecutionResult(invocation.tool, cancelled)
+                    return@withContext cancelled
+                }
                 // 目录浏览和只读工具必须直接执行，文件观察由事件驱动，不能在工具边界等待全盘检查。
                 // 写入快照仍由 WorkspaceChangeRecorder 和终端日志各自保存。
                 val invalidParameters = validateToolParameters(invocation, executor)

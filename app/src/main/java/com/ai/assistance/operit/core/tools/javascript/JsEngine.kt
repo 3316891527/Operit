@@ -2596,13 +2596,30 @@ class JsEngine(private val context: Context) {
         }
 
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */
+        private fun runtimeForToolCall(
+            callId: String, toolType: String, toolName: String, paramsJson: String,
+        ): ToolExecutionManager.ToolRuntimeContext? {
+            val session = resolveExecutionSession(callId)
+            if (toolName.trim() != "run_ui_subagent" || toolType.isNotEmpty() && toolType != "default") {
+                return session?.toolRuntimeContext
+            }
+            val agentId = JSONObject(paramsJson).optString("agent_id")
+            if (agentId.isNotBlank() && agentId != "default") return session?.toolRuntimeContext
+            // 同步拒绝由 JS 入口释放回调，不能静默返回并留下永远不会完成的 Promise。
+            check(session != null && !session.resultOrMemoryFailure.isDone) { "UI script session ended" }
+            val runtime = session.toolRuntimeContext ?: ToolExecutionManager.ToolRuntimeContext()
+            val owner = mainUiCallJob(runtime.cancellationJob, session.resultOrMemoryFailure)
+            check(owner.isActive) { "UI automation cancelled before dispatch" }
+            return runtime.copy(cancellationJob = owner)
+        }
+
         @JavascriptInterface
         fun callToolAsyncForCall(callId: String, callbackId: String, toolType: String, toolName: String, paramsJson: String) {
             JsNativeInterfaceDelegates.callToolAsync(
                 scope = engineScope,
                 toolHandler = toolHandler, callbackId = callbackId, toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = runtimeForToolCall(callId, toolType, toolName, paramsJson),
                 executionCallId = callId,
                 sendToolResult = ::sendToolResult,
             )
@@ -2615,7 +2632,7 @@ class JsEngine(private val context: Context) {
                 toolHandler = toolHandler, callbackId = callbackId, intermediateCallbackId = intermediateCallbackId,
                 toolType = toolType, toolName = toolName, paramsJson = paramsJson,
                 binaryDataRegistry = binaryDataRegistry, binaryHandlePrefix = BINARY_HANDLE_PREFIX, binaryDataThreshold = BINARY_DATA_THRESHOLD,
-                runtimeContext = resolveExecutionSession(callId)?.toolRuntimeContext,
+                runtimeContext = runtimeForToolCall(callId, toolType, toolName, paramsJson),
                 sendToolResult = ::sendToolResult,
                 sendIntermediateResult = ::sendToolResult,
             )

@@ -143,6 +143,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
     private var automationTotalSteps by mutableStateOf<Int?>(null)
     private var automationStatus by mutableStateOf<PhoneAgentUiStatus?>(null)
     private var automationIsPaused by mutableStateOf(false)
+    internal var voiceGuide by mutableStateOf<((String) -> Unit)?>(null)
     private var automationVisible by mutableStateOf(false)
     private var automationOnTogglePauseResume: ((Boolean) -> Unit)? = null
     private var automationOnExit: (() -> Unit)? = null
@@ -253,6 +254,9 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
     }
 
     suspend fun captureCurrentFramePng(): ByteArray? = surfaceView?.captureCurrentFramePng()
+
+    internal suspend fun sampleAutomationFrame() =
+        com.ai.assistance.operit.core.tools.agent.samplePhoneSurface(surfaceView)
 
     fun showAutomationControls(
         totalSteps: Int,
@@ -1252,6 +1256,8 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
                 // 垂直排列：上面是暂停/继续，下面是退出任务的 X
+                val guide = voiceGuide
+                if (isPaused && guide != null) PhoneVoiceGuide(guide) { onTogglePauseResume(false) }
                 IconButton(onClick = { onTogglePauseResume(!isPaused) }) {
                     Icon(
                         imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,

@@ -2838,7 +2838,19 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                     append(s(R.string.toolreg_run_ui_subagent_hint))
                 }
             },
-            executor = { tool -> runBlocking(Dispatchers.IO) { uiTools.runUiSubAgent(tool) } }
+            executor = { tool ->
+                val id = tool.parameters.find { it.name == "agent_id" }?.value
+                // JS 回调在独立线程；切换到 IO 之前接上发起这次工具调用的任务，不能绑定当前选中的对话。
+                val runtime = if (id.isNullOrBlank() || id == "default") {
+                    ToolExecutionManager.currentToolRuntimeContext()
+                } else null
+                val owner = runtime?.cancellationJob ?: kotlin.coroutines.EmptyCoroutineContext
+                val stop = runtime?.mainUiStopped?.let { com.ai.assistance.operit.core.tools.agent.MainUiStop(it) }
+                runBlocking(Dispatchers.IO + owner + (stop ?: kotlin.coroutines.EmptyCoroutineContext)) {
+                    stop?.checkActive()
+                    uiTools.runUiSubAgent(tool)
+                }
+            }
     )
 
     // 在输入框中设置文本

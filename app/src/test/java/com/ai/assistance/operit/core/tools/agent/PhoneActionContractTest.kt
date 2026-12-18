@@ -6,11 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneActionContractTest {
-    @Test fun bothLanguagesAdvertiseOnlyExecutableDoActions() {
+    @Test fun virtualDisplayKeepsItsOwnContract() {
         val commands = Regex("""do\(action="([^"]+)""" )
         for (english in listOf(false, true)) {
             val prompt = FunctionalPrompts.uiAutomationAgentPrompt(english)
-            assertEquals(PhoneLocalProtocol.executableActions,
+            assertEquals(PhoneVirtualProtocol.executableActions,
                 commands.findAll(prompt).map { it.groupValues[1] }.toSet())
             assertTrue(prompt.contains("finish(message="))
             assertTrue(prompt.contains("OBSERVATION_MODE"))

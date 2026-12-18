@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.core.tools.agent
 
 import android.content.Context
+import com.ai.assistance.operit.core.tools.system.shell.AndroidShellExecutor
+import com.ai.assistance.operit.core.tools.system.shell.ShellIdentity
+import com.ai.assistance.operit.core.tools.system.uiautomator.UiAutomatorDumpGuard
 import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.view.Display
@@ -14,11 +17,14 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 /** The current provider is main-display-only. Never construct this driver for a virtual screen. */
-internal class AccessibilityPhoneUiDriver(
+internal class MainScreenUiDriver(
     private val context: Context,
     private val inputScope: suspend (suspend () -> Boolean) -> Boolean,
     private val tapAt: suspend (Int, Int) -> Boolean,
     private val performance: PhoneAgentPerformance? = null,
+    private val shell: Boolean,
+    private val shellType: suspend (String) -> Boolean,
+    private val beforeInput: suspend () -> Unit = {},
 ) : PhoneUiDriver {
     private val revision = AtomicLong()
     // Discover the XML implementation once per session; each read still gets its own parser.
@@ -37,23 +43,38 @@ internal class AccessibilityPhoneUiDriver(
         }
     }
 
+    /** 独立文件仅在当前受保护的 Shell 命令内使用，避免读取共享路径的旧窗口。 */
+    private suspend fun shellHierarchy(): String {
+        val path = "/data/local/tmp/operit-ui-${java.util.UUID.randomUUID()}.xml"
+        val command = "uiautomator dump $path >/dev/null && cat $path && rm -f $path || { rm -f $path; false; }"
+        val result = UiAutomatorDumpGuard.execute(command) {
+            AndroidShellExecutor.executeShellCommand(it, ShellIdentity.SHELL)
+        }
+        if (!result.success || result.stdout.isBlank()) throw PhoneUiUnavailableException("Shell 无法读取主屏节点。")
+        return result.stdout
+    }
+
     private suspend fun readSnapshot(): PhoneUiSnapshot {
         val hierarchyStarted = System.nanoTime()
         val xml = try {
-            UIHierarchyManager.getUIHierarchy(context)
+            if (shell) shellHierarchy() else UIHierarchyManager.getUIHierarchy(context)
         } finally {
             performance?.let { it.hierarchyNs += System.nanoTime() - hierarchyStarted }
         }
         val parseStarted = System.nanoTime()
         try {
-            if (xml.isBlank()) throw PhoneUiUnavailableException("Accessibility returned no main-screen hierarchy")
+            if (xml.isBlank()) throw PhoneUiUnavailableException("No main-screen hierarchy")
             if (xml.length > 2_000_000) throw PhoneUiException("Accessibility hierarchy exceeds the local read limit")
             val parser = parserFactory.newPullParser()
             parser.setInput(StringReader(xml))
             val nodes = mutableListOf<PhoneUiNode>()
             val parents = mutableListOf<Int>()
+            var windowId: String? = null
             try {
                 while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType == XmlPullParser.START_TAG && nodes.isEmpty()) {
+                        parser.getAttributeValue(null, "window-id")?.let { windowId = it }
+                    }
                     if (parser.eventType == XmlPullParser.START_TAG && parser.name == "node") {
                         if (nodes.size >= 5000) throw PhoneUiException("Accessibility hierarchy exceeds 5000 nodes")
                         fun attr(name: String): String = parser.getAttributeValue(null, name).orEmpty()
@@ -70,6 +91,7 @@ internal class AccessibilityPhoneUiDriver(
                             ref = nodes.size + 1, parentRef = parents.lastOrNull(),
                             visibleToUser = listOf("visible-to-user", "visible", "visibleToUser")
                                 .map { attr(it) }.firstOrNull { it == "true" || it == "false" }?.toBoolean(),
+                            checkable = attr("checkable") == "true",
                             hint = attr("hint"), scrollable = attr("scrollable") == "true",
                         )
                         parents += nodes.size
@@ -90,7 +112,8 @@ internal class AccessibilityPhoneUiDriver(
             val size = Point()
             @Suppress("DEPRECATION")
             display.getRealSize(size)
-            return PhoneUiSnapshot(revision.incrementAndGet(), packageName, nodes, PhoneBounds(0, 0, size.x, size.y))
+            return PhoneUiSnapshot(revision.incrementAndGet(), packageName, nodes, PhoneBounds(0, 0, size.x, size.y),
+                activity = if (shell) null else UIHierarchyManager.getCurrentActivityName(context), windowId = windowId)
         } finally {
             performance?.let { it.parseNs += System.nanoTime() - parseStarted }
         }
@@ -102,18 +125,32 @@ internal class AccessibilityPhoneUiDriver(
         val bounds = node.bounds ?: throw PhoneUiException("Tap target has no bounds")
         if (!bounds.isUsable) throw PhoneUiException("Tap target has no usable bounds")
         AppLogger.d("PhoneAgent", "node_tap_request: pixel=(${bounds.centerX},${bounds.centerY}) resource_id=${node.resourceId}")
-        tapAt(bounds.centerX, bounds.centerY)
-    }
-
-    override suspend fun type(node: PhoneUiNode, text: String): Boolean = inputScope {
-        withContext(Dispatchers.IO) {
-            if (!node.enabled || !node.focused || !node.editable || node.password || node.visibleToUser == false) {
-                throw PhoneUiException("Typing requires the freshly checked ordinary focused input")
-            }
-            val focusedId = UIHierarchyManager.findFocusedNodeId(context)
-                ?: throw PhoneUiException("Accessibility cannot identify the focused input")
-            UIHierarchyManager.setTextOnNode(context, focusedId, text)
+        val start = System.nanoTime()
+        beforeInput()
+        checkPhoneInput()
+        val ready = System.nanoTime()
+        try {
+            tapAt(bounds.centerX, bounds.centerY)
+        } finally {
+            AppLogger.d("PhoneAgent", "node_tap_timing: permission_ms=${(ready - start) / 1_000_000} " +
+                "dispatch_ms=${(System.nanoTime() - ready) / 1_000_000}")
         }
     }
 
+    override suspend fun type(node: PhoneUiNode, text: String): Boolean {
+        if (!node.enabled || !node.focused || !node.editable || node.password || node.visibleToUser == false) {
+            throw PhoneUiException("Typing requires a checked ordinary focused input")
+        }
+        beforeInput()
+        checkPhoneInput()
+        if (shell) return shellType(text)
+        return inputScope {
+            withContext(Dispatchers.IO) {
+                val focusedId = UIHierarchyManager.findFocusedNodeId(context)
+                    ?: throw PhoneUiException("Accessibility cannot identify the focused input")
+                checkPhoneInput()
+                UIHierarchyManager.setTextOnNode(context, focusedId, text)
+            }
+        }
+    }
 }

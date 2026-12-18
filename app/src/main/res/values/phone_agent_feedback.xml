@@ -23,4 +23,6 @@
     <string name="phone_agent_launch_confirmed">已确认“%1$s”在前台，启动任务已完成。</string>
     <string name="phone_agent_launch_unconfirmed">已请求启动“%1$s”，但未确认前台 Activity；任务未确认完成。</string>
     <string name="phone_agent_screen_unavailable">暂时无法读取屏幕</string>
+    <string name="phone_agent_enter_warning">回车可能提交内容，是否继续？</string>
+    <string name="phone_agent_allow_enter">允许回车</string>
 </resources>

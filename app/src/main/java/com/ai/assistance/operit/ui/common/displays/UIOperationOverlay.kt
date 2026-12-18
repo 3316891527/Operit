@@ -270,6 +270,8 @@ class UIOperationOverlay private constructor(private val context: Context) {
     fun showAgentTap(x: Int, y: Int, delivered: Boolean, source: String? = null) {
         AppLogger.d(TAG, "Agent tap at ($x, $y): delivered=$delivered source=$source")
         runOnMainThread {
+            // 取消后到达的手势回执不能重新创建已关闭的窗口。
+            if (agentSessionCount == 0) return@runOnMainThread
             clearFeedback()
             enqueueTap(TapEvent(x, y, isAgentTap = true), 2500)
         }
@@ -365,28 +367,31 @@ class UIOperationOverlay private constructor(private val context: Context) {
     }
 
     private fun dismissOverlayNow() {
+        val view = overlayView
+        val owner = lifecycleOwner
+        val wm = windowManager
+        overlayView = null
+        lifecycleOwner = null
+        windowManager = null
+        hiddenForScreenshot = false
         try {
             clearFeedback()
-
-            // 彻底移除视图
-            if (overlayView != null) {
-                lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-                lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-                lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-
+            owner?.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            owner?.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            owner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Error destroying feedback lifecycle", e)
+        } finally {
+            // 生命周期回调和窗口移除互不依赖，退出后不能留下一层全屏窗口。
+            if (view != null) {
                 try {
-                    windowManager?.removeView(overlayView)
+                    view.visibility = View.GONE
+                    wm?.removeView(view)
+                    AppLogger.d(TAG, "Overlay view dismissed")
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "Error removing overlay view", e)
                 }
-
-                overlayView = null
-                lifecycleOwner = null
-                windowManager = null
-                AppLogger.d(TAG, "Overlay view dismissed")
             }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error dismissing overlay view", e)
         }
     }
 }

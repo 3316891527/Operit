@@ -1,10 +1,12 @@
 package com.ai.assistance.operit.core.tools.javascript
 
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Semaphore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 
@@ -32,4 +34,11 @@ internal class JsAsyncToolDispatcher(private val maxInFlight: Int = 32) {
         task.invokeOnCompletion { slots.release() }
         return task
     }
+}
+
+/** 调用方取消或脚本结束都应撤销主屏操作，包括已经入队、尚未进入原生执行器的请求。 */
+internal fun mainUiCallJob(caller: Job?, scriptEnd: CompletableFuture<*>): Job {
+    val owner = SupervisorJob(caller)
+    scriptEnd.whenComplete { _, _ -> owner.cancel() }
+    return owner
 }

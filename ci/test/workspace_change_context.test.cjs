@@ -116,3 +116,42 @@ test('parameters that cannot be serialized leave no tool callbacks', async () =>
   assert.equal(calls.length, 0);
   assert.deepEqual(Object.keys(sandbox).filter(key => key.startsWith('__operit_tool_')), []);
 });
+
+test('主屏插件经实际工具封装调用时保留所属脚本，不借用其他并发调用', async () => {
+  const state = runtime();
+  const context = state.sandbox;
+  const tools = kotlinString('JsTools.kt', 'getJsToolsDefinition');
+  // 只载入 UI 及其前置定义，聊天工具需要另外的版本化 API 运行时。
+  const end = tools.indexOf("Memory: {", tools.indexOf("UI: {"));
+  assert.ok(end > 0);
+  vm.runInContext(tools.slice(0, end) + "};", context);
+  const prelude = kotlinString('JsExecutionScriptBuilder.kt', 'buildExecutionPreludeSource');
+  const script = fs.readFileSync(path.join(root, 'app/src/main/assets/packages/automatic_ui_subagent.js'), 'utf8');
+  function create(owner) {
+    const register = vm.runInContext(`(function(__operit_call_runtime) {
+        const exports = {};
+        ${prelude}
+        ${script}
+        return exports;
+    })`, context);
+    const results = [];
+    const api = register({ toolCall: state.forCall(owner), getState: () => 'main_screen', complete: value => results.push(value) });
+    return { api, results };
+  }
+  const a = create('chat-A');
+  const b = create('chat-B');
+  const target = 'com.android.bbkcalculator';
+  const first = a.api.run_subagent_main({ intent: '打开计算器', target_app: target, max_steps: 8 });
+  const second = b.api.run_subagent_main({ intent: '观察当前页面' });
+  assert.deepEqual(state.calls.map(call => call.owner), ['chat-A', 'chat-B']);
+  assert.deepEqual(state.calls.map(call => call.args[2]), ['run_ui_subagent', 'run_ui_subagent']);
+  assert.deepEqual(JSON.parse(state.calls[0].args[3]), {
+    intent: '打开计算器', agent_id: 'default', max_steps: '8', target_app: target,
+  });
+  state.complete(state.calls[1], { executionSuccess: false, executionError: '已取消' });
+  state.complete(state.calls[0], { executionSuccess: true });
+  await Promise.all([first, second]);
+  assert.equal(a.results[0].success, true);
+  assert.equal(b.results[0].success, false);
+  assert.equal(b.results[0].message, '已取消');
+});

@@ -127,3 +127,5 @@
 - [主题源码诊断、补全与能力查询](theme-source-assistance/index.md)
 
 - [只读窗口与显示环境](theme-viewport/index.md)
+
+- [设备操作：减少规划往返](phone-stream-actions/index.md)

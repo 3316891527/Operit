@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,7 +48,9 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.ai.assistance.operit.services.ServiceLifecycleOwner
 import com.ai.assistance.operit.util.logging.AppLogger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -86,6 +89,22 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
 
     private var progressInfo by mutableStateOf<ProgressInfo?>(null)
     private var isPaused by mutableStateOf(false)
+    private var enterRequest by mutableStateOf<CompletableDeferred<Boolean>?>(null)
+
+    // 一个回车请求对应一个按钮实例。关闭卡片或超时都不能把确认延续到下个动作。
+    internal suspend fun confirmEnter(): Boolean = withContext(Dispatchers.Main.immediate) {
+        if (overlayView?.isAttachedToWindow != true || isPaused || enterRequest != null) return@withContext false
+        val request = CompletableDeferred<Boolean>()
+        enterRequest = request
+        try {
+            withTimeoutOrNull(60_000L) { request.await() } == true
+        } finally {
+            if (enterRequest === request) enterRequest = null
+            request.cancel()
+        }
+    }
+
+    internal var voiceGuide by mutableStateOf<((String) -> Unit)?>(null)
     private var cancelCallback: (() -> Unit)? = null
     private var takeOverToggleCallback: ((Boolean) -> Unit)? = null
     private var borderEnabled = false
@@ -145,10 +164,20 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
                                 ProgressCard(
                                     info = info,
                                     isPaused = paused,
-                                    onCancel = { cancelCallback?.invoke() },
+                                    enterRequest = enterRequest,
+                                    voiceGuide = voiceGuide,
+                                    onCancel = {
+                                        if (overlayView === this@apply) {
+                                            val cancel = cancelCallback
+                                            cancelCallback = null
+                                            cancel?.invoke()
+                                        }
+                                    },
                                     onToggleTakeOver = { newPaused ->
-                                        isPaused = newPaused
-                                        takeOverToggleCallback?.invoke(newPaused)
+                                        if (overlayView === this@apply) {
+                                            isPaused = newPaused
+                                            takeOverToggleCallback?.invoke(newPaused)
+                                        }
                                     },
                                     onDragBy = { dy -> moveOverlayBy(dy) }
                                 )
@@ -165,10 +194,8 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error creating UIAutomationProgressOverlay", e)
-            overlayView = null
-            borderView = null
-            lifecycleOwner = null
-            windowManager = null
+            // 卡片可能已挂载而边框添加失败，不能只清空引用留下无法关闭的窗口。
+            hide()
         }
     }
 
@@ -272,7 +299,6 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
             isPaused = false
             progressInfo = ProgressInfo(currentStep = 1, totalSteps = totalSteps, status = initialStatus)
             if (borderEnabled) {
-                ensureBorderOverlay()
                 borderView?.visibility = View.VISIBLE
                 borderView?.alpha = 1f
             }
@@ -291,48 +317,62 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
 
     fun hide() {
         runOnMainThread {
+            val wm = windowManager
+            val card = overlayView
+            val border = borderView
+            val owner = lifecycleOwner
+            // 先断开旧窗口的回调。即使生命周期观察者抛错，也要分别移除卡片和边框。
+            enterRequest?.complete(false)
+            enterRequest = null
+            progressInfo = null
+            cancelCallback = null
+            takeOverToggleCallback = null
+            isPaused = false
+            overlayView = null
+            borderView = null
+            lifecycleOwner = null
+            windowManager = null
+            layoutParams = null
+            borderLayoutParams = null
             try {
-                progressInfo = null
-                cancelCallback = null
-                takeOverToggleCallback = null
-                isPaused = false
-
-                overlayView?.let { view ->
-                    lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-                    lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-                    lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-
-                    try {
-                        windowManager?.removeView(view)
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Error removing progress overlay view", e)
-                    }
-                }
-
-                borderView?.let { view ->
-                    try {
-                        windowManager?.removeView(view)
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Error removing progress border overlay view", e)
-                    }
-                }
-
-                overlayView = null
-                borderView = null
-                lifecycleOwner = null
-                windowManager = null
-                layoutParams = null
-                borderLayoutParams = null
+                owner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Error hiding UIAutomationProgressOverlay", e)
+                AppLogger.e(TAG, "Error destroying automation lifecycle", e)
+            }
+            for (view in listOfNotNull(card, border)) {
+                try {
+                    view.visibility = View.GONE
+                    wm?.removeView(view)
+                } catch (e: Exception) {
+                    AppLogger.e(TAG, "Error removing automation window", e)
+                }
             }
         }
+    }
+
+    /** 只屏蔽本进度卡片，不让自身的进度文字触发画面失效。 */
+    internal fun sampleExclusion(): IntArray? {
+        val view = overlayView ?: return null
+        if (!view.isAttachedToWindow || !view.isLaidOut) return null
+        val xy = IntArray(2)
+        view.getLocationOnScreen(xy)
+        return intArrayOf(xy[0], xy[1], xy[0] + view.width, xy[1] + view.height)
+    }
+
+    /** 在主线程按窗口实际范围判断；拖动或布局尚未稳定时仍须完成穿透遍历。 */
+    internal fun interceptsTap(x: Int, y: Int): Boolean {
+        val view = overlayView ?: return false
+        if (!view.isAttachedToWindow || !view.isLaidOut || view.isLayoutRequested) return true
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return x in location[0] until location[0] + view.width && y in location[1] until location[1] + view.height
     }
 
     /** Keep the current phase visible while allowing an injected gesture through the card. */
     suspend fun setInputPassthrough(enabled: Boolean): Unit = withContext(Dispatchers.Main.immediate) {
         val view = overlayView ?: return@withContext
         val params = layoutParams ?: return@withContext
+        if (!enabled && params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0) return@withContext
         params.flags = if (enabled) params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             else params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         params.alpha = if (enabled) automationPassthroughAlpha(context) else 1f
@@ -440,7 +480,9 @@ private fun FullscreenRainbowBorder() {
 @Composable
 private fun ProgressCard(
     info: UIAutomationProgressOverlay.ProgressInfo,
+    voiceGuide: ((String) -> Unit)?,
     isPaused: Boolean,
+    enterRequest: CompletableDeferred<Boolean>?,
     onCancel: () -> Unit,
     onToggleTakeOver: (Boolean) -> Unit,
     onDragBy: (Float) -> Unit
@@ -498,10 +540,10 @@ private fun ProgressCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = stringResource(visibleStatus.labelResId),
+                            text = stringResource(if (enterRequest != null) R.string.phone_agent_enter_warning else visibleStatus.labelResId),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                            maxLines = 1,
+                            maxLines = if (enterRequest != null) 3 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -511,6 +553,12 @@ private fun ProgressCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (isPaused && voiceGuide != null) PhoneVoiceGuide(voiceGuide) { onToggleTakeOver(false) }
+                    if (enterRequest != null) {
+                        TextButton(onClick = { enterRequest.complete(true) }) {
+                            Text(text = stringResource(R.string.phone_agent_allow_enter))
+                        }
+                    }
                     IconButton(onClick = { onToggleTakeOver(!isPaused) }) {
                         Icon(
                             imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,

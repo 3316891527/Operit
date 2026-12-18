@@ -64,6 +64,9 @@ private fun buildExecutionPreludeSource(): String {
         });
         var Tools = Object.assign({}, globalThis.Tools, {
             Files: globalThis.__operitCreateFileTools(toolCall),
+            UI: Object.assign({}, globalThis.Tools.UI, {
+                runSubAgent: globalThis.__operitCreateUiSubAgent(toolCall)
+            }),
             System: systemTools
         });
         var Java = globalThis.Java;

@@ -31,9 +31,10 @@ class PhoneObservationBenchmarkTest {
         val metrics = context.resources.displayMetrics
         val handler = ActionHandler(context, metrics.widthPixels, metrics.heightPixels, ToolGetter.getUITools(context))
         val performance = PhoneAgentPerformance()
-        val driver = AccessibilityPhoneUiDriver(context,
+        val driver = MainScreenUiDriver(context,
             inputScope = { error("Benchmark cannot send input") },
-            tapAt = { _, _ -> error("Benchmark cannot tap") }, performance = performance)
+            tapAt = { _, _ -> error("Benchmark cannot tap") }, performance = performance,
+            shell = false, shellType = { error("只读基准禁止输入") })
         val samples = JSONArray()
         runBlocking(Dispatchers.Default) {
             for (round in 0 until rounds) {

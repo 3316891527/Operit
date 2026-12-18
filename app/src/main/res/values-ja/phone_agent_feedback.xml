@@ -19,4 +19,6 @@
     <string name="phone_agent_resume_task">タスクを再開</string>
     <string name="phone_agent_stop_task">タスクを停止</string>
     <string name="phone_agent_screen_unavailable">現在、画面を読み取れません</string>
+    <string name="phone_agent_enter_warning">Enter で内容が送信される場合があります。続行しますか？</string>
+    <string name="phone_agent_allow_enter">Enter を許可</string>
 </resources>

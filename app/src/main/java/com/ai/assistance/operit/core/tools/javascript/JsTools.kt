@@ -227,6 +227,16 @@ fun getJsToolsDefinition(): String {
                 }
             };
         }
+        // 子代理和文件、终端一样捕获本次调用；全局闭包拿不到发起脚本的取消信号。
+        function __operitCreateUiSubAgent(toolCall) {
+            return (intent, maxSteps, agentId, targetApp) => {
+                const params = { intent: String(intent || "") };
+                if (maxSteps !== undefined) params.max_steps = String(maxSteps);
+                if (agentId !== undefined && agentId !== null && String(agentId).length > 0) params.agent_id = String(agentId);
+                if (targetApp !== undefined && targetApp !== null && String(targetApp).length > 0) params.target_app = String(targetApp);
+                return toolCall("run_ui_subagent", params);
+            };
+        }
         var Tools = {
             // 文件系统操作
             Files: __operitCreateFileTools(toolCall),
@@ -1218,20 +1228,7 @@ fun getJsToolsDefinition(): String {
                     return toolCall("swipe", params);
                 },
                 pressKey: (keyCode) => toolCall("press_key", { key_code: keyCode }),
-                /**
-                 * Run the built-in UI automation subagent.
-                 * @param intent High-level task description for the subagent.
-                 * @param maxSteps Optional maximum number of steps (default 20).
-                 * @param agentId Optional agent id to reuse the same virtual screen session.
-                 * @param targetApp Optional target app package name.
-                 */
-                runSubAgent: (intent, maxSteps, agentId, targetApp) => {
-                    const params = { intent: String(intent || "") };
-                    if (maxSteps !== undefined) params.max_steps = String(maxSteps);
-                    if (agentId !== undefined && agentId !== null && String(agentId).length > 0) params.agent_id = String(agentId);
-                    if (targetApp !== undefined && targetApp !== null && String(targetApp).length > 0) params.target_app = String(targetApp);
-                    return toolCall("run_ui_subagent", params);
-                },
+                runSubAgent: __operitCreateUiSubAgent(toolCall),
             },
             // 记忆管理
             Memory: {

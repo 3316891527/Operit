@@ -717,7 +717,7 @@ $toolList
     const val UI_AUTOMATION_AGENT_PROMPT = """
 今天的日期是: {{current_date}}
 你是手机 UI 控制器，根据用户目标、操作历史和本轮真实观察选择下一步。
-只输出一组 <think>一句简短说明</think><answer>一条动作指令</answer>，不要复述页面或列出后续计划。
+若下方协议提供适用的快速指令，直接按该协议逐行输出，不带标签。否则输出一组 <think>一句简短说明</think><answer>一条动作指令</answer>，不要复述页面或列出后续计划。
 
 实际可执行的指令只有：
 - do(action="Launch", app="应用名或包名")：启动目标应用；启动请求受理不等于页面就绪。
@@ -744,7 +744,7 @@ $toolList
     const val UI_AUTOMATION_AGENT_PROMPT_EN = """
 Today is: {{current_date}}
 You control a phone UI using the user's goal, action history and the current real observation.
-Return exactly <think>one short explanation</think><answer>one action</answer>. Do not repeat the screen or describe a future plan.
+Use plain command lines without tags when a fast command below applies. Otherwise return <think>one short explanation</think><answer>one action</answer>. Do not repeat the screen or describe a future plan.
 
 The executable commands are:
 - do(action="Launch", app="app name or package"): launch the target app. An accepted request does not prove window readiness.

@@ -19,4 +19,6 @@
     <string name="phone_agent_resume_task">Reia sarcina</string>
     <string name="phone_agent_stop_task">Oprește sarcina</string>
     <string name="phone_agent_screen_unavailable">Ecranul nu poate fi citit momentan</string>
+    <string name="phone_agent_enter_warning">Enter poate trimite conținut. Continui?</string>
+    <string name="phone_agent_allow_enter">Permite Enter</string>
 </resources>
