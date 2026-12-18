@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ai.assistance.operit.ui.features.conversation.chat.foundation.stream.rememberRevisableTextStream
 import com.ai.assistance.operit.util.stream.MutableSharedStreamImpl
 import com.ai.assistance.operit.util.stream.stream
 import com.ai.assistance.operit.util.stream.withRollbackPrefix
@@ -127,6 +128,44 @@ class StreamingDisplayBacklogAndroidTest {
             composeRule.waitUntil(20_000) { source.subscriptionCount == 0 }
             assertTrue(source.tryEmit("后续文本"))
             assertEquals(pending + "后续文本", source.replayCache.joinToString(""))
+        } finally { source.close() }
+    }
+
+    @Test
+    fun terminalProtocolExampleCannotHoldLaterToolsOpenOnReplay() {
+        val source = MutableSharedStreamImpl<String>(replay = Int.MAX_VALUE)
+        val shown = mutableStateOf(true)
+        val state = StreamMarkdownRendererState()
+        val start = "<tool_result_R401 name=\"shell\" status=\"success\"><content>回显："
+        val end = "</content></tool_result_R401>"
+        val sample = "<meta provider='openai:responses_reasoning'>"
+        val real = sample + "不可见" + "</meta>"
+        val later = call("read_file", "下一张")
+        val reply = result("read_file", "最新结果")
+        composeRule.setContent {
+            if (shown.value) {
+                MaterialTheme {
+                    val display = requireNotNull(rememberRevisableTextStream(source))
+                    StreamMarkdownChunkRenderer(display, state = state, renderContent = false)
+                }
+            }
+        }
+        try {
+            composeRule.waitUntil(20_000) { source.subscriptionCount > 0 }
+            runBlocking { source.emit(start + sample + "未闭合" + end.take(16)) }
+            composeRule.waitUntil(20_000) { visible(state).contains("回显：") }
+            composeRule.runOnIdle { shown.value = false }
+            composeRule.waitUntil(20_000) { source.subscriptionCount == 0 }
+            runBlocking { source.emit(end.drop(16) + real + later) }
+            composeRule.runOnIdle { shown.value = true }
+            composeRule.waitUntil(20_000) { state.renderNodes.any { it.content == later } }
+            runBlocking { source.emit(reply + "仍在生成。\n") }
+            composeRule.waitUntil(20_000) { visible(state).contains("仍在生成。") }
+            composeRule.runOnIdle {
+                assertFalse(state.streamParsingCompletedSuccessfully)
+                assertFalse(visible(state).contains("不可见"))
+                assertEquals(listOf(start + end, later, reply), state.renderNodes.take(3).map { it.content })
+            }
         } finally { source.close() }
     }
 

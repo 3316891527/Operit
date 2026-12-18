@@ -12,3 +12,4 @@ branch: fix/chat-long-tool-rounds
 不修改模型协议、数据表和主屏自动化。目标分支为 `dev`。
 
 - [工具边界内存](01-memory.md)
+- [结果内协议与后续显示](02-tool-display.md)
