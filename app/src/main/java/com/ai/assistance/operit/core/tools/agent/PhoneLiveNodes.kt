@@ -76,9 +76,7 @@ internal class PhoneLiveNodes(
         beforeLast = current.page
         val key = live.keySymbol()
         if (entered.endsWith("=")) throw PhoneUiException("Observe the result before further input")
-        if (key != null && "=" in controls.visibleKeys) {
-            if ("=" !in current.visibleKeys) throw PhoneUiException("Keypad changed; remaining keys discarded")
-            if (current.key(key.single()) != live) throw PhoneUiException("Ambiguous key")
+        if (key != null && controls.isKeypad) {
             entered.append(key)
         }
         tap(live, "tap ref=${target.ref}", guard)
@@ -86,6 +84,10 @@ internal class PhoneLiveNodes(
         // 随包无障碍服务的短按手势为 50ms。受理不是完成，不能让下一次派发取消尚未结束的手势。
         delay(60)
         guard()
+    }
+
+    fun stopAtWait() {
+        plannedGroup = null
     }
 
     /** 队列排空后才取最终读数；中途只检查下一键所在的面板，不要求每按一下显示区就同步刷新。 */
@@ -121,7 +123,7 @@ internal class PhoneLiveNodes(
             guard()
             if (equals) {
                 checkPage(result)
-                if (!controls.stableControls(PhoneControls(result))) throw PhoneUiException("Keypad changed after input")
+                controls.requireKeypad(PhoneControls(result))
                 val values = result.calculatorReadout()
                 if (values.any(::numericReadout) && values != beforeLast.calculatorReadout()) {
                     after = result
@@ -248,28 +250,54 @@ internal fun PhoneUiSnapshot.sameControls(other: PhoneUiSnapshot): Boolean {
     return sameWindow(other) && controls(this) == controls(other)
 }
 
-/** 只归一化明确的按键标签，不根据包名和屏幕位置猜测。 */
-internal fun PhoneUiNode.keySymbol(): String? = when (val label = modelLabel.ifBlank { text.ifBlank { description } }.trim().lowercase()) {
-    "乘", "乘以", "乘号", "×", "*", "multiply" -> "×"
-    "除", "除以", "除号", "÷", "/", "divide" -> "÷"
-    "等于", "等号", "=", "equals" -> "="
-    "加", "加号", "+", "plus" -> "+"
-    "减", "减去", "减号", "−", "-", "minus" -> "-"
-    "小数点", "." -> "."
-    else -> label.takeIf { it.length == 1 && it[0] in "0123456789%" }
+/** 只接受完整键名或明确的按键资源名；不能从算式、广告文案或任意数字后缀推测目标。 */
+private val digitKeyId = Regex("""(?:digit|btn|key|button|num|number)_?([0-9])""")
+private fun keyLabel(raw: String): String? {
+    val label = raw.trim().lowercase().removeSuffix("按钮").removeSuffix("键").trim()
+    return when (label) {
+        "乘", "乘以", "乘号", "×", "*", "＊", "multiply", "times" -> "×"
+        "除", "除以", "除号", "÷", "/", "／", "divide" -> "÷"
+        "等于", "等号", "=", "＝", "equals", "equal", "求值" -> "="
+        "加", "加号", "+", "＋", "plus", "add" -> "+"
+        "减", "减去", "减号", "−", "-", "－", "minus", "subtract" -> "-"
+        "小数点", ".", "．", "point", "decimal" -> "."
+        "百分号", "%", "％", "percent" -> "%"
+        else -> label.removePrefix("数字").trim().singleOrNull()?.digitToIntOrNull()?.toString()
+    }
 }
 
-/** 可点击按钮下的数字子节点是键名，不是显示屏。 */
+internal fun PhoneUiNode.keySymbol(): String? {
+    if (isReadoutField() || password || checkable) return null
+    val names = listOf(text, description) + modelLabel.split(" · ")
+    val symbols = names.mapNotNull(::keyLabel).distinct()
+    if (symbols.isNotEmpty()) return symbols.singleOrNull()
+    if (names.any { it.isNotBlank() }) return null
+    val id = resourceId.substringAfterLast('/').lowercase()
+    return when (id) {
+        "op_mul", "op_multiply", "btn_mul", "btn_multiply" -> "×"
+        "op_div", "op_divide", "btn_div", "btn_divide" -> "÷"
+        "op_add", "op_plus", "btn_add", "btn_plus" -> "+"
+        "op_sub", "op_minus", "btn_sub", "btn_minus" -> "-"
+        "eq", "op_eq", "btn_eq", "btn_equal", "btn_equals" -> "="
+        "dec_point", "btn_dot", "btn_decimal" -> "."
+        else -> digitKeyId.matchEntire(id)?.groupValues?.get(1)
+    }
+}
+
+private fun PhoneUiNode.isHistory() = resourceId.substringAfterLast('/').contains("history", ignoreCase = true)
+
+/** 可复制显示区内的文本可以是读数，键名和历史列表则不能充当本次结果。 */
 internal fun PhoneUiSnapshot.calculatorReadout(): List<String> = nodes.filter { node ->
-    if (node.packageName != packageName || !isVisible(node) || node.password || node.clickable && !node.editable) return@filter false
+    if (node.packageName != packageName || !isVisible(node) || node.password || node.isHistory() ||
+        node.clickable && !node.isReadoutField()) return@filter false
     var parent = node.parentRef
     var depth = 0
     while (parent != null && depth++ < nodes.size) {
         val ancestor = nodes.getOrNull(parent - 1) ?: break
-        if (ancestor.clickable || ancestor.password) return@filter false
+        if (ancestor.password || ancestor.isHistory() || ancestor.clickable && !ancestor.isReadoutField()) return@filter false
         parent = ancestor.parentRef
     }
     true
 }.map { it.text.ifBlank { it.description }.trim() }.filter { text ->
-    text.any(Char::isDigit) && text.all { it.isDigit() || it in " ,.+-−×÷*/%=()" }
-}
+    text.isCalculatorValue()
+}.distinct()

@@ -24,3 +24,4 @@ node --test ci/test/phone_main_subagent.test.cjs
 ## PR #403 主屏连续控制（接续 #573）
 
 - [执行与验收记录](01-live-controls.md)：对照 Operit2 `faa3d995e` 的 `automatic_ui_base/src/freefall.ts`，将按行排队、稳定控件复核、可见键集与整组预检移植至主屏。无障碍路径不以图像能力为前提。虚拟屏、启动就绪检查和聊天逻辑不在改动范围。
+- [主屏实机回归与本地脚本验收](02-device-feedback.md)：主屏取消、动态键盘和按键反馈路径。

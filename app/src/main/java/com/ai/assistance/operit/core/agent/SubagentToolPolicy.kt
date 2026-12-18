@@ -20,7 +20,8 @@ internal object SubagentToolPolicy {
     )
     fun isAllowedName(name: String): Boolean = name !in sharedTools &&
         !name.startsWith("a2ui_") && !name.startsWith("browser_") && !name.startsWith("music_") &&
-        !name.startsWith("automatic_ui_subagent:") && !name.startsWith("subagent:")
+        !name.startsWith("automatic_ui_subagent:", ignoreCase = true) &&
+        !name.startsWith("automatic_ui_subagent_debug:", ignoreCase = true) && !name.startsWith("subagent:")
 
     fun denial(tool: AITool, delegatedTask: Boolean): ToolResult? {
         if (!delegatedTask || isAllowedName(tool.name)) return null

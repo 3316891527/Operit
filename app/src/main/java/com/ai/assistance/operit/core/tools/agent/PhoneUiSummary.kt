@@ -72,10 +72,15 @@ internal data class PhoneUiSummary(
                     else -> "content"
                 }
             }
+            // 拥挤的科学计算器仍需在摘要中展示按键和读数，不能让历史列表挤掉本次结果。
+            val hasEquals = candidates.any { it.clickable && it.keySymbol() == "=" }
             fun rank(node: PhoneUiNode): Int {
                 val label = (node.modelLabel + " " + node.resourceId).lowercase()
                 return when {
                     node.focused && node.editable -> 0
+                    hasEquals && node.modelLabel.isCalculatorValue() && node.isReadoutField() &&
+                        !node.resourceId.contains("history", ignoreCase = true) -> 0
+                    hasEquals && !node.clickable && numericReadout(node.modelLabel) -> 2
                     terms.any { it in label } -> 1
                     node.modelLabel.isNotBlank() && node.modelLabel.lowercase() in goal -> 1
                     node.clickable && node.keySymbol() != null -> 2
@@ -90,14 +95,15 @@ internal data class PhoneUiSummary(
                 put("ref", node.ref)
                 put("role", when {
                     node.editable -> "input"
+                    hasEquals && node.isReadoutField() && node.modelLabel.isCalculatorValue() -> "readout"
                     node.scrollable -> "list"
                     node.clickable -> "button"
                     else -> "text"
                 })
+                if (node.clickable) node.keySymbol()?.takeIf { it != node.modelLabel }?.let { put("key", it) }
                 if (!node.password && node.modelLabel.isNotBlank()) {
                     put("label", node.modelLabel.take(LABEL_LIMIT))
                     if (node.modelLabel.length > LABEL_LIMIT) put("truncated", true)
-                    if (node.clickable) node.keySymbol()?.takeIf { it != node.modelLabel }?.let { put("key", it) }
                 } else if (!node.password) {
                     put("id", node.resourceId.substringAfterLast('/').ifEmpty { node.className.substringAfterLast('.') }.take(LABEL_LIMIT))
                 }

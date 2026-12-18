@@ -10,6 +10,7 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.stream.Stream
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
 /** 主屏任务固定输入通道。观察失效时只丢弃旧动作，不重启应用，也不重放已派发的输入。 */
@@ -45,7 +46,7 @@ internal class PhoneMainSession(
             ?: throw PhoneUiException("主屏自动化需要管理员模式和可用的无障碍、Shizuku 或 Root。")
         performance.mainBackend = source.name.lowercase()
         checkBackend = {
-            val mode = androidPermissionPreferences.getPreferredPermissionLevel()
+            val mode = androidPermissionPreferences.preferredPermissionLevelFlow.first()
             if (mode != caps.mode) throw PhoneUiException("权限模式已变化，已停止主屏操作。")
             if (source == PhoneMainSource.ACCESSIBILITY) {
                 if (!UIHierarchyManager.isAccessibilityServiceEnabled(context)) throw PhoneUiException("无障碍服务已断开。")
@@ -54,7 +55,8 @@ internal class PhoneMainSession(
             }
         }
         if (source != PhoneMainSource.IMAGE) {
-            driver = MainScreenUiDriver(context, { handler.withLocalInputFeedback(it) }, handler::tapNode,
+            driver = MainScreenUiDriver(context, { handler.withLocalInputFeedback(it) },
+                { x, y -> handler.tapNode(x, y, source) },
                 performance, shell = source == PhoneMainSource.SHELL, shellType = handler::typeMainText, beforeInput = checkBackend)
         }
     }
@@ -167,8 +169,7 @@ internal class PhoneMainSession(
         val canType = !visual && summary?.shown?.any { it.editable && it.focused && !it.password } == true
         val controls = if (!visual && page != null && summary != null) PhoneControls(page, summary.candidates, summary.shown) else null
         val visibleKeys = controls?.visibleKeys.orEmpty()
-        val keypad = "=" in visibleKeys && visibleKeys.any { it.single().isDigit() } &&
-            visibleKeys.any { it.single() in "+-×÷%" } && expressionResult == null
+        val keypad = controls?.isKeypad == true && expressionResult == null
         val candidate = if (keypad && page != null && enteredKeys.isEmpty() && !corrected) {
             explicitKeyGroup(goal, visibleKeys, remaining, page)
         } else null
@@ -227,6 +228,15 @@ internal class PhoneMainSession(
                 request = { request(listOf("system" to prompt, "user" to input)) },
                 revoked = revoked,
                 onDrained = { guard ->
+                    if (turn.waitAfterTap) {
+                        // 等待是显式的观察边界，既不能沿用等待前的缓存，也不能把首键扩展成整串。
+                        cached = null
+                        nodes?.stopAtWait()
+                        status(PhoneAgentUiStatus.Waiting)
+                        delay(450)
+                        performance.conditionWaitMs += 450
+                        guard()
+                    }
                     if (nodes != null && !singleOnly && kind in setOf("tap", "keys")) {
                         val drainStart = System.nanoTime()
                         try {
@@ -366,7 +376,8 @@ internal class PhoneMainSession(
             AppLogger.d("PhoneAgent", "main_turn: backend=${performance.mainBackend} request=${performance.modelCalls} " +
                 "kind=$kind explicit_group=$grouped inputs=${attempts.size} accepted_taps=$accepted tap_span_ms=$tapSpanMs " +
                 "node_reads=${performance.nodeReads - readsBefore} screenshot_attempts=${performance.screenshotAttempts - shotsBefore} " +
-                "visible_keys=${visibleKeys.size} format_error=${turn.formatError} stopped=${turn.stopped != null}")
+                "visible_keys=${visibleKeys.size} format_error=${turn.formatError} stopped=${turn.stopped != null} " +
+                "stop_reason=${turn.stopped?.take(120)}")
         }
         checkpoint()
         val problem = turn.stopped

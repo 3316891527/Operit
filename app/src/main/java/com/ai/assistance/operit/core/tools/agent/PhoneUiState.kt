@@ -59,6 +59,16 @@ internal data class PhoneUiSnapshot(
 ) {
     private val byRef by lazy { nodes.mapIndexed { index, node -> (index + 1) to node }.toMap() }
 
+    fun isAncestor(ancestor: PhoneUiNode, node: PhoneUiNode): Boolean {
+        var parent = node.parentRef
+        var depth = 0
+        while (parent != null && depth++ < nodes.size) {
+            if (parent == ancestor.ref) return true
+            parent = byRef[parent]?.parentRef
+        }
+        return false
+    }
+
     fun isVisible(node: PhoneUiNode): Boolean {
         if (node.visibleToUser == false) return false
         var parent = node.parentRef

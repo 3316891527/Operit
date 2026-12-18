@@ -67,6 +67,8 @@ internal class PhoneLiveTurn(
     private var count = 0
     private var first: PhoneLiveCommand? = null
     private var sealed = false
+    var waitAfterTap = false
+        private set
     private fun sealsTurn(action: PhoneLiveCommand) = !virtual && (action is PhoneLiveCommand.Keys ||
         action is PhoneLiveCommand.Control && action.verb in setOf("back", "done", "help"))
     @Volatile var claimed = false
@@ -104,6 +106,12 @@ internal class PhoneLiveTurn(
         }
         val start = first
         if (start != null) {
+            // 模型在普通点击后显式收尾。只作为观察屏障，不向设备发送、不消费动作预算。
+            if (!virtual && start is PhoneLiveCommand.Node && start.text == null &&
+                action is PhoneLiveCommand.Control && action.verb == "wait") {
+                sealed = true
+                return action
+            }
             val route = start is PhoneLiveCommand.Open && action is PhoneLiveCommand.Open && start.screen == action.screen
             val taps = !virtual && start is PhoneLiveCommand.Node && start.text == null &&
                 action is PhoneLiveCommand.Node && action.text == null && start.screen == action.screen
@@ -255,6 +263,11 @@ internal class PhoneLiveTurn(
                 }
                 for (action in queue) {
                     guard()
+                    if (!virtual && action is PhoneLiveCommand.Control && action.verb == "wait" && first is PhoneLiveCommand.Node) {
+                        waitAfterTap = true
+                        producer.cancelAndJoin()
+                        break
+                    }
                     withContext(PhoneInputFence(guard)) { dispatch(action, guard) }
                     // 完成封口动作后不要等待供应商的空尾流；动作执行期间仍然监听修订和接管。
                     if (sealsTurn(action)) {

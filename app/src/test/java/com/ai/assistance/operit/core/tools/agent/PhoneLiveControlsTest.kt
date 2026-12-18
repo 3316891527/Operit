@@ -257,4 +257,120 @@ class PhoneLiveControlsTest {
         assertNull(turn.stopped)
         assertEquals(listOf(PhoneLiveCommand.Control("back")), actions)
     }
+
+    private fun symbolic(value: String, shifted: Boolean): PhoneUiSnapshot {
+        val p = page(value)
+        val keys = p.nodes.dropLast(1).map { it.copy(className = "android.widget.Button", resourceId = "calc:id/digit${it.text}") }
+        val display = p.nodes.last().copy(resourceId = "calc:id/result", className = "android.widget.TextView", clickable = true)
+        val mode = PhoneUiNode("calc", text = "SYMBOLIC", bounds = PhoneBounds(0, 220, 200, 280))
+        // 显示结果时插入五个节点、移动所有引用，并让公式框与数字键同名。
+        val extra = if (shifted) List(4) { PhoneUiNode("calc") } + PhoneUiNode("calc", resourceId = "calc:id/preview",
+            text = "1", clickable = true, bounds = PhoneBounds(540, 0, 680, 100)) else emptyList()
+        return p.copy(nodes = listOf(mode, display) + extra + if (shifted) keys.reversed() else keys)
+    }
+
+    @Test fun symbolicReadoutInsertionAndRenumberingDoNotChangeTheKeypad() = runTest {
+        for (raw in listOf("keys \"128×36=\"", sequence.map { "click \"$it\"" }.joinToString("\n"))) {
+            val driver = Driver(symbolic("0", false))
+            driver.onTap = { driver.current = symbolic(if (it == sequence) "4608" else it, true) }
+            val turn = drive(driver, raw)
+            assertNull(turn.stopped)
+            assertEquals(sequence, driver.taps)
+            assertTrue("4608" in driver.current.calculatorReadout())
+            assertEquals(8, driver.reads)
+        }
+    }
+
+    @Test fun keyLabelsAreExactAndNeverDerivedFromReadoutOrArbitrarySuffix() {
+        fun key(label: String, id: String = "", desc: String = "") = PhoneUiNode("calc", text = label,
+            resourceId = "calc:id/$id", description = desc, clickable = true).keySymbol()
+        assertEquals("×", key("乘以按钮"))
+        assertEquals("1", key("数字１键"))
+        assertEquals("1", key("", "digit1"))
+        assertEquals("=", key("", "btn_equals"))
+        assertEquals("÷", key("", desc = "除以"))
+        assertNull(key("", "ad_1"))
+        assertNull(key("1", "result"))
+        assertNull(key("1", desc = "2"))
+        assertNull(key("读取第1个", "digit1"))
+        assertNull(key("128×36="))
+    }
+
+    @Test fun realKeyAndWindowChangesStillStopWhenReadoutMoves() = runTest {
+        val p = symbolic("1", true)
+        val two = p.nodes.single { it.text == "2" }
+        for (next in listOf(
+            p.copy(nodes = p.nodes - two), p.copy(nodes = p.nodes + two),
+            p.copy(nodes = p.nodes + two.copy(visibleToUser = false)),
+            p.copy(nodes = p.nodes + two.copy(text = "警告", resourceId = "modal", className = "android.app.Dialog")),
+            p.copy(nodes = p.nodes + two.copy(text = "危险提示", bounds = PhoneBounds(300, 350, 420, 490))),
+            p.copy(nodes = p.nodes + two.copy(text = "覆盖", resourceId = "popup")),
+            p.copy(nodes = p.nodes + two.copy(text = "权限警告", resourceId = "calc:id/result", className = "TextView",
+                bounds = PhoneBounds(0, 350, 140, 430))),
+            p.copy(nodes = p.nodes.map { if (it == two) it.copy(resourceId = "calc:id/other") else it }),
+            p.copy(nodes = p.nodes.map { if (it == two) it.copy(bounds = PhoneBounds(62, 120, 115, 180)) else it }),
+            p.copy(windowId = "new"), p.copy(activity = "other"), p.copy(packageName = "another"),
+        )) {
+            val driver = Driver(symbolic("0", false))
+            driver.onTap = { driver.current = next }
+            assertNotNull(drive(driver, "keys \"128×36=\"").stopped)
+            assertEquals("1", driver.taps)
+        }
+    }
+
+    @Test fun waitAfterTapClosesTheQueueWithoutExtendingAnExplicitFirstKey() = runTest {
+        for (raw in listOf("tap 9 1\nwait\ntap 9 2\n", "click \"1\"\nwait")) {
+            val driver = Driver(page())
+            driver.onTap = { driver.current = page(it) }
+            val nodes = PhoneLiveNodes(driver, driver.current, task, explicitGroup = sequence) {}
+            val turn = PhoneLiveTurn(1, observation = 9, controls = PhoneControls(driver.current))
+            turn.collectModel({ stream { emit(raw) } }, { false }, onDrained = { guard ->
+                assertTrue(turn.waitAfterTap)
+                nodes.stopAtWait()
+                nodes.finishTaps(guard)
+            }, dispatch = nodes::dispatch)
+            assertNull(turn.stopped)
+            assertFalse(turn.formatError)
+            assertEquals("1", driver.taps)
+            assertFalse(nodes.completedExplicitGroup)
+            assertEquals(listOf("1"), nodes.after?.calculatorReadout())
+        }
+    }
+
+    @Test fun waitDoesNotEnableOtherMixedCommands() = runTest {
+        for (raw in listOf("tap 9 1\nhome", "tap 9 1\ndone \"完成\"", "tap 9 1\ntype 9 2 \"a\"",
+            "wait\ntap 9 2", "open 9 \"菜单\"\nwait", "type 9 1 \"x\"\nwait")) {
+            val turn = PhoneLiveTurn(3)
+            val sent = mutableListOf<PhoneLiveCommand>()
+            turn.collectModel({ stream { emit(raw) } }, { false }) { cmd, _ -> sent += cmd }
+            assertTrue(raw, turn.formatError)
+            assertFalse(turn.waitAfterTap)
+            assertTrue(sent.size <= 1)
+        }
+    }
+
+    @Test fun copyableReadoutChildrenAreNotLostOrConfusedWithHistoryOrKeys() {
+        val box = PhoneBounds(0, 0, 300, 90)
+        val owner = PhoneUiNode("calc", resourceId = "calc:id/txtResult", clickable = true, bounds = box)
+        val value = PhoneUiNode("calc", text = "4608", parentRef = 1, bounds = box)
+        val history = owner.copy(resourceId = "calc:id/history_list", clickable = false, scrollable = true)
+        val button = owner.copy(resourceId = "calc:id/btn_one", className = "Button")
+        val snapshot = page().copy(nodes = listOf(owner, value, history, value.copy(text = "999", parentRef = 3),
+            button, value.copy(text = "1", parentRef = 5)))
+        assertEquals(listOf("4608"), snapshot.calculatorReadout())
+        assertFalse(confirmsReadout(snapshot.calculatorReadout(), snapshot.calculatorReadout(), "999"))
+    }
+
+    @Test fun resultAndKeysRemainInTheLimitedScientificPanelSummary() {
+        val base = symbolic("4608", false)
+        val extra = List(120) { index -> PhoneUiNode("calc", text = "科学函数 $index", clickable = true,
+            bounds = PhoneBounds(480, 110 + index, 580, 120 + index)) }
+        val state = base.copy(nodes = extra + base.nodes)
+        val summary = state.summary(task)
+        assertTrue(summary.payload.length <= 3000)
+        assertTrue(summary.shown.size < summary.candidates.size)
+        assertTrue(summary.shown.any { it.modelLabel == "4608" })
+        val controls = PhoneControls(state, summary.candidates, summary.shown)
+        assertTrue(sequence.all { it.toString() in controls.visibleKeys })
+    }
 }

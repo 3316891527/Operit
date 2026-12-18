@@ -406,49 +406,73 @@ class PhoneAgent(
         val runStarted = System.nanoTime()
         val progress = if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context) else null
         val virtualProgress = if (progress == null) VirtualDisplayOverlay.getInstance(context, agentId) else null
-        val runJob = currentCoroutineContext()[Job]
+        val runJob = requireNotNull(currentCoroutineContext()[Job])
         var feedbackSessionStarted = false
+        var closed = false
+        // 仅在主线程调用。叉号立即收窗；正常、取消和异常收尾共享同一个释放入口。
+        fun closeMainUi() {
+            if (progress == null || closed) return
+            closed = true
+            if (progress.voiceGuide === guide) progress.voiceGuide = null
+            try {
+                progress.hide()
+            } finally {
+                try {
+                    progress.setBorderEnabled(false)
+                } finally {
+                    if (feedbackSessionStarted) UIOperationOverlay.getInstance(context).endAgentSession()
+                }
+            }
+        }
         try {
+            runJob.ensureActive()
             corrections.clear()
             val initialEpoch = takeoverEpoch.get()
-            if (isPausedFlow is MutableStateFlow<Boolean>) withContext(Dispatchers.Main.immediate) {
-                if (progress != null) progress.voiceGuide = guide
-                else virtualProgress?.voiceGuide = guide
-            }
             if (progress != null) {
-                useFullscreenStatusIndicatorForAgent(context, agentId)
-                progress.show(config.maxSteps, PhoneAgentUiStatus.Working,
-                    onCancel = {
-                        PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
-                        runJob?.cancel(CancellationException("User cancelled UI automation"))
-                    },
-                    onToggleTakeOver = { paused -> toggleTakeover(isPausedFlow as? MutableStateFlow<Boolean>, paused) },
-                )
+                withContext(Dispatchers.Main.immediate) {
+                    runJob.ensureActive()
+                    useFullscreenStatusIndicatorForAgent(context, agentId)
+                    runJob.ensureActive()
+                    if (isPausedFlow is MutableStateFlow<Boolean>) progress.voiceGuide = guide
+                    progress.show(config.maxSteps, PhoneAgentUiStatus.Working,
+                        onCancel = {
+                            if (!closed) {
+                                takeoverEpoch.incrementAndGet()
+                                // 只取消持有此卡片的任务，旧窗口的回调不能取消下一轮。
+                                runJob.cancel(CancellationException("User cancelled UI automation"))
+                                closeMainUi()
+                            }
+                        },
+                        onToggleTakeOver = { paused ->
+                            if (!closed) toggleTakeover(isPausedFlow as? MutableStateFlow<Boolean>, paused)
+                        },
+                    )
+                    UIOperationOverlay.getInstance(context).beginAgentSession()
+                    feedbackSessionStarted = true
+                }
+            } else if (isPausedFlow is MutableStateFlow<Boolean>) {
+                withContext(Dispatchers.Main.immediate) { virtualProgress?.voiceGuide = guide }
             }
-            if (isMainScreenAgent) withContext(Dispatchers.Main.immediate) {
-                UIOperationOverlay.getInstance(context).beginAgentSession()
-                feedbackSessionStarted = true
-            }
+            runJob.ensureActive()
             // 预启动也可能在解析包名或等待权限后才下发，不允许越过这期间的接管。
             return withContext(inputFence(initialEpoch)) {
+                currentCoroutineContext().ensureActive()
                 runSession(task, systemPrompt, initialEpoch, onStep, isPausedFlow, targetApp)
             }
         } finally {
-            withContext(NonCancellable + Dispatchers.Main.immediate) {
-                if (progress != null) {
-                    if (progress.voiceGuide === guide) progress.voiceGuide = null
-                } else {
-                    if (virtualProgress != null && virtualProgress.voiceGuide === guide) virtualProgress.voiceGuide = null
+            // 在不可取消域内往返主线程，否则返回已取消的 IO 调度器时，后续清理会被跳过。
+            withContext(NonCancellable) {
+                pauseFlow = null
+                try {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (progress != null) closeMainUi()
+                        else if (virtualProgress != null && virtualProgress.voiceGuide === guide) virtualProgress.voiceGuide = null
+                    }
+                } finally {
+                    performance.totalMs = (System.nanoTime() - runStarted) / 1_000_000
+                    AppLogger.d("PhoneAgent", "[$agentId] performance: ${performance.summary()}")
                 }
             }
-            pauseFlow = null
-            if (progress != null) withContext(NonCancellable + Dispatchers.Main.immediate) {
-                if (feedbackSessionStarted) UIOperationOverlay.getInstance(context).endAgentSession()
-                progress.hide()
-                progress.setBorderEnabled(false)
-            }
-            performance.totalMs = (System.nanoTime() - runStarted) / 1_000_000
-            AppLogger.d("PhoneAgent", "[$agentId] performance: ${performance.summary()}")
         }
     }
 
@@ -1012,49 +1036,73 @@ class ActionHandler(
 
     private var screenshotHiddenDepth = 0
 
-    internal suspend fun tapNode(x: Int, y: Int): Boolean =
-        dispatchTapAtPixels(x, y, context.getString(R.string.phone_agent_source_nodes)).success
+    internal suspend fun tapNode(x: Int, y: Int, backend: PhoneMainSource): Boolean {
+        check(isMainScreenAgent() && backend != PhoneMainSource.IMAGE)
+        // 节点驱动已在本次输入前核实会话授权，不能在点击途中改选输入通道。
+        return dispatchMainTap(x, y, context.getString(R.string.phone_agent_source_nodes),
+            backend == PhoneMainSource.ACCESSIBILITY).success
+    }
 
     private suspend fun dispatchTapAtPixels(x: Int, y: Int, source: String): ActionExecResult {
+        if (isMainScreenAgent()) {
+            return dispatchMainTap(x, y, source, PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility)
+        }
         val channel = resolveShowerUsageContext()
-        if (!isMainScreenAgent() && !channel.canUseShowerForInput) {
+        if (!channel.canUseShowerForInput) {
             return fail(shouldFinish = true, message = context.getString(R.string.phone_agent_virtual_screen_not_started))
         }
-        // Resolve one channel before dispatch; an unconfirmed injection is never resent on another.
-        val useAccessibility = isMainScreenAgent() && PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility
-        val inputSource = when {
-            channel.canUseShowerForInput -> "shower"
-            useAccessibility -> "accessibility"
-            else -> "ui_tool"
-        }
-        AppLogger.d("ActionHandler", "[$agentId] tap_request: source=$inputSource pixel=($x,$y) origin=$source")
-        val feedback = if (isMainScreenAgent()) UIOperationOverlay.getInstance(context) else null
-        if (feedback != null) withContext(Dispatchers.Main.immediate) { feedback.hideImmediately() }
-        var delivered = false
-        try {
-            return withAgentInputFeedback {
-                if (channel.canUseShowerForInput) {
-                    val confirmed = withContext(Dispatchers.IO) {
-                        checkDisplayInput()
-                        ShowerController.tap(agentId, x, y)
-                    }
-                    if (confirmed) ok(message = "Tap injection completed at ($x,$y); verify the app response")
-                    else fail(shouldFinish = true, message = "Shower TAP injection unconfirmed at ($x,$y); task incomplete, do not automatically resend")
-                } else if (useAccessibility) {
-                    val accepted = com.ai.assistance.operit.data.repository.UIHierarchyManager.performClick(context, x, y)
-                    if (accepted) ok(message = "Accessibility tap request accepted at ($x,$y); verify the app response")
-                    else fail(message = "Accessibility tap request unconfirmed at ($x,$y); do not automatically resend")
-                } else {
-                    val params = mainDisplayParams(listOf(ToolParameter("x", x.toString()), ToolParameter("y", y.toString())))
-                    val result = toolImplementations.tap(AITool("tap", params))
-                    if (result.success) ok(message = "Tap request accepted at ($x,$y); verify the app response")
-                    else fail(message = "Tap at ($x,$y): ${result.error}")
-                }
-            }.also { delivered = it.success }
-        } finally {
-            if (feedback != null) withContext(NonCancellable + Dispatchers.Main.immediate) {
-                feedback.showAgentTap(x, y, delivered, source)
+        AppLogger.d("ActionHandler", "[$agentId] tap_request: source=shower pixel=($x,$y) origin=$source")
+        return withAgentInputFeedback {
+            val confirmed = withContext(Dispatchers.IO) {
+                checkDisplayInput()
+                ShowerController.tap(agentId, x, y)
             }
+            if (confirmed) ok(message = "Tap injection completed at ($x,$y); verify the app response")
+            else fail(shouldFinish = true, message = "Shower TAP injection unconfirmed at ($x,$y); task incomplete, do not automatically resend")
+        }
+    }
+
+    private suspend fun dispatchMainTap(x: Int, y: Int, source: String, accessibility: Boolean): ActionExecResult {
+        val inputSource = if (accessibility) "accessibility" else "ui_tool"
+        AppLogger.d("ActionHandler", "[$agentId] tap_request: source=$inputSource pixel=($x,$y) origin=$source")
+        val progress = UIAutomationProgressOverlay.getInstance(context)
+        val feedback = UIOperationOverlay.getInstance(context)
+        var covered = false
+        var delivered = false
+        val start = System.nanoTime()
+        var ready = 0L
+        try {
+            // 反馈层始终不可触摸，三层窗口已有联合透明度预算；连续按键不必来回隐藏反馈层。
+            withContext(Dispatchers.Main.immediate) {
+                covered = progress.interceptsTap(x, y)
+                if (covered) progress.setInputPassthrough(true)
+            }
+            checkPhoneInput()
+            ready = System.nanoTime()
+            val result = if (accessibility) {
+                val accepted = com.ai.assistance.operit.data.repository.UIHierarchyManager.performClick(context, x, y)
+                if (accepted) ok(message = "Accessibility tap request accepted at ($x,$y); verify the app response")
+                else fail(message = "Accessibility tap request unconfirmed at ($x,$y); do not automatically resend")
+            } else {
+                val params = mainDisplayParams(listOf(ToolParameter("x", x.toString()), ToolParameter("y", y.toString())))
+                val tap = toolImplementations.tap(AITool("tap", params))
+                if (tap.success) ok(message = "Tap request accepted at ($x,$y); verify the app response")
+                else fail(message = "Tap at ($x,$y): ${tap.error}")
+            }
+            delivered = result.success
+            return result
+        } finally {
+            val end = System.nanoTime()
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main.immediate) {
+                    if (covered) progress.setInputPassthrough(false)
+                    if (ready != 0L) feedback.showAgentTap(x, y, delivered, source)
+                }
+            }
+            val prepared = if (ready == 0L) end else ready
+            AppLogger.d("ActionHandler", "main_tap_timing: backend=$inputSource covered=$covered delivered=$delivered " +
+                "prepare_ms=${(prepared - start) / 1_000_000} inject_ms=${(end - prepared) / 1_000_000} " +
+                "feedback_ms=${(System.nanoTime() - end) / 1_000_000}")
         }
     }
 

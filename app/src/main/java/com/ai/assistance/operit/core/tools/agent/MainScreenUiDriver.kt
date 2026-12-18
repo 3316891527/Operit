@@ -125,9 +125,16 @@ internal class MainScreenUiDriver(
         val bounds = node.bounds ?: throw PhoneUiException("Tap target has no bounds")
         if (!bounds.isUsable) throw PhoneUiException("Tap target has no usable bounds")
         AppLogger.d("PhoneAgent", "node_tap_request: pixel=(${bounds.centerX},${bounds.centerY}) resource_id=${node.resourceId}")
+        val start = System.nanoTime()
         beforeInput()
         checkPhoneInput()
-        tapAt(bounds.centerX, bounds.centerY)
+        val ready = System.nanoTime()
+        try {
+            tapAt(bounds.centerX, bounds.centerY)
+        } finally {
+            AppLogger.d("PhoneAgent", "node_tap_timing: permission_ms=${(ready - start) / 1_000_000} " +
+                "dispatch_ms=${(System.nanoTime() - ready) / 1_000_000}")
+        }
     }
 
     override suspend fun type(node: PhoneUiNode, text: String): Boolean {
