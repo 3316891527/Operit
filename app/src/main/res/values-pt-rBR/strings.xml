@@ -8353,6 +8353,18 @@
     <string name="image_editor_eraser">Borracha</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Salve o arquivo antes de mudar para a visualização somente leitura.</string>
+    <string name="workspace_as_text">Editar texto</string>
+    <string name="workspace_as_archive">Ver arquivo compactado</string>
+    <string name="workspace_as_image">Ver imagem</string>
+    <string name="workspace_as_audio">Reproduzir áudio</string>
+    <string name="workspace_as_video">Reproduzir vídeo</string>
+    <string name="workspace_as_xml">Editar XML</string>
+    <string name="workspace_as_apk">Dados do APK</string>
+    <string name="workspace_as_font">Ver fonte</string>
+    <string name="workspace_as_html">Prévia da web</string>
+    <string name="workspace_as_svg">Ferramentas SVG</string>
+    <string name="workspace_as_sqlite">Ver SQLite</string>
     <string name="workspace_svg_edit">Editar código</string>
     <string name="workspace_svg_to_xml">Converter para XML</string>
     <string name="workspace_svg_to_png">Converter para PNG</string>

@@ -8513,6 +8513,18 @@
     <string name="image_editor_eraser">Penghapus</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Simpan file sebelum beralih ke pratinjau hanya baca.</string>
+    <string name="workspace_as_text">Edit teks</string>
+    <string name="workspace_as_archive">Buka arsip</string>
+    <string name="workspace_as_image">Lihat gambar</string>
+    <string name="workspace_as_audio">Putar audio</string>
+    <string name="workspace_as_video">Putar video</string>
+    <string name="workspace_as_xml">Edit XML</string>
+    <string name="workspace_as_apk">Info APK</string>
+    <string name="workspace_as_font">Lihat font</string>
+    <string name="workspace_as_html">Pratinjau web</string>
+    <string name="workspace_as_svg">Alat SVG</string>
+    <string name="workspace_as_sqlite">Lihat SQLite</string>
     <string name="workspace_svg_edit">Edit sumber</string>
     <string name="workspace_svg_to_xml">Konversi ke XML</string>
     <string name="workspace_svg_to_png">Konversi ke PNG</string>

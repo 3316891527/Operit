@@ -102,7 +102,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.preview.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.delimitedPreviewSeparator
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isFontPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isSqlitePreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isWorkspaceSpecialBinaryPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceReadOnlyDocumentPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isAudio
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isHtml
@@ -152,7 +151,9 @@ fun WorkspaceManager(
             if (entryRequest.action == WorkspaceEntryAction.FILES) currentFileIndex = -2
         }
     }
-    var filePreviewStates by remember { mutableStateOf(mapOf<String, Boolean>()) }
+    var filePreviewStates by remember(workspacePath, workspaceEnv) {
+        mutableStateOf(if (initialFile?.mimeType == "text/html") mapOf(initialFile.key to true) else emptyMap())
+    }
     var fileLineNavigationRequests by remember(workspacePath, workspaceEnv) { mutableStateOf(mapOf<String, Int>()) }
     var markdownLinkTarget by remember(workspacePath, workspaceEnv) { mutableStateOf<WorkspaceFileLink?>(null) }
     var markdownNavigationJob by remember { mutableStateOf<Job?>(null) }
@@ -462,16 +463,23 @@ fun WorkspaceManager(
 
         if (existingIndex != -1) {
             val existing = openFiles[existingIndex]
-            // 二进制预览与文本共用标签，切换模式前保留未保存的编辑内容。
-            val supportsTextMode = isWorkspaceSvg(fileInfo.path) || isWorkspaceSpecialBinaryPreview(fileInfo.path)
-            if (supportsTextMode && existing.isReadOnlyPreview != fileInfo.isReadOnlyPreview &&
-                fileInfo.key !in unsavedFiles) {
-                if (!fileInfo.isReadOnlyPreview) {
+            // 同一路径切换查看方式时，文本模式复用编辑缓冲区；不能用只读预览覆盖未保存内容。
+            val updated = existing.reopenAs(fileInfo, fileInfo.key in unsavedFiles)
+            if (updated == null) {
+                currentFileIndex = existingIndex
+                filePreviewStates = filePreviewStates + (fileInfo.key to false)
+                OKToast.info(context, context.getString(R.string.workspace_preview_save_first)).show()
+                return
+            }
+            if (fileInfo.mimeType != existing.mimeType) {
+                if (existing.isReadOnlyPreview || fileInfo.isReadOnlyPreview) {
                     editorSessions.remove(fileInfo.key)
                     diskContents.remove(fileInfo.key)
                 }
-                openFiles = openFiles.toMutableList().apply { this[existingIndex] = fileInfo }
-                filePreviewStates = filePreviewStates + (fileInfo.key to false)
+                openFiles = openFiles.toMutableList().apply { this[existingIndex] = updated }
+                filePreviewStates = filePreviewStates + (fileInfo.key to (fileInfo.mimeType == "text/html"))
+            } else if (fileInfo.mimeType == "text/html") {
+                filePreviewStates = filePreviewStates + (fileInfo.key to true)
             }
             // 已打开的文件保留内存内容，仅更新显式定位和活动标签。
             if (fileInfo.initialLine != null) {
@@ -491,8 +499,8 @@ fun WorkspaceManager(
             // 初始化预览状态
             filePreviewStates =
                     filePreviewStates.toMutableMap().apply {
-                        // 文本文件默认进入现有编辑器，预览由用户主动切换。
-                        this[fileInfo.key] = false
+                        // 只有自选网页预览直接进入渲染模式，已登记的网页文件仍默认编辑。
+                        this[fileInfo.key] = fileInfo.mimeType == "text/html"
                     }
         }
     }
@@ -790,6 +798,8 @@ fun WorkspaceManager(
 
                                 WorkspaceImagePreview(
                                     fileName = fileInfo.name,
+                                    isSvg = fileInfo.mimeType.equals("image/svg+xml", ignoreCase = true) ||
+                                        isWorkspaceSvg(fileInfo.name),
                                     previewUri = previewUri,
                                     isSourceLoading = previewFileState.loading,
                                     errorMessage = previewFileState.errorMessage,
@@ -896,7 +906,11 @@ fun WorkspaceManager(
                             // 其他所有情况：使用CodeEditor
                             else -> {
                                 key(fileInfo.key) {
-                                    val fileLanguage = LanguageDetector.detectLanguage(fileInfo.name)
+                                    val fileLanguage = when (fileInfo.mimeType) {
+                                        "text/xml" -> "xml"
+                                        "text/html" -> "html"
+                                        else -> LanguageDetector.detectLanguage(fileInfo.name)
+                                    }
                                     CodeEditor(
                                             session = editorSessions.getOrPut(fileInfo.key) { EditorSession(fileInfo.content, WorkspaceChangeAccess.backend(context, fileInfo.environment)) },
                                             readOnly = editorSession?.readOnly == true,

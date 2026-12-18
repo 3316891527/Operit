@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isReadOnlyPreview
 import java.io.File
 import kotlinx.serialization.Serializable
 
@@ -17,3 +18,11 @@ data class OpenFileInfo(
 
 internal val OpenFileInfo.key: String
     get() = "$environment:$path"
+
+/** 同一标签的文本视图共用内存内容；切到只读查看器之前必须保存修改。 */
+internal fun OpenFileInfo.reopenAs(request: OpenFileInfo, unsaved: Boolean): OpenFileInfo? {
+    require(key == request.key)
+    if (mimeType == request.mimeType) return this
+    if (request.isReadOnlyPreview && unsaved) return null
+    return if (isReadOnlyPreview || request.isReadOnlyPreview) request else copy(mimeType = request.mimeType)
+}

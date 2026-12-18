@@ -126,7 +126,7 @@ internal fun ExternalFilePage(tab: ExternalFile, model: ChatViewModel, currentCh
             WorkspaceFileLinkDialog(model, chat,
                 WorkspaceFileLink(opened.path, opened.environment, line = opened.initialLine,
                     editAsText = opened.mimeType.startsWith("text/")),
-                onDismiss = { editor = null })
+                onDismiss = { editor = null }, browserFile = opened)
         } else if (opening) {
             WorkspaceFileLinkDialog(model, chat,
                 WorkspaceFileLink(file.path, "android", editAsText = !supported || editable, resolvedMime = tab.mime),

@@ -68,7 +68,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceDetectedMimeType
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceHasTextAssociation
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenMessage
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
@@ -133,6 +134,8 @@ internal fun FileBrowser(
     var showFullSearch by remember { mutableStateOf(false) }
     var searchScope by remember { mutableStateOf(emptyList<WorkspaceSearchEntry>()) }
     var archivePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var manualArchive by rememberSaveable { mutableStateOf(false) }
+    var showArchiveApkInfo by rememberSaveable { mutableStateOf(false) }
     var archiveEnvironment by rememberSaveable { mutableStateOf(workspaceEnvironment(environment)) }
     var extractionTargets by remember { mutableStateOf<List<WorkspaceLocation>?>(null) }
     var compressionTargets by remember { mutableStateOf<List<FileBrowserClipboardItem>?>(null) }
@@ -161,6 +164,8 @@ internal fun FileBrowser(
     var repoBookmarkNameError by remember { mutableStateOf<String?>(null) }
     // 用于控制长按上下文菜单的状态
     var contextMenuExpandedFor by remember { mutableStateOf<DirectoryEntry?>(null) }
+    var chooseFor by remember(currentPath, currentEnvironment) { mutableStateOf<WorkspaceLocation?>(null) }
+    var svgMenuFor by remember(currentPath, currentEnvironment) { mutableStateOf<WorkspaceLocation?>(null) }
     var svgConversion by remember(currentPath, currentEnvironment) { mutableStateOf<WorkspaceSvgConversionRequest?>(null) }
     var sortMode by rememberSaveable { mutableStateOf(0) }
     var descending by rememberSaveable { mutableStateOf(false) }
@@ -545,45 +550,44 @@ internal fun FileBrowser(
     }
 
     fun openFile(
-        filePath: String,
-        asText: Boolean = false,
-        fileEnvironment: String = workspaceEnvironment(currentEnvironment),
+        location: WorkspaceLocation,
+        explicit: WorkspaceBrowserOpen? = null,
         initialLine: Int? = null,
-        onOpened: () -> Unit = {},
     ) {
         if (isLoading) return
-        if (!asText && workspaceArchiveKind(filePath) != null) {
-            archivePath = filePath
-            archiveEnvironment = fileEnvironment
-            return
-        }
+        val (path, env) = location
+        errorMessage = null
         isOperationLoading = true
         coroutineScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    val mimeType = if (asText) "text/plain" else
-                        workspaceMimeTypeForFile(context, filePath, fileEnvironment)
-                    val route = if (asText) WorkspaceFileRoute.TEXT else workspaceFileRoute(filePath, mimeType)
-                    if (route == WorkspaceFileRoute.SYSTEM) {
-                        operations.externalOpen(filePath, fileEnvironment, false)
-                        null
-                    } else if (route == WorkspaceFileRoute.PREVIEW) {
-                        OpenFileInfo(filePath, "", System.currentTimeMillis(), mimeType = mimeType, environment = fileEnvironment)
-                    } else {
-                        val content = readWorkspaceTextFile(context, filePath, fileEnvironment)
-                        OpenFileInfo(filePath, content, System.currentTimeMillis(),
-                            mimeType = "text/plain", environment = fileEnvironment)
-                    }
+                // 自动识别仅用于普通单击；高亮关联和数据库文件头识别先于未知类型弹窗。
+                val action = explicit ?: withContext(Dispatchers.IO) {
+                    val mime = if (isWorkspaceSvg(path) || workspaceArchiveKind(path) != null) ""
+                        else workspaceDetectedMimeType(context, path, env)
+                    workspaceBrowserOpen(path, mime) { workspaceHasTextAssociation(context, path, env) }
                 }
-                result?.let {
-                    onOpened()
-                    onFileOpen(it.copy(initialLine = initialLine))
+                when (action) {
+                    WorkspaceBrowserOpen.Choose -> chooseFor = location
+                    WorkspaceBrowserOpen.SvgMenu -> svgMenuFor = location
+                    is WorkspaceBrowserOpen.Archive -> {
+                        manualArchive = action.manual
+                        showArchiveApkInfo = action.apk
+                        archiveEnvironment = env
+                        archivePath = path
+                    }
+                    is WorkspaceBrowserOpen.File -> {
+                        val content = if (action.readText) readWorkspaceTextFile(context, path, env) else ""
+                        // 已提取的归档条目有独立缓存；成功打开后再关闭归档窗口。
+                        archivePath = null
+                        onFileOpen(OpenFileInfo(path, content, System.currentTimeMillis(), mimeType = action.mime,
+                            environment = env, initialLine = initialLine))
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLogger.e("WorkspaceFileBrowser", "打开文件失败", e)
-                errorMessage = workspaceFileOpenMessage(context, filePath, e)
+                errorMessage = workspaceFileOpenMessage(context, path, e)
             } finally {
                 isOperationLoading = false
             }
@@ -643,6 +647,8 @@ internal fun FileBrowser(
             showBookmarks = false
             bookmarkLocation = null
             contextMenuExpandedFor = null
+            chooseFor = null
+            svgMenuFor = null
             svgConversion = null
             showSelectionMenu = false
             swipeInProgress = false
@@ -736,8 +742,8 @@ internal fun FileBrowser(
     if (showFullSearch && browserActive) WorkspaceSearchDialog(currentLocation, browserSettings, { showFullSearch = false }, selected = searchScope) { hit ->
         showFullSearch = false
         if (hit.entry.directory) loadDirectory(hit.entry.location.path, hit.entry.location.environment)
-        else openFile(hit.entry.location.path, asText = hit.content != null,
-            fileEnvironment = hit.entry.location.environment, initialLine = hit.content?.line)
+        else openFile(hit.entry.location, explicit = if (hit.content != null) WorkspaceOpenAs.TEXT.action() else null,
+            initialLine = hit.content?.line)
     }
 
     if (showCreateFileDialog && browserActive) {
@@ -857,13 +863,11 @@ internal fun FileBrowser(
         })
     }
     archivePath?.takeIf { browserActive }?.let { path ->
-        key(path, archiveEnvironment) {
+        key(path, archiveEnvironment, manualArchive, showArchiveApkInfo) {
             WorkspaceArchiveBrowser(WorkspaceLocation(path, archiveEnvironment),
                 onDismiss = { archivePath = null; loadDirectory(currentPath) },
-                onOpen = { opened ->
-                    // 归档是独立窗口，先关闭它才能看到刚创建的工作区标签。
-                    openFile(opened.path, fileEnvironment = opened.environment, onOpened = { archivePath = null })
-                })
+                onOpen = { opened -> openFile(opened) },
+                detectFormat = manualArchive, showApkInfo = showArchiveApkInfo)
         }
     }
     extractionTargets?.takeIf { browserActive }?.let { targets ->
@@ -919,20 +923,41 @@ internal fun FileBrowser(
             },
         )
     }
+    // 归档窗口会遮住目录顶部的错误栏，打开条目失败时在原窗口上方提示。
+    if (browserActive && archivePath != null) errorMessage?.let { message ->
+        AlertDialog(onDismissRequest = { errorMessage = null },
+            title = { Text(stringResource(R.string.file_error_open_failed)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(R.string.close)) } })
+    }
+    chooseFor?.takeIf { browserActive }?.let { location ->
+        WorkspaceOpenAsDialog(location.path.substringAfterLast('/'), onDismiss = { chooseFor = null }) { choice ->
+            chooseFor = null
+            openFile(location, choice.action())
+        }
+    }
+    svgMenuFor?.takeIf { browserActive }?.let { location ->
+        val name = location.path.substringAfterLast('/')
+        WorkspaceSvgActionMenu(name, onDismiss = { svgMenuFor = null },
+            onEdit = {
+                svgMenuFor = null
+                openFile(location, WorkspaceOpenAs.XML.action())
+            },
+            onView = {
+                svgMenuFor = null
+                openFile(location, WorkspaceBrowserOpen.File("image/svg+xml"))
+            },
+            onConvert = { format ->
+                svgMenuFor = null
+                val destination = if (archivePath == null) requireNotNull(workspaceParent(location)) else currentLocation
+                svgConversion = WorkspaceSvgConversionRequest(name, format, destination) {
+                    WorkspaceThumbnailLoader.prepareFile(context, location)
+                }
+            })
+    }
+    // 长按只做文件管理，不按后缀替换删除、重命名等通用操作。
     contextMenuExpandedFor?.takeIf { browserActive }?.let { target ->
-        if (!target.isDirectory && isWorkspaceSvg(target.name)) {
-            val location = workspaceChild(currentLocation, target.name)
-            WorkspaceSvgActionMenu(target.name, onDismiss = { contextMenuExpandedFor = null },
-                onEdit = {
-                    contextMenuExpandedFor = null
-                    openFile(location.path, asText = true, fileEnvironment = location.environment)
-                }, onConvert = { format ->
-                    contextMenuExpandedFor = null
-                    svgConversion = WorkspaceSvgConversionRequest(target.name, format, currentLocation) {
-                        WorkspaceThumbnailLoader.prepareFile(context, location)
-                    }
-                })
-        } else FileBrowserContextMenu(target.name, target.isDirectory, clipboard.isNotEmpty(),
+        FileBrowserContextMenu(target.name, target.isDirectory, clipboard.isNotEmpty(),
             onDismiss = { contextMenuExpandedFor = null },
             onCopy = { cut ->
                 FileBrowserClipboard.set(FileBrowserClipboardItem(joinPath(currentPath, target.name), currentEnvironment, cut, target.isDirectory))
@@ -1151,7 +1176,7 @@ internal fun FileBrowser(
                                             val filePath =
                                                 if (isSafEnv) joinPath(currentPath, item.name)
                                                 else File(currentPath, item.name).path
-                                            openFile(filePath)
+                                            openFile(WorkspaceLocation(filePath, currentLocation.environment))
                                         }
                                     },
                                     onLongPress = {

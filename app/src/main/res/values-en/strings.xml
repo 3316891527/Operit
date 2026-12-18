@@ -9474,6 +9474,18 @@
     <string name="thinking_config_advanced_preserved">Compound match conditions and advanced fields are preserved. Only the displayed match condition is edited here.</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Save the file before switching to a read-only preview.</string>
+    <string name="workspace_as_text">Edit text</string>
+    <string name="workspace_as_archive">Browse archive</string>
+    <string name="workspace_as_image">View image</string>
+    <string name="workspace_as_audio">Play audio</string>
+    <string name="workspace_as_video">Play video</string>
+    <string name="workspace_as_xml">Edit XML</string>
+    <string name="workspace_as_apk">APK info</string>
+    <string name="workspace_as_font">View font</string>
+    <string name="workspace_as_html">Web preview</string>
+    <string name="workspace_as_svg">SVG tools</string>
+    <string name="workspace_as_sqlite">View SQLite</string>
     <string name="workspace_svg_edit">Edit source</string>
     <string name="workspace_svg_to_xml">Convert to XML</string>
     <string name="workspace_svg_to_png">Convert to PNG</string>

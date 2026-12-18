@@ -9108,6 +9108,18 @@
     <string name="image_editor_eraser">Radieră</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Salvează fișierul înainte de a trece la previzualizarea doar în citire.</string>
+    <string name="workspace_as_text">Editează textul</string>
+    <string name="workspace_as_archive">Deschide arhiva</string>
+    <string name="workspace_as_image">Vezi imaginea</string>
+    <string name="workspace_as_audio">Redă audio</string>
+    <string name="workspace_as_video">Redă video</string>
+    <string name="workspace_as_xml">Editează XML</string>
+    <string name="workspace_as_apk">Informații APK</string>
+    <string name="workspace_as_font">Vezi fontul</string>
+    <string name="workspace_as_html">Previzualizare web</string>
+    <string name="workspace_as_svg">Instrumente SVG</string>
+    <string name="workspace_as_sqlite">Vezi SQLite</string>
     <string name="workspace_svg_edit">Editează sursa</string>
     <string name="workspace_svg_to_xml">Convertește în XML</string>
     <string name="workspace_svg_to_png">Convertește în PNG</string>

@@ -9450,6 +9450,18 @@
     <string name="thinking_config_advanced_preserved">复合匹配条件和高级字段会完整保留；这里只修改显示出的匹配条件。</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">请先保存当前文件，再切换到只读预览</string>
+    <string name="workspace_as_text">编辑文本</string>
+    <string name="workspace_as_archive">浏览压缩包</string>
+    <string name="workspace_as_image">查看图像</string>
+    <string name="workspace_as_audio">播放音频</string>
+    <string name="workspace_as_video">播放视频</string>
+    <string name="workspace_as_xml">编辑 XML</string>
+    <string name="workspace_as_apk">APK 信息</string>
+    <string name="workspace_as_font">查看字体</string>
+    <string name="workspace_as_html">网页预览</string>
+    <string name="workspace_as_svg">SVG 功能</string>
+    <string name="workspace_as_sqlite">查看 SQLite</string>
     <string name="workspace_svg_edit">编辑源码</string>
     <string name="workspace_svg_to_xml">转为 XML</string>
     <string name="workspace_svg_to_png">转为 PNG</string>

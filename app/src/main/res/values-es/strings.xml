@@ -8584,6 +8584,18 @@
     <string name="image_editor_eraser">Borrador</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Guarda el archivo antes de cambiar a la vista previa de solo lectura.</string>
+    <string name="workspace_as_text">Editar texto</string>
+    <string name="workspace_as_archive">Ver archivo comprimido</string>
+    <string name="workspace_as_image">Ver imagen</string>
+    <string name="workspace_as_audio">Reproducir audio</string>
+    <string name="workspace_as_video">Reproducir vídeo</string>
+    <string name="workspace_as_xml">Editar XML</string>
+    <string name="workspace_as_apk">Datos del APK</string>
+    <string name="workspace_as_font">Ver fuente</string>
+    <string name="workspace_as_html">Vista web</string>
+    <string name="workspace_as_svg">Opciones SVG</string>
+    <string name="workspace_as_sqlite">Ver SQLite</string>
     <string name="workspace_svg_edit">Editar código</string>
     <string name="workspace_svg_to_xml">Convertir a XML</string>
     <string name="workspace_svg_to_png">Convertir a PNG</string>

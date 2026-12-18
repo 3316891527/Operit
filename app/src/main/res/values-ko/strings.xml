@@ -8360,6 +8360,18 @@
     <string name="image_editor_eraser">지우개</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">읽기 전용 미리보기로 전환하기 전에 파일을 저장하세요.</string>
+    <string name="workspace_as_text">텍스트 편집</string>
+    <string name="workspace_as_archive">압축 파일 열기</string>
+    <string name="workspace_as_image">이미지 보기</string>
+    <string name="workspace_as_audio">오디오 재생</string>
+    <string name="workspace_as_video">동영상 재생</string>
+    <string name="workspace_as_xml">XML 편집</string>
+    <string name="workspace_as_apk">APK 정보</string>
+    <string name="workspace_as_font">글꼴 보기</string>
+    <string name="workspace_as_html">웹 미리보기</string>
+    <string name="workspace_as_svg">SVG 도구</string>
+    <string name="workspace_as_sqlite">SQLite 보기</string>
     <string name="workspace_svg_edit">소스 편집</string>
     <string name="workspace_svg_to_xml">XML로 변환</string>
     <string name="workspace_svg_to_png">PNG로 변환</string>

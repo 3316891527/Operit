@@ -2,8 +2,11 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfigParser
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserOpen
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceOpenAs
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.action
+import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceBrowserOpen
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -19,27 +22,31 @@ class WorkspaceFilePreviewSupportTest {
         return EditorHighlightConfiguration(languages = mapOf("demolang" to language)).also { it.validate() }
     }
 
-    @Test fun registeredUnknownNamesAndExtensionsOpenAsText() {
+    @Test fun registeredUnknownNamesAndExtensionsOpenAsText() = runBlocking {
         val config = customConfiguration()
         for (path in listOf("/workspace/sample.OPERITDEMO", "/workspace/demo.special")) {
-            val mime = workspaceMimeTypeForContent(path, "application/octet-stream", true, config)
-            assertEquals("text/plain", mime)
-            assertEquals(WorkspaceFileRoute.TEXT, workspaceFileRoute(path, mime))
+            val action = workspaceBrowserOpen(path, "application/octet-stream") {
+                config.matchesWorkspaceText(path) { true }
+            }
+            assertEquals(WorkspaceOpenAs.TEXT.action(), action)
+            assertFalse(config.matchesWorkspaceText(path) { false })
         }
-        val binaryMime = workspaceMimeTypeForContent("sample.operitdemo", "application/octet-stream", false, config)
-        assertEquals(WorkspaceFileRoute.SYSTEM, workspaceFileRoute("sample.operitdemo", binaryMime))
-        assertEquals("application/octet-stream", workspaceMimeTypeForContent("sample.unknown", "application/octet-stream", true, config))
+        val binary = workspaceBrowserOpen("sample.operitdemo", "application/octet-stream") {
+            config.matchesWorkspaceText("sample.operitdemo") { false }
+        }
+        assertEquals(WorkspaceBrowserOpen.Choose, binary)
+        assertFalse(config.matchesWorkspaceText("sample.unknown") { error("没有关联时不应采样文本") })
     }
 
-    @Test fun customAssociationsPreserveMediaAndArchiveRoutes() {
+    @Test fun customAssociationsPreserveMediaAndArchiveRoutes() = runBlocking {
         val config = customConfiguration()
         for ((path, original, expected) in listOf(
-            Triple("image.png", "image/png", WorkspaceFileRoute.PREVIEW),
-            Triple("bundle.zip", "application/zip", WorkspaceFileRoute.ARCHIVE),
+            Triple("image.png", "image/png", WorkspaceBrowserOpen.File("image/png")),
+            Triple("bundle.zip", "application/zip", WorkspaceBrowserOpen.Archive(manual = false, apk = false)),
         )) {
-            val mime = workspaceMimeTypeForContent(path, original, true, config)
-            assertEquals(original, mime)
-            assertEquals(expected, workspaceFileRoute(path, mime))
+            assertTrue(config.matchesWorkspaceText(path) { true })
+            val action = workspaceBrowserOpen(path, original) { error("已知预览不应查询自定义关联") }
+            assertEquals(expected, action)
         }
     }
 
