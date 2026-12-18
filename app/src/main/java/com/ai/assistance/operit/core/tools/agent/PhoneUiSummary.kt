@@ -101,6 +101,7 @@ internal data class PhoneUiSummary(
                     if (node.description.length > LABEL_LIMIT) put("desc_truncated", true)
                 }
                 if (node.clickable) put("clickable", true)
+                if (node.scrollable) put("scrollable", true)
                 if (node.editable) put("editable", true)
                 if (node.focused) put("focused", true)
                 if (node.selected) put("selected", true)

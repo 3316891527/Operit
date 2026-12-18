@@ -13,6 +13,27 @@ internal object PhoneLocalProtocol {
         "\nAPP_LAUNCH_STATE 区分启动请求已受理、直接复用已在前台的 App 和页面就绪。节点缺失或读取失败不代表软件启动失败。same_app_launch_allowed=false 时，在当前 App 上继续等待或请求 Inspect/Observe，不得再次 Launch。点击受理不等于目标控件已响应。\n"
     }
 
+    fun livePrompt(english: Boolean, nodes: Boolean, images: Boolean): String = buildString {
+        appendLine(if (english) "USER_CORRECTION supersedes conflicting instructions. Check progress first. End each fast command with a newline."
+            else "USER_CORRECTION 是用户接管后的纠正，优先于冲突的旧要求。先检查已完成的步骤。每条快速指令后立即换行。")
+        if (nodes) appendLine(if (english) """
+Fast mode exception to the single-answer format, ACCESSIBILITY_MAIN only. For a user-specified menu path, output ONLY plain lines, no tags, one per target: open 7 "Settings"
+open 7 "Display"
+Replace 7 on EVERY line with this UI_STATE.screen. Only use exact labels in task order. First target must be visible, each next one must be on a new page. For an explicit calculator expression use one line: keys 7 "128×36=". Use visible key symbols. Do not mix formats. Max 16 actions including each key and never exceed ACTION_BUDGET. Never use for secrets, consent, sending, deletion, purchases or final submissions. Wait for a new observation before finishing.
+For scrolling a visible list with scrollable=true use one plain line: scroll 7 3 down (screen, list ref, down or up). Never guess coordinates.
+""" else """
+主屏节点模式 ACCESSIBILITY_MAIN 的快速指令是单条回复格式的例外。明确菜单路径优先直接输出多行纯文本，不要标签、解释或代码块，例如：
+open 7 "设置"
+open 7 "显示"
+每行的 7 都换成本轮 UI_STATE.screen。只用任务按顺序指明的完整菜单名，首项须已显示，后续项须在新页。计算器完整算式优先一行 keys 7 "128×36="，仅用实际显示的键。不要混用格式。每轮最多 16 步，每键计一步，不超过 ACTION_BUDGET。敏感信息、授权、发送、删除、购买和提交禁止连用。下一轮看实际结果再结束。
+对于 scrollable=true 的可见列表，直接输出一行 scroll 7 3 down（替换为 screen、列表 ref、down 或 up），无需截图。
+""")
+        if (!images) appendLine(if (english) "Text-only controller: no Inspect, coordinate or screenshot actions. If nodes are insufficient, request Take_over."
+            else "纯文本控制器不支持 Inspect、坐标或截图动作，节点不足时交给用户接管。")
+        else appendLine(if (english) "For a SCREENSHOT swipe only, prefer one plain line without tags: swipe 500 700 500 300 (replace with observed start and end, 0..999). Never chain coordinates."
+            else "SCREENSHOT 下滑动优先直接输出一行纯文本 swipe 500 700 500 300，不带标签；替换为图中起点和终点的 0..999 坐标。不得连续盲滑。")
+    }
+
     private const val CN = """
 
 主屏通用节点协议：
@@ -24,7 +45,7 @@ internal object PhoneLocalProtocol {
 3. 明确请求图片：{"action":"Inspect"}。下一轮只有新截图，不再同时读取 XML；节点编号失效，用原有单步操作处理图像。
 4. 明确请求节点：{"action":"Observe"}。下一轮只有新节点摘要。
 
-需要滑动时先 Inspect 查看可滚区域，再用本轮截图的坐标 Swipe；不得根据 zone 或 list 角色猜测坐标。当前所需按钮已显示时优先 Tap，无需先把列表滑到底。
+没有可定位列表且支持图片时，先 Inspect 查看可滚区域，再用本轮截图的坐标 Swipe；不得根据 zone 或 list 角色猜测坐标。当前所需按钮已显示时优先 Tap，无需先把列表滑到底。
 图像模式在原有单步动作后继续使用截图；Observe 切换到节点模式。节点动作被拒绝或尚无可验证变化时仍返回节点摘要，需要图像时明确 Inspect。
 
 把 screen/ref 换成本轮真实值。普通点击不要求猜测下一页资源 ID；先点击当前真实入口，依据返回的新页面决定下一步。Type 自动替换内容并检查逐字回读；未聚焦时先点输入框。ref 不能跨观察使用、不能保存成复用模板。
@@ -49,7 +70,7 @@ Start with compact text nodes. Return ONE existing do()/finish() command or ONE 
 3. Request an image: {"action":"Inspect"}. The next observation is screenshot-only, with no extra XML read. Node references are invalid; use existing single-step visual actions.
 4. Request nodes: {"action":"Observe"}. The next observation is node-only.
 
-Before scrolling, Inspect the actual scrollable region, then use current screenshot coordinates for Swipe; never guess coordinates from zone or the list role. Tap an already visible needed button without first scrolling to the end.
+When no list can be identified and images are supported, Inspect the actual scrollable region, then use current screenshot coordinates for Swipe; never guess coordinates from zone or the list role. Tap an already visible needed button without first scrolling to the end.
 Image mode keeps using screenshots after existing single-step actions; Observe switches to node mode. Rejected or unverified node actions still return nodes. Request Inspect explicitly when an image is needed.
 
 Use actual screen/ref values. A single Tap does not require predicting selectors on an unseen page. Navigate through the observed entry and decide from the returned page. Type replaces text and verifies exact readback; tap an unfocused input first. Never reuse a ref on another observation or save it in a template.

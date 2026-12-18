@@ -47,11 +47,19 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
                 PhoneLocalAction.Wait -> throw PhoneUiException("A numbered node action cannot be Wait")
             }
             if (!accepted) throw PhoneUiException("Action delivery was not confirmed; do not resend without inspection")
-            // The installed provider has no event subscription. Keep this explicit settling delay
-            // separate from event-driven waiting; it is not a claim that the whole page is ready.
-            delay(300)
-            settleMs = 300
-            val after = driver.read().also { latest = it }
+            // 第一次读回若已发生交互变化即可继续；旧页面或异步输入再等到原先的观察时点。
+            delay(75)
+            settleMs = 75
+            checkpoint()
+            var after = driver.read().also { latest = it }
+            checkpoint()
+            if (before.sameVisiblePage(after)) {
+                delay(225)
+                settleMs += 225
+                checkpoint()
+                after = driver.read().also { latest = it }
+                checkpoint()
+            }
             val verified = when (command.action) {
                 PhoneLocalAction.Type -> {
                     val inputs = after.nodes.filter {
@@ -63,7 +71,7 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
                     }
                     if (inputs.size != 1 || inputs.single().text != command.text) {
                         return PhonePlanResult(0, 1, true, true, false,
-                            "Text was delivered but exact readback was not confirmed; inspect the new state", 300, snapshot = after)
+                            "Text was delivered but exact readback was not confirmed; inspect the new state", settleMs, snapshot = after)
                     }
                     if (node.text != command.text) 1 else 0
                 }
@@ -72,7 +80,7 @@ internal class PhoneNodeActionExecutor(private val driver: PhoneUiDriver) {
             }
             return PhonePlanResult(1, 1, true, true, true,
                 if (command.action == PhoneLocalAction.Type) "Input readback matches; verify the user's task outcome"
-                else "Tap dispatched; inspect the returned state to determine whether it reached the intended page", 300, verified, after)
+                else "Tap dispatched; inspect the returned state to determine whether it reached the intended page", settleMs, verified, after)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

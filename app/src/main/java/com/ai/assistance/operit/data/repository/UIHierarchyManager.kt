@@ -15,6 +15,7 @@ import android.os.RemoteException
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.core.content.FileProvider
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.tools.agent.checkPhoneInput
 import com.ai.assistance.operit.core.tools.permissions.authorization.AccessibilityProviderInstaller
 import com.ai.assistance.operit.provider.IAccessibilityProvider
 import kotlinx.coroutines.Dispatchers
@@ -366,6 +367,7 @@ object UIHierarchyManager {
             AppLogger.w(TAG, "绑定失败，无法执行点击")
             return false
         }
+        checkPhoneInput()
         return try {
             accessibilityProvider?.performClick(x, y) ?: false
         } catch (e: RemoteException) {
@@ -395,6 +397,7 @@ object UIHierarchyManager {
             AppLogger.w(TAG, "绑定失败，无法执行滑动")
                 return false
             }
+        checkPhoneInput()
         return try {
             accessibilityProvider?.performSwipe(startX, startY, endX, endY, duration) ?: false
         } catch (e: RemoteException) {
@@ -443,6 +446,7 @@ object UIHierarchyManager {
             AppLogger.w(TAG, "绑定失败，无法设置文本")
             return false
         }
+        checkPhoneInput()
         return try {
             accessibilityProvider?.setTextOnNode(nodeId, text) ?: false
         } catch (e: RemoteException) {

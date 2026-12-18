@@ -28,6 +28,7 @@ import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.android.LocaleUtils
 import com.ai.assistance.operit.util.files.OperitPaths
+import com.ai.assistance.operit.core.tools.permissions.PermissionCapabilityResolver
 import com.ai.assistance.operit.core.tools.agent.ActionHandler
 import com.ai.assistance.operit.core.tools.agent.AgentConfig
 import com.ai.assistance.operit.core.tools.agent.PhoneAgent
@@ -420,12 +421,14 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
         }
 
         val uiConfig = EnhancedAIService.getModelConfigForFunction(context, FunctionType.UI_CONTROLLER)
-        if (!uiConfig.enableDirectImageProcessing) {
+        val mainDisplay = requestedAgentId.isNullOrBlank() || requestedAgentId == "default"
+        if (!uiConfig.enableDirectImageProcessing &&
+            (!mainDisplay || !PermissionCapabilityResolver.uiSnapshot(context).canUseAccessibility)) {
             return ToolResult(
                 toolName = tool.name,
                 success = false,
                 result = StringResultData(""),
-                error = "当前 UI 控制器模型未启用识图能力，请在设置-功能模型中为 UI 控制器功能选择支持图片理解的模型后再试。"
+                error = "纯文本 UI 控制器需要主屏无障碍服务；虚拟屏或仅截图模式需要启用图片输入。"
             )
         }
 
@@ -454,7 +457,7 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
                 actionHandler = actionHandler,
                 agentId = agentId,
                 cleanupOnFinish = false
-            )
+            ).also { it.allowImages = uiConfig.enableDirectImageProcessing }
 
             val pausedState = MutableStateFlow(false)
 

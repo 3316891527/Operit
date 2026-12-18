@@ -86,6 +86,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
 
     private var progressInfo by mutableStateOf<ProgressInfo?>(null)
     private var isPaused by mutableStateOf(false)
+    internal var voiceGuide by mutableStateOf<((String) -> Unit)?>(null)
     private var cancelCallback: (() -> Unit)? = null
     private var takeOverToggleCallback: ((Boolean) -> Unit)? = null
     private var borderEnabled = false
@@ -145,6 +146,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
                                 ProgressCard(
                                     info = info,
                                     isPaused = paused,
+                                    voiceGuide = voiceGuide,
                                     onCancel = { cancelCallback?.invoke() },
                                     onToggleTakeOver = { newPaused ->
                                         isPaused = newPaused
@@ -440,6 +442,7 @@ private fun FullscreenRainbowBorder() {
 @Composable
 private fun ProgressCard(
     info: UIAutomationProgressOverlay.ProgressInfo,
+    voiceGuide: ((String) -> Unit)?,
     isPaused: Boolean,
     onCancel: () -> Unit,
     onToggleTakeOver: (Boolean) -> Unit,
@@ -511,6 +514,7 @@ private fun ProgressCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (isPaused && voiceGuide != null) PhoneVoiceGuide(voiceGuide) { onToggleTakeOver(false) }
                     IconButton(onClick = { onToggleTakeOver(!isPaused) }) {
                         Icon(
                             imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,

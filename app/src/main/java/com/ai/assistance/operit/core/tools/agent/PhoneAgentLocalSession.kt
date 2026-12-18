@@ -10,11 +10,11 @@ import org.json.JSONObject
 
 /** An explicit main-display session; the current provider has no virtual-display interface. */
 internal class PhoneAgentLocalSession(
-    context: Context,
-    inputScope: suspend (suspend () -> Boolean) -> Boolean,
+    private val context: Context,
+    private val inputScope: suspend (suspend () -> Boolean) -> Boolean,
     tapAt: suspend (Int, Int) -> Boolean,
     private val onStep: (Int, Int, PhoneLocalAction) -> Unit = { _, _, _ -> },
-    private val task: String = "",
+    private var task: String = "",
     private val performance: PhoneAgentPerformance? = null,
 ) {
     private val driver = AccessibilityPhoneUiDriver(context, inputScope, tapAt, performance)
@@ -45,7 +45,24 @@ internal class PhoneAgentLocalSession(
     var lastPackageName: String? = null
         private set
 
-    suspend fun observe(expectedPackage: String? = null): String {
+    fun correctTask(goal: String) {
+        invalidate()
+        task = goal
+    }
+
+    fun liveNodes(onInput: (String) -> Unit): PhoneLiveNodes? = observed?.let { state ->
+        PhoneLiveNodes(driver, state, task, scroll = { bounds, down, guard ->
+            val gesture = bounds.listGesture(down)
+            inputScope {
+                guard()
+                com.ai.assistance.operit.data.repository.UIHierarchyManager.performSwipe(
+                    context, gesture.x, gesture.startY, gesture.x, gesture.endY, 200L,
+                )
+            }
+        }, onInput = onInput)
+    }
+
+    suspend fun observe(expectedPackage: String? = null, deadline: Long? = null, checkpoint: suspend () -> Unit = {}): String {
         observed = null
         lastPackageName = null
         lastNodeCount = null
@@ -56,14 +73,19 @@ internal class PhoneAgentLocalSession(
         pendingObservation = null
         val age = pending?.let { System.nanoTime() / 1_000_000 - it.capturedAtMs }
         val reuse = pending != null && age != null && age in 0L..1000L
-        val state = if (reuse) requireNotNull(pending).also { performance?.let { it.reusedObservations++ } } else driver.read()
+        val state = when {
+            expectedPackage != null && deadline != null && deadline > System.nanoTime() / 1_000_000 ->
+                PhoneStartupGate().read(expectedPackage, deadline, checkpoint, read = driver::read)
+            reuse -> requireNotNull(pending).also { performance?.let { it.reusedObservations++ } }
+            else -> driver.read()
+        }
         val summaryStarted = System.nanoTime()
         val summary = try {
             state.summary(task)
         } finally {
             performance?.let { it.summaryNs += System.nanoTime() - summaryStarted }
         }
-        if (expectedPackage != null && (state.packageName != expectedPackage || summary.shown.isEmpty())) {
+        if (expectedPackage != null && (state.packageName != expectedPackage || summary.shown.isEmpty() || state.hasStartupBlocker())) {
             throw PhoneUiUnavailableException("Launched app window is not ready for node observation: $expectedPackage")
         }
         lastPackageName = state.packageName

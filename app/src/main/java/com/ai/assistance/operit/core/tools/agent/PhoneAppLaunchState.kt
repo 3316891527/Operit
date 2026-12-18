@@ -6,6 +6,8 @@ import org.json.JSONObject
 internal class PhoneAppLaunchState(
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
+    companion object { const val STARTUP_WINDOW_MS = 15_000L }
+
     var packageName: String? = null
         private set
     var deadlineMs: Long? = null
@@ -35,7 +37,7 @@ internal class PhoneAppLaunchState(
 
     private fun beginObservation(packageName: String, reused: Boolean) {
         this.packageName = packageName
-        deadlineMs = nowMs() + 15_000L
+        deadlineMs = nowMs() + STARTUP_WINDOW_MS
         foregroundConfirmed = reused
         reusedForeground = reused
         awaitingInitialObservation = true

@@ -2,6 +2,15 @@ package com.ai.assistance.operit.core.tools.agent
 
 /** Read/prepare timings overlap observation/execution. Never sum them into total_ms again. */
 internal class PhoneAgentPerformance {
+    private var startedAt = System.nanoTime()
+    var firstActionMs = -1L
+    var liveBatches = 0
+    var longestBatch = 0
+    var liveInterruptions = 0
+    var liveDispatchMs = 0L
+    fun markInput() {
+        if (firstActionMs < 0) firstActionMs = (System.nanoTime() - startedAt) / 1_000_000
+    }
     var observations = 0
     var screenshots = 0
     var modelCalls = 0
@@ -28,6 +37,8 @@ internal class PhoneAgentPerformance {
     var imageModelMs = 0L
 
     fun summary(): String =
+        "first_action_ms=$firstActionMs live_batches=$liveBatches longest_batch=$longestBatch " +
+            "live_interruptions=$liveInterruptions live_dispatch_ms=$liveDispatchMs " +
         "observations=$observations screenshots=$screenshots model_calls=$modelCalls actions=$actions " +
             "local_sequences=$localSequences observation_ms=$observationMs model_ms=$modelMs " +
             "execution_ms=$executionMs condition_wait_ms=$conditionWaitMs paused_ms=$pausedMs " +
@@ -39,6 +50,8 @@ internal class PhoneAgentPerformance {
             "node_model_ms=$nodeModelMs image_model_calls=$imageModelCalls image_model_ms=$imageModelMs"
 
     fun reset() {
+        startedAt = System.nanoTime(); firstActionMs = -1L; liveBatches = 0
+        longestBatch = 0; liveInterruptions = 0; liveDispatchMs = 0L
         observations = 0; screenshots = 0; modelCalls = 0; actions = 0; localSequences = 0
         observationMs = 0; modelMs = 0; executionMs = 0; conditionWaitMs = 0; pausedMs = 0
         totalMs = 0; nodeReads = 0; nodeReadFailures = 0; nodeReadNs = 0; hierarchyNs = 0
