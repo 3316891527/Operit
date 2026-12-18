@@ -11,12 +11,27 @@ import org.junit.runner.RunWith
 class PhoneUiParsingAndroidTest {
     @Test fun streamedCommandsWorkWithAndroidIcu() = runBlocking {
         val commands = mutableListOf<PhoneLiveCommand>()
-        for (line in listOf("keys 4 \"128×36=\"", "type 1 7 \"燕云十六声\"")) {
+        for (line in listOf("keys \"128×36=\"", "type \"燕云十六声\"")) {
             val turn = PhoneLiveTurn(10)
-            turn.collect({ emit -> emit(line); line }, { false }) { command, _ -> commands += command }
+            turn.collect({ emit ->
+                for (part in line.chunked(3)) emit(part)
+                line
+            }, { false }) { command, _ -> commands += command }
             assertNull(turn.stopped)
         }
-        assertEquals(listOf(PhoneLiveCommand.Keys(4, "128×36="), PhoneLiveCommand.Node(1, 7, "燕云十六声")), commands)
+        assertEquals(
+            listOf(PhoneLiveCommand.Keys("128×36="), PhoneLiveCommand.Control("type", "燕云十六声")),
+            commands,
+        )
+    }
+
+    @Test fun obsoleteScreenAndNodeNumbersNeverDispatch() = runBlocking {
+        for (line in listOf("keys 4 \"128×36=\"", "type 1 7 \"燕云十六声\"")) {
+            val turn = PhoneLiveTurn(10)
+            turn.collect({ emit -> emit(line); line }, { false }) { _, _ -> fail("旧版带编号指令不应派发") }
+            assertTrue(turn.formatError)
+            assertNotNull(turn.stopped)
+        }
     }
 
     @Test fun accessibilityBoundsUseExplicitLiteralBrackets() {
