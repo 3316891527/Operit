@@ -17,6 +17,7 @@ import org.junit.Test
 class TokenTrackingAIServiceTest {
     private fun tracker() = TokenTrackingAIService.RequestTracker(
         "config", "OPENAI:model", 3L, TokenRequestSource(FunctionType.TRANSLATION, "worker-model"),
+        reasoningEffort = "persistent",
     )
 
     @Test
@@ -37,6 +38,7 @@ class TokenTrackingAIServiceTest {
         assertEquals("1,2", result.log.observedAttemptNumbers)
         assertEquals("TRANSLATION", result.log.functionType)
         assertEquals("worker-model", result.log.executionModel)
+        assertEquals("persistent", result.log.reasoningEffort)
         assertNull(request.finish(null))
     }
 

@@ -9,6 +9,37 @@ import org.junit.Test
 
 class TokenStatsInsightsQualityTest {
     @Test
+    fun metricCutoffsUseMillisecondsAndRequireEnoughP95Samples() {
+        fun check(metric: RequestMetric, values: List<Int>, vararg expected: MetricTone) {
+            assertEquals(expected.toList(), values.map { metric.tone(it.toDouble(), 20) })
+            for (invalid in listOf(null, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+                assertEquals(MetricTone.NEUTRAL, metric.tone(invalid, 20))
+            }
+        }
+        check(RequestMetric.FIRST, listOf(999, 1000, 10000, 45000),
+            MetricTone.CYAN, MetricTone.GREEN, MetricTone.AMBER, MetricTone.RED)
+        check(RequestMetric.TPS, listOf(9, 10, 20, 200),
+            MetricTone.RED, MetricTone.AMBER, MetricTone.GREEN, MetricTone.CYAN)
+        check(RequestMetric.DURATION, listOf(4999, 5000, 30000, 120000),
+            MetricTone.CYAN, MetricTone.BLUE, MetricTone.PURPLE, MetricTone.ORANGE)
+        check(RequestMetric.P95, listOf(9999, 10000, 60000, 180000),
+            MetricTone.CYAN, MetricTone.BLUE, MetricTone.PURPLE, MetricTone.ORANGE)
+        assertEquals(MetricTone.NEUTRAL, RequestMetric.P95.tone(500.0, 19))
+    }
+
+    @Test
+    fun outputBreakdownRequiresKnownConsistentCounts() {
+        val output = row.copy(outputTokens = 100)
+        assertEquals(75L, output.copy(reasoningTokens = 25).nonReasoningOutputTokens)
+        assertEquals(100L, output.copy(reasoningTokens = 0).nonReasoningOutputTokens)
+        assertEquals(0L, output.copy(reasoningTokens = 100).nonReasoningOutputTokens)
+        assertNull(output.nonReasoningOutputTokens)
+        assertNull(output.copy(reasoningTokens = -1).nonReasoningOutputTokens)
+        assertNull(output.copy(reasoningTokens = 101).nonReasoningOutputTokens)
+        assertNull(output.copy(outputTokens = null, reasoningTokens = 25).nonReasoningOutputTokens)
+    }
+
+    @Test
     fun tpsUsesPostFirstTokenTimeAndAllowsKnownZeroOutput() {
         assertEquals(25.0, requireNotNull(tokenStatsOutputTokensPerSecond(row)), 0.0)
         assertEquals(0.0, requireNotNull(tokenStatsOutputTokensPerSecond(row.copy(outputTokens = 0))), 0.0)

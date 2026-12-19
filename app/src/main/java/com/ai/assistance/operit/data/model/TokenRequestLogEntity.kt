@@ -40,6 +40,7 @@ data class TokenRequestLogEntity(
     val errorType: String? = null,
     val errorMessage: String? = null,
     val httpStatus: Int? = null,
+    val reasoningEffort: String? = null,
 ) {
     companion object {
         const val LIVE_ESTIMATE = "operit:live_estimate"

@@ -442,16 +442,19 @@ private fun StatsOverviewQuality(quality: TokenStatsInsightsQuality, currency: P
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 StatsOverviewQualityMetric(stringResource(R.string.token_stats_design_average_first_token),
-                    quality.averageFirstTokenLatencyMs?.let(::overviewSeconds), quality.firstTokenLatencySamples, Modifier.weight(1f))
+                    quality.averageFirstTokenLatencyMs?.let(::overviewSeconds), quality.firstTokenLatencySamples, Modifier.weight(1f),
+                    RequestMetric.FIRST.tone(quality.averageFirstTokenLatencyMs, quality.firstTokenLatencySamples))
                 StatsOverviewQualityMetric(stringResource(R.string.token_stats_design_p95_duration),
-                    quality.p95DurationMs?.let { overviewSeconds(it.toDouble()) }, quality.durationSamples, Modifier.weight(1f))
+                    quality.p95DurationMs?.let { overviewSeconds(it.toDouble()) }, quality.durationSamples, Modifier.weight(1f),
+                    RequestMetric.P95.tone(quality.p95DurationMs?.toDouble(), quality.durationSamples))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 StatsOverviewQualityMetric(stringResource(R.string.token_stats_design_average_cost),
                     quality.averagePricedRequestCost?.let { insightsMoney(it, currency) }, quality.pricedRequestSamples, Modifier.weight(1f))
                 StatsOverviewQualityMetric(stringResource(R.string.token_stats_design_output_speed),
                     quality.averageSuccessfulTokensPerSecond?.let { String.format(Locale.getDefault(), "%,.2f tok/s", it) },
-                    quality.successfulTokensPerSecondSamples, Modifier.weight(1f))
+                    quality.successfulTokensPerSecondSamples, Modifier.weight(1f),
+                    RequestMetric.TPS.tone(quality.averageSuccessfulTokensPerSecond, quality.successfulTokensPerSecondSamples))
             }
         }
         StatsOverviewNote(stringResource(R.string.token_stats_design_quality_note))
@@ -459,11 +462,11 @@ private fun StatsOverviewQuality(quality: TokenStatsInsightsQuality, currency: P
 }
 
 @Composable
-private fun StatsOverviewQualityMetric(label: String, value: String?, samples: Long, modifier: Modifier) {
+private fun StatsOverviewQualityMetric(label: String, value: String?, samples: Long, modifier: Modifier, tone: MetricTone = MetricTone.NEUTRAL) {
     val p = LocalTokenStatsPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         StatsText(label, size = 10, color = p.muted)
-        StatsText(value ?: "—", size = 18, weight = FontWeight.Medium, color = if (value == null) p.muted else p.ink)
+        StatsText(value ?: "—", size = 18, weight = FontWeight.Medium, color = if (value == null) p.muted else p.metricColor(tone))
         StatsText(stringResource(R.string.token_stats_design_quality_samples, overviewCount(samples)), size = 9, color = p.muted)
     }
 }

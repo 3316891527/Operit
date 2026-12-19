@@ -29,7 +29,12 @@
     <string name="model_link_switch_service">切换</string>
     <string name="model_link_sign_in_to_fetch">登录后可获取模型列表</string>
     <string name="model_link_search_providers">搜索提供商或协议</string>
-    <string name="model_link_capabilities_note">随当前配置保存，实际支持情况取决于模型。</string>
+    <string name="model_link_hint_stream">边生成边显示回复。</string>
+    <string name="model_link_hint_tools">允许模型调用已启用的工具。</string>
+    <string name="model_link_hint_images">将图片直接发送给模型分析。</string>
+    <string name="model_link_hint_audio">将音频直接发送给模型识别。</string>
+    <string name="model_link_hint_video">将视频直接发送给模型分析。</string>
+    <string name="astra_switch_request_protocol">请求协议不兼容，正在切换协议重试…</string>
     <string name="model_link_persistent_clock">持久推理 · Clock</string>
     <string name="model_link_persistent_clock_desc">仅在 persistent 档位附加服务端时钟工具。请确认端点支持后再开启。</string>
     <string name="model_link_no_chat_binding">当前配置未绑定主对话模型</string>

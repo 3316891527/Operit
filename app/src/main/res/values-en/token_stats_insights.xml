@@ -35,6 +35,13 @@
     <string name="token_insights_cached">Cache read</string>
     <string name="token_insights_cache_write">Cache write</string>
     <string name="token_insights_output">Output</string>
+    <string name="token_insights_effort">Reasoning effort</string>
+    <string name="token_effort_enabled">Enabled</string>
+    <string name="token_effort_disabled">Disabled</string>
+    <string name="token_output_split">(Reasoning: %1$s | Text: %2$s)</string>
+    <string name="token_output_compact">(R: %1$s | T: %2$s)</string>
+    <string name="token_output_reasoning">(Reasoning: %1$s)</string>
+    <string name="token_output_note">Text includes tool calls and other non-reasoning output. — means unknown.</string>
     <string name="token_insights_per_request">Per request</string>
     <string name="token_insights_unallocated_input">Unallocated input</string>
     <string name="token_insights_cost_composition">Cost composition</string>

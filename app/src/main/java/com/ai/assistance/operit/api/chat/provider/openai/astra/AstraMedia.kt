@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.chat.provider.openai
+package com.ai.assistance.operit.api.chat.provider.openai.astra
 
 import java.io.IOException
 import java.util.Base64

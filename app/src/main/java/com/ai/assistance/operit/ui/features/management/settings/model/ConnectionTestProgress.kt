@@ -25,6 +25,7 @@ internal data class ConnectionTestProgress(
     val finished: Boolean = false,
     val error: String? = null,
     val targetModel: String = "",
+    val notice: String? = null,
 ) {
     constructor(config: ModelConfigData) : this(config.name, config.connectionTestPlan())
 

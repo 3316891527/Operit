@@ -52,7 +52,17 @@ data class TokenStatsRequestRow(
     val errorMessage: String? = null,
     val httpStatus: Int? = null,
     val estimatedUsage: Boolean = false,
-)
+    val reasoningTokens: Long? = null,
+    val reasoningEffort: String? = null,
+) {
+    // 请求日志的输出总量已包含单独上报的思考用量，剩余部分也可能包含工具参数。
+    val nonReasoningOutputTokens: Long?
+        get() {
+            val total = outputTokens ?: return null
+            val reasoning = reasoningTokens ?: return null
+            return if (reasoning in 0L..total) total - reasoning else null
+        }
+}
 
 data class TokenStatsRequestPage(
     val rows: List<TokenStatsRequestRow>,

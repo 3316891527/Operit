@@ -30,7 +30,7 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import java.util.UUID
 
-private const val APP_DATABASE_VERSION = 33
+private const val APP_DATABASE_VERSION = 34
 
 /** 应用数据库，包含聊天表和消息表 */
 @Database(
@@ -116,6 +116,12 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
 
+        /** v33 → v34：保存请求时的思考档位，旧记录不按当前配置回填。 */
+        internal val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE token_request_logs ADD COLUMN reasoningEffort TEXT")
+            }
+        }
         /** v32 → v33：保留逐次请求的关联与错误；历史未知字段保持为空。 */
         internal val MIGRATION_32_33 = object : Migration(32, 33) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -781,6 +787,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_30_31,
                     MIGRATION_31_32,
                     MIGRATION_32_33,
+                    MIGRATION_33_34,
                 )
                 .build()
 

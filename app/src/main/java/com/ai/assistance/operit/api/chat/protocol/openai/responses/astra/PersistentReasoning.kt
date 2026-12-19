@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.chat.protocol.openai.responses
+package com.ai.assistance.operit.api.chat.protocol.openai.responses.astra
 
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMapping
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityOption

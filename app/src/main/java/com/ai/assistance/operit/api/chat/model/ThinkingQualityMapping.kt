@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.api.chat.model
 
 import android.content.Context
-import com.ai.assistance.operit.api.chat.protocol.openai.responses.PersistentReasoning
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.PersistentReasoning
 import com.ai.assistance.operit.data.api.AntigravityThinkingVariants
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelParameter
@@ -89,6 +89,28 @@ internal data class ThinkingQualityMapping(
     }
 }
 
+// 与供应商请求共用档位解析，记录界面选项而非兼容协议的传输值。
+internal fun requestEffortSnapshot(
+    provider: String, model: String, endpoint: String, rules: String, configured: String,
+): (Boolean, String?) -> String? {
+    val mapping by lazy {
+        // 统计不能阻断不使用 JSON 思考规则的原生提供商。
+        try {
+            ThinkingQualityMappingRegistry.resolve(provider, model, endpoint, rules)
+        } catch (_: Exception) {
+            null
+        }
+    }
+    return snapshot@{ enabled, overrideId ->
+        val current = mapping ?: return@snapshot null
+        if (current.control == ThinkingQualityControl.UNSUPPORTED) return@snapshot null
+        if (!enabled && !current.reasoningRequired) return@snapshot "disabled"
+        if (current.control == ThinkingQualityControl.TOGGLE_ONLY) return@snapshot "enabled"
+        if (current.options.isEmpty()) return@snapshot null
+        val option = current.resolveRequest(enabled, overrideId ?: configured)
+        current.optionFor(option.thinkingOptionId)?.displayLabel
+    }
+}
 internal object ThinkingQualityMappingRegistry {
     fun resolve(providerTypeId: String, modelName: String): ThinkingQualityMapping =
         resolve(providerTypeId, modelName, "", "")

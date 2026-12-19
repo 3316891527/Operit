@@ -44,16 +44,16 @@ class TokenRequestAttemptMigrationTest {
                 fixture.close()
             }
             val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(AppDatabase.MIGRATION_32_33).build()
+                .addMigrations(AppDatabase.MIGRATION_32_33, AppDatabase.MIGRATION_33_34).build()
             try {
                 val db = migrated.openHelper.writableDatabase
                 assertEquals(AppDatabase.DATABASE_VERSION, db.version)
                 assertEquals(price, migrated.tokenUsageDao().getStatsModel("config", "OPENAI", "model"))
-                db.query("SELECT callId, attemptNumber, errorDomain, errorMessage, httpStatus FROM token_request_logs WHERE requestId='old'").use { c ->
+                db.query("SELECT callId, attemptNumber, errorDomain, errorMessage, httpStatus, reasoningEffort FROM token_request_logs WHERE requestId='old'").use { c ->
                     assertTrue(c.moveToFirst())
-                    for (column in 0..4) assertTrue(c.isNull(column))
+                    for (column in 0..5) assertTrue(c.isNull(column))
                 }
-                db.execSQL("INSERT INTO token_request_logs (requestId, startedAtMs, endedAtMs, durationMs, configId, provider, model, status, callId, attemptNumber, errorDomain, errorType, errorMessage, httpStatus) VALUES ('new:1', 200, 220, 20, 'config', 'OPENAI', 'model', 'FAILED', 'new-call', 1, 'HTTP', 'http_status_error', 'Service unavailable', 503)")
+                db.execSQL("INSERT INTO token_request_logs (requestId, startedAtMs, endedAtMs, durationMs, configId, provider, model, status, callId, attemptNumber, errorDomain, errorType, errorMessage, httpStatus, reasoningEffort) VALUES ('new:1', 200, 220, 20, 'config', 'OPENAI', 'model', 'FAILED', 'new-call', 1, 'HTTP', 'http_status_error', 'Service unavailable', 503, 'Persistent')")
                 db.execSQL("INSERT INTO token_request_logs (requestId, startedAtMs, endedAtMs, durationMs, configId, provider, model, status, callId, attemptNumber) VALUES ('new:2', 230, 250, 20, 'config', 'OPENAI', 'model', 'SUCCESS', 'new-call', 2)")
                 migrated.tokenUsageDao().insertRecord(usage.copy(requestId = "new:2", occurredAtMs = 230L))
                 val prices = TokenPriceSettingsSnapshot(emptyMap(), emptyMap())
@@ -68,6 +68,7 @@ class TokenRequestAttemptMigrationTest {
                 val page = TokenStatsInsightsService.derivedPage(db, TokenStatsInsightsService.filtered(failedFilter, params), prices, failedFilter, params, TokenStatsRequestSort.NEWEST, 0, 20, {})
                 assertEquals(1L, page.totalRows)
                 val failed = page.rows.single()
+                assertEquals("Persistent", failed.reasoningEffort)
                 assertEquals(503, failed.httpStatus)
                 assertEquals("Service unavailable", failed.errorMessage)
                 assertEquals(1, failed.attemptNumber)

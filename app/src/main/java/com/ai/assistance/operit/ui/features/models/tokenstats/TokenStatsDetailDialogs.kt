@@ -19,8 +19,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -138,6 +143,13 @@ internal fun TokenStatsRequestDialog(
             Spacer(Modifier.height(12.dp))
         }
         StatsDetailLine(stringResource(R.string.token_insights_models), row.model)
+        val effort = row.reasoningEffort?.takeIf { it.isNotBlank() }
+        StatsDetailLine(stringResource(R.string.token_insights_effort), when (effort) {
+            "persistent" -> "Persistent"
+            "enabled" -> stringResource(R.string.token_effort_enabled)
+            "disabled" -> stringResource(R.string.token_effort_disabled)
+            else -> effort ?: "—"
+        })
         StatsDetailLine(stringResource(R.string.token_insights_configurations), name)
         StatsDetailLine(stringResource(R.string.token_stats_design_provider), row.provider)
         if (row.executionModel != null) {
@@ -165,7 +177,12 @@ internal fun TokenStatsRequestDialog(
                             if (column > 0) Box(Modifier.fillMaxHeight().width(1.dp).background(p.line))
                             Column(Modifier.weight(1f).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 StatsText(stringResource(label), size = 10, color = p.muted)
-                                StatsText(count?.let { String.format(Locale.getDefault(), "%,d", it) } ?: unknown, size = 16, weight = FontWeight.SemiBold)
+                                val number = count?.let { String.format(Locale.getDefault(), "%,d", it) } ?: unknown
+                                if (label == R.string.token_insights_output) {
+                                    OutputTokenLine(row, number)
+                                } else {
+                                    StatsText(number, size = 16, weight = FontWeight.SemiBold, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -173,9 +190,13 @@ internal fun TokenStatsRequestDialog(
             }
         }
         StatsDetailLine(stringResource(R.string.token_stats_design_total_tokens), row.totalTokens?.let { String.format(Locale.getDefault(), "%,d", it) } ?: unknown)
-        StatsDetailLine(stringResource(R.string.token_stats_design_first_token), row.firstTokenLatencyMs?.let { String.format(Locale.getDefault(), "%.2fs", it / 1000.0) } ?: unknown)
-        StatsDetailLine(stringResource(R.string.token_insights_duration), row.durationMs?.let { String.format(Locale.getDefault(), "%.2fs", it / 1000.0) } ?: unknown)
-        StatsDetailLine(stringResource(R.string.token_stats_request_tps), tokenStatsOutputTokensPerSecond(row)?.let { String.format(Locale.getDefault(), "%.2f tok/s", it) } ?: unknown)
+        StatsDetailLine(stringResource(R.string.token_stats_design_first_token), row.firstTokenLatencyMs?.let { String.format(Locale.getDefault(), "%.2fs", it / 1000.0) } ?: unknown,
+            RequestMetric.FIRST.tone(row.firstTokenLatencyMs?.toDouble()))
+        StatsDetailLine(stringResource(R.string.token_insights_duration), row.durationMs?.let { String.format(Locale.getDefault(), "%.2fs", it / 1000.0) } ?: unknown,
+            RequestMetric.DURATION.tone(row.durationMs?.toDouble()))
+        val tps = tokenStatsOutputTokensPerSecond(row)
+        StatsDetailLine(stringResource(R.string.token_stats_request_tps), tps?.let { String.format(Locale.getDefault(), "%.2f tok/s", it) } ?: unknown,
+            RequestMetric.TPS.tone(tps))
         Spacer(Modifier.height(22.dp))
         StatsText(stringResource(R.string.token_stats_design_formula_title), size = 12, weight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
@@ -202,12 +223,49 @@ private fun StatsDetailTag(label: String, color: Color) {
     }
 }
 
+// 与其余三格共用同一行高。窄屏切换紧凑文本，点击可查看未截断的精确值。
 @Composable
-private fun StatsDetailLine(label: String, value: String) {
+private fun OutputTokenLine(row: TokenStatsRequestRow, total: String) {
+    val p = LocalTokenStatsPalette.current
+    val body = row.nonReasoningOutputTokens
+    val reasoning = row.reasoningTokens?.takeIf { row.outputTokens == null || body != null }
+    val thought = reasoning?.let { String.format(Locale.getDefault(), "%,d", it) } ?: "—"
+    val text = body?.let { String.format(Locale.getDefault(), "%,d", it) }
+    val full = if (text == null) stringResource(R.string.token_output_reasoning, thought)
+        else stringResource(R.string.token_output_split, thought, text)
+    val compact = if (text == null) full else stringResource(R.string.token_output_compact, thought, text)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var width by remember { mutableStateOf(0) }
+    var step by remember(total, full, width, density.fontScale) { mutableStateOf(0) }
+    var expanded by remember(row.id) { mutableStateOf(false) }
+    val suffix = when (step) {
+        0 -> full
+        1 -> compact
+        2 -> stringResource(R.string.token_output_reasoning, thought)
+        else -> "…"
+    }
+    val line = buildAnnotatedString {
+        append(total)
+        withStyle(SpanStyle(color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Normal)) {
+            append(" $suffix")
+        }
+    }
+    Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.clickable { expanded = true }) {
+        Text(line, color = p.ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+            onTextLayout = { if ((it.didOverflowWidth || it.isLineEllipsized(0)) && step < 3) step++ })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = p.panel) {
+            StatsText("$total $full", modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), color = p.ink)
+            StatsText(stringResource(R.string.token_output_note), modifier = Modifier.padding(horizontal = 14.dp), size = 11, color = p.muted)
+        }
+    }
+}
+@Composable
+private fun StatsDetailLine(label: String, value: String, tone: MetricTone = MetricTone.NEUTRAL) {
     val p = LocalTokenStatsPalette.current
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(15.dp)) {
         StatsText(label, size = 11, color = p.muted)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { StatsText(value, size = 11, weight = FontWeight.Medium) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { StatsText(value, size = 11, weight = FontWeight.Medium, color = p.metricColor(tone)) }
     }
     StatsDivider()
 }

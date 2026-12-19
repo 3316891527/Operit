@@ -71,3 +71,35 @@ internal fun tokenStatsRatioLevel(ratio: Double?, kind: TokenStatsRatioKind): To
     ratio >= kind.yellowFrom -> TokenStatsRatioLevel.YELLOW
     else -> TokenStatsRatioLevel.RED
 }
+
+internal enum class MetricTone { NEUTRAL, CYAN, GREEN, AMBER, RED, BLUE, PURPLE, ORANGE }
+
+// 时长只描述等待时间，不把长推理等同于请求失败。时间单位统一为毫秒。
+internal enum class RequestMetric {
+    FIRST, TPS, DURATION, P95;
+
+    fun tone(value: Double?, samples: Long = 1L): MetricTone {
+        if (value == null || !value.isFinite() || value < 0 || samples < 1 ||
+            (this == P95 && samples < 20)) return MetricTone.NEUTRAL
+        return when (this) {
+            FIRST -> when {
+                value < 1_000 -> MetricTone.CYAN
+                value < 10_000 -> MetricTone.GREEN
+                value < 45_000 -> MetricTone.AMBER
+                else -> MetricTone.RED
+            }
+            TPS -> when {
+                value >= 200 -> MetricTone.CYAN
+                value >= 20 -> MetricTone.GREEN
+                value >= 10 -> MetricTone.AMBER
+                else -> MetricTone.RED
+            }
+            DURATION, P95 -> when {
+                value < (if (this == P95) 10_000 else 5_000) -> MetricTone.CYAN
+                value < (if (this == P95) 60_000 else 30_000) -> MetricTone.BLUE
+                value < (if (this == P95) 180_000 else 120_000) -> MetricTone.PURPLE
+                else -> MetricTone.ORANGE
+            }
+        }
+    }
+}

@@ -14,7 +14,8 @@ internal object OfficialThinkingPresets {
     private val openAiResponses = listOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")
     private val codexResponses = listOf("OPENAI_CODEX")
     private val gptRequiredModels = listOf("gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol")
-    private val gptOptionalSolTerraModels = listOf("gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-sol", "gpt-6.1-terra")
+    private val gptSolModels = listOf("gpt-5.6-sol", "gpt-6-sol")
+    private val gptTerraModels = listOf("gpt-5.6-terra", "gpt-6.1-terra")
     private val gptLunaModels = listOf("gpt-5.6-luna", "gpt-6-luna")
     private val responsesOutput = listOf(
         action("reasoning.summary", "auto"),
@@ -75,7 +76,14 @@ internal object OfficialThinkingPresets {
             required = true, enable = responsesOutput,
         ))
         addModel("latest-required", "GPT-6 Astra / 6.1 Sol / 6.2 Astra / 6.2 Sol", dated(*gptRequiredModels.toTypedArray()), fullEfforts, proMode = true)
-        addModel("latest-optional", "GPT-5.6 Luna / Sol / Terra · GPT-6 Luna / Sol · 6.1 Terra", dated(*(gptLunaModels + gptOptionalSolTerraModels).toTypedArray()), fullEfforts, canDisable = true, proMode = true)
+        addModel("latest-optional", "GPT-5.6 Sol / GPT-6 Sol", dated(*gptSolModels.toTypedArray()), fullEfforts, canDisable = true, proMode = true)
+        // 部分 Responses 代理会把 Codex 的 -fast 变体直接列为模型 ID。
+        fun optionalFamily(id: String, title: String, models: List<String>) {
+            val aliases = dated(*models.toTypedArray()) + models.map { it.replace(".", "[.]") + "-fast" }
+            addModel(id, title, aliases, fullEfforts, canDisable = true, proMode = true)
+        }
+        optionalFamily("terra", "GPT-5.6 Terra / GPT-6.1 Terra", gptTerraModels)
+        optionalFamily("luna", "GPT-5.6 Luna / GPT-6 Luna", gptLunaModels)
         addModel("extra-optional", "GPT-5.2 / 5.4 / 5.5", dated("gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5"), extraEfforts, canDisable = true)
         addModel("pro", "GPT-5.2 / 5.4 / 5.5 Pro", dated("gpt-5.2-pro", "gpt-5.4-pro", "gpt-5.5-pro"), extraEfforts.drop(1), chatProviders = emptyList())
         addModel("codex", "GPT-5.3 Codex", listOf("gpt-5[.]3-codex"), extraEfforts, chatProviders = emptyList())
@@ -113,7 +121,7 @@ internal object OfficialThinkingPresets {
         return listOf(
             responsesRule(
                 "codex-ultra", "GPT-5.6 / GPT-6 · ultra", codexResponses,
-                variants(gptRequiredModels + gptOptionalSolTerraModels), fullEfforts + "ultra",
+                variants(gptRequiredModels + gptSolModels + gptTerraModels), fullEfforts + "ultra",
             ),
             responsesRule(
                 "codex-max", "GPT-5.6 Luna / GPT-6 Luna · max", codexResponses,
