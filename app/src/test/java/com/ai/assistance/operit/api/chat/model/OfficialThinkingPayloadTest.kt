@@ -179,6 +179,21 @@ class OfficialThinkingPayloadTest {
         assertEquals(ThinkingQualityControl.UNSUPPORTED, mapping("ANTIGRAVITY", "orchestrator", "").control)
     }
 
+    @Test
+    fun terraAndLunaPreserveTheirEffortsOnDirectAndFastModelIds() {
+        for (id in listOf("gpt-6.1-terra", "gpt-6-luna", "gpt-5.6-luna", "gpt-5.6-terra")) {
+            for (name in listOf(id, "openai/$id-fast", "$id-2026-10-01")) {
+                for (provider in listOf("OPENAI", "OPENAI_GENERIC")) {
+                    assertEquals("high", body(provider, name, "", "high").getString("reasoning_effort"))
+                }
+                for (provider in listOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")) {
+                    assertEquals("max", body(provider, name, "", "max").getJSONObject("reasoning").getString("effort"))
+                    assertNull(mapping(provider, name, "").optionFor("persistent"))
+                }
+            }
+        }
+    }
+
     private fun mapping(provider: String, model: String, endpoint: String) =
         ThinkingQualityMappingRegistry.resolve(provider, model, endpoint, ModelThinkingConfigDefaults.forProvider(provider))
 

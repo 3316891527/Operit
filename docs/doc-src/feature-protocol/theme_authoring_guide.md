@@ -414,7 +414,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 
 | IconAsset 字段 | 类型 | 默认值 | 规则 |
 | --- | --- | --- | --- |
-| `asset` | 字符串，必填 | 无 | 已声明的图片素材 ID；PNG/JPEG/WebP/SVG |
+| `asset` | 字符串，必填 | 无 | 已声明的图片素材 ID；PNG/JPEG/GIF/WebP/SVG |
 | `size` | 数值 | `24` | `8..64 dp`，图像尺寸，不是按钮触摸区域大小 |
 | `opacity` | 数值 | `1` | `0..1` |
 | `useContentTint` | 布尔 | `false` | 使用原按钮当前前景色为单色图像着色 |
@@ -497,7 +497,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 <a id="assets"></a>
 ## 图片、字体与资源路径
 
-支持 PNG、JPEG、WebP、静态 SVG、TTF、OTF。GIF、视频和音频不能作脚本绘图素材；角色原有媒体背景仍由主题设置管理。图片素材和字体素材有不同绑定位置，不能混用。
+支持 PNG、JPEG、GIF、WebP、静态 SVG、TTF、OTF。GIF 可在素材列表、普通 `image` 图层和图标中播放，取色时固定打开取色器的那一帧。`nineSlice` 只接受静态 PNG、JPG/JPEG、WebP，不接受 GIF 或 SVG。视频和音频不能作脚本绘图素材；角色原有媒体背景仍由主题设置管理。图片素材和字体素材有不同绑定位置，不能混用。
 
 资源映射示意如下，实际使用前必须先导入三个真实文件：
 

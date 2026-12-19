@@ -2,6 +2,7 @@
 
 package com.ai.assistance.operit.data.theme.script.authoring
 
+import com.ai.assistance.operit.data.theme.script.ThemeAssetFormats
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.json.*
 
@@ -28,6 +29,16 @@ object ThemeSourceCompletions {
         if (!file.endsWith(".json") || cursor !in 0..text.length) return emptyList()
         val doc = ThemeJsonDocument.parse(text)
         val root = ThemeSourceSchema.root(file)
+        fun options(path: ThemeJsonPath): List<String> {
+            val typePath = path.dropLast(1) + "type"
+            val nineSlice = path.lastOrNull() == "asset" && doc.nodes.any {
+                it.path == typePath && (it.value as? JsonPrimitive)?.content == "nineSlice"
+            }
+            val candidates = if (nineSlice) assets.filterValues {
+                ThemeAssetFormats.extension(it) in ThemeAssetFormats.bitmaps
+            } else assets
+            return ThemeSourceSchema.options(root, path, candidates)
+        }
         val key = doc.keys.lastOrNull { cursor in it.start..it.end }
         if (key != null) {
             val parent = ThemeSourceSchema.descriptorAt(root, key.parent) ?: return emptyList()
@@ -45,7 +56,7 @@ object ThemeSourceCompletions {
                 val path = key.parent + name
                 val descriptor = requireNotNull(ThemeSourceSchema.descriptorAt(root, path))
                 val rule = ThemeSourceSchema.rule(parent, name, path)
-                val seed = ThemeSourceSchema.options(root, path, assets).firstOrNull()?.let { JsonPrimitive(it).toString() }
+                val seed = options(path).firstOrNull()?.let { JsonPrimitive(it).toString() }
                     ?: ThemeSourceSchema.seed(descriptor, path, rule)
                 val quoted = JsonPrimitive(name).toString()
                 val replacement = if (key.hasColon) quoted else "$quoted: $seed"
@@ -58,7 +69,7 @@ object ThemeSourceCompletions {
         val descriptor = ThemeSourceSchema.descriptorAt(root, node.path) ?: return emptyList()
         val choices = when (descriptor.kind) {
             PrimitiveKind.BOOLEAN -> listOf("true", "false")
-            else -> ThemeSourceSchema.options(root, node.path, assets)
+            else -> options(node.path)
         }
         val prefix = text.substring(node.start, cursor).removePrefix("\"").removeSuffix("\"")
         return choices.filter { it.startsWith(prefix, ignoreCase = true) }.map { candidate ->

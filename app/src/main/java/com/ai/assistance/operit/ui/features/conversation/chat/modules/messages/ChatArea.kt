@@ -1486,6 +1486,7 @@ internal fun MessageFooterBar(
     showMessageTokenSpeed: Boolean,
     showMessageTimestamp: Boolean,
     onSelectVariant: (Int) -> Unit,
+    expandDetails: Boolean = false,
 ) {
     val hasPrevious = message.selectedVariantIndex > 0
     val hasNext = message.selectedVariantIndex < message.variantCount - 1
@@ -1560,6 +1561,7 @@ internal fun MessageFooterBar(
 
         MessageGenerationDetails(
             message = message,
+            initiallyExpanded = expandDetails,
             showMessageTokenStats = showMessageTokenStats,
             showMessageTimingStats = showMessageTimingStats,
             showMessageTokenSpeed = showMessageTokenSpeed,
@@ -1570,7 +1572,7 @@ internal fun MessageFooterBar(
 }
 
 @Composable
-private fun LoadingDotsIndicator(textColor: Color) {
+internal fun LoadingDotsIndicator(textColor: Color) {
     val infiniteTransition = rememberInfiniteTransition()
 
     Row(

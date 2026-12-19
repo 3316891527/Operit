@@ -24,6 +24,7 @@ internal class ThemeBlurRecording {
     private data class Frame(
         val layer: ThemeScriptLayer,
         val image: ThemeScriptImage?,
+        val revision: Int?,
         val size: Size,
         val density: Float,
         val direction: LayoutDirection,
@@ -33,7 +34,9 @@ internal class ThemeBlurRecording {
 
     fun draw(scope: DrawScope, layer: ThemeScriptLayer, images: Map<String, ThemeScriptImage>, opacity: Float, fragment: ThemeSurfaceFragment) {
         if (scope.size.width <= 0f || scope.size.height <= 0f) return
-        val frame = Frame(layer, layer.asset?.let(images::get), scope.size, scope.density, scope.layoutDirection, opacity, fragment)
+        val image = layer.asset?.let(images::get)
+        // GIF 对象和位图地址不变，帧号变化仍需要更新模糊显示列表。
+        val frame = Frame(layer, image, (image as? ThemeGif)?.revision, scope.size, scope.density, scope.layoutDirection, opacity, fragment)
         if (frame != previous) {
             val radius = with(scope) { layer.blur.dp.toPx() }
             node.setPosition(0, 0, ceil(scope.size.width).toInt(), ceil(scope.size.height).toInt())

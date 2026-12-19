@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">Tampilan</string>
+    <string name="inline_font">Fon</string>
+    <string name="inline_identity">Identitas</string>
+    <string name="inline_input">Input</string>
+    <string name="inline_glass">Kaca</string>
+    <string name="inline_appearance">Tampilan dan warna</string>
+    <string name="inline_fonts">Fon dan bahasa</string>
+    <string name="inline_messages">Pesan dan gelembung</string>
+    <string name="inline_materials">Kaca dan bilah sisi</string>
+    <string name="inline_side">Bilah sisi</string>
+    <string name="inline_minimal">Ringkas</string>
+    <string name="inline_daily">Harian</string>
+    <string name="inline_detailed">Detail</string>
+    <string name="inline_changes">Perubahan: %1$d</string>
+    <string name="inline_records">Catatan edit</string>
+    <string name="inline_history">Riwayat</string>
+    <string name="inline_history_hint">Pilih langkah untuk memulihkan. Edit baru menggantikan langkah berikutnya.</string>
+    <string name="inline_earliest">Status terlama yang tersimpan</string>
+    <string name="inline_current">Saat ini</string>
+    <string name="inline_restore">Pulihkan setelan</string>
+    <string name="inline_global">Termasuk setelan global</string>
+    <string name="inline_search">Cari setelan tema</string>
+    <string name="inline_locate">Temukan</string>
+    <string name="inline_trial">Coba warna</string>
+    <string name="inline_trial_color">Percobaan</string>
+    <string name="inline_draft">Draf</string>
+    <string name="inline_compare">Bandingkan</string>
+    <string name="inline_split_hint">Tersimpan di kiri, draf di kanan. Geser pemisah.</string>
+    <string name="inline_jump_hint">Ketuk komponen untuk membuka setelannya</string>
+    <string name="inline_discard_hint">Buang perubahan tema, nama dan tata letak serta hapus riwayat ini?</string>
+    <string name="inline_sample">Ambil warna</string>
+    <string name="inline_frame">Warna bingkai pertama</string>
+    <string name="inline_sample_hint">Pilih warna lalu ketuk atau seret pada gambar.</string>
+    <string name="inline_swap">Tukar warna</string>
+    <string name="inline_loop">Ulangi video</string>
+    <string name="inline_remove">Hapus latar</string>
+</resources>

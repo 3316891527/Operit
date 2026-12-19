@@ -21,6 +21,7 @@ import com.ai.assistance.operit.core.chat.protocol.ConversationMarkupManager
 import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.core.chat.runtime.ConversationRoundManager
+import com.ai.assistance.operit.core.chat.runtime.runResponseRounds
 import com.ai.assistance.operit.core.chat.context.ConversationService
 import com.ai.assistance.operit.core.chat.filebinding.FileBindingService
 import com.ai.assistance.operit.api.chat.runtime.MultiServiceManager
@@ -629,8 +630,6 @@ class EnhancedAIService private constructor(context: Context) {
     // Package manager for handling tool packages
     private val packageManager = PackageManager.getInstance(context, toolHandler)
 
-    // 存储最后的回复内容，用于通知
-    private var lastReplyContent: String? = null
 
     init {
         com.ai.assistance.operit.core.memory.extraction.ConversationMemoryExtractor.initialize(context)
@@ -1515,31 +1514,32 @@ class EnhancedAIService private constructor(context: Context) {
                     if (!hadFatalError && isExecutionContextActive(execContext)) {
                         val collector = countingCollector
                         withContext(Dispatchers.IO) {
-                            processStreamCompletion(
-                                execContext,
-                                functionType,
-                                promptFunctionType,
-                                collector,
-                                enableThinking,
-                                enableMemoryAutoUpdate,
-                                onNonFatalError,
-                                onTokenLimitExceeded,
-                                maxTokens,
-                                tokenUsageThreshold,
-                                isSubTask,
-                                characterName,
-                                avatarUri,
-                                roleCardId,
-                                chatId,
-                                onToolInvocation,
-                                notifyReplyOverride,
-                                chatModelConfigIdOverride,
-                                chatModelIndexOverride,
-                                memorySpaceIdOverride,
-                                stream,
-                                enableGroupOrchestrationHint,
-                                disableWarning
-                            )
+                            runResponseRounds {
+                                processStreamCompletion(
+                                    execContext,
+                                    functionType,
+                                    promptFunctionType,
+                                    collector,
+                                    enableThinking,
+                                    enableMemoryAutoUpdate,
+                                    onNonFatalError,
+                                    onTokenLimitExceeded,
+                                    maxTokens,
+                                    tokenUsageThreshold,
+                                    isSubTask,
+                                    characterName,
+                                    avatarUri,
+                                    roleCardId,
+                                    chatId,
+                                    onToolInvocation,
+                                    notifyReplyOverride,
+                                    chatModelConfigIdOverride,
+                                    chatModelIndexOverride,
+                                    memorySpaceIdOverride,
+                                    stream,
+                                    disableWarning
+                                )
+                            }
                         }
                     } else if (!hadFatalError) {
                         AppLogger.d(
@@ -1629,7 +1629,7 @@ class EnhancedAIService private constructor(context: Context) {
         }
     }
 
-    /** 在处理完流后调用，使用增强的工具检测功能 */
+    /** 处理已收集的一轮；只有下一次采样完成（含插话打断）才返回 true */
     private suspend fun processStreamCompletion(
             context: MessageExecutionContext,
             functionType: FunctionType = FunctionType.CHAT,
@@ -1652,10 +1652,9 @@ class EnhancedAIService private constructor(context: Context) {
             chatModelIndexOverride: Int? = null,
             memorySpaceIdOverride: String? = null,
             stream: Boolean = true,
-            enableGroupOrchestrationHint: Boolean = false,
             disableWarning: Boolean = false
-    ) {
-        suspend fun finishTurn() {
+    ): Boolean {
+        suspend fun finishTurn(): Boolean {
             // Finish and input acceptance share one lock, so input arriving at EOF either
             // continues this turn or is rejected for the caller to keep queued.
             if (context.parentAttached && chatId != null) {
@@ -1663,22 +1662,18 @@ class EnhancedAIService private constructor(context: Context) {
                     .awaitChildren(chatId, requireNotNull(context.turnInputInbox))
             }
             if (context.turnInputInbox?.finishIfEmpty() == false) {
-                processToolResults(
+                return processToolResults(
                     results = emptyList(), context = context, functionType = functionType,
                     promptFunctionType = promptFunctionType, collector = collector,
-                    enableThinking = enableThinking, enableMemoryAutoUpdate = enableMemoryAutoUpdate,
+                    enableThinking = enableThinking,
                     onNonFatalError = onNonFatalError, onTokenLimitExceeded = onTokenLimitExceeded,
                     maxTokens = maxTokens, tokenUsageThreshold = tokenUsageThreshold,
-                    isSubTask = isSubTask, characterName = characterName, avatarUri = avatarUri,
-                    roleCardId = roleCardId, chatId = chatId, onToolInvocation = onToolInvocation,
-                    notifyReplyOverride = notifyReplyOverride,
+                    isSubTask = isSubTask,
+                    roleCardId = roleCardId, chatId = chatId,
                     chatModelConfigIdOverride = chatModelConfigIdOverride,
                     chatModelIndexOverride = chatModelIndexOverride,
-                    memorySpaceIdOverride = memorySpaceIdOverride, stream = stream,
-                    enableGroupOrchestrationHint = enableGroupOrchestrationHint,
-                    disableWarning = disableWarning, inputOnly = true,
+                    stream = stream, inputOnly = true,
                 )
-                return
             }
             finalizeAssistantResponse(
                 context = context, content = context.roundManager.getDisplayContent(),
@@ -1687,12 +1682,13 @@ class EnhancedAIService private constructor(context: Context) {
                 avatarUri = avatarUri, notifyReplyOverride = notifyReplyOverride,
                 memorySpaceIdOverride = memorySpaceIdOverride,
             )
+            return false
         }
         try {
             val startTime = messageTimingNow()
             // If conversation is no longer active, return immediately
             if (!context.isConversationActive.get()) {
-                return
+                return false
             }
 
             if (context.samplingInterrupted) {
@@ -1714,8 +1710,7 @@ class EnhancedAIService private constructor(context: Context) {
                         kind = PromptTurnKind.ASSISTANT, content = retained,
                     )
                 )
-                finishTurn()
-                return
+                return finishTurn()
             }
 
             // Get response content
@@ -1726,13 +1721,7 @@ class EnhancedAIService private constructor(context: Context) {
             if (content.isEmpty()) {
                 AppLogger.d(TAG, "Stream content is empty. Finalizing conversation state.")
                 appendUnplacedA2ui(context, collector)
-                finishTurn()
-                return
-            }
-
-            // If content is empty, finish immediately
-            if (content.isEmpty()) {
-                return
+                return finishTurn()
             }
 
             // 禁止“纯思考输出”：移除 thinking 后正文为空时，发出专用告警并回传给 AI 继续生成。
@@ -1742,36 +1731,26 @@ class EnhancedAIService private constructor(context: Context) {
             if (contentWithoutThinking.isEmpty()) {
                 if (disableWarning || (context.delegatedTask && context.pureThinkingContinuations >= 1)) {
                     AppLogger.w(TAG, "纯思考输出停止续写，交由调用方处理最终报告")
-                    finishTurn()
-                    return
+                    return finishTurn()
                 }
                 context.pureThinkingContinuations++
-                continueAfterPureThinkingOutput(
+                return continueAfterPureThinkingOutput(
                     context = context,
                     functionType = functionType,
                     promptFunctionType = promptFunctionType,
                     collector = collector,
                     enableThinking = enableThinking,
-                    enableMemoryAutoUpdate = enableMemoryAutoUpdate,
                     onNonFatalError = onNonFatalError,
                     onTokenLimitExceeded = onTokenLimitExceeded,
                     maxTokens = maxTokens,
                     tokenUsageThreshold = tokenUsageThreshold,
                     isSubTask = isSubTask,
-                    characterName = characterName,
-                    avatarUri = avatarUri,
                     roleCardId = roleCardId,
                     chatId = chatId,
-                    onToolInvocation = onToolInvocation,
-                    notifyReplyOverride = notifyReplyOverride,
                     chatModelConfigIdOverride = chatModelConfigIdOverride,
                     chatModelIndexOverride = chatModelIndexOverride,
-                    memorySpaceIdOverride = memorySpaceIdOverride,
                     stream = stream,
-                    enableGroupOrchestrationHint = enableGroupOrchestrationHint,
-                    disableWarning = disableWarning
                 )
-                return
             }
 
             // 使用增强的工具检测功能处理内容
@@ -1808,7 +1787,7 @@ class EnhancedAIService private constructor(context: Context) {
 
             // Check again if conversation is active
             if (!context.isConversationActive.get()) {
-                return
+                return false
             }
 
             if (truncatedToolRecovery == null && extractedToolInvocations.isEmpty()) {
@@ -1826,12 +1805,12 @@ class EnhancedAIService private constructor(context: Context) {
                 )
             } catch (e: Exception) {
                 AppLogger.e(TAG, "添加助手消息到历史记录失败", e)
-                return
+                return false
             }
 
             // Check again if conversation is active
             if (!context.isConversationActive.get()) {
-                return
+                return false
             }
 
             if (truncatedToolRecovery != null) {
@@ -1844,8 +1823,7 @@ class EnhancedAIService private constructor(context: Context) {
                         TAG,
                         "检测到未闭合工具调用，disableWarning=true，直接结束本轮而不注入警告。invalidated=${truncatedToolRecovery.invalidatedToolNames}"
                     )
-                    finishTurn()
-                    return
+                    return finishTurn()
                 }
                 val warningStatus =
                         ConversationMarkupManager.createWarningStatus(
@@ -1854,47 +1832,39 @@ class EnhancedAIService private constructor(context: Context) {
                                 )
                         )
                 val warningDisplayContent = "\n$warningStatus"
-                context.roundManager.appendContent(warningDisplayContent)
+                context.roundManager.appendChunk(warningDisplayContent)
                 collector.emit(warningDisplayContent)
                 AppLogger.w(
                         TAG,
                         "检测到未闭合工具调用，本轮工具全部作废。invalidated=${truncatedToolRecovery.invalidatedToolNames}"
                 )
-                handleToolInvocation(
+                return handleToolInvocation(
                         toolInvocations = emptyList(),
                         context = context,
                         functionType = functionType,
                         promptFunctionType = promptFunctionType,
                         collector = collector,
                         enableThinking = enableThinking,
-                        enableMemoryAutoUpdate = enableMemoryAutoUpdate,
                         onNonFatalError = onNonFatalError,
                         onTokenLimitExceeded = onTokenLimitExceeded,
                         maxTokens = maxTokens,
                         tokenUsageThreshold = tokenUsageThreshold,
                         isSubTask = isSubTask,
                         characterName = characterName,
-                        avatarUri = avatarUri,
                         roleCardId = roleCardId,
                         chatId = chatId,
                         onToolInvocation = onToolInvocation,
-                        notifyReplyOverride = notifyReplyOverride,
                         chatModelConfigIdOverride = chatModelConfigIdOverride,
                         chatModelIndexOverride = chatModelIndexOverride,
-                        memorySpaceIdOverride = memorySpaceIdOverride,
                         stream = stream,
-                        enableGroupOrchestrationHint = enableGroupOrchestrationHint,
                         toolResultOverrideMessage = warningStatus,
-                        disableWarning = disableWarning
                 )
-                return
             }
 
             // 报告阶段同时阻断原生工具转换后的 XML，不能只隐藏请求中的工具定义。
             if (context.subagentReportOnly && extractedToolInvocations.isNotEmpty()) {
                 AppLogger.w(TAG, "子代理报告阶段拒绝工具调用")
-                finishTurn()
-                return
+                return finishTurn()
             }
 
             // Main flow: Detect and process tool invocations
@@ -1904,40 +1874,34 @@ class EnhancedAIService private constructor(context: Context) {
                     startTimeMs = startTime,
                     details = "count=${extractedToolInvocations.size}"
                 )
-                handleToolInvocation(
+                return handleToolInvocation(
                         extractedToolInvocations,
                         context,
                         functionType,
                         promptFunctionType,
                         collector,
                         enableThinking,
-                        enableMemoryAutoUpdate,
                         onNonFatalError,
                         onTokenLimitExceeded,
                         maxTokens,
                         tokenUsageThreshold,
                         isSubTask,
                         characterName,
-                        avatarUri,
                         roleCardId,
                         chatId,
                         onToolInvocation,
-                        notifyReplyOverride,
                         chatModelConfigIdOverride,
                         chatModelIndexOverride,
-                        memorySpaceIdOverride,
                         stream = stream,
-                        enableGroupOrchestrationHint = enableGroupOrchestrationHint,
-                        disableWarning = disableWarning
                 )
-                return
             }
 
-            finishTurn()
+            val sampled = finishTurn()
             logMessageTiming(
                 stage = "enhanced.processStreamCompletion.complete",
                 startTimeMs = startTime
             )
+            return sampled
         } catch (cancelled: CancellationException) {
             // 工作阶段截止或用户停止后，不能吞掉取消再开始新的采样。
             throw cancelled
@@ -1947,6 +1911,7 @@ class EnhancedAIService private constructor(context: Context) {
             withContext(Dispatchers.Main) {
                 _inputProcessingState.value = InputProcessingState.Idle
             }
+            return false
         }
     }
 
@@ -1967,11 +1932,7 @@ class EnhancedAIService private constructor(context: Context) {
         context.turnInputInbox?.seal()
         context.isConversationActive.set(false)
 
-        // 清除内容池
-        // roundManager.clearContent()
-        
-        // 保存最后的回复内容用于通知
-        lastReplyContent = context.roundManager.getDisplayContent()
+        context.roundManager.clearContent()
 
         // Ensure input processing state is updated to completed
         if (!isSubTask) {
@@ -2007,7 +1968,14 @@ class EnhancedAIService private constructor(context: Context) {
         }
 
         if (!isSubTask) {
-            notifyReplyCompleted(chatId, characterName, avatarUri, notifyReplyOverride)
+            AIForegroundService.notifyReplyCompleted(
+                context = this@EnhancedAIService.context,
+                chatId = chatId,
+                characterName = characterName,
+                rawReplyContent = content,
+                avatarUri = avatarUri,
+                notifyReplyOverride = notifyReplyOverride,
+            )
         }
     }
 
@@ -2017,25 +1985,17 @@ class EnhancedAIService private constructor(context: Context) {
         promptFunctionType: PromptFunctionType,
         collector: StreamCollector<String>,
         enableThinking: Boolean,
-        enableMemoryAutoUpdate: Boolean,
         onNonFatalError: suspend (error: String) -> Unit,
         onTokenLimitExceeded: (suspend () -> Unit)?,
         maxTokens: Int,
         tokenUsageThreshold: Double,
         isSubTask: Boolean,
-        characterName: String?,
-        avatarUri: String?,
         roleCardId: String?,
         chatId: String?,
-        onToolInvocation: (suspend (String) -> Unit)?,
-        notifyReplyOverride: Boolean?,
         chatModelConfigIdOverride: String?,
         chatModelIndexOverride: Int?,
-        memorySpaceIdOverride: String?,
         stream: Boolean,
-        enableGroupOrchestrationHint: Boolean,
-        disableWarning: Boolean
-    ) {
+    ): Boolean {
         val assistantTurnContent = context.roundManager.getCurrentRoundContent()
         val outputStoppedByLimit =
             context.modelExecutionSnapshot?.service?.outputTruncatedByLimit == true
@@ -2063,35 +2023,27 @@ class EnhancedAIService private constructor(context: Context) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "添加纯思考助手消息到历史记录失败", e)
-            return
+            return false
         }
         AppLogger.w(TAG, "检测到纯思考输出（removeThinking后正文为空），已保留思考轮并以用户消息回传告警")
-        processToolResults(
+        return processToolResults(
             results = emptyList(),
             context = context,
             functionType = functionType,
             promptFunctionType = promptFunctionType,
             collector = collector,
             enableThinking = enableThinking,
-            enableMemoryAutoUpdate = enableMemoryAutoUpdate,
             onNonFatalError = onNonFatalError,
             onTokenLimitExceeded = onTokenLimitExceeded,
             maxTokens = maxTokens,
             tokenUsageThreshold = tokenUsageThreshold,
             isSubTask = isSubTask,
-            characterName = characterName,
-            avatarUri = avatarUri,
             roleCardId = roleCardId,
             chatId = chatId,
-            onToolInvocation = onToolInvocation,
-            notifyReplyOverride = notifyReplyOverride,
             chatModelConfigIdOverride = chatModelConfigIdOverride,
             chatModelIndexOverride = chatModelIndexOverride,
-            memorySpaceIdOverride = memorySpaceIdOverride,
             stream = stream,
-            enableGroupOrchestrationHint = enableGroupOrchestrationHint,
             continuationUserMessage = pureThinkingWarning,
-            disableWarning = disableWarning
         )
     }
 
@@ -2103,26 +2055,20 @@ class EnhancedAIService private constructor(context: Context) {
         promptFunctionType: PromptFunctionType = PromptFunctionType.CHAT,
         collector: StreamCollector<String>,
         enableThinking: Boolean = false,
-        enableMemoryAutoUpdate: Boolean = true,
         onNonFatalError: suspend (error: String) -> Unit,
         onTokenLimitExceeded: (suspend () -> Unit)? = null,
         maxTokens: Int,
         tokenUsageThreshold: Double,
         isSubTask: Boolean,
         characterName: String? = null,
-        avatarUri: String? = null,
         roleCardId: String? = null,
         chatId: String? = null,
         onToolInvocation: (suspend (String) -> Unit)? = null,
-        notifyReplyOverride: Boolean? = null,
         chatModelConfigIdOverride: String? = null,
         chatModelIndexOverride: Int? = null,
-        memorySpaceIdOverride: String? = null,
         stream: Boolean = true,
-        enableGroupOrchestrationHint: Boolean = false,
         toolResultOverrideMessage: String? = null,
-        disableWarning: Boolean = false
-    ) {
+    ): Boolean {
         check(!context.subagentReportOnly) { "Tool execution is disabled during subagent report generation" }
         fun ensureExecutionIsActive() {
             if (!isExecutionContextActive(context)) throw CancellationException("工具所属的回合已结束")
@@ -2137,10 +2083,9 @@ class EnhancedAIService private constructor(context: Context) {
         }
 
         val startTime = messageTimingNow()
-        val liveAssistantContent = context.roundManager.getDisplayContent()
         context.onToolExecutionBoundary?.invoke(
             ToolExecutionBoundarySnapshot(
-                displayContent = liveAssistantContent,
+                displayContent = context.roundManager.getDisplayContent(),
                 replayCharCount = context.emittedLength,
                 revisionEventCount = context.eventChannel.replayCache.size,
             )
@@ -2214,25 +2159,25 @@ class EnhancedAIService private constructor(context: Context) {
         val toolBatch = awaitToolBatch(processToolJob)
         currentCoroutineContext().ensureActive()
         ensureExecutionIsActive()
-        if (toolBatch.results.isNotEmpty() || !toolResultOverrideMessage.isNullOrEmpty()) {
+        val sampled = if (toolBatch.results.isNotEmpty() || !toolResultOverrideMessage.isNullOrEmpty()) {
             processToolResults(
                 toolBatch.results, context, functionType, promptFunctionType, collector, enableThinking,
-                enableMemoryAutoUpdate, onNonFatalError, onTokenLimitExceeded, maxTokens, tokenUsageThreshold, isSubTask,
-                characterName, avatarUri, roleCardId, chatId, onToolInvocation, notifyReplyOverride,
-                chatModelConfigIdOverride, chatModelIndexOverride, memorySpaceIdOverride, stream, enableGroupOrchestrationHint,
+                onNonFatalError, onTokenLimitExceeded, maxTokens, tokenUsageThreshold, isSubTask,
+                roleCardId, chatId,
+                chatModelConfigIdOverride, chatModelIndexOverride, stream,
                 toolResultMessageOverride = if (toolBatch.results.isNotEmpty()) toolBatch.message else toolResultOverrideMessage,
-                disableWarning = disableWarning,
             )
-        }
+        } else false
         logMessageTiming(
             stage = "enhanced.handleToolInvocation.complete",
             startTimeMs = startTime,
             details = "toolCount=${toolInvocations.size}",
         )
+        return sampled
     }
 
 
-    /** Process tool execution result - simplified version without callbacks */
+    /** 收集一次响应就退出，不从本轮的协程和请求历史中递归启动后续轮次。 */
     private suspend fun processToolResults(
             results: List<ToolResult>,
             context: MessageExecutionContext,
@@ -2240,28 +2185,20 @@ class EnhancedAIService private constructor(context: Context) {
             promptFunctionType: PromptFunctionType = PromptFunctionType.CHAT,
             collector: StreamCollector<String>,
             enableThinking: Boolean = false,
-            enableMemoryAutoUpdate: Boolean = true,
             onNonFatalError: suspend (error: String) -> Unit,
             onTokenLimitExceeded: (suspend () -> Unit)? = null,
             maxTokens: Int,
             tokenUsageThreshold: Double,
             isSubTask: Boolean,
-            characterName: String? = null,
-            avatarUri: String? = null,
             roleCardId: String? = null,
             chatId: String? = null,
-            onToolInvocation: (suspend (String) -> Unit)? = null,
-            notifyReplyOverride: Boolean? = null,
             chatModelConfigIdOverride: String? = null,
             chatModelIndexOverride: Int? = null,
-            memorySpaceIdOverride: String? = null,
             stream: Boolean = true,
-            enableGroupOrchestrationHint: Boolean = false,
             toolResultMessageOverride: String? = null,
             continuationUserMessage: String? = null,
-            disableWarning: Boolean = false,
             inputOnly: Boolean = false,
-    ) {
+    ): Boolean {
         val startTime = messageTimingNow()
         val continuationMessage = continuationUserMessage?.takeIf { it.isNotBlank() }
         val toolNames = results.joinToString(", ") { it.toolName }
@@ -2272,7 +2209,7 @@ class EnhancedAIService private constructor(context: Context) {
 
         if (toolResultMessage.isBlank() && !inputOnly) {
             AppLogger.w(TAG, "工具结果消息为空，跳过后续AI请求")
-            return
+            return false
         }
 
         val displayToolNames =
@@ -2298,7 +2235,7 @@ class EnhancedAIService private constructor(context: Context) {
 
         // Check if conversation is still active
         if (!context.isConversationActive.get()) {
-            return
+            return false
         }
 
         if (!inputOnly) context.conversationHistory.add(
@@ -2401,7 +2338,7 @@ class EnhancedAIService private constructor(context: Context) {
                 onTokenLimitExceeded?.invoke()
                 context.isConversationActive.set(false)
                 // 关键修复：在触发总结后，直接返回，因为后续流程将由回调处理
-                return
+                return false
             }
         }
 
@@ -2414,7 +2351,7 @@ class EnhancedAIService private constructor(context: Context) {
         // 保存此次实际请求，后续工具轮次不能改变已完成请求的分类依据。
         val usageRequestHistory = currentChatHistory.toList()
         // 使用新的Stream API处理工具执行结果
-        withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             try {
                 // 发送消息并获取响应流
                 val aiStartTime = messageTimingNow()
@@ -2534,33 +2471,7 @@ class EnhancedAIService private constructor(context: Context) {
                     startTimeMs = aiStartTime,
                     details = "toolNames=$displayToolNames, interrupted=${context.samplingInterrupted}"
                 )
-
-                // 流处理完成，处理完成逻辑
-                processStreamCompletion(
-                    context,
-                    functionType,
-                    promptFunctionType,
-                    collector,
-                    enableThinking,
-                    enableMemoryAutoUpdate,
-                    onNonFatalError,
-                    onTokenLimitExceeded,
-                    maxTokens,
-                    tokenUsageThreshold,
-                    isSubTask,
-                    characterName,
-                    avatarUri,
-                    roleCardId,
-                    chatId,
-                    onToolInvocation,
-                    notifyReplyOverride,
-                    chatModelConfigIdOverride,
-                    chatModelIndexOverride,
-                    memorySpaceIdOverride,
-                    stream,
-                    enableGroupOrchestrationHint,
-                    disableWarning
-                )
+                true
             } catch (e: CancellationException) {
                 AppLogger.d(TAG, "处理工具执行结果被取消")
                 throw e
@@ -2570,6 +2481,7 @@ class EnhancedAIService private constructor(context: Context) {
                     _inputProcessingState.value =
                             InputProcessingState.Error(this@EnhancedAIService.context.getString(R.string.enhanced_process_tool_result_failed, e.message ?: ""))
                 }
+                false
             } finally {
                 logMessageTiming(
                     stage = "enhanced.processToolResults.complete",
@@ -3188,22 +3100,6 @@ class EnhancedAIService private constructor(context: Context) {
         if (refCount == 1) {
             ActivityLifecycleManager.checkAndApplyKeepScreenOn(true)
         }
-    }
-
-    private fun notifyReplyCompleted(
-        chatId: String?,
-        characterName: String? = null,
-        avatarUri: String? = null,
-        notifyReplyOverride: Boolean? = null
-    ) {
-        AIForegroundService.notifyReplyCompleted(
-            context = context,
-            chatId = chatId,
-            characterName = characterName,
-            rawReplyContent = lastReplyContent,
-            avatarUri = avatarUri,
-            notifyReplyOverride = notifyReplyOverride
-        )
     }
 
     /** 将前台服务更新为“空闲/已完成”状态，但不真正停止服务 */

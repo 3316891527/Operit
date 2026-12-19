@@ -36,6 +36,9 @@ internal class CodeExampleContext {
         it.xml = xml.copy()
     }
 
+    /** 仅返回外层标签，不把工具结果中回显的源码标签当成宿主边界。 */
+    val xmlRootName: String? get() = xml.root
+
     fun current(): CodeLiteralContext? {
         settleOpening()
         val active = code
@@ -142,7 +145,8 @@ internal class CodeExampleContext {
 
     /** XML contents cannot extend the surrounding Markdown code range. */
     private class XmlContext {
-        private var root: String? = null
+        var root: String? = null
+            private set
         private var depth = 0
         private var token = ""
         private var name = StringBuilder()

@@ -55,13 +55,13 @@ private const val WORKSPACE_IMAGE_MAX_SCALE = 5f
 @Composable
 internal fun WorkspaceImagePreview(
     fileName: String,
+    isSvg: Boolean,
     previewUri: Uri?,
     isSourceLoading: Boolean,
     errorMessage: String?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isSvg = fileName.substringAfterLast('.').equals("svg", true)
     var scale by remember(previewUri) { mutableStateOf(WORKSPACE_IMAGE_MIN_SCALE) }
     var offset by remember(previewUri) { mutableStateOf(Offset.Zero) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }

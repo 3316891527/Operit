@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.chat.provider.openai
+package com.ai.assistance.operit.api.chat.provider.openai.astra
 
 import android.content.Context
 import android.graphics.Bitmap

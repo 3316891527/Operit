@@ -3,144 +3,87 @@ package com.ai.assistance.operit.core.chat.runtime
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.markdown.SmartString
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
-/**
- * Manages conversation rounds for the AI assistant.
- *
- * This class is responsible for tracking and managing different rounds of conversation,
- * particularly when tools are being executed and responses are processed.
- */
+/** 只允许当前轮被流转发器修订；换轮后释放旧的可变缓冲区。 */
 class ConversationRoundManager {
     companion object {
         private const val TAG = "ConversationRoundManager"
         private const val ROUND_SEPARATOR_FORMAT = "--- Round %d ---\n"
     }
 
-    // Map to store content for each round
-    private val roundContents = mutableMapOf<Int, SmartString>()
-
-    // Tracks the current round number
     private val currentResponseRound = AtomicInteger(0)
+    private val completed = mutableListOf<String>()
+    // 每个已结束的轮次后恰好有一个与实时流相同的换行，包括空轮。
+    private var prefixLength = 0
+    private var current: SmartString? = null
 
-    // Pattern used to remove round separators from displayed content
-    private val roundSeparatorPattern = Regex("--- Round \\d+ ---\n")
-
-    /** Initializes a new conversation, resetting all round tracking. */
     fun initializeNewConversation() {
         currentResponseRound.set(0)
-        roundContents.clear()
-        AppLogger.d(TAG, "New conversation initialized")
+        clearContent()
     }
 
-    /**
-     * Updates content for the current round.
-     *
-     * @param content The content to be added or updated
-     * @return The accumulated content after update
-     */
-    fun updateContent(content: String): String {
+    fun updateContent(content: String) {
         currentRoundBuffer().replace(content)
-        return getDisplayContent()
     }
 
     /** 转发器在当次收集期间独占写入这一轮；工具输出在收集结束后才追加。 */
     internal fun currentRoundBuffer(): SmartString =
-        roundContents.getOrPut(currentResponseRound.get()) { SmartString() }
+        current ?: SmartString().also { current = it }
 
-    /** Appends a streamed chunk without rebuilding the current round's complete text. */
     fun appendChunk(content: String): SmartString = currentRoundBuffer().append(content)
 
-    /**
-     * Starts a new round.
-     *
-     * @return The display separator that must also be emitted into the live stream
-     */
     fun startNewRound(): String {
-        val separator = if (roundContents.keys.any { it >= 0 }) "\n" else ""
+        val previous = current
+        if (previous != null) {
+            completed.add(previous.toString())
+            prefixLength += previous.length + 1
+        }
+        current = SmartString()
         val newRound = currentResponseRound.incrementAndGet()
-        roundContents[newRound] = SmartString()
         AppLogger.d(TAG, "Starting new round: $newRound")
-        return separator
+        return if (previous == null) "" else "\n"
     }
 
-    /**
-     * Appends content to the end of the accumulated content, outside any round structure.
-     *
-     * @param content The content to append
-     * @return The updated display content
-     */
-    fun appendContent(content: String): String {
-        appendChunk("\n" + content.trim())
-        return getDisplayContent()
-    }
-
-    /**
-     * Gets the content suitable for display, with round separators removed.
-     *
-     * @return Clean content without round separators
-     */
+    /** 仅在消费快照时拼接，预留确切容量以避免大数组在末轮扩容。 */
     fun getDisplayContent(): String {
-        val buffer = StringBuilder()
-
-        // Add rounds in order
-        val sortedKeys = roundContents.keys.filter { it >= 0 }.sorted()
-
-        sortedKeys.forEachIndexed { index, round ->
-            val content = roundContents[round] ?: SmartString()
-            if (index > 0) buffer.append("\n")
-            buffer.append(content)
+        val active = current ?: return ""
+        if (completed.isEmpty()) return active.toString()
+        return buildString(prefixLength + active.length) {
+            completed.forEach { append(it).append('\n') }
+            append(active.toString())
         }
-
-        // Append any content that's outside rounds (key -1)
-        if (roundContents.containsKey(-1)) {
-            buffer.append("\n").append(roundContents[-1])
-        }
-
-        return buffer.toString()
     }
 
-    fun getCurrentRoundContent(): String {
-        return roundContents[currentResponseRound.get()]?.toString().orEmpty()
-    }
+    fun getCurrentRoundContent(): String = current?.toString().orEmpty()
 
-    /**
-     * Gets the raw accumulated content including all round separators.
-     *
-     * @return Raw content with round separators
-     */
     fun getRawContent(): String {
-        val buffer = StringBuilder()
-
-        // Add rounds in order with separators
-        val sortedKeys = roundContents.keys.filter { it >= 0 }.sorted()
-
-        sortedKeys.forEachIndexed { index, round ->
-            val content = roundContents[round] ?: SmartString()
-            if (index > 0) buffer.append("\n")
-            buffer.append(String.format(ROUND_SEPARATOR_FORMAT, round))
-            buffer.append(content)
+        val active = current ?: return ""
+        val round = currentResponseRound.get()
+        return buildString {
+            completed.forEachIndexed { index, content ->
+                append(String.format(ROUND_SEPARATOR_FORMAT, round - completed.size + index))
+                append(content).append('\n')
+            }
+            append(String.format(ROUND_SEPARATOR_FORMAT, round))
+            append(active.toString())
         }
-
-        // Append any content that's outside rounds (key -1)
-        if (roundContents.containsKey(-1)) {
-            buffer.append("\n").append(roundContents[-1])
-        }
-
-        return buffer.toString()
     }
 
-    /**
-     * Gets the current round number.
-     *
-     * @return Current round number
-     */
-    fun getCurrentRound(): Int {
-        return currentResponseRound.get()
-    }
+    fun getCurrentRound(): Int = currentResponseRound.get()
 
-    /** Clears all content. */
     fun clearContent() {
-        roundContents.clear()
-        AppLogger.d(TAG, "Content cleared")
+        completed.clear()
+        prefixLength = 0
+        current = null
+    }
+}
+
+/** 每次调用只消费一个已采样的响应。先退出上一轮的挂起帧，再处理新响应。 */
+internal suspend fun runResponseRounds(processRound: suspend () -> Boolean) {
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        if (!processRound()) return
     }
 }

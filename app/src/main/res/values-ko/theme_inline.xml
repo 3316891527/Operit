@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">외관</string>
+    <string name="inline_font">글꼴</string>
+    <string name="inline_identity">프로필</string>
+    <string name="inline_input">입력</string>
+    <string name="inline_glass">유리</string>
+    <string name="inline_appearance">외관 및 색상</string>
+    <string name="inline_fonts">글꼴 및 언어</string>
+    <string name="inline_messages">메시지 및 말풍선</string>
+    <string name="inline_materials">유리 및 사이드바</string>
+    <string name="inline_side">사이드바</string>
+    <string name="inline_minimal">간단히</string>
+    <string name="inline_daily">일반</string>
+    <string name="inline_detailed">자세히</string>
+    <string name="inline_changes">변경 %1$d개</string>
+    <string name="inline_records">편집 기록</string>
+    <string name="inline_history">작업 기록</string>
+    <string name="inline_history_hint">단계를 선택하면 복원됩니다. 다시 편집하면 이후 단계가 대체됩니다.</string>
+    <string name="inline_earliest">보관된 첫 상태</string>
+    <string name="inline_current">현재</string>
+    <string name="inline_restore">설정 복원</string>
+    <string name="inline_global">전역 설정 포함</string>
+    <string name="inline_search">테마 설정 검색</string>
+    <string name="inline_locate">이동</string>
+    <string name="inline_trial">색상 비교</string>
+    <string name="inline_trial_color">시험</string>
+    <string name="inline_draft">초안</string>
+    <string name="inline_compare">비교</string>
+    <string name="inline_split_hint">왼쪽은 저장본, 오른쪽은 초안입니다. 경계선을 드래그하세요.</string>
+    <string name="inline_jump_hint">구성요소를 눌러 설정으로 이동</string>
+    <string name="inline_discard_hint">저장하지 않은 테마, 이름 및 레이아웃 변경과 기록을 삭제할까요?</string>
+    <string name="inline_sample">배경 색상 추출</string>
+    <string name="inline_frame">첫 프레임 색상</string>
+    <string name="inline_sample_hint">색상 칸을 선택한 후 이미지를 누르거나 드래그하세요.</string>
+    <string name="inline_swap">색상 교환</string>
+    <string name="inline_loop">반복 재생</string>
+    <string name="inline_remove">배경 제거</string>
+</resources>

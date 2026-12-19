@@ -1,17 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
-
-import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
-import com.ai.assistance.operit.ui.theme.script.themeScriptShape
-import com.ai.assistance.operit.ui.theme.script.themeScriptBorder
-import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
-import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
-import com.ai.assistance.operit.ui.theme.script.themeScriptFill
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,7 +37,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
+import com.ai.assistance.operit.ui.theme.script.themeScriptBorder
+import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
+import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
+import com.ai.assistance.operit.ui.theme.script.themeScriptFill
+import com.ai.assistance.operit.ui.theme.script.themeScriptShape
+import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
 import java.util.Locale
+
+internal val LocalInlineSection = compositionLocalOf { false }
 
 /** 设置页共用紧凑行和居中窗口，复杂编辑仍由原有主题组件完成。 */
 @Composable
@@ -62,6 +62,17 @@ internal fun ThemeWorkbenchCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalInlineSection.current && onHeaderClick == null) {
+        Column(modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                trailing?.invoke()
+            }
+            content()
+        }
+        return
+    }
     Surface(
         modifier = modifier.fillMaxWidth().padding(bottom = 14.dp),
         shape = themeScriptShape("settingsCard", RoundedCornerShape(18.dp)),
@@ -191,9 +202,9 @@ internal fun ThemeWorkbenchRow(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = if (LocalInlineSection.current) 48.dp else 60.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = if (LocalInlineSection.current) 7.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -244,14 +255,14 @@ internal fun ThemeWorkbenchSwitchRow(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = if (LocalInlineSection.current) 48.dp else 58.dp)
             .toggleable(
                 checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = if (LocalInlineSection.current) 3.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -306,7 +317,7 @@ internal fun ThemeWorkbenchDialog(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    content()
+                    CompositionLocalProvider(LocalInlineSection provides false) { content() }
                 }
                 HorizontalDivider()
                 Row(
@@ -423,7 +434,7 @@ internal fun ThemeWorkbenchChoiceRow(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = if (LocalInlineSection.current) 7.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

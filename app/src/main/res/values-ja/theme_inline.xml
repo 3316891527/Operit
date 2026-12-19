@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">外観</string>
+    <string name="inline_font">フォント</string>
+    <string name="inline_identity">プロフィール</string>
+    <string name="inline_input">入力</string>
+    <string name="inline_glass">ガラス</string>
+    <string name="inline_appearance">外観と配色</string>
+    <string name="inline_fonts">フォントと言語</string>
+    <string name="inline_messages">メッセージと吹き出し</string>
+    <string name="inline_materials">ガラスとサイドバー</string>
+    <string name="inline_side">サイドバー</string>
+    <string name="inline_minimal">最小限</string>
+    <string name="inline_daily">標準</string>
+    <string name="inline_detailed">詳細</string>
+    <string name="inline_changes">変更 %1$d 件</string>
+    <string name="inline_records">編集記録</string>
+    <string name="inline_history">操作履歴</string>
+    <string name="inline_history_hint">操作を選ぶとその時点に戻ります。新しい編集で以降の履歴が置き換わります。</string>
+    <string name="inline_earliest">最も古い履歴</string>
+    <string name="inline_current">現在</string>
+    <string name="inline_restore">この設定を戻す</string>
+    <string name="inline_global">全体設定を含む</string>
+    <string name="inline_search">テーマ設定を検索</string>
+    <string name="inline_locate">移動</string>
+    <string name="inline_trial">配色を比較</string>
+    <string name="inline_trial_color">試し</string>
+    <string name="inline_draft">下書き</string>
+    <string name="inline_compare">比較</string>
+    <string name="inline_split_hint">左は保存済み、右は下書きです。境界線をドラッグして比較します。</string>
+    <string name="inline_jump_hint">要素をタップして設定に移動</string>
+    <string name="inline_discard_hint">テーマ、名前、レイアウトの未保存の変更と履歴を破棄しますか？</string>
+    <string name="inline_sample">背景から色を取得</string>
+    <string name="inline_frame">先頭フレームの色</string>
+    <string name="inline_sample_hint">主色または副色を選び、画像をタップまたはドラッグします。</string>
+    <string name="inline_swap">主色と副色を交換</string>
+    <string name="inline_loop">ループ再生</string>
+    <string name="inline_remove">背景を削除</string>
+</resources>

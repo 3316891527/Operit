@@ -150,6 +150,40 @@ class RevisableTextStreamProjectionTest {
     }
 
     @Test
+    fun restoredToolEnvelopeFinishesOnLiveTailBeforeStreamClose() = runBlocking {
+        withTimeout(5_000) {
+            val source = MutableSharedStreamImpl<String>(replay = Int.MAX_VALUE)
+            val head = "<tool_result_aB19 name=\"shell\"><content>命令"
+            val end = "</content></tool_result_aB19>"
+            val marker = "<meta provider='openai:responses_reasoning'>"
+            val prefix = head + marker + "片段" + end.take(18)
+            val tail = end.drop(18) + marker + "不可见" + "</meta>" + "<tool_C42 name=\"next\">继续</tool_C42>"
+            source.emit(prefix)
+            val restored = CompletableDeferred<Stream<String>>()
+            val projection = launch(start = CoroutineStart.UNDISPATCHED) {
+                collectRevisableTextStream(source) { if (it is StreamRollbackPrefix) restored.complete(it) }
+            }
+            try {
+                val output = restored.await()
+                assertEquals(head, (output as StreamRollbackPrefix).rollbackPrefix)
+                val delivered = CompletableDeferred<String>()
+                val consumer = launch(start = CoroutineStart.UNDISPATCHED) {
+                    output.collect { delivered.complete(it) }
+                }
+                source.emit(tail)
+                assertEquals(end + "<tool_C42 name=\"next\">继续</tool_C42>", delivered.await())
+                assertFalse(projection.isCompleted)
+                assertEquals(prefix + tail, source.replayCache.joinToString(""))
+                source.close()
+                consumer.join()
+            } finally {
+                source.close()
+                projection.join()
+            }
+        }
+    }
+
+    @Test
     fun aColdStreamStillPublishesItsIncrementalTextWithoutAHistoryPrefix() = runBlocking {
         val source = stream<String> {
             emit("前<me")

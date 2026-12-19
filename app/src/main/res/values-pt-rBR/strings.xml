@@ -7783,7 +7783,7 @@
     <string name="theme_layout_ai_typography">Tipografia das respostas da IA</string>
     <string name="theme_layout_ai_typography_desc">De uma linha a um parágrafo inteiro.</string>
     <string name="theme_layout_button">Margem direita do botão de configurações</string>
-    <string name="theme_layout_button_desc">Ajuste a distância entre o botão superior de configurações e a borda direita.</string>
+    <string name="theme_layout_button_desc">Somente para o botão de configurações da entrada clássica.</string>
     <string name="theme_layout_horizontal">Espaçamento horizontal da área do chat</string>
     <string name="theme_layout_horizontal_desc">Ajuste o espaço dos dois lados das mensagens.</string>
     <string name="theme_layout_line">Multiplicador da altura de linha da IA</string>
@@ -7792,7 +7792,7 @@
     <string name="theme_layout_letter_desc">Ajuste o espaço entre letras; aceita valores negativos.</string>
     <string name="theme_layout_paragraph">Espaçamento de parágrafos da IA</string>
     <string name="theme_layout_paragraph_desc">Ajuste o espaço entre parágrafos para distinguir melhor o conteúdo.</string>
-    <string name="theme_layout_input_hint">Estas cinco configurações valem para todos os personagens. Toque no valor para inserir decimais e salve com o tema.</string>
+    <string name="theme_layout_input_hint">Toque no valor para inserir decimais e salve com o tema.</string>
     <string name="theme_layout_range">%1$s–%2$s %3$s · Padrão %4$s %3$s</string>
     <string name="theme_layout_invalid">Digite um valor entre %1$s e %2$s %3$s.</string>
     <string name="theme_layout_apply_value">Aplicar valor</string>
@@ -8304,7 +8304,7 @@
     <string name="script_filter_disabled">Scripts desativados</string>
     <string name="script_list_count">%1$d scripts</string>
     <string name="studio_resources_imported">%1$d recursos importados</string>
-    <string name="studio_import_resource_hint">Selecione várias imagens PNG, JPEG, WebP, SVG estáticas ou fontes TTF e OTF</string>
+    <string name="studio_import_resource_hint">Selecione várias imagens PNG, JPEG, GIF, WebP, SVG estáticas ou fontes TTF e OTF</string>
     <string name="extension_detail_plugin">Plugin</string>
     <string name="extension_detail_script">Script</string>
     <string name="builtin_market_type">Tipo</string>
@@ -8353,6 +8353,18 @@
     <string name="image_editor_eraser">Borracha</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Salve o arquivo antes de mudar para a visualização somente leitura.</string>
+    <string name="workspace_as_text">Editar texto</string>
+    <string name="workspace_as_archive">Ver arquivo compactado</string>
+    <string name="workspace_as_image">Ver imagem</string>
+    <string name="workspace_as_audio">Reproduzir áudio</string>
+    <string name="workspace_as_video">Reproduzir vídeo</string>
+    <string name="workspace_as_xml">Editar XML</string>
+    <string name="workspace_as_apk">Dados do APK</string>
+    <string name="workspace_as_font">Ver fonte</string>
+    <string name="workspace_as_html">Prévia da web</string>
+    <string name="workspace_as_svg">Ferramentas SVG</string>
+    <string name="workspace_as_sqlite">Ver SQLite</string>
     <string name="workspace_svg_edit">Editar código</string>
     <string name="workspace_svg_to_xml">Converter para XML</string>
     <string name="workspace_svg_to_png">Converter para PNG</string>

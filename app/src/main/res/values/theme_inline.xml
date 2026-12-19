@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">外观</string>
+    <string name="inline_font">字体</string>
+    <string name="inline_identity">身份</string>
+    <string name="inline_input">输入</string>
+    <string name="inline_glass">玻璃</string>
+    <string name="inline_appearance">外观与配色</string>
+    <string name="inline_fonts">字体与语言</string>
+    <string name="inline_messages">消息与气泡</string>
+    <string name="inline_materials">玻璃与侧栏</string>
+    <string name="inline_side">侧栏</string>
+    <string name="inline_minimal">精简</string>
+    <string name="inline_daily">日常</string>
+    <string name="inline_detailed">详细</string>
+    <string name="inline_changes">%1$d 项更改</string>
+    <string name="inline_records">编辑记录</string>
+    <string name="inline_history">操作历史</string>
+    <string name="inline_history_hint">点选任一步还原。重新编辑会替换后续步骤。</string>
+    <string name="inline_earliest">最早保留的状态</string>
+    <string name="inline_current">当前</string>
+    <string name="inline_restore">还原此项</string>
+    <string name="inline_global">含全局设置</string>
+    <string name="inline_search">搜索主题设置</string>
+    <string name="inline_locate">定位</string>
+    <string name="inline_trial">并排试色</string>
+    <string name="inline_trial_color">试选</string>
+    <string name="inline_draft">草稿</string>
+    <string name="inline_compare">对比</string>
+    <string name="inline_split_hint">左边是已保存，右边是草稿。拖动分界线对比。</string>
+    <string name="inline_jump_hint">点按预览中的组件定位设置</string>
+    <string name="inline_discard_hint">放弃未保存的主题、用户名和布局修改，并清空本次操作历史？</string>
+    <string name="inline_sample">背景取色</string>
+    <string name="inline_frame">视频首帧取色</string>
+    <string name="inline_sample_hint">选择主色或次色，点按或拖动图片吸色。</string>
+    <string name="inline_swap">交换主色和次色</string>
+    <string name="inline_loop">循环播放</string>
+    <string name="inline_remove">移除背景</string>
+</resources>

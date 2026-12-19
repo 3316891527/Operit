@@ -1,4 +1,5 @@
 # 缺陷、崩溃与性能修复
+- [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
 
 - [Token 统计样本与来源覆盖](token-stats-sample-coverage/index.md)
 

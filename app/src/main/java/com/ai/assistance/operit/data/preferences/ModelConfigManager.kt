@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyCooldownRecovery
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.ClockProtocolStore
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -58,7 +59,7 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 9,
+                currentVersion = 10,
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -74,6 +75,7 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                     6 -> ModelConfigManager.migratePreferencesFromVersionSix(preferences)
                     7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
                     8 -> ModelConfigManager.migratePreferencesFromVersionEight(preferences)
+                    9 -> ModelConfigManager.migratePreferencesFromVersionNine(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
@@ -361,6 +363,9 @@ class ModelConfigManager internal constructor(
 
         internal fun migratePreferencesFromVersionSeven(preferences: MutablePreferences) =
             migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionSeven)
+
+        internal fun migratePreferencesFromVersionNine(preferences: MutablePreferences) =
+            migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionNine)
 
         private fun migrateThinkingPresets(
             preferences: MutablePreferences,
@@ -726,6 +731,13 @@ class ModelConfigManager internal constructor(
     }
 
     // 保存配置
+    private suspend fun onConnectionSaved(old: ModelConfigData, updated: ModelConfigData) {
+        ApiKeyCooldownRecovery.onConfigSaved(old, updated)
+        if (old.apiProviderType == ApiProviderType.OPENAI_RESPONSES || old.apiProviderType == ApiProviderType.OPENAI_RESPONSES_GENERIC) {
+            ClockProtocolStore.local(context)?.onSaved(old, updated)
+        }
+    }
+
     suspend fun saveModelConfig(config: ModelConfigData) {
         prepareModelBindings()
         val configKey = stringPreferencesKey("config_${config.id}")
@@ -735,7 +747,7 @@ class ModelConfigManager internal constructor(
             previous = readConfig(preferences, config.id)
             preferences[configKey] = json.encodeToString(normalized)
         }
-        previous?.let { ApiKeyCooldownRecovery.onConfigSaved(it, normalized) }
+        previous?.let { onConnectionSaved(it, normalized) }
     }
 
     // 从DataStore加载配置
@@ -816,7 +828,7 @@ class ModelConfigManager internal constructor(
             updated = newConfig
         }
         previous?.let { old ->
-            updated?.let { ApiKeyCooldownRecovery.onConfigSaved(old, it) }
+            updated?.let { onConnectionSaved(old, it) }
         }
         return updated ?: ModelConfigData(id = configId, name = context.getString(R.string.model_config_config_id, configId))
     }
@@ -1179,6 +1191,7 @@ class ModelConfigManager internal constructor(
             // 更新配置列表
             preferences[CONFIG_LIST_KEY] = json.encodeToString(configList)
         }
+        ClockProtocolStore.local(context)?.clearProfile(configId)
         // 统计库故障不能回滚模型配置删除；历史用量在下次修复后仍可处理。
         try {
             tokenUsageRepository.detachUsageFromConfig(configId)
@@ -1874,7 +1887,7 @@ class ModelConfigManager internal constructor(
             preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
         }
 
-        keyChanges.forEach { (previous, config) -> ApiKeyCooldownRecovery.onConfigSaved(previous, config) }
+        keyChanges.forEach { (previous, config) -> onConnectionSaved(previous, config) }
         return Triple(newCount, updatedCount, skippedCount)
     }
 }

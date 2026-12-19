@@ -20,8 +20,15 @@ private const val LOCAL_WORKSPACE_HOST = "127.0.0.1"
 internal suspend fun workspaceMimeTypeForFile(
     context: Context,
     path: String,
-    environment: String?
+    environment: String?,
 ): String {
+    val mimeType = workspaceDetectedMimeType(context, path, environment)
+    if (workspaceFileRoute(path, mimeType) != WorkspaceFileRoute.SYSTEM) return mimeType
+    return if (workspaceHasTextAssociation(context, path, environment)) "text/plain" else mimeType
+}
+
+/** 内容识别与列表、聊天链接的打开策略分开，避免把系统的通用文本类型当成高亮关联。 */
+internal suspend fun workspaceDetectedMimeType(context: Context, path: String, environment: String?): String {
     val mimeType = workspaceMimeTypeForPath(path)
     if (shouldProbeWorkspaceSqlite(path, mimeType)) {
         val header = if (environment.isNullOrBlank() || environment == "android") {
@@ -37,22 +44,23 @@ internal suspend fun workspaceMimeTypeForFile(
         val isText = ToolGetter.getFileSystemTools(context).isTextFile(path, environment)
         return workspaceMimeTypeForContent(path, mimeType, isText)
     }
-    if (workspaceFileRoute(path, mimeType) != WorkspaceFileRoute.SYSTEM) return mimeType
-    // 只为陌生格式读取配置，损坏配置本身仍能通过 JSON 文本入口打开修正。
-    val configuration = EditorHighlightFiles.load(EditorHighlightFiles.directory(context))
-    if (configuration.associatedLanguage(path) == null) return mimeType
-    val isText = ToolGetter.getFileSystemTools(context).isTextFile(path, environment)
-    return workspaceMimeTypeForContent(path, mimeType, isText, configuration)
+    return mimeType
 }
 
-/** 登记的陌生格式经内容确认后进入编辑器，二进制与已有预览类型保持原路由。 */
-internal fun workspaceMimeTypeForContent(
-    path: String, mimeType: String, isText: Boolean,
-    configuration: EditorHighlightConfiguration = EditorHighlightConfiguration.Empty,
-): String {
+/** 只为未匹配的文件读取高亮配置，二进制内容不因自定义关联而进入文本编辑器。 */
+internal suspend fun workspaceHasTextAssociation(context: Context, path: String, environment: String?): Boolean {
+    val configuration = EditorHighlightFiles.load(EditorHighlightFiles.directory(context))
+    return configuration.matchesWorkspaceText(path) {
+        ToolGetter.getFileSystemTools(context).isTextFile(path, environment)
+    }
+}
+
+internal suspend fun EditorHighlightConfiguration.matchesWorkspaceText(path: String, isText: suspend () -> Boolean): Boolean =
+    associatedLanguage(path) != null && isText()
+
+internal fun workspaceMimeTypeForContent(path: String, mimeType: String, isText: Boolean): String {
     val sourceConflict = TextMateCatalog.detectLanguage(path) != "text" && workspaceShouldOpenAsDirectPreview(path, mimeType)
-    val customText = configuration.associatedLanguage(path) != null && workspaceFileRoute(path, mimeType) == WorkspaceFileRoute.SYSTEM
-    return if (isText && (sourceConflict || customText)) "text/plain" else mimeType
+    return if (isText && sourceConflict) "text/plain" else mimeType
 }
 
 internal fun shouldProbeWorkspaceSqlite(path: String, mimeType: String = workspaceMimeTypeForPath(path)): Boolean {
@@ -76,6 +84,7 @@ internal fun workspaceMimeTypeForPath(path: String): String {
         "svg" -> "image/svg+xml"
         "heic" -> "image/heic"
         "heif" -> "image/heif"
+        "avif" -> "image/avif"
         "mp3" -> "audio/mpeg"
         "wav" -> "audio/wav"
         "m4a" -> "audio/mp4"
@@ -103,7 +112,7 @@ internal fun workspaceMimeTypeForPath(path: String): String {
 }
 
 internal val OpenFileInfo.isHtml: Boolean
-    get() = name.endsWith(".html", ignoreCase = true) || name.endsWith(".htm", ignoreCase = true)
+    get() = mimeType == "text/html" || name.endsWith(".html", ignoreCase = true) || name.endsWith(".htm", ignoreCase = true)
 
 internal val OpenFileInfo.isMarkdown: Boolean
     get() = name.endsWith(".md", ignoreCase = true) ||

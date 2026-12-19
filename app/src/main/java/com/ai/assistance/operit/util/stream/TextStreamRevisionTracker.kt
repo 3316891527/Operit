@@ -9,7 +9,6 @@ class TextStreamRevisionTracker(initialContent: String = "") {
     private val revisions = StreamingTextRevisions(visibleBuffer)
 
     internal val rawContentLength: Int get() = revisions.rawContentLength
-    internal fun contentRange(start: Int, end: Int): String = visibleBuffer.substring(start, end)
     internal fun visibleOffsetAt(rawOffset: Int): Int = revisions.visibleOffsetAt(rawOffset)
     fun currentContent(): SmartString = visibleBuffer
 

@@ -78,7 +78,7 @@ internal class WorkspaceArchiveStore(context: Context) {
         session.legacyDigest?.let { check(digest(session.file).contentEquals(it)) { "Archive source changed" } }
     }
 
-    suspend fun open(source: WorkspaceLocation, password: String): WorkspaceArchiveSession = withContext(Dispatchers.IO) {
+    suspend fun open(source: WorkspaceLocation, password: String, detectFormat: Boolean = false): WorkspaceArchiveSession = withContext(Dispatchers.IO) {
         val directory = temporary()
         var reader: WorkspaceArchiveReader? = null
         try {
@@ -94,7 +94,8 @@ internal class WorkspaceArchiveStore(context: Context) {
             }
             // API 26 没有公开纳秒时间字段，该平台使用内容摘要作为读取版本的一部分。
             val legacy = if (local != null && Build.VERSION.SDK_INT == Build.VERSION_CODES.O) digest(file) else null
-            val kind = checkNotNull(workspaceArchiveKind(source.path))
+            // 自选浏览使用原生归档读取器的内容识别，不猜测后缀或允许写回未知格式。
+            val kind = if (detectFormat) WorkspaceArchiveKind.DETECT else checkNotNull(workspaceArchiveKind(source.path))
             val opened = engine().openReader(file, kind, password)
             reader = opened
             val session = WorkspaceArchiveSession(source, directory, file, kind, opened, before, password, version, legacy)

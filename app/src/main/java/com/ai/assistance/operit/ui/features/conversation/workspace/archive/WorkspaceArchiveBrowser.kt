@@ -38,10 +38,12 @@ internal fun WorkspaceArchiveBrowser(
     onDismiss: () -> Unit,
     onOpen: (WorkspaceLocation) -> Unit,
     readOnly: Boolean = false,
+    showApkInfo: Boolean = isWorkspaceApk(source.path),
+    detectFormat: Boolean = false,
 ) {
-    var apkInfo by rememberSaveable(source.key) { mutableStateOf(isWorkspaceApk(source.path)) }
+    var apkInfo by rememberSaveable(source.key, showApkInfo) { mutableStateOf(showApkInfo) }
     if (apkInfo) WorkspaceApkInfoDialog(source, onDismiss, onBrowse = { apkInfo = false })
-    else WorkspaceArchiveContents(source, onDismiss, onOpen, readOnly)
+    else WorkspaceArchiveContents(source, onDismiss, onOpen, readOnly || detectFormat, detectFormat)
 }
 
 /** 归档列表共享隐藏偏好，顶部添加、下拉刷新、底部解压，解密只在读取需要时请求。 */
@@ -52,6 +54,7 @@ private fun WorkspaceArchiveContents(
     onDismiss: () -> Unit,
     onOpen: (WorkspaceLocation) -> Unit,
     readOnly: Boolean,
+    detectFormat: Boolean,
 ) {
     val context = LocalContext.current
     val store = remember(source.key) { WorkspaceArchiveStore(context) }
@@ -131,13 +134,13 @@ private fun WorkspaceArchiveContents(
         }
     }
     val reportFailure = com.ai.assistance.operit.ui.features.conversation.workspace.preview.LocalExternalPreviewFailure.current
-    LaunchedEffect(source, password, revision) {
+    LaunchedEffect(source, password, revision, detectFormat) {
         val request = revision
         loading = true
         error = null
         var opened: WorkspaceArchiveSession? = null
         try {
-            opened = store.open(source, password)
+            opened = store.open(source, password, detectFormat)
             session = opened
             loading = false
             refreshing = false

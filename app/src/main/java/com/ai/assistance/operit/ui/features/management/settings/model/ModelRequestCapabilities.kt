@@ -78,15 +78,20 @@ internal fun ModelRequestCapabilities(
             Text(stringResource(R.string.model_workspace_capabilities_count, states.count { it }, states.size),
                 style = MaterialTheme.typography.labelSmall, color = secondary)
         }
-        CapabilityRow(ToolCallPath, stringResource(R.string.model_workspace_tool_call), toolCall, onToolCallChange)
+        CapabilityRow(StreamPath, stringResource(R.string.model_workspace_streaming), streaming, onStreamingChange,
+            description = stringResource(R.string.model_link_hint_stream))
         CapabilityDivider()
-        CapabilityRow(StreamPath, stringResource(R.string.model_workspace_streaming), streaming, onStreamingChange)
+        CapabilityRow(ToolCallPath, stringResource(R.string.model_workspace_tool_call), toolCall, onToolCallChange,
+            description = stringResource(R.string.model_link_hint_tools))
         CapabilityDivider()
-        CapabilityRow(ImagePath, stringResource(R.string.model_workspace_images), images, onImagesChange)
+        CapabilityRow(ImagePath, stringResource(R.string.model_workspace_images), images, onImagesChange,
+            description = stringResource(R.string.model_link_hint_images))
         CapabilityDivider()
-        CapabilityRow(AudioPath, stringResource(R.string.model_workspace_audio), audio && supportsAudioVideo, onAudioChange, supportsAudioVideo)
+        CapabilityRow(AudioPath, stringResource(R.string.model_workspace_audio), audio && supportsAudioVideo, onAudioChange, supportsAudioVideo,
+            description = stringResource(R.string.model_link_hint_audio))
         CapabilityDivider()
-        CapabilityRow(VideoPath, stringResource(R.string.model_workspace_video), video && supportsAudioVideo, onVideoChange, supportsAudioVideo)
+        CapabilityRow(VideoPath, stringResource(R.string.model_workspace_video), video && supportsAudioVideo, onVideoChange, supportsAudioVideo,
+            description = stringResource(R.string.model_link_hint_video))
         if (providerSwitch != null) {
             CapabilityDivider()
             val path = when (providerSwitch.capability) {
@@ -97,12 +102,6 @@ internal fun ModelRequestCapabilities(
             CapabilityRow(path, providerSwitch.title, providerSwitch.checked, providerSwitch.onChange,
                 description = providerSwitch.description)
         }
-        Text(
-            stringResource(R.string.model_link_capabilities_note),
-            modifier = Modifier.padding(top = 10.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = secondary,
-        )
         if (!supportsAudioVideo) {
             Text(
                 stringResource(R.string.model_workspace_media_unavailable),

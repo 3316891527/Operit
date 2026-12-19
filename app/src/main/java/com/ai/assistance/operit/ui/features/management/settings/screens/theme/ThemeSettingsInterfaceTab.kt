@@ -8,14 +8,13 @@ import com.ai.assistance.operit.ui.features.management.settings.sections.ThemeSe
 import com.ai.assistance.operit.ui.features.management.settings.sections.glass.GlassSettingsSection
 
 @Composable
-internal fun ThemeSettingsInterfaceTab(shared: ThemeSettingsShared, cardColors: CardColors) {
+internal fun ThemeGlassChapter(shared: ThemeSettingsShared, cardColors: CardColors, region: com.ai.assistance.operit.data.preferences.glass.GlassRegion, onRegion: (com.ai.assistance.operit.data.preferences.glass.GlassRegion) -> Unit) {
     val values by shared.editorSession.values.collectAsState()
-    ThemeSettingsInputTab(shared = shared, cardColors = cardColors)
+    GlassSettingsSection(shared.editorSession, region, onRegion)
     ThemeSettingsSidebarSection(
         cardColors = cardColors,
         editorSession = shared.editorSession,
         waterGlass = values.requiredBoolean("navigation_drawer_water_glass"),
         buttonGlass = values.requiredBoolean("navigation_drawer_button_liquid_glass"),
     )
-    GlassSettingsSection(editorSession = shared.editorSession, cardColors = cardColors)
 }

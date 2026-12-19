@@ -29,7 +29,12 @@
     <string name="model_link_switch_service">Switch</string>
     <string name="model_link_sign_in_to_fetch">Sign in to fetch models</string>
     <string name="model_link_search_providers">Search providers or protocols</string>
-    <string name="model_link_capabilities_note">Saved with this profile. Support depends on the model.</string>
+    <string name="model_link_hint_stream">Show the reply as it is generated.</string>
+    <string name="model_link_hint_tools">Let the model call enabled tools.</string>
+    <string name="model_link_hint_images">Send images to the model for analysis.</string>
+    <string name="model_link_hint_audio">Send audio to the model for recognition.</string>
+    <string name="model_link_hint_video">Send video to the model for analysis.</string>
+    <string name="astra_switch_request_protocol">Incompatible request protocol. Switching and retrying now…</string>
     <string name="model_link_persistent_clock">Persistent reasoning · Clock</string>
     <string name="model_link_persistent_clock_desc">Adds the server clock tool only in persistent mode. Enable only if the endpoint supports it.</string>
     <string name="model_link_no_chat_binding">No main chat model is bound to this profile.</string>

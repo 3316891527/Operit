@@ -25,6 +25,7 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.files.transfer.BinaryFileIo
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.*
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.transfer.WorkspaceOperationDetail
@@ -34,6 +35,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -117,11 +120,23 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
         try {
             val prepared = WorkspaceThumbnailLoader.prepareFile(context, source)
             file = prepared
-            info = withContext(Dispatchers.IO) { workspaceReadApkInfo(context, prepared) }
+            info = withContext(Dispatchers.IO) {
+                if (isWorkspaceApk(source.path)) workspaceReadApkInfo(context, prepared) else {
+                    // 部分系统解析器要求 .apk 后缀，只给显式选择的未知文件创建私有临时副本。
+                    val copy = File.createTempFile("workspace-info-", ".apk", context.cacheDir)
+                    try {
+                        val execution = currentCoroutineContext()
+                        prepared.inputStream().use { input ->
+                            copy.outputStream().use { output -> BinaryFileIo.copy(input, output) { execution.ensureActive() } }
+                        }
+                        execution.ensureActive()
+                        workspaceReadApkInfo(context, copy)
+                    } finally { copy.delete() }
+                }
+            }
         } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) {
             AppLogger.e("WorkspaceApk", "读取安装包信息失败：${source.path}", failure)
-            error = if (file != null) context.getString(R.string.workspace_apk_invalid)
-                else failure.localizedMessage ?: failure.javaClass.simpleName
+            error = failure.localizedMessage ?: failure.javaClass.simpleName
         } finally { loading = false }
     }
     val current = info
@@ -190,7 +205,7 @@ internal fun WorkspaceApkInfoDialog(source: WorkspaceLocation, onDismiss: () -> 
                             error = failure.localizedMessage ?: failure.javaClass.simpleName
                         } finally { installing = false }
                     }
-                }, enabled = !loading && !installing && file != null) { Text(stringResource(R.string.workspace_apk_install)) }
+                }, enabled = !loading && !installing && current != null) { Text(stringResource(R.string.workspace_apk_install)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

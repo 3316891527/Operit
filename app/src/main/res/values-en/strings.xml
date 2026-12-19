@@ -8923,7 +8923,7 @@
     <string name="theme_layout_ai_typography">AI reply typography</string>
     <string name="theme_layout_ai_typography_desc">From a single line to an entire paragraph.</string>
     <string name="theme_layout_button">Chat settings button right margin</string>
-    <string name="theme_layout_button_desc">Adjust the distance between the top chat settings button and the right edge.</string>
+    <string name="theme_layout_button_desc">Applies only to the classic input settings button.</string>
     <string name="theme_layout_horizontal">Chat area horizontal padding</string>
     <string name="theme_layout_horizontal_desc">Adjust the space on both sides of the message area.</string>
     <string name="theme_layout_line">AI reply line height multiplier</string>
@@ -8932,7 +8932,7 @@
     <string name="theme_layout_letter_desc">Adjust letter spacing; negative values are supported.</string>
     <string name="theme_layout_paragraph">AI reply paragraph spacing</string>
     <string name="theme_layout_paragraph_desc">Adjust the space between paragraphs to distinguish content more easily.</string>
-    <string name="theme_layout_input_hint">These five settings apply to all characters. Tap a value to enter decimals, then save with the theme.</string>
+    <string name="theme_layout_input_hint">Tap a value to enter decimals, then save with the theme.</string>
     <string name="theme_layout_range">%1$s–%2$s %3$s · Default %4$s %3$s</string>
     <string name="theme_layout_invalid">Enter a value between %1$s and %2$s %3$s.</string>
     <string name="theme_layout_apply_value">Apply value</string>
@@ -9237,7 +9237,7 @@
     <string name="script_filter_disabled">Disabled scripts</string>
     <string name="script_list_count">%1$d scripts</string>
     <string name="studio_resources_imported">Imported %1$d resources</string>
-    <string name="studio_import_resource_hint">Supports PNG, JPG/JPEG, WebP, SVG, TTF and OTF.</string>
+    <string name="studio_import_resource_hint">Supports PNG, JPG/JPEG, GIF, WebP, SVG, TTF and OTF.</string>
     <string name="extension_detail_plugin">Plugin</string>
     <string name="extension_detail_script">Script</string>
     <string name="builtin_market_type">Type</string>
@@ -9416,7 +9416,7 @@
     <string name="studio_live_page_choose_for">Choose an item for %1$s</string>
     <string name="studio_live_page_picker_hint">Find the existing item in the app page below. Opening the target page returns it to the studio.</string>
     <string name="studio_live_page_no_plugins">No installed plugin screens are available. Import a plugin with a screen to select it here.</string>
-    <string name="studio_resource_unsupported_format">Unsupported resource format: %1$s. Supported: PNG, JPG/JPEG, WebP, SVG, TTF and OTF.</string>
+    <string name="studio_resource_unsupported_format">Unsupported resource format: %1$s. Supported: PNG, JPG/JPEG, GIF, WebP, SVG, TTF and OTF.</string>
     <string name="studio_resource_invalid_path">Invalid resource name or path: %1$s. Paths must start with assets/ and use at most 160 characters. Each segment must begin with a letter, number, underscore or hyphen, may contain spaces and single dots, and use at most 96 characters. Consecutive dots, trailing spaces and trailing dots are not allowed.</string>
     <string name="token_stats_clear_invalid_configurations">Clear invalid</string>
     <string name="token_stats_clear_invalid_configurations_failed">Could not clear invalid configurations. Usage data is unchanged.</string>
@@ -9474,6 +9474,18 @@
     <string name="thinking_config_advanced_preserved">Compound match conditions and advanced fields are preserved. Only the displayed match condition is edited here.</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Save the file before switching to a read-only preview.</string>
+    <string name="workspace_as_text">Edit text</string>
+    <string name="workspace_as_archive">Browse archive</string>
+    <string name="workspace_as_image">View image</string>
+    <string name="workspace_as_audio">Play audio</string>
+    <string name="workspace_as_video">Play video</string>
+    <string name="workspace_as_xml">Edit XML</string>
+    <string name="workspace_as_apk">APK info</string>
+    <string name="workspace_as_font">View font</string>
+    <string name="workspace_as_html">Web preview</string>
+    <string name="workspace_as_svg">SVG tools</string>
+    <string name="workspace_as_sqlite">View SQLite</string>
     <string name="workspace_svg_edit">Edit source</string>
     <string name="workspace_svg_to_xml">Convert to XML</string>
     <string name="workspace_svg_to_png">Convert to PNG</string>

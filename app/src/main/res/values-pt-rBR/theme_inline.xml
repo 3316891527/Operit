@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">Visual</string>
+    <string name="inline_font">Fonte</string>
+    <string name="inline_identity">Identidade</string>
+    <string name="inline_input">Entrada</string>
+    <string name="inline_glass">Vidro</string>
+    <string name="inline_appearance">Aparência e cores</string>
+    <string name="inline_fonts">Fontes e idioma</string>
+    <string name="inline_messages">Mensagens e balões</string>
+    <string name="inline_materials">Vidro e barra lateral</string>
+    <string name="inline_side">Barra lateral</string>
+    <string name="inline_minimal">Básico</string>
+    <string name="inline_daily">Diário</string>
+    <string name="inline_detailed">Detalhado</string>
+    <string name="inline_changes">Alterações: %1$d</string>
+    <string name="inline_records">Edições</string>
+    <string name="inline_history">Histórico</string>
+    <string name="inline_history_hint">Escolha uma etapa para restaurar. Uma nova edição substitui as etapas seguintes.</string>
+    <string name="inline_earliest">Estado mais antigo mantido</string>
+    <string name="inline_current">Atual</string>
+    <string name="inline_restore">Restaurar ajuste</string>
+    <string name="inline_global">Inclui ajustes globais</string>
+    <string name="inline_search">Buscar ajustes do tema</string>
+    <string name="inline_locate">Localizar</string>
+    <string name="inline_trial">Testar cores</string>
+    <string name="inline_trial_color">Teste</string>
+    <string name="inline_draft">Rascunho</string>
+    <string name="inline_compare">Comparar</string>
+    <string name="inline_split_hint">Salvo à esquerda, rascunho à direita. Arraste a divisória.</string>
+    <string name="inline_jump_hint">Toque em um componente para ver os ajustes</string>
+    <string name="inline_discard_hint">Descartar alterações de tema, nome e layout e apagar este histórico?</string>
+    <string name="inline_sample">Extrair cores</string>
+    <string name="inline_frame">Cores do primeiro quadro</string>
+    <string name="inline_sample_hint">Escolha uma amostra e toque ou arraste na imagem.</string>
+    <string name="inline_swap">Inverter cores</string>
+    <string name="inline_loop">Repetir vídeo</string>
+    <string name="inline_remove">Remover fundo</string>
+</resources>

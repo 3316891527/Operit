@@ -71,10 +71,10 @@ internal fun resolveConnectionTestThinking(
         apiEndpoint = config.apiEndpoint,
         thinkingConfigurations = config.thinkingConfigurations
     )
-    // 连接探测使用规则首档，聊天和功能调用独立解析模型的默认档位。
+    // 与模型配置页共用档位解析，失效选择按当前模型的默认值处理。
     return mapping.resolveRequest(
         enableThinking = mapping.control != ThinkingQualityControl.UNSUPPORTED,
-        preferredOptionId = mapping.options.firstOrNull()?.id.orEmpty(),
+        preferredOptionId = config.thinkingOptionId,
     )
 }
 
@@ -128,6 +128,7 @@ object ModelConfigConnectionTester {
         requestedModelIndex: Int = 0,
         onActiveServiceChanged: (AIService?) -> Unit,
         onItemFinished: (ModelConnectionTestItem) -> Unit,
+        onNotice: suspend (String) -> Unit = {},
     ): ModelConnectionTestReport {
         val actualModelIndex = getValidModelIndex(config.modelName, requestedModelIndex)
         val testedModelName = getModelByIndex(config.modelName, actualModelIndex)
@@ -158,6 +159,7 @@ object ModelConfigConnectionTester {
                     enableThinking = testThinking.enableThinking,
                     thinkingOptionId = testThinking.thinkingOptionId,
                     stream = probeStream,
+                    onNonFatalError = onNotice,
                     enableRetry = false,
                     recordTokenUsage = false,
                 ).collect { chunk -> buffer.append(chunk) }
@@ -220,6 +222,7 @@ object ModelConfigConnectionTester {
                             thinkingOptionId = testThinking.thinkingOptionId,
                             stream = probeStream,
                             availableTools = availableTools,
+                            onNonFatalError = onNotice,
                             enableRetry = false,
                             recordTokenUsage = false,
                         ).collect { }

@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.chat.provider.openai
+package com.ai.assistance.operit.api.chat.provider.openai.astra
 
 import com.ai.assistance.operit.api.chat.transport.StreamingJsonRequestBody
 import java.io.IOException

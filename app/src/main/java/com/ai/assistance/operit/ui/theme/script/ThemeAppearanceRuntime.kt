@@ -282,7 +282,8 @@ fun ThemeScriptIcon(
         Icon(imageVector, contentDescription, modifier, resolvedTint)
     } else {
         val images = (state as ThemeScriptState.Ready).images
-        Canvas(modifier.requiredSize(icon.size.dp).then(
+        val gif = images[icon.asset] as? ThemeGif
+        Canvas(modifier.requiredSize(icon.size.dp).playThemeGifs(listOfNotNull(gif)).then(
             if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription }
         )) {
             drawThemeLayer(ThemeScriptLayer("image", asset = icon.asset, fit = "fit", opacity = icon.opacity), images, 1f, tintColor = icon.tintColor?.let(::themeColor) ?: if (icon.useContentTint) resolvedTint else null)

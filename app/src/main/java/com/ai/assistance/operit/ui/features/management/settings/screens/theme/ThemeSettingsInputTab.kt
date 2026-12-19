@@ -24,20 +24,16 @@ import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.ui.features.management.settings.components.ColorPickerDialog
 import com.ai.assistance.operit.ui.features.management.settings.components.transparency.BackgroundTransparencySlider
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.*
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchCard
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchColorRow
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDivider
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSegments
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSwitchRow
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchTextureEditor
 import com.ai.assistance.operit.ui.features.management.settings.sections.glass.GlassParametersEntry
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
 import kotlinx.coroutines.launch
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchCard
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchColorRow
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDialog
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDivider
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRow
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSegments
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSwitchRow
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchTextureEditor
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.themeWorkbenchTextureLabel
 
 @Composable
 internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: CardColors) {
@@ -69,8 +65,8 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
     val recentColors by editorSession.recentColorsFlow.collectAsState(initial = emptyList())
     var showThinkingParticleColorPicker by remember { mutableStateOf(false) }
 
-    var showInputTexture by remember { mutableStateOf(false) }
     ThemeWorkbenchCard(stringResource(R.string.input_style_title), icon = Icons.Default.Keyboard) {
+        ThemeFieldAnchor("input_style")
         ThemeWorkbenchSegments(
             options =
                 listOf(
@@ -83,6 +79,7 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
             onSelected = { editorSession.setString("input_style", it) },
         )
         ThemeWorkbenchDivider()
+        ThemeFieldAnchor("chat_input_floating")
         ThemeWorkbenchSwitchRow(
             stringResource(R.string.theme_chat_input_floating),
             chatInputFloating,
@@ -90,6 +87,7 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
         ) {
             editorSession.setBoolean("chat_input_floating", it)
         }
+        ThemeFieldAnchor("chat_input_opacity", "chat_input_transparent")
         Column(Modifier.padding(horizontal = 16.dp)) {
             BackgroundTransparencySlider(
                 stringResource(R.string.theme_input_background_transparency),
@@ -102,12 +100,10 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
             }
         }
         ThemeWorkbenchDivider()
-        ThemeWorkbenchRow(
-            title = stringResource(R.string.theme_workbench_input_texture),
-            value = themeWorkbenchTextureLabel(chatInputLiquidGlass, chatInputWaterGlass),
-            onClick = { showInputTexture = true },
-        )
+        ThemeWorkbenchTextureEditor(editorSession, "chat_input", chatInputLiquidGlass, chatInputWaterGlass)
+        if (chatInputLiquidGlass || chatInputWaterGlass) GlassParametersEntry(editorSession, GlassRegion.INPUT)
         ThemeWorkbenchDivider()
+        ThemeFieldAnchor("thinking_particle_color")
         ThemeWorkbenchColorRow(
             stringResource(R.string.theme_thinking_particle_color_title),
             Color(thinkingParticleColorInput),
@@ -115,21 +111,6 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
             showThinkingParticleColorPicker = true
         }
     }
-    if (showInputTexture)
-        ThemeWorkbenchDialog(
-            stringResource(R.string.theme_workbench_input_texture),
-            { showInputTexture = false },
-        ) {
-            ThemeWorkbenchTextureEditor(
-                editorSession,
-                "chat_input",
-                chatInputLiquidGlass,
-                chatInputWaterGlass,
-                rows = true,
-            )
-            ThemeWorkbenchDivider()
-            GlassParametersEntry(editorSession, GlassRegion.INPUT)
-        }
     if (showThinkingParticleColorPicker) {
         ColorPickerDialog(
             showColorPicker = true,

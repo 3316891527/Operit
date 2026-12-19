@@ -1498,6 +1498,7 @@ class MessageProcessingDelegate(
                         val toolTimingState = ToolTimingState()
                         val prepareResponseStreamStartTime = messageTimingNow()
                         val aiMessageTimestamp = ChatMessageTimestampAllocator.next()
+                        val persistToolBoundaries = effectivePersistTurn && chatId != null && !isWaifuModeEnabled
                         val responseStream = AIMessageManager.sendMessage(
                             enhancedAiService = service,
                             chatId = activeChatId,
@@ -1539,7 +1540,7 @@ class MessageProcessingDelegate(
                                     incrementCurrentTurnToolInvocationCount(chatId)
                                 }
                             },
-                            onToolExecutionBoundary = boundary@ { boundarySnapshot ->
+                            onToolExecutionBoundary = if (!persistToolBoundaries) null else boundary@ { boundarySnapshot ->
                                 val snapshotMessage = toolBoundaryMessageReady.await() ?: return@boundary
                                 val targetChatId = chatId ?: return@boundary
                                 steering.transcriptMutex.withLock {
@@ -1639,7 +1640,7 @@ class MessageProcessingDelegate(
                         )
 
                         steering.canSteer = effectivePersistTurn && !isWaifuModeEnabled && !isGroupOrchestrationTurn
-                        toolBoundaryMessageReady.complete(aiMessage.takeIf { effectivePersistTurn && chatId != null && !isWaifuModeEnabled })
+                        toolBoundaryMessageReady.complete(aiMessage.takeIf { persistToolBoundaries })
                         var lastWaifuPreviewPublishedAt = 0L
                         var isFirstWaifuAutoReadSegment = true
                         var waifuSpeechNeedsInterrupt = false

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ai.assistance.operit.data.stats.MetricTone
 import com.ai.assistance.operit.data.stats.TokenStatsInsightsConfiguration
 import com.ai.assistance.operit.ui.common.icons.rememberProviderLogoPainter
 
@@ -171,5 +172,19 @@ internal fun StatsPrimaryAction(text: String, onClick: () -> Unit, modifier: Mod
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(p.accent.copy(alpha = if (enabled) 1f else .33f))
         .clickable(enabled = enabled, onClick = onClick).heightIn(min = 47.dp).padding(horizontal = 17.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         StatsText(text, size = 12, color = if (p.background.luminance() < .5f) Color(0xFF162344) else Color.White, weight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+internal fun TokenStatsPalette.metricColor(tone: MetricTone): Color {
+    val dark = panel.luminance() < 0.5f
+    return when (tone) {
+        MetricTone.NEUTRAL -> ink
+        MetricTone.CYAN -> if (dark) Color(0xFF56DAEF) else Color(0xFF006B7B)
+        MetricTone.GREEN -> if (dark) Color(0xFF85D8A4) else Color(0xFF176B39)
+        MetricTone.AMBER -> if (dark) amber else Color(0xFF795000)
+        MetricTone.RED -> if (dark) red else Color(0xFFA33139)
+        MetricTone.BLUE -> if (dark) Color(0xFF8CB9FF) else Color(0xFF245ABD)
+        MetricTone.PURPLE -> if (dark) Color(0xFFC9A4FF) else Color(0xFF7438AD)
+        MetricTone.ORANGE -> if (dark) Color(0xFFFFAA68) else Color(0xFFA44500)
     }
 }

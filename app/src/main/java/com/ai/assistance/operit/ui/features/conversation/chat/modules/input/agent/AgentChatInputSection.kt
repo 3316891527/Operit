@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
 
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import kotlinx.coroutines.flow.StateFlow
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
@@ -545,14 +546,17 @@ internal fun AgentChatInputContent(
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
 
-    val toolProgressEvent by ToolProgressBus.progress.collectAsState()
+    // 样张只展示固定输入状态，不订阅运行中的工具、模型或记忆空间。
+    val preview = LocalIsThemePagePreview.current
+    val toolProgressEvent = if (preview) null else ToolProgressBus.progress.collectAsState().value
     val currentModelName = runtime.modelName
-    val configMappingWithIndex by
-        functionalConfigManager.functionConfigMappingWithIndexFlow.collectAsState(initial = emptyMap())
-    val configSelection by
-            modelConfigManager.configSelectionFlow.collectAsState(initial = ModelConfigSelection())
+    val configMappingWithIndex: Map<FunctionType, FunctionConfigMapping> = if (preview) emptyMap() else
+        functionalConfigManager.functionConfigMappingWithIndexFlow.collectAsState(initial = emptyMap()).value
+    val configSelection = if (preview) ModelConfigSelection() else
+        modelConfigManager.configSelectionFlow.collectAsState(initial = ModelConfigSelection()).value
     val configSummaries = configSelection.allConfigs
-    val activeProfileId by userPreferencesManager.activeMemorySpaceIdFlow.collectAsState(initial = "default")
+    val activeProfileId = if (preview) "default" else
+        userPreferencesManager.activeMemorySpaceIdFlow.collectAsState(initial = "default").value
     var preferenceProfiles by remember { mutableStateOf<List<MemorySpace>>(emptyList()) }
     val currentConfigMapping =
         configMappingWithIndex[FunctionType.CHAT]
@@ -576,7 +580,7 @@ internal fun AgentChatInputContent(
             activeProfileId
         }
 
-    LaunchedEffect(Unit) {
+    if (!preview) LaunchedEffect(Unit) {
         val profileIds = userPreferencesManager.memorySpaceListFlow.first()
         preferenceProfiles =
             profileIds.map { profileId -> userPreferencesManager.getMemorySpaceFlow(profileId).first() }

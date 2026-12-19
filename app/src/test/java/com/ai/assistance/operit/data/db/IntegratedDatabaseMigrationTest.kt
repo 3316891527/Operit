@@ -37,6 +37,7 @@ class IntegratedDatabaseMigrationTest {
                 AppDatabase.MIGRATION_30_31,
                 AppDatabase.MIGRATION_31_32,
                 AppDatabase.MIGRATION_32_33,
+                AppDatabase.MIGRATION_33_34,
             )
             var version = startVersion
             for (migration in migrations.filter { it.startVersion >= startVersion }) {
@@ -48,6 +49,7 @@ class IntegratedDatabaseMigrationTest {
             val errorColumns = mapOf(
                 "callId" to "TEXT", "attemptNumber" to "INTEGER", "errorDomain" to "TEXT",
                 "errorCode" to "TEXT", "errorType" to "TEXT", "errorMessage" to "TEXT", "httpStatus" to "INTEGER",
+                "reasoningEffort" to "TEXT",
             )
             val foundErrorColumns = mutableSetOf<String>()
             db.query("PRAGMA table_info(token_request_logs)").use { cursor ->

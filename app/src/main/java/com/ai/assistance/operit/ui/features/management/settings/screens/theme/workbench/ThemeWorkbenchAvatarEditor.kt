@@ -1,9 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.BorderStroke
@@ -25,7 +21,14 @@ import coil.compose.AsyncImage
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.EditBlock
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.THEME_USER_NAME
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeSampleAnchor
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -37,7 +40,6 @@ internal fun ThemeWorkbenchAvatarEditor(
     userAvatarUriInput: String?,
     aiAvatarUriInput: String?,
     globalUserAvatarUriInput: String?,
-    onGlobalUserAvatarUriInputChange: (String?) -> Unit,
     globalUserNameInput: String,
     onGlobalUserNameInputChange: (String) -> Unit,
     avatarShapeInput: String,
@@ -65,6 +67,7 @@ internal fun ThemeWorkbenchAvatarEditor(
         avatarShapeInput,
         onSelected = { editorSession.setString("avatar_shape", it) },
     )
+    ThemeFieldAnchor("avatar_corner_radius")
     if (avatarShapeInput == UserPreferencesManager.AVATAR_SHAPE_SQUARE)
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(
@@ -79,30 +82,33 @@ internal fun ThemeWorkbenchAvatarEditor(
                 steps = 15,
             )
         }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ThemeWorkbenchAvatarCard(
-            stringResource(R.string.theme_workbench_role_user_avatar),
-            userAvatarUriInput ?: globalUserAvatarUriInput,
-            stringResource(R.string.theme_workbench_restore_global_avatar),
-            Modifier.weight(1f),
-            avatarShapeInput,
-            avatarCornerRadiusInput,
-            onPick = { pick("user") },
-            onReset = { editorSession.setOptionalString("custom_user_avatar_uri", null) },
-        )
-        ThemeWorkbenchAvatarCard(
-            stringResource(R.string.theme_workbench_role_ai_avatar),
-            aiAvatarUriInput,
-            stringResource(R.string.theme_workbench_restore_default),
-            Modifier.weight(1f),
-            avatarShapeInput,
-            avatarCornerRadiusInput,
-            onPick = { pick("ai") },
-            onReset = { editorSession.setOptionalString("custom_ai_avatar_uri", null) },
-        )
+    ThemeFieldAnchor("custom_user_avatar_uri", "custom_ai_avatar_uri")
+    ThemeSampleAnchor(EditBlock.IDENTITY) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ThemeWorkbenchAvatarCard(
+                stringResource(R.string.theme_workbench_role_user_avatar),
+                userAvatarUriInput ?: globalUserAvatarUriInput,
+                stringResource(R.string.theme_workbench_restore_global_avatar),
+                Modifier.weight(1f),
+                avatarShapeInput,
+                avatarCornerRadiusInput,
+                onPick = { pick("user") },
+                onReset = { editorSession.setOptionalString("custom_user_avatar_uri", null) },
+            )
+            ThemeWorkbenchAvatarCard(
+                stringResource(R.string.theme_workbench_role_ai_avatar),
+                aiAvatarUriInput,
+                stringResource(R.string.theme_workbench_restore_default),
+                Modifier.weight(1f),
+                avatarShapeInput,
+                avatarCornerRadiusInput,
+                onPick = { pick("ai") },
+                onReset = { editorSession.setOptionalString("custom_ai_avatar_uri", null) },
+            )
+        }
     }
     Spacer(Modifier.height(8.dp))
     ThemeWorkbenchRow(
@@ -118,6 +124,7 @@ internal fun ThemeWorkbenchAvatarEditor(
         },
         onClick = { globalOpened = true },
     )
+    ThemeFieldAnchor(THEME_USER_NAME)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
             stringResource(R.string.global_user_name_title),
@@ -153,7 +160,7 @@ internal fun ThemeWorkbenchAvatarEditor(
                 avatarCornerRadiusInput,
                 onPick = { pick("global_user") },
                 onReset = {
-                    onGlobalUserAvatarUriInputChange(null)
+                    editorSession.cancelImport("global_user_avatar_uri")
                     scope.launch {
                         displayPreferencesManager.saveDisplaySettings(globalUserAvatarUri = "")
                     }
@@ -197,7 +204,7 @@ private fun ThemeWorkbenchAvatarCard(
 }
 
 @Composable
-private fun ThemeWorkbenchAvatar(uri: String?, shape: String, corner: Float, modifier: Modifier) {
+internal fun ThemeWorkbenchAvatar(uri: String?, shape: String, corner: Float, modifier: Modifier) {
     val outline =
         if (shape == UserPreferencesManager.AVATAR_SHAPE_CIRCLE) CircleShape
         else RoundedCornerShape(corner.dp)

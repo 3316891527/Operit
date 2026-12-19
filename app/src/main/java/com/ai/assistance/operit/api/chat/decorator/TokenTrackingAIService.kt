@@ -36,6 +36,7 @@ class TokenTrackingAIService(
     private val delegate: AIService,
     context: Context,
     private val configId: String,
+    private val effortForRequest: (Boolean, String?) -> String? = { _, _ -> null },
     private val beginRecording: suspend () -> Long = TokenUsageRepository.getInstance(context.applicationContext)::beginRequest,
     private val recordingSink: suspend (TokenRequestLogEntity, TokenUsageRecordEntity?, Long) -> Boolean =
         TokenUsageRepository.getInstance(context.applicationContext)::recordRequest,
@@ -86,7 +87,8 @@ class TokenTrackingAIService(
         val requestEpoch = synchronized(cancellationLock) { cancellationEpoch }
         val epoch = if (recordTokenUsage) beginRecording() else 0L
         val source = if (recordTokenUsage) currentCoroutineContext()[TokenRequestSource] else null
-        val request = RequestTracker(configId, providerModel, epoch, source, recordTokenUsage)
+        val effort = if (recordTokenUsage) effortForRequest(enableThinking, thinkingOptionId) else null
+        val request = RequestTracker(configId, providerModel, epoch, source, recordTokenUsage, effort)
         val onStarted: () -> Unit = {
             synchronized(cancellationLock) {
                 if (cancellationEpoch != requestEpoch) request.cancel()
@@ -244,6 +246,7 @@ class TokenTrackingAIService(
         val epoch: Long,
         private val source: TokenRequestSource?,
         val recordingEnabled: Boolean = true,
+        private val reasoningEffort: String? = null,
     ) {
         private val requestId = UUID.randomUUID().toString()
         private val startedAtMs = System.currentTimeMillis()
@@ -442,6 +445,7 @@ class TokenTrackingAIService(
                     totalInputTokens = snapshot?.totalInputTokens,
                     outputTokens = output,
                     reasoningTokens = snapshot?.reasoningTokens,
+                    reasoningEffort = reasoningEffort,
                     reasoningIncludedInOutput = snapshot?.reasoningIncludedInOutput,
                     cacheWriteSeparateBilling = snapshot?.cacheWriteSeparateBilling,
                     usageSource = snapshot?.source,
