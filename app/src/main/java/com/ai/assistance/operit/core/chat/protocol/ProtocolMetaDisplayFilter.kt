@@ -8,6 +8,7 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
     private var hiding = false
     private var closingIndex = 0
     private var literal: PendingLiteral? = null
+    private var resultEnd: ToolResultEnd? = null
 
     fun append(chunk: String): String {
         if (!hiding && literal == null && opening.isEmpty() && '<' !in chunk) {
@@ -33,6 +34,18 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
                     }
                     continue
                 }
+                // 终端和文件工具可原样回显残缺的协议示例。隐藏不能越过宿主这一条结果，
+                // 否则原生 XML 分块器永远等不到结束标签，后续调用全部并入上一张卡片。
+                val envelope = resultEnd?.accept(char)
+                if (envelope != null) {
+                    opening = StringBuilder()
+                    quote = null
+                    hiding = false
+                    closingIndex = 0
+                    resultEnd = null
+                    emitVisible(envelope, this)
+                    continue
+                }
                 if (hiding) {
                     closingIndex = when {
                         char.equals(CLOSE[closingIndex], ignoreCase = true) -> closingIndex + 1
@@ -40,6 +53,7 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
                         else -> 0
                     }
                     if (closingIndex == CLOSE.length) {
+                        resultEnd = null
                         hiding = false
                         closingIndex = 0
                     }
@@ -54,9 +68,15 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
                     if (!OPEN.startsWith(opening.toString(), ignoreCase = true)) rejectOpening(this)
                     continue
                 }
-                if (opening.length == OPEN.length + 1 && !char.isWhitespace() && char != '>') {
-                    rejectOpening(this)
-                    continue
+                if (opening.length == OPEN.length + 1) {
+                    if (!char.isWhitespace() && char != '>') {
+                        rejectOpening(this)
+                        continue
+                    }
+                    val root = examples.xmlRootName
+                    if (root != null && ChatMarkupRegex.isToolResultTagName(root)) {
+                        resultEnd = ToolResultEnd("</$root>")
+                    }
                 }
                 if (quote != null) {
                     if (char == quote) quote = null
@@ -71,12 +91,14 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
                 val tag = opening.toString()
                 opening = StringBuilder()
                 if (!isProtocolOpening(tag)) {
+                    resultEnd = null
                     emitVisible(tag, this)
                     continue
                 }
                 val context = if (preserveCodeExamples) examples.current() else null
                 if (context == null) {
                     hiding = !tag.endsWith("/>")
+                    if (!hiding) resultEnd = null
                 } else {
                     // 已闭合代码示例保留原文；候选协议先暂存，避免未闭合代码吞入真实负载。
                     literal = PendingLiteral(context, tag)
@@ -94,6 +116,7 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
         internal val hiding: Boolean,
         internal val closingIndex: Int,
         internal val literal: LiteralSnapshot?,
+        internal val resultEnd: ToolResultEnd?,
     )
 
     internal class LiteralSnapshot(
@@ -107,7 +130,7 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
     )
 
     fun checkpoint(): Snapshot = Snapshot(
-        examples.copy(), opening, opening.length, quote, hiding, closingIndex, literal?.checkpoint(),
+        examples.copy(), opening, opening.length, quote, hiding, closingIndex, literal?.checkpoint(), resultEnd?.copy(),
     )
 
     fun restore(snapshot: Snapshot) {
@@ -116,6 +139,7 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
         quote = snapshot.quote
         hiding = snapshot.hiding
         closingIndex = snapshot.closingIndex
+        resultEnd = snapshot.resultEnd?.copy()
         literal = snapshot.literal?.let { PendingLiteral.restore(it) }
     }
 
@@ -161,6 +185,39 @@ internal class ProtocolMetaDisplayFilter(private val preserveCodeExamples: Boole
         output.append(text)
     }
 
+
+    /** 只匹配当前结果的确切结束标签，保留紧邻的成功或错误包装，不缓存被隐藏的正文。 */
+    internal data class ToolResultEnd(
+        private val end: String,
+        private var token: String = end,
+        private var matched: Int = 0,
+        private var wrappers: String = "",
+    ) {
+        fun accept(char: Char): String? {
+            if (matched == 0 && char != '<') {
+                wrappers = ""
+                return null
+            }
+            // 三种标签共用 </ 前缀；第三个字符才决定当前匹配哪一种。
+            if (matched == 2) {
+                token = when (char) {
+                    'c' -> "</content>"
+                    'e' -> "</error>"
+                    else -> end
+                }
+            }
+            if (char != token[matched]) {
+                wrappers = ""
+                matched = if (char == '<') 1 else 0
+                return null
+            }
+            if (++matched != token.length) return null
+            matched = 0
+            if (token == end) return wrappers + end
+            wrappers = if (token == "</content>" && wrappers == "</error>") wrappers + token else token
+            return null
+        }
+    }
 
     private class PendingLiteral(val context: CodeLiteralContext, opening: String) {
         val content = StringBuilder(opening)
