@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
 
@@ -29,6 +30,7 @@ internal fun ThemeWorkbenchTextureEditor(
     water: Boolean,
     rows: Boolean = false,
 ) {
+    ThemeFieldAnchor(prefix + "_water_glass", prefix + "_liquid_glass")
     val selected =
         when {
             water -> "water"
@@ -50,8 +52,10 @@ internal fun ThemeWorkbenchTextureEditor(
             else -> true
         }
     fun choose(value: String) {
-        editorSession.setBoolean(prefix + "_liquid_glass", value == "frosted")
-        editorSession.setBoolean(prefix + "_water_glass", value == "water")
+        editorSession.groupEdits {
+            editorSession.setBoolean(prefix + "_liquid_glass", value == "frosted")
+            editorSession.setBoolean(prefix + "_water_glass", value == "water")
+        }
     }
     if (rows)
         Column(Modifier.selectableGroup()) {

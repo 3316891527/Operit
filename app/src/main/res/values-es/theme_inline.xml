@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">Aspecto</string>
+    <string name="inline_font">Fuente</string>
+    <string name="inline_identity">Identidad</string>
+    <string name="inline_input">Entrada</string>
+    <string name="inline_glass">Cristal</string>
+    <string name="inline_appearance">Apariencia y colores</string>
+    <string name="inline_fonts">Fuentes e idioma</string>
+    <string name="inline_messages">Mensajes y burbujas</string>
+    <string name="inline_materials">Cristal y barra lateral</string>
+    <string name="inline_side">Barra lateral</string>
+    <string name="inline_minimal">Básico</string>
+    <string name="inline_daily">Diario</string>
+    <string name="inline_detailed">Detallado</string>
+    <string name="inline_changes">Cambios: %1$d</string>
+    <string name="inline_records">Ediciones</string>
+    <string name="inline_history">Historial</string>
+    <string name="inline_history_hint">Elige un paso para restaurarlo. Una nueva edición sustituye los pasos siguientes.</string>
+    <string name="inline_earliest">Estado más antiguo guardado</string>
+    <string name="inline_current">Actual</string>
+    <string name="inline_restore">Restaurar ajuste</string>
+    <string name="inline_global">Incluye ajustes globales</string>
+    <string name="inline_search">Buscar ajustes del tema</string>
+    <string name="inline_locate">Ubicar</string>
+    <string name="inline_trial">Probar colores</string>
+    <string name="inline_trial_color">Prueba</string>
+    <string name="inline_draft">Borrador</string>
+    <string name="inline_compare">Comparar</string>
+    <string name="inline_split_hint">Guardado a la izquierda, borrador a la derecha. Arrastra la línea.</string>
+    <string name="inline_jump_hint">Toca un componente para ir a sus ajustes</string>
+    <string name="inline_discard_hint">¿Descartar los cambios de tema, nombre y diseño y borrar este historial?</string>
+    <string name="inline_sample">Extraer colores</string>
+    <string name="inline_frame">Colores del primer fotograma</string>
+    <string name="inline_sample_hint">Elige una muestra y toca o arrastra sobre la imagen.</string>
+    <string name="inline_swap">Intercambiar colores</string>
+    <string name="inline_loop">Repetir vídeo</string>
+    <string name="inline_remove">Quitar fondo</string>
+</resources>

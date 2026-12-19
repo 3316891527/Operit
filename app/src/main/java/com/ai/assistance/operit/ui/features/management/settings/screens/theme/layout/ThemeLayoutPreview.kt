@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
@@ -14,10 +14,12 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.LocalSampleJump
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemePreviewInput
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemePreviewMessage
 import com.ai.assistance.operit.ui.theme.AiMarkdownTextLayoutSettings
 import com.ai.assistance.operit.ui.theme.LocalAiMarkdownTextLayoutSettings
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 /** 只在预览子树注入草稿排版，真实对话继续读取已经保存的全局设置。 */
 @Composable
@@ -26,6 +28,7 @@ internal fun ThemeLayoutPreviewContent(
     settings: ChatLayoutSettings,
     userName: String,
 ) {
+    val locate = LocalSampleJump.current
     CompositionLocalProvider(
         LocalAiMarkdownTextLayoutSettings provides
             AiMarkdownTextLayoutSettings(
@@ -37,6 +40,7 @@ internal fun ThemeLayoutPreviewContent(
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth()
+                    .then(if (locate == null) Modifier else Modifier.clickable { locate("layout:BUTTON") })
                     .padding(
                         start = 14.dp,
                         top = 10.dp,

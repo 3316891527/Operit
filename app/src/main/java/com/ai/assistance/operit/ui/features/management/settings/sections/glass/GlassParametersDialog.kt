@@ -1,10 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections.glass
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,16 +10,19 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import com.ai.assistance.operit.data.preferences.glass.GlassThemePreferences
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.EditBlock
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.InlineSample
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalInlineEditor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.*
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
-import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
-import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
-import com.ai.assistance.operit.ui.theme.liquidGlass
-import kotlin.math.roundToInt
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDialog
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeSampleAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRow
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSwitchRow
+import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import kotlin.math.roundToInt
 
 internal val GlassRegion.titleRes: Int
     get() =
@@ -46,7 +45,7 @@ internal fun GlassParametersEntry(
     title: String = stringResource(R.string.theme_glass_parameters),
 ) {
     val values by editorSession.values.collectAsState()
-    var opened by remember { mutableStateOf(false) }
+    val editor = LocalInlineEditor.current
     ThemeWorkbenchRow(
         title = title,
         value =
@@ -55,26 +54,20 @@ internal fun GlassParametersEntry(
                 else R.string.theme_glass_follow_global
             ),
         enabled = isLiquidGlassSupported(),
-        onClick = { opened = true },
+        onClick = { editor.openGlass(region) },
     )
-    if (opened) GlassParametersDialog(editorSession, region, onDismiss = { opened = false })
 }
 
-/** 二级参数窗口编辑同一草稿，关闭窗口不提前保存或丢弃主题。 */
 @Composable
-internal fun GlassParametersDialog(
-    editorSession: ThemeEditorSession,
-    region: GlassRegion,
-    onDismiss: () -> Unit,
-) {
+internal fun GlassInlineParameters(editorSession: ThemeEditorSession, region: GlassRegion) {
     val values by editorSession.values.collectAsState()
     val global = region == GlassRegion.GLOBAL
     val custom = region.isCustom(values)
     val supported = isLiquidGlassSupported()
     val editable = supported && (global || custom)
     val parameters = region.parameters(values)
-    val snapshot = LocalThemePreferenceSnapshot.current.copy(values = values)
-    ThemeWorkbenchDialog(stringResource(region.titleRes), onDismiss) {
+    val steps by editorSession.steps.collectAsState()
+    Column {
         if (!global)
             ThemeWorkbenchSwitchRow(
                 title = stringResource(R.string.theme_glass_use_independent),
@@ -88,7 +81,7 @@ internal fun GlassParametersDialog(
         Column(
             Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        ) controls@{
             Text(
                 stringResource(
                     if (global) R.string.theme_glass_global_description
@@ -102,21 +95,10 @@ internal fun GlassParametersDialog(
                     stringResource(R.string.theme_glass_requires_android13),
                     style = MaterialTheme.typography.bodySmall,
                 )
-            CompositionLocalProvider(LocalThemePreferenceSnapshot provides snapshot) {
-                Box(
-                    Modifier.fillMaxWidth()
-                        .height(70.dp)
-                        .liquidGlass(
-                            enabled = supported,
-                            shape = RoundedCornerShape(14.dp),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            region = region,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.glass_preview))
-                }
+            ThemeSampleAnchor(EditBlock.GLASS) {
+                InlineSample(LocalInlineEditor.current, EditBlock.GLASS, steps.current)
             }
+            if (!global && !custom) return@controls
             listOf(
                     Triple("glass_blur_radius", R.string.glass_blur, 0f..40f),
                     Triple("glass_edge_width", R.string.glass_edge, 0f..2f),
@@ -125,6 +107,7 @@ internal fun GlassParametersDialog(
                     Triple("glass_tint_opacity", R.string.glass_opacity, 0f..1f),
                 )
                 .forEach { (key, label, range) ->
+                    ThemeFieldAnchor(region.parameterKey(key))
                     val value = parameters.getValue(key)
                     val percent = key == "glass_highlight_alpha" || key == "glass_tint_opacity"
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -19,12 +19,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,8 +33,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalInlineEditor
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRangeSlider
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -71,7 +74,17 @@ internal fun BubbleImageStyleEditor(
         (ClosedFloatingPointRange<Float>, ClosedFloatingPointRange<Float>) -> Unit,
     onContentPaddingChange: (Float, Float) -> Unit,
 ) {
+    val editor = LocalInlineEditor.current
+    val prefix = if (editor.user) "bubble_user_image_" else "bubble_ai_image_"
+    val padding = if (editor.user) "bubble_content_padding_" else "bubble_ai_content_padding_"
+    val destination = editor.destination?.key
     var advanced by rememberSaveable(imageUri) { mutableStateOf(false) }
+    LaunchedEffect(destination) {
+        if (destination != null && (destination.startsWith(prefix + "crop_") ||
+                destination.startsWith(prefix + "repeat_") || destination.startsWith(padding))) {
+            advanced = true
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
             Modifier.fillMaxWidth()
@@ -134,6 +147,7 @@ internal fun BubbleImageStyleEditor(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                ThemeFieldAnchor(prefix + "scale")
                 BubbleValueSlider(
                     label = stringResource(R.string.chat_bubble_decoration_size),
                     value = imageScale,
@@ -155,8 +169,10 @@ internal fun BubbleImageStyleEditor(
                 )
                 TextButton(
                     onClick = {
-                        onImageScaleChange(1f)
-                        onContentPaddingChange(12f, 12f)
+                        editor.session.groupEdits {
+                            onImageScaleChange(1f)
+                            onContentPaddingChange(12f, 12f)
+                        }
                     }
                 ) {
                     Text(stringResource(R.string.chat_bubble_reset_size))
@@ -198,6 +214,7 @@ internal fun BubbleImageStyleEditor(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    ThemeFieldAnchor(prefix + "repeat_start", prefix + "repeat_end")
                     BubbleRegionSlider(
                         stringResource(R.string.chat_bubble_horizontal_region),
                         repeatXStart,
@@ -205,6 +222,7 @@ internal fun BubbleImageStyleEditor(
                     ) {
                         onStretchRegionChange(it, validBubbleRegion(repeatYStart, repeatYEnd))
                     }
+                    ThemeFieldAnchor(prefix + "repeat_y_start", prefix + "repeat_y_end")
                     BubbleRegionSlider(
                         stringResource(R.string.chat_bubble_vertical_region),
                         repeatYStart,
@@ -230,7 +248,8 @@ internal fun BubbleImageStyleEditor(
                                 onCropBottomChange,
                             ),
                         )
-                        .forEach { (label, value, change) ->
+                        .forEachIndexed { index, (label, value, change) ->
+                            ThemeFieldAnchor(prefix + "crop_" + listOf("left", "top", "right", "bottom")[index])
                             BubbleValueSlider(
                                 stringResource(label),
                                 value,
@@ -239,6 +258,7 @@ internal fun BubbleImageStyleEditor(
                                 change,
                             )
                         }
+                    ThemeFieldAnchor(padding + "left")
                     BubbleValueSlider(
                         stringResource(R.string.chat_style_bubble_padding_left),
                         contentPaddingLeft,
@@ -246,6 +266,7 @@ internal fun BubbleImageStyleEditor(
                         0f..32f,
                         { onContentPaddingChange(it, contentPaddingRight) },
                     )
+                    ThemeFieldAnchor(padding + "right")
                     BubbleValueSlider(
                         stringResource(R.string.chat_style_bubble_padding_right),
                         contentPaddingRight,

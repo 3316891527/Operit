@@ -1,29 +1,14 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptActionButton
-import com.ai.assistance.operit.ui.theme.script.themeScriptShape
-import com.ai.assistance.operit.ui.theme.script.themeScriptAvatarSize
-import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
-import com.ai.assistance.operit.ui.theme.script.themeScriptFill
-import com.ai.assistance.operit.ui.theme.script.themeScriptMessageFraction
-import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
-
-
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptSurface
-import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,6 +30,18 @@ import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyP
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageBackgroundSurface
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageStyleConfig
 import com.ai.assistance.operit.ui.theme.*
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptActionButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptSurface
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
+import com.ai.assistance.operit.ui.theme.script.themeScriptAvatarSize
+import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
+import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
+import com.ai.assistance.operit.ui.theme.script.themeScriptFill
+import com.ai.assistance.operit.ui.theme.script.themeScriptShape
+import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
 
 @Composable
 internal fun ThemePreviewMessage(values: ThemePreferenceValues, user: Boolean, userName: String, markdownPreview: Boolean = false) {
@@ -135,6 +132,7 @@ internal fun ThemePreviewMessageSample(
     val avatar =
         if (user) values.string("custom_user_avatar_uri") ?: globalAvatar
         else values.string("custom_ai_avatar_uri")
+    val locate = LocalSampleJump.current
     val alignment = if (user && !cursor) Alignment.End else Alignment.Start
     var thoughtExpanded by remember { mutableStateOf(false) }
     Column(
@@ -160,6 +158,7 @@ internal fun ThemePreviewMessageSample(
         if (showDetails && names.isNotBlank())
             Text(
                 names,
+                modifier = if (locate == null) Modifier else Modifier.clickable { locate(if (user) "show_user_name" else "show_role_name") },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -184,9 +183,11 @@ internal fun ThemePreviewMessageSample(
             if (!cursor && values.requiredBoolean("bubble_show_avatar") && !user)
                 ThemePreviewAvatar(avatar, values, user)
             val wide = !cursor && values.requiredBoolean("bubble_wide_layout_enabled")
-            val bubbleModifier =
-                if (wide || cursor) Modifier.weight(1f)
+            val sizeModifier = if (wide || cursor) Modifier.weight(1f)
                 else Modifier.widthIn(max = 250.dp).weight(1f, fill = false)
+            val bubbleModifier = if (locate == null) sizeModifier else sizeModifier.clickable {
+                locate(if (user) "user_chat_style" else "ai_chat_style")
+            }
             val content: @Composable () -> Unit = {
                 if (markdownPreview && !user) {
                     com.ai.assistance.operit.ui.common.displays.MarkdownTextComposable(
@@ -296,6 +297,7 @@ internal fun ThemePreviewMessageSample(
             if (meta.isNotEmpty())
                 Text(
                     meta.joinToString(" · "),
+                    modifier = if (locate == null) Modifier else Modifier.clickable { locate("show_message_timestamp") },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -305,12 +307,16 @@ internal fun ThemePreviewMessageSample(
 
 @Composable
 private fun ThemePreviewAvatar(uri: String?, values: ThemePreferenceValues, user: Boolean) {
+    val locate = LocalSampleJump.current
     val shape =
         if (values.requiredString("avatar_shape") == UserPreferencesManager.AVATAR_SHAPE_CIRCLE)
             RoundedCornerShape(50)
         else RoundedCornerShape(values.requiredFloat("avatar_corner_radius").dp)
     Box(
         Modifier.padding(horizontal = 6.dp)
+            .then(if (locate == null) Modifier else Modifier.clickable {
+                locate(if (user) "custom_user_avatar_uri" else "custom_ai_avatar_uri")
+            })
             .size(themeScriptAvatarSize(if (user) "userAvatar" else "assistantAvatar", 27.dp))
             .clip(themeScriptShape(if (user) "userAvatar" else "assistantAvatar", shape))
             .background(MaterialTheme.colorScheme.secondaryContainer)
@@ -330,6 +336,7 @@ private fun ThemePreviewAvatar(uri: String?, values: ThemePreferenceValues, user
 
 @Composable
 internal fun ThemePreviewInput(values: ThemePreferenceValues) {
+    val locate = LocalSampleJump.current
     val classic = values.requiredString("input_style") == UserPreferencesManager.INPUT_STYLE_CLASSIC
     val rawOpacity = values.float(ThemeTransparencyPreferences.INPUT)?.coerceIn(0f, 1f)
     val transparent =
@@ -368,6 +375,7 @@ internal fun ThemePreviewInput(values: ThemePreferenceValues) {
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = if (floating) 8.dp else 0.dp)
+                    .then(if (locate == null) Modifier else Modifier.clickable { locate("input_style") })
                     .waterGlass(
                         water,
                         shape,
@@ -429,3 +437,5 @@ internal fun ThemePreviewInput(values: ThemePreferenceValues) {
         }
     }
 }
+
+internal val LocalSampleJump = compositionLocalOf<((String) -> Unit)?> { null }
