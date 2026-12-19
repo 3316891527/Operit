@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.cursor
 
+import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTypographyScope
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -201,6 +202,11 @@ fun AiMessageComposable(
             if (detailText.isNotEmpty()) {
                 Text(
                     text = detailText,
+                    modifier = Modifier.previewTarget(when {
+                        showRoleName -> "show_role_name"
+                        showModelName -> "show_model_name"
+                        else -> "show_model_provider"
+                    }),
                     style = MaterialTheme.typography.labelSmall,
                     color = themedTextColor.copy(alpha = 0.5f)
                 )

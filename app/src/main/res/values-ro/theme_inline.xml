@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">Aspect</string>
+    <string name="inline_font">Font</string>
+    <string name="inline_identity">Identitate</string>
+    <string name="inline_input">Intrare</string>
+    <string name="inline_glass">Sticlă</string>
+    <string name="inline_appearance">Aspect și culori</string>
+    <string name="inline_fonts">Fonturi și limbă</string>
+    <string name="inline_messages">Mesaje și bule</string>
+    <string name="inline_materials">Sticlă și bară laterală</string>
+    <string name="inline_side">Bară laterală</string>
+    <string name="inline_minimal">Minim</string>
+    <string name="inline_daily">Zilnic</string>
+    <string name="inline_detailed">Detaliat</string>
+    <string name="inline_changes">Modificări: %1$d</string>
+    <string name="inline_records">Editări</string>
+    <string name="inline_history">Istoric</string>
+    <string name="inline_history_hint">Alege un pas pentru a-l restabili. O editare nouă înlocuiește pașii următori.</string>
+    <string name="inline_earliest">Cea mai veche stare păstrată</string>
+    <string name="inline_current">Curent</string>
+    <string name="inline_restore">Restabilește setarea</string>
+    <string name="inline_global">Include setări globale</string>
+    <string name="inline_search">Caută setări de temă</string>
+    <string name="inline_locate">Localizează</string>
+    <string name="inline_trial">Încearcă culori</string>
+    <string name="inline_trial_color">Probă</string>
+    <string name="inline_draft">Schiță</string>
+    <string name="inline_compare">Compară</string>
+    <string name="inline_split_hint">Salvat în stânga, schiță în dreapta. Trage separatorul.</string>
+    <string name="inline_jump_hint">Atinge o componentă pentru a vedea setările</string>
+    <string name="inline_discard_hint">Renunți la modificările temei, numelui și aspectului și ștergi istoricul?</string>
+    <string name="inline_sample">Extrage culori</string>
+    <string name="inline_frame">Culori din primul cadru</string>
+    <string name="inline_sample_hint">Alege o mostră și atinge sau glisează pe imagine.</string>
+    <string name="inline_swap">Inversează culorile</string>
+    <string name="inline_loop">Repetă videoclipul</string>
+    <string name="inline_remove">Elimină fundalul</string>
+</resources>

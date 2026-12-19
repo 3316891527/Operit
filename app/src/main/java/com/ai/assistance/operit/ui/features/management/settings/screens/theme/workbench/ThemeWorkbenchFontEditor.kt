@@ -1,9 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +14,9 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.ui.theme.getSystemFontFamily
 import com.ai.assistance.operit.ui.theme.resolveConfiguredFontFamily
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,6 +60,7 @@ internal fun ThemeWorkbenchFontEditor(
     scale: Float? = null,
     onScaleChange: ((Float) -> Unit)? = null,
 ) {
+    val session = com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalSliderEditor.current?.session
     val context = LocalContext.current
     val inherited = MaterialTheme.typography.bodyMedium.fontFamily
     val family =
@@ -96,9 +96,12 @@ internal fun ThemeWorkbenchFontEditor(
                         custom && type == UserPreferencesManager.FONT_TYPE_SYSTEM && name == font,
                     fontFamily = getSystemFontFamily(font),
                     onClick = {
-                        onTypeChange(UserPreferencesManager.FONT_TYPE_SYSTEM)
-                        onNameChange(font)
-                        onCustomChange(true)
+                        val select: () -> Unit = {
+                            onTypeChange(UserPreferencesManager.FONT_TYPE_SYSTEM)
+                            onNameChange(font)
+                            onCustomChange(true)
+                        }
+                        if (session == null) select() else session.groupEdits(select)
                     },
                 )
             }

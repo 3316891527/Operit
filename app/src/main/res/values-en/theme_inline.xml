@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inline_look">Look</string>
+    <string name="inline_font">Font</string>
+    <string name="inline_identity">Identity</string>
+    <string name="inline_input">Input</string>
+    <string name="inline_glass">Glass</string>
+    <string name="inline_appearance">Appearance and colors</string>
+    <string name="inline_fonts">Fonts and language</string>
+    <string name="inline_messages">Messages and bubbles</string>
+    <string name="inline_materials">Glass and sidebar</string>
+    <string name="inline_side">Sidebar</string>
+    <string name="inline_minimal">Minimal</string>
+    <string name="inline_daily">Everyday</string>
+    <string name="inline_detailed">Detailed</string>
+    <string name="inline_changes">Changes: %1$d</string>
+    <string name="inline_records">Edits</string>
+    <string name="inline_history">History</string>
+    <string name="inline_history_hint">Pick a step to restore it. A new edit replaces later steps.</string>
+    <string name="inline_earliest">Earliest retained state</string>
+    <string name="inline_current">Current</string>
+    <string name="inline_restore">Restore setting</string>
+    <string name="inline_global">Includes global settings</string>
+    <string name="inline_search">Search theme settings</string>
+    <string name="inline_locate">Locate</string>
+    <string name="inline_trial">Try colors</string>
+    <string name="inline_trial_color">Trial</string>
+    <string name="inline_draft">Draft</string>
+    <string name="inline_compare">Compare</string>
+    <string name="inline_split_hint">Saved on the left, draft on the right. Drag the divider.</string>
+    <string name="inline_jump_hint">Tap a component to find its settings</string>
+    <string name="inline_discard_hint">Discard unsaved changes to the theme, name and layout and clear this history?</string>
+    <string name="inline_sample">Pick colors</string>
+    <string name="inline_frame">Colors from first frame</string>
+    <string name="inline_sample_hint">Choose a swatch, then tap or drag on the image.</string>
+    <string name="inline_swap">Swap colors</string>
+    <string name="inline_loop">Loop video</string>
+    <string name="inline_remove">Remove background</string>
+</resources>

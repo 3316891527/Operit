@@ -166,6 +166,11 @@ object ThemeSourceSchema {
             StructureKind.CLASS -> {
                 ensure(value is JsonObject, "Expected an object")
                 val obj = value.jsonObject
+                if (descriptor.model() == "ThemeScriptLayer" && (obj["type"] as? JsonPrimitive)?.content == "nineSlice") {
+                    val file = (obj["asset"] as? JsonPrimitive)?.content?.let(assets::get)
+                    if (file != null) ensure(ThemeAssetFormats.extension(file) in ThemeAssetFormats.bitmaps,
+                        "Nine-slice skins require static bitmap assets", path + "asset")
+                }
                 obj.forEach { (name, child) ->
                     val index = descriptor.getElementIndex(name)
                     // 成功路径不拼接字段清单；同一字段的递归检查与规则检查共用路径。

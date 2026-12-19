@@ -1,13 +1,9 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections.glass
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,25 +17,23 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import com.ai.assistance.operit.ui.features.management.settings.components.ColorPickerDialog
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.*
-import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
-import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
-import kotlinx.coroutines.launch
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchCard
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDialog
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDivider
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRow
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSwitchRow
+import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+import kotlinx.coroutines.launch
 
 /** 参数、区域开关和按钮配色共同进入主题编辑会话，保存前不会写入持久配置。 */
 @Composable
-internal fun GlassSettingsSection(editorSession: ThemeEditorSession, cardColors: CardColors) {
+internal fun GlassSettingsSection(editorSession: ThemeEditorSession, region: GlassRegion, onRegion: (GlassRegion) -> Unit) {
     val values by editorSession.values.collectAsState()
     val supported = isLiquidGlassSupported()
     val scope = rememberCoroutineScope()
     var colorTarget by remember { mutableStateOf<String?>(null) }
     val recentColors by editorSession.recentColorsFlow.collectAsState(initial = emptyList())
-    val snapshot = LocalThemePreferenceSnapshot.current
     val colors = MaterialTheme.colorScheme
     val colorRows =
         listOf(
@@ -71,31 +65,16 @@ internal fun GlassSettingsSection(editorSession: ThemeEditorSession, cardColors:
             "custom_navigation_drawer_accent_color" to "use_custom_navigation_drawer_accent_color",
         )
 
-    var showGlobalParameters by remember { mutableStateOf(false) }
-    var showColors by remember { mutableStateOf(false) }
-    ThemeWorkbenchCard(
-        stringResource(R.string.glass_appearance_title),
-        icon = Icons.Default.BlurOn,
-    ) {
-        ThemeWorkbenchRow(
-            title = stringResource(R.string.theme_glass_global_parameters),
-            value =
-                stringResource(R.string.glass_value_dp, values.requiredFloat("glass_blur_radius")),
-            subtitle = stringResource(R.string.theme_glass_global_description),
-            onClick = { showGlobalParameters = true },
-        )
-        if (!supported)
-            Text(
-                stringResource(R.string.theme_glass_requires_android13),
-                Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
+    com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeRegionGrid(region, values, onRegion)
+    GlassInlineParameters(editorSession, region)
+    Column {
         listOf(
                 GlassRegion.CONVERSATION_LIST to "glass_conversation_list",
                 GlassRegion.SETTINGS_CARDS to "glass_settings_cards",
                 GlassRegion.PACKAGE_CARDS to "glass_package_cards",
             )
             .forEach { (region, key) ->
+                ThemeFieldAnchor(key)
                 ThemeWorkbenchDivider()
                 ThemeWorkbenchSwitchRow(
                     stringResource(region.titleRes),
@@ -103,18 +82,12 @@ internal fun GlassSettingsSection(editorSession: ThemeEditorSession, cardColors:
                     enabled = supported,
                     onCheckedChange = { editorSession.setBoolean(key, it) },
                 )
-                if (values.requiredBoolean(key)) GlassParametersEntry(editorSession, region)
             }
     }
-    if (showGlobalParameters)
-        GlassParametersDialog(editorSession, GlassRegion.GLOBAL) { showGlobalParameters = false }
     ThemeWorkbenchCard(stringResource(R.string.glass_button_colors), icon = Icons.Default.Palette) {
-        ThemeWorkbenchRow(stringResource(R.string.glass_button_colors)) { showColors = true }
-    }
-    if (showColors)
-        ThemeWorkbenchDialog(stringResource(R.string.glass_button_colors), { showColors = false }) {
             Column(Modifier.padding(16.dp)) {
                 colorRows.forEachIndexed { index, (key, label, defaultColor) ->
+                    ThemeFieldAnchor(key, "use_$key")
                     if (index != 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -124,8 +97,11 @@ internal fun GlassSettingsSection(editorSession: ThemeEditorSession, cardColors:
                         )
                         TextButton(
                             onClick = {
-                                editorSession.setInt(key, null)
-                                legacyColorFlags[key]?.let { editorSession.setBoolean(it, false) }
+                                editorSession.update { current ->
+                                    val cleared = current.withInt(key, null)
+                                    val flag = legacyColorFlags[key]
+                                    if (flag == null) cleared else cleared.withBoolean(flag, false)
+                                }
                             },
                             enabled = values.int(key) != null,
                         ) {
@@ -159,9 +135,12 @@ internal fun GlassSettingsSection(editorSession: ThemeEditorSession, cardColors:
             recentColors = recentColors,
             onColorSelected = { primary, _, _, _, _, _, _ ->
                 primary?.let { color ->
-                    editorSession.setInt(key, color)
+                    editorSession.update { current ->
+                        val colored = current.withInt(key, color)
+                        val flag = legacyColorFlags[key]
+                        if (flag == null) colored else colored.withBoolean(flag, true)
+                    }
                     scope.launch { editorSession.addRecentColor(color) }
-                    legacyColorFlags[key]?.let { editorSession.setBoolean(it, true) }
                 }
                 colorTarget = null
             },

@@ -120,6 +120,18 @@ fun Modifier.themeScriptDecoration(
     var focused by remember(surfaceId) { mutableStateOf(false) }
     val active = LocalThemeSurfaceStates.current[surfaceId] ?: themeStateName(pressed, focused, selected, enabled, error)
     val surface = LocalThemeAnimatedSurfaces.current[surfaceId] ?: base.forState(active)
+    fun visible(layer: ThemeScriptLayer) = when (layer.state) {
+        "always" -> true
+        "pressed" -> (pressed || active == "pressed") && enabled
+        "focused" -> focused || active == "focused"
+        "selected" -> selected || active == "selected"
+        "disabled" -> !enabled || active == "disabled"
+        "error" -> error || active == "error"
+        else -> false
+    }
+    val animations = if (surface.layers.isEmpty()) emptyList() else surface.layers.mapNotNull { layer ->
+        (state.images[layer.asset] as? ThemeGif)?.takeIf { visible(layer) }
+    }.distinct()
     val recordingLayers = surface.layers.mapIndexed { index, layer ->
         key(layer.id, index) {
             val node = remember { if (Build.VERSION.SDK_INT >= 31) ThemeBlurRecording() else null }
@@ -135,7 +147,7 @@ fun Modifier.themeScriptDecoration(
         try { awaitPointerEventScope { while (true) pressed = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } } } finally { pressed = false }
     } else Modifier
     // 最小高度和投影属于整条容器，拆块后不能给每一行再加一份。
-    return this.heightIn(min = if (fragment.whole) surface.minHeight.dp else 0.dp)
+    return this.playThemeGifs(animations).heightIn(min = if (fragment.whole) surface.minHeight.dp else 0.dp)
         .alpha(opacity)
         // 背景目标绘制在正文下面的独立容器中，整体模糊不影响文字和控件。
         .then(if (surface.backgroundBlur > 0f) Modifier.blur(surface.backgroundBlur.dp) else Modifier)
@@ -147,16 +159,7 @@ fun Modifier.themeScriptDecoration(
         .drawWithContent {
             fun drawPlacement(placement: String) {
                 surface.layers.forEachIndexed { index, layer ->
-                    val visible = when (layer.state) {
-                        "always" -> true
-                        "pressed" -> (pressed || active == "pressed") && enabled
-                        "focused" -> focused || active == "focused"
-                        "selected" -> selected || active == "selected"
-                        "disabled" -> !enabled || active == "disabled"
-                        "error" -> error || active == "error"
-                        else -> false
-                    }
-                    if (visible && layer.placement == placement) {
+                    if (visible(layer) && layer.placement == placement) {
                         if (layer.blur > 0f && Build.VERSION.SDK_INT >= 31) {
                             clipRect { requireNotNull(recordingLayers[index]).draw(this, layer, state.images, backgroundOpacity.coerceIn(0f, 1f), fragment) }
                         } else clipRect { drawThemeLayer(layer, state.images, backgroundOpacity.coerceIn(0f, 1f), fragment = fragment) }
@@ -226,12 +229,17 @@ internal fun DrawScope.drawThemeLayer(
         "image" -> {
             val image = images.getValue(requireNotNull(layer.asset))
             val source = when (image) {
+                is ThemeGif -> Size(image.width.toFloat(), image.height.toFloat())
                 is ThemeScriptImage.Bitmap -> Size(image.image.width.toFloat(), image.image.height.toFloat())
                 is ThemeScriptImage.Vector -> Size(image.picture.width.toFloat(), image.picture.height.toFloat())
                 is ThemeScriptImage.Font -> error("Font cannot be used as a drawing layer")
             }
             clipRect(topLeft.x, topLeft.y, topLeft.x + extent.width, topLeft.y + extent.height) {
-                if (layer.fit == "tile" && image is ThemeScriptImage.Bitmap) {
+                if (layer.fit == "tile" && image is ThemeGif) {
+                    image.draw(drawContext.canvas.nativeCanvas,
+                        android.graphics.RectF(topLeft.x, topLeft.y, topLeft.x + extent.width, topLeft.y + extent.height),
+                        imagePaint(opacity, tintColor, layer.sampling), density)
+                } else if (layer.fit == "tile" && image is ThemeScriptImage.Bitmap) {
                     val shader = android.graphics.BitmapShader(image.image.asAndroidBitmap(), android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
                     shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(density, density); postTranslate(topLeft.x, topLeft.y) })
                     val paint = imagePaint(opacity, tintColor, layer.sampling).apply { this.shader = shader }
@@ -265,6 +273,7 @@ private fun DrawScope.drawThemeImage(image: ThemeScriptImage, rect: android.grap
     val canvas = drawContext.canvas.nativeCanvas
     val paint = imagePaint(opacity, tint, sampling)
     when (image) {
+        is ThemeGif -> image.draw(canvas, rect, paint)
         is ThemeScriptImage.Bitmap -> canvas.drawBitmap(image.image.asAndroidBitmap(), null, rect, paint)
         is ThemeScriptImage.Vector -> { val save = canvas.saveLayer(rect, paint); try { canvas.drawPicture(image.picture, rect) } finally { canvas.restoreToCount(save) } }
         is ThemeScriptImage.Font -> error("Font cannot be painted as an image")

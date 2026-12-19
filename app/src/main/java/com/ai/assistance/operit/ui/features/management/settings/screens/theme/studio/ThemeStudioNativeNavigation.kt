@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.ui.theme.previewTarget
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,17 @@ import com.ai.assistance.operit.ui.theme.script.*
 /** 侧栏使用正式布局和历史行，仅向列表提供固定样例数据。 */
 @Composable
 internal fun StudioNavigationPreview(state: ThemeStudioState) {
+    Column(Modifier.fillMaxSize()) {
+        StudioPreviewAppBar(state)
+        val selected = state.target.id.takeIf { it == "navigationItem" || it == "navigation.item" } ?: "navigation"
+        StudioPick(state, selected, Modifier.weight(1f).widthIn(max = 360.dp).fillMaxWidth()) {
+            NativeSidebarSample(state.targetName)
+        }
+    }
+}
+
+@Composable
+internal fun NativeSidebarSample(characterName: String) {
     val appearance = rememberNavigationDrawerAppearance()
     val values = LocalThemePreferenceSnapshot.current.values
     val title = stringResource(R.string.studio_sample_history)
@@ -38,39 +50,37 @@ internal fun StudioNavigationPreview(state: ThemeStudioState) {
     val shape = themeScriptShape("navigation", RoundedCornerShape(0.dp))
     val item = stringResource(R.string.nav_group_plugins)
     val plugin = remember(item) { NavigationEntrySpec("theme-preview", "theme-preview", NavigationSurface.MAIN_SIDEBAR_PLUGINS, item, icon = Icons.Default.Settings) }
-    Column(Modifier.fillMaxSize()) {
-        StudioPreviewAppBar(state)
-        val selected = state.target.id.takeIf { it == "navigationItem" || it == "navigation.item" } ?: "navigation"
-        StudioPick(state, selected, Modifier.weight(1f).widthIn(max = 360.dp).fillMaxWidth()) {
-            Surface(
-                modifier = Modifier.waterGlass(appearance.waterGlassEnabled, shape, appearance.containerColor, region = GlassRegion.SIDEBAR),
-                shape = shape,
-                color = if (appearance.waterGlassEnabled) Color.Transparent else themeScriptFill("navigation", appearance.containerColor),
-                contentColor = themeScriptContentColor("navigation", appearance.itemColor),
-            ) {
-                ThemeScriptSurface("navigation", drawFill = false) {
-                    ChatSidebarBody(
-                        brandName = "Operit", appearance = appearance, pluginEntries = listOf(plugin), selectedItem = null,
-                        selectedRouteId = "theme-preview", permissionBadgeText = stringResource(R.string.sidebar_status_normal),
-                        characterName = state.targetName, avatar = values.string("custom_ai_avatar_uri"),
-                        onNavItemClick = {}, onNavigationEntryClick = {}, onOpenCharacterSettings = {},
-                        onOpenCharacterSelector = {}, onCloseSidebar = {},
-                        bottomContent = { CompactNavigationDrawerItem(Icons.Default.Settings, stringResource(R.string.studio_group_settings), true, appearance, {}) },
-                        historyContent = {
-                            HistoryCreateCapsule({}, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
-                            FolderTreeList(
-                                rows = rows, folders = emptyMap(), listState = rememberLazyListState(), currentId = histories.first().id,
-                                activeStreamingIds = emptySet(), allChats = histories, draggingEnabled = false, manualSort = false,
-                                collapsedBindings = emptySet(), onSelectChat = {}, onChatMenu = {}, onEditChat = {}, onDeleteChat = {},
-                                onFolderMenu = {}, onToggleFolder = {}, onToggleBinding = {}, onBindingCreate = {}, onHoverExpand = {},
-                                onMove = {}, onInteractionChange = {}, modifier = Modifier.weight(1f).fillMaxWidth(),
-                                contentColor = appearance.itemColor, selectedContainerColor = appearance.selectedContainerColor,
-                                selectedContentColor = appearance.selectedContentColor,
-                            )
-                        },
+    Surface(
+        modifier = Modifier.waterGlass(appearance.waterGlassEnabled, shape, appearance.containerColor, region = GlassRegion.SIDEBAR),
+        shape = shape,
+        color = if (appearance.waterGlassEnabled) Color.Transparent else themeScriptFill("navigation", appearance.containerColor),
+        contentColor = themeScriptContentColor("navigation", appearance.itemColor),
+    ) {
+        ThemeScriptSurface("navigation", drawFill = false) {
+            ChatSidebarBody(
+                brandName = "Operit", appearance = appearance, pluginEntries = listOf(plugin), selectedItem = null,
+                selectedRouteId = "theme-preview", permissionBadgeText = stringResource(R.string.sidebar_status_normal),
+                characterName = characterName, avatar = values.string("custom_ai_avatar_uri"),
+                onNavItemClick = {}, onNavigationEntryClick = {}, onOpenCharacterSettings = {},
+                onOpenCharacterSelector = {}, onCloseSidebar = {},
+                bottomContent = {
+                    Box(Modifier.previewTarget("navigation_drawer_button_liquid_glass")) {
+                        CompactNavigationDrawerItem(Icons.Default.Settings, stringResource(R.string.studio_group_settings), true, appearance, {})
+                    }
+                },
+                historyContent = {
+                    HistoryCreateCapsule({}, {}, Modifier.previewTarget("glass_conversation_list").fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+                    FolderTreeList(
+                        rows = rows, folders = emptyMap(), listState = rememberLazyListState(), currentId = histories.first().id,
+                        activeStreamingIds = emptySet(), allChats = histories, draggingEnabled = false, manualSort = false,
+                        collapsedBindings = emptySet(), onSelectChat = {}, onChatMenu = {}, onEditChat = {}, onDeleteChat = {},
+                        onFolderMenu = {}, onToggleFolder = {}, onToggleBinding = {}, onBindingCreate = {}, onHoverExpand = {},
+                        onMove = {}, onInteractionChange = {}, modifier = Modifier.weight(1f).fillMaxWidth().previewTarget("glass_conversation_list"),
+                        contentColor = appearance.itemColor, selectedContainerColor = appearance.selectedContainerColor,
+                        selectedContentColor = appearance.selectedContentColor,
                     )
-                }
-            }
+                },
+            )
         }
     }
 }

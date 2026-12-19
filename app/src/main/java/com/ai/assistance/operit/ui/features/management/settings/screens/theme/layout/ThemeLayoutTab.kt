@@ -1,17 +1,11 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -26,9 +20,14 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchCard
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDivider
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -91,48 +90,15 @@ private fun layoutNumber(value: Float): String =
     DecimalFormat("0.##", DecimalFormatSymbols(Locale.ROOT)).format(value)
 
 @Composable
-internal fun ThemeLayoutScopeCard() {
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(15.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                Icons.Default.Public,
-                null,
-                Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    stringResource(R.string.theme_layout_global_title),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    stringResource(R.string.theme_layout_global_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** 本页只更新全局布局草稿；保存、撤销和离开确认由现有主题会话统一负责。 */
-@Composable
 internal fun ThemeLayoutTab(editorSession: ThemeEditorSession) {
     val settings by editorSession.layout.collectAsState()
     var editing by rememberSaveable { mutableStateOf<ThemeLayoutField?>(null) }
     var showReset by rememberSaveable { mutableStateOf(false) }
+    Text(stringResource(R.string.theme_layout_global_hint), Modifier.padding(horizontal = 16.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     ThemeWorkbenchCard(
         stringResource(R.string.theme_layout_chat_spacing),
         icon = Icons.Default.Tune,
-        subtitle = stringResource(R.string.theme_layout_chat_spacing_desc),
     ) {
         listOf(ThemeLayoutField.BUTTON, ThemeLayoutField.HORIZONTAL).forEachIndexed { index, field
             ->
@@ -145,7 +111,6 @@ internal fun ThemeLayoutTab(editorSession: ThemeEditorSession) {
     ThemeWorkbenchCard(
         stringResource(R.string.theme_layout_ai_typography),
         icon = Icons.Default.FormatSize,
-        subtitle = stringResource(R.string.theme_layout_ai_typography_desc),
     ) {
         listOf(
                 ThemeLayoutField.LINE_HEIGHT,
@@ -215,6 +180,7 @@ private fun ThemeLayoutControl(
     onEdit: () -> Unit,
     onChange: (Float) -> Unit,
 ) {
+    ThemeFieldAnchor("layout:${field.name}")
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(

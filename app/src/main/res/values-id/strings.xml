@@ -7943,7 +7943,7 @@
     <string name="theme_layout_ai_typography">Tipografi balasan AI</string>
     <string name="theme_layout_ai_typography_desc">Dari satu baris hingga satu paragraf.</string>
     <string name="theme_layout_button">Margin kanan tombol pengaturan obrolan</string>
-    <string name="theme_layout_button_desc">Atur jarak tombol pengaturan di atas obrolan dari tepi kanan.</string>
+    <string name="theme_layout_button_desc">Hanya untuk tombol pengaturan input klasik.</string>
     <string name="theme_layout_horizontal">Ruang horizontal area obrolan</string>
     <string name="theme_layout_horizontal_desc">Atur ruang kosong di kedua sisi area pesan.</string>
     <string name="theme_layout_line">Pengali tinggi baris balasan AI</string>
@@ -7952,7 +7952,7 @@
     <string name="theme_layout_letter_desc">Atur jarak huruf; nilai negatif didukung.</string>
     <string name="theme_layout_paragraph">Jarak paragraf balasan AI</string>
     <string name="theme_layout_paragraph_desc">Atur ruang antarparagraf agar isi lebih mudah dibedakan.</string>
-    <string name="theme_layout_input_hint">Lima pengaturan ini berlaku untuk semua karakter. Ketuk nilai untuk memasukkan desimal, lalu simpan bersama tema.</string>
+    <string name="theme_layout_input_hint">Ketuk nilai untuk memasukkan desimal, lalu simpan bersama tema.</string>
     <string name="theme_layout_range">%1$s–%2$s %3$s · Default %4$s %3$s</string>
     <string name="theme_layout_invalid">Masukkan nilai antara %1$s dan %2$s %3$s.</string>
     <string name="theme_layout_apply_value">Terapkan nilai</string>
@@ -8464,7 +8464,7 @@
     <string name="script_filter_disabled">Skrip nonaktif</string>
     <string name="script_list_count">%1$d skrip</string>
     <string name="studio_resources_imported">%1$d sumber daya diimpor</string>
-    <string name="studio_import_resource_hint">Pilih beberapa gambar PNG, JPEG, WebP, SVG statis atau font TTF dan OTF</string>
+    <string name="studio_import_resource_hint">Pilih beberapa gambar PNG, JPEG, GIF, WebP, SVG statis atau font TTF dan OTF</string>
     <string name="extension_detail_plugin">Plugin</string>
     <string name="extension_detail_script">Skrip</string>
     <string name="builtin_market_type">Jenis</string>

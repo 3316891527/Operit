@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,14 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,21 +44,24 @@ import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.character.ActivePrompt
-import com.ai.assistance.operit.data.model.CharacterCard
 import com.ai.assistance.operit.data.character.CharacterGroupCard
+import com.ai.assistance.operit.data.model.CharacterCard
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.ThemeDraftMerge
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.common.themetarget.ThemeTargetOption
 import com.ai.assistance.operit.ui.common.themetarget.ThemeTargetPickerSheet
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.main.MainActivity
 import com.ai.assistance.operit.ui.main.navigation.RegisterRouteBackGuard
-import com.ai.assistance.operit.util.logging.AppLogger
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.android.LocaleUtils
+import com.ai.assistance.operit.util.logging.AppLogger
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
@@ -148,20 +146,15 @@ internal fun ThemeSettingsContentEditor(
     characterGroups: List<CharacterGroupCard>,
 ) {
     val context = LocalContext.current
-    val cardColors =
-        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    var showFullPreview by remember { mutableStateOf(false) }
-    var selectedThemeTab by remember { mutableStateOf(ThemeSettingsTab.BASIC) }
     var editorState by remember { mutableStateOf<ThemeEditorState?>(null) }
     var editorReloadToken by remember { mutableStateOf(0) }
-    var showSaveSuccessMessage by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<ThemeEditorPendingAction?>(null) }
     var exitContinuation by remember { mutableStateOf<CancellableContinuation<Boolean>?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var isChangingLanguage by remember { mutableStateOf(false) }
     var showApplyToAllConfirm by remember { mutableStateOf(false) }
     var targetSwitchesInFlight by remember { mutableStateOf(0) }
-    val scrollState = androidx.compose.foundation.rememberScrollState()
+    var searching by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeThemeTarget, editorReloadToken) {
         val target = activeThemeTarget
@@ -204,18 +197,6 @@ internal fun ThemeSettingsContentEditor(
                 )
         }
     }
-    val draftForDirtyState = editorState?.session
-    val hasUnsavedChanges =
-        if (draftForDirtyState == null) {
-            false
-        } else {
-            val dirty by
-                draftForDirtyState.hasUnsavedChangesFlow.collectAsState(
-                    initial = draftForDirtyState.hasUnsavedChanges
-                )
-            dirty
-        }
-
     val editorTarget = editorState?.target ?: activeThemeTarget
     val selectedCharacterCard =
         (editorTarget as? ActivePrompt.CharacterCard)?.let { target ->
@@ -233,10 +214,6 @@ internal fun ThemeSettingsContentEditor(
             val values by observedEditorSession.values.collectAsState()
             values
         }
-    val observedLayout = if (observedEditorSession == null) null else {
-        val value by observedEditorSession.layout.collectAsState()
-        value
-    }
     val selectedAvatarUri = editorValues?.string("custom_ai_avatar_uri")
     val selectedThemeTargetName =
         selectedCharacterGroup?.name
@@ -373,7 +350,7 @@ internal fun ThemeSettingsContentEditor(
                 } else savedGlobalUserName
                 if (saveLayout) preferencesManager.saveChatLayoutSettings(savedLayout)
                 draft.markSaved(mergedValues, mergedGlobalUserName, savedLayout)
-                showSaveSuccessMessage = true
+                OKToast.success(context, context.getString(R.string.theme_saved)).show()
                 finishPendingAction(allowNavigation = !draft.hasUnsavedChanges)
             } catch (e: CancellationException) {
                 draft.cancelSave()
@@ -419,7 +396,6 @@ internal fun ThemeSettingsContentEditor(
                 } else savedGlobalUserName
                 if (saveLayout) preferencesManager.saveChatLayoutSettings(savedLayout)
                 draft.markSaved(mergedValues, mergedGlobalUserName, savedLayout)
-                showSaveSuccessMessage = true
                 OKToast.success(
                         context,
                         context.getString(R.string.theme_applied_to_all_character_cards),
@@ -445,11 +421,15 @@ internal fun ThemeSettingsContentEditor(
     }
 
     RegisterRouteBackGuard {
-        if (pendingAction != null) {
+        if (searching) {
+            searching = false
+            return@RegisterRouteBackGuard false
+        }
+        if (isSaving || pendingAction != null) {
             return@RegisterRouteBackGuard false
         }
         val draft = editorState?.session
-        if (draft == null || !hasUnsavedChanges) {
+        if (draft == null || !draft.hasUnsavedChanges) {
             return@RegisterRouteBackGuard true
         }
         suspendCancellableCoroutine<Boolean> { continuation ->
@@ -464,132 +444,62 @@ internal fun ThemeSettingsContentEditor(
         }
     }
 
-    // 角色选择和页签使用连续底色，避免背景素材把同一编辑区域分割开。
-    Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        if (selectedThemeTab == ThemeSettingsTab.LAYOUT) {
-            com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout.ThemeLayoutScopeCard()
-        } else ThemeSettingsTargetSelector(
-            selectedTarget = editorTarget,
-            selectedLabel = selectedThemeTargetName,
-            selectedAvatarUri = selectedAvatarUri,
-            characterCards = characterCards,
-            characterGroups = characterGroups,
-            enabled =
-                editorState != null &&
-                    pendingAction == null &&
-                    !isSaving &&
-                    targetSwitchesInFlight == 0,
-            onTargetSelected = { target ->
-                val draft = editorState?.session
-                if (pendingAction == null && target != editorTarget) {
-                    if (draft != null && hasUnsavedChanges) {
-                        pendingAction = ThemeEditorPendingAction.SelectTarget(target)
-                    } else {
-                        activateTarget(target)
-                    }
-                }
+    val session = editorState?.session
+    if (session == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    } else key(session) {
+        // 文件选择器与会话同寿命，不随列表项的离屏回收而注销。
+        DisposableEffect(session) { onDispose(session::dispose) }
+        val shared =
+            ThemeSettingsShared(
+                context = context,
+                editorSession = session,
+                displayPreferencesManager = displayPreferencesManager,
+                scope = scope,
+                projectKey = when (val target = editorTarget) {
+                    is ActivePrompt.CharacterCard -> "card:${target.id}"
+                    is ActivePrompt.CharacterGroup -> "group:${target.id}"
+                },
+                targetName = selectedThemeTargetName,
+            )
+
+        InlineThemeSettings(
+            shared = shared,
+            searching = searching,
+            onSearch = { searching = it },
+            saving = isSaving || isChangingLanguage || targetSwitchesInFlight > 0 || pendingAction != null,
+            onSave = ::saveCurrentDraft,
+            allowCopy = editorTarget is ActivePrompt.CharacterCard,
+            onCopy = { showApplyToAllConfirm = true },
+            onLanguage = { code ->
+                if (session.hasUnsavedChanges) pendingAction = ThemeEditorPendingAction.ChangeLanguage(code)
+                else changeLanguage(code)
+            },
+            target = {
+                ThemeSettingsTargetSelector(
+                    selectedTarget = editorTarget,
+                    selectedLabel = selectedThemeTargetName,
+                    selectedAvatarUri = selectedAvatarUri,
+                    characterCards = characterCards,
+                    characterGroups = characterGroups,
+                    enabled =
+                        editorState != null &&
+                            pendingAction == null &&
+                            !isSaving &&
+                            targetSwitchesInFlight == 0,
+                    onTargetSelected = { target ->
+                        val draft = editorState?.session
+                        if (pendingAction == null && target != editorTarget) {
+                            if (draft != null && draft.hasUnsavedChanges) {
+                                pendingAction = ThemeEditorPendingAction.SelectTarget(target)
+                            } else {
+                                activateTarget(target)
+                            }
+                        }
+                    },
+                )
             },
         )
-
-        val draft = editorState?.session
-        if (draft == null) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            DisposableEffect(draft) { onDispose(draft::dispose) }
-            val shared =
-                ThemeSettingsShared(
-                    context = context,
-                    editorSession = draft,
-                    displayPreferencesManager = displayPreferencesManager,
-                    scope = scope,
-                    projectKey = when (val target = editorTarget) {
-                        is ActivePrompt.CharacterCard -> "card:${target.id}"
-                        is ActivePrompt.CharacterGroup -> "group:${target.id}"
-                    },
-                    targetName = selectedThemeTargetName,
-                )
-
-            if (showFullPreview) {
-                com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
-                    .ThemeWorkbenchDialog(
-                        stringResource(R.string.theme_workbench_full_preview),
-                        { showFullPreview = false },
-                    ) {
-                        com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
-                            .ThemeWorkbenchPreview(draft, full = true, layoutPreview = selectedThemeTab == ThemeSettingsTab.LAYOUT)
-                    }
-            }
-            // 外部文件选择回调保留当前草稿实例，防止切换角色后写入其他角色。
-            key(draft) {
-                ThemeSettingsTabbedContent(
-                    selectedTab = selectedThemeTab,
-                    onSelectedTabChange = { selectedThemeTab = it },
-                    scrollState = scrollState,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    basicContent = {
-                        ThemeSettingsBasicTab(
-                            shared = shared,
-                            cardColors = cardColors,
-                            languageChangeEnabled =
-                                !isSaving && !isChangingLanguage && pendingAction == null,
-                            onLanguageSelected = { code ->
-                                if (hasUnsavedChanges)
-                                    pendingAction = ThemeEditorPendingAction.ChangeLanguage(code)
-                                else changeLanguage(code)
-                            },
-                        )
-                    },
-                    backgroundContent = {
-                        ThemeSettingsBackgroundTab(
-                            shared = shared,
-                            cardColors = cardColors,
-                            scrollState = scrollState,
-                        )
-                    },
-                    chatContent = {
-                        ThemeSettingsChatTab(shared = shared, cardColors = cardColors)
-                    },
-                    interfaceContent = {
-                        ThemeSettingsInterfaceTab(shared = shared, cardColors = cardColors)
-                    },
-                    layoutContent = {
-                        com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout.ThemeLayoutTab(draft)
-                    },
-                    previewContent = {
-                        if (!showFullPreview)
-                            com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
-                                .ThemeWorkbenchPreview(draft, layoutPreview = selectedThemeTab == ThemeSettingsTab.LAYOUT)
-                    },
-                    footerContent = {
-                        ThemeSettingsFooter(
-                            targetName = selectedThemeTargetName,
-                            hasUnsavedChanges = hasUnsavedChanges,
-                            globalLayout = selectedThemeTab == ThemeSettingsTab.LAYOUT,
-                            hasLayoutChanges = observedLayout != null && draft.hasLayoutChanges,
-                            onDiscard = draft::discard,
-                            onPreview = { showFullPreview = true },
-                            showSaveSuccessMessage = showSaveSuccessMessage,
-                            onShowSaveSuccessMessageChange = { showSaveSuccessMessage = it },
-                            saveEnabled = hasUnsavedChanges && !isSaving,
-                            isSaving = isSaving,
-                            showApplyToAll = editorTarget is ActivePrompt.CharacterCard,
-                            applyToAllEnabled =
-                                editorState != null && !isSaving && pendingAction == null,
-                            onSave = ::saveCurrentDraft,
-                            onReset = draft::reset,
-                            onApplyToAllCharacterCards = { showApplyToAllConfirm = true },
-                        )
-                    },
-                )
-            }
-        }
     }
 
     if (isChangingLanguage) {
@@ -690,18 +600,19 @@ private fun ThemeSettingsTargetSelector(
             Icons.Default.Person
         }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box {
         Row(
             modifier =
-                Modifier.fillMaxWidth()
+                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .clickable(enabled = enabled) { expanded = true }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier =
-                    Modifier.size(44.dp)
+                    Modifier.size(26.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
@@ -718,7 +629,7 @@ private fun ThemeSettingsTargetSelector(
                         imageVector = targetIcon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -726,21 +637,14 @@ private fun ThemeSettingsTargetSelector(
                 Text(
                     text = selectedLabel,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = targetTypeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = stringResource(R.string.theme_select_target),
+                contentDescription = targetTypeLabel + " · " + stringResource(R.string.theme_select_target),
                 tint =
                     if (enabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant

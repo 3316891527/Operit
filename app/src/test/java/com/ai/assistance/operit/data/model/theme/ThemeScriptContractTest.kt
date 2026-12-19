@@ -136,10 +136,11 @@ class ThemeScriptContractTest {
         for (state in listOf("selected", "disabled", "error")) {
             ThemeScriptContract.validate(appearance(ThemeScriptLayer("rect", color = "#112233", state = state)), manifest)
         }
+        val bitmap = manifest.copy(assets = mapOf("badge" to "assets/badge.png"))
         val sliced = ThemeScriptLayer("nineSlice", asset = "badge", slices = ThemeScriptInsets(8f, 8f, 8f, 8f))
-        ThemeScriptContract.validate(appearance(sliced), manifest)
-        rejects { ThemeScriptContract.validate(appearance(sliced.copy(slices = ThemeScriptInsets(end = -1f))), manifest) }
-        rejects { ThemeScriptContract.validate(appearance(sliced.copy(slices = ThemeScriptInsets(end = 2049f))), manifest) }
+        ThemeScriptContract.validate(appearance(sliced), bitmap)
+        rejects { ThemeScriptContract.validate(appearance(sliced.copy(slices = ThemeScriptInsets(end = -1f))), bitmap) }
+        rejects { ThemeScriptContract.validate(appearance(sliced.copy(slices = ThemeScriptInsets(end = 2049f))), bitmap) }
     }
     @Test
     fun textColorsRoundTripInGlobalLocalAndModeTypography() {
@@ -166,7 +167,8 @@ class ThemeScriptContractTest {
         for (type in listOf("image", "nineSlice")) {
             for (x in listOf(-1f, -.5f, 0f, .5f, 1f)) for (y in listOf(-1f, 0f, 1f)) {
                 val layer = ThemeScriptLayer(type, asset = "badge", bounds = ThemeScriptBounds(x = x, y = y))
-                val source = manifest.copy(appearance = appearance(layer))
+                val source = manifest.copy(appearance = appearance(layer),
+                    assets = if (type == "nineSlice") mapOf("badge" to "assets/badge.png") else manifest.assets)
                 val result = ThemeScriptContract.decodeManifest(ThemeScriptContract.json.encodeToString(ThemeScriptManifest.serializer(), source))
                 assertEquals(layer.bounds, result.appearance.surfaces.getValue("userMessage").layers.single().bounds)
             }

@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.management
+import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
@@ -45,7 +46,7 @@ fun PackageAcquisitionActions(
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalButton(
             onClick = onMarketClick,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).liquidGlass(glassEnabled, shape, marketColor,
+            modifier = Modifier.weight(1f).previewTarget("package_market_button_color").heightIn(min = 48.dp).liquidGlass(glassEnabled, shape, marketColor,
                 region = GlassRegion.PACKAGE_CARDS,
             ),
             shape = shape,
@@ -61,7 +62,7 @@ fun PackageAcquisitionActions(
         }
         FilledTonalButton(
             onClick = onImportClick,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).liquidGlass(glassEnabled, shape, addColor,
+            modifier = Modifier.weight(1f).previewTarget("package_add_button_color").heightIn(min = 48.dp).liquidGlass(glassEnabled, shape, addColor,
                 region = GlassRegion.PACKAGE_CARDS,
             ),
             shape = shape,

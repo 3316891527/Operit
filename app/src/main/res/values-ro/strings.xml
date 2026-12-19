@@ -8538,7 +8538,7 @@
     <string name="theme_layout_ai_typography">Tipografia răspunsurilor AI</string>
     <string name="theme_layout_ai_typography_desc">De la un rând la un paragraf întreg.</string>
     <string name="theme_layout_button">Marginea dreaptă a butonului de setări</string>
-    <string name="theme_layout_button_desc">Reglează distanța dintre butonul de setări de sus și marginea dreaptă.</string>
+    <string name="theme_layout_button_desc">Doar pentru butonul de setări al câmpului clasic.</string>
     <string name="theme_layout_horizontal">Spațiere orizontală a zonei de conversație</string>
     <string name="theme_layout_horizontal_desc">Reglează spațiul din ambele părți ale mesajelor.</string>
     <string name="theme_layout_line">Multiplicatorul înălțimii rândurilor AI</string>
@@ -8547,7 +8547,7 @@
     <string name="theme_layout_letter_desc">Reglează spațierea literelor; sunt acceptate valori negative.</string>
     <string name="theme_layout_paragraph">Spațierea paragrafelor din răspunsurile AI</string>
     <string name="theme_layout_paragraph_desc">Reglează spațiul dintre paragrafe pentru a distinge mai ușor conținutul.</string>
-    <string name="theme_layout_input_hint">Aceste cinci setări se aplică tuturor personajelor. Atinge o valoare pentru a introduce zecimale și salvează împreună cu tema.</string>
+    <string name="theme_layout_input_hint">Atinge o valoare pentru a introduce zecimale și salvează împreună cu tema.</string>
     <string name="theme_layout_range">%1$s–%2$s %3$s · Implicit %4$s %3$s</string>
     <string name="theme_layout_invalid">Introdu o valoare între %1$s și %2$s %3$s.</string>
     <string name="theme_layout_apply_value">Aplică valoarea</string>
@@ -9059,7 +9059,7 @@
     <string name="script_filter_disabled">Scripturi dezactivate</string>
     <string name="script_list_count">%1$d scripturi</string>
     <string name="studio_resources_imported">%1$d resurse importate</string>
-    <string name="studio_import_resource_hint">Selectează mai multe imagini PNG, JPEG, WebP, SVG statice sau fonturi TTF și OTF</string>
+    <string name="studio_import_resource_hint">Selectează mai multe imagini PNG, JPEG, GIF, WebP, SVG statice sau fonturi TTF și OTF</string>
     <string name="extension_detail_plugin">Plugin</string>
     <string name="extension_detail_script">Script</string>
     <string name="builtin_market_type">Tip</string>

@@ -235,10 +235,11 @@ object ThemeScriptBundleStore {
         require(bytes.isNotEmpty()) { "Theme resource is empty: $path" }
         ThemeResourceLimit.AssetBytes.check(bytes.size.toLong(), resource = path)
         return when (ThemeAssetFormats.extension(path)) {
+            "gif" -> themeGifPixels(path, bytes)
             in ThemeAssetFormats.bitmaps -> {
                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                require(options.outWidth > 0 && options.outHeight > 0) { "Invalid theme script bitmap: $path" }
+                require(options.outMimeType != "image/gif" && options.outWidth > 0 && options.outHeight > 0) { "Invalid theme script bitmap: $path" }
                 options.outWidth.toLong() * options.outHeight
             }
             "svg" -> { validateSvg(path, bytes); 0L }
@@ -248,7 +249,7 @@ object ThemeScriptBundleStore {
                 require(magic == listOf(0, 1, 0, 0) || bytes.copyOfRange(0, 4).toString(Charsets.US_ASCII) in setOf("OTTO", "true")) { "Invalid theme font header" }
                 0L
             }
-            else -> error("Theme resources must be PNG, JPG/JPEG, WebP, static SVG, TTF or OTF")
+            else -> error("Theme resources must be PNG, JPG/JPEG, GIF, WebP, static SVG, TTF or OTF")
         }
     }
 

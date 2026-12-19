@@ -77,29 +77,7 @@ fun SettingsScreen(
                         .verticalScroll(scrollState)
         ) {
                 // ======= 个性化配置 =======
-                SettingsSection(
-                        title = stringResource(id = R.string.settings_section_personalization),
-                        icon = Icons.Default.Person,
-                        containerColor = cardContainerColor
-                ) {
-
-
-                        CompactSettingsItem(
-                                title = stringResource(id = R.string.settings_theme_appearance),
-                                subtitle = stringResource(id = R.string.settings_theme_subtitle),
-                                icon = Icons.Default.Palette,
-                                onClick = navigateToThemeSettings
-                        )
-
-                        CompactSettingsItem(
-                                title = stringResource(R.string.settings_global_display),
-                                subtitle = stringResource(R.string.settings_global_display_subtitle),
-                                icon = Icons.Default.Visibility,
-                                onClick = navigateToGlobalDisplaySettings
-                        )
-
-                }
-
+                PersonalizationSettings(navigateToThemeSettings, navigateToGlobalDisplaySettings)
                 // ======= AI模型配置 =======
                 SettingsSection(
                         title = stringResource(id = R.string.settings_section_ai_model),
@@ -316,4 +294,35 @@ private fun CompactSettingsItem(
                         modifier = Modifier.size(16.dp)
                 )
         }
+}
+
+/** 设置页和只读主题样张共用分组，滚动位置与导航由各自宿主管理。 */
+@Composable
+internal fun PersonalizationSettings(
+    navigateToThemeSettings: () -> Unit,
+    navigateToGlobalDisplaySettings: () -> Unit,
+) {
+    SettingsSection(
+            title = stringResource(id = R.string.settings_section_personalization),
+            icon = Icons.Default.Person,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+
+
+            CompactSettingsItem(
+                    title = stringResource(id = R.string.settings_theme_appearance),
+                    subtitle = stringResource(id = R.string.settings_theme_subtitle),
+                    icon = Icons.Default.Palette,
+                    onClick = navigateToThemeSettings
+            )
+
+            CompactSettingsItem(
+                    title = stringResource(R.string.settings_global_display),
+                    subtitle = stringResource(R.string.settings_global_display_subtitle),
+                    icon = Icons.Default.Visibility,
+                    onClick = navigateToGlobalDisplaySettings
+            )
+
+    }
+
 }

@@ -15,18 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.features.management.settings.components.ColorPickerDialog
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.*
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeSettingsChatStyleSection
-import com.ai.assistance.operit.ui.features.management.settings.sections.ThemeSettingsDisplayOptionsSection
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchAvatarEditor
 import com.ai.assistance.operit.ui.theme.getTextColorForBackground
-import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.files.FileUtils
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
@@ -36,8 +33,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchAvatarEditor
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDialog
 
 private data class NinePatchBubbleAutoParams(
     val cropLeftRatio: Float,
@@ -76,7 +71,6 @@ internal data class ThemeSettingsChatRuntimeState(
     val scope: CoroutineScope,
     val editorSession: ThemeEditorSession,
     val displayPreferencesManager: DisplayPreferencesManager,
-    val onGlobalUserAvatarUriInputChange: (String?) -> Unit,
 )
 
 internal data class ThemeSettingsChatRuntime(
@@ -186,9 +180,12 @@ internal fun rememberThemeSettingsChatRuntime(
             if (result.isSuccessful) {
                 val croppedUri = result.uriContent
                 if (croppedUri != null) {
-                    state.scope.launch {
+                    val target = bubbleImagePickerTarget
+                    val key = if (target == ThemeSettingsBubbleTarget.AI) "bubble_ai_image_uri" else "bubble_user_image_uri"
+                    val request = state.editorSession.startImport(key)
+                    state.scope.launchThemeImport {
                         val uniqueName =
-                            when (bubbleImagePickerTarget) {
+                            when (target) {
                                 ThemeSettingsBubbleTarget.AI -> "bubble_ai"
                                 ThemeSettingsBubbleTarget.USER -> "bubble_user"
                             }
@@ -196,9 +193,9 @@ internal fun rememberThemeSettingsChatRuntime(
                             FileUtils.copyFileToInternalStorage(context, croppedUri, uniqueName)
                         if (internalUri != null) {
                             val internalUriString = internalUri.toString()
-                            state.editorSession.registerStagedAsset(internalUriString)
+                            if (!state.editorSession.acceptImport(key, request, internalUriString)) return@launchThemeImport
                             state.editorSession.update { values ->
-                                when (bubbleImagePickerTarget) {
+                                when (target) {
                                     ThemeSettingsBubbleTarget.AI ->
                                         values
                                             .withString("bubble_ai_image_uri", internalUriString)
@@ -281,9 +278,12 @@ internal fun rememberThemeSettingsChatRuntime(
                     return@rememberLauncherForActivityResult
                 }
 
-                state.scope.launch {
+                val target = bubbleImagePickerTarget
+                val key = if (target == ThemeSettingsBubbleTarget.AI) "bubble_ai_image_uri" else "bubble_user_image_uri"
+                val request = state.editorSession.startImport(key)
+                state.scope.launchThemeImport {
                     val uniqueName =
-                        when (bubbleImagePickerTarget) {
+                        when (target) {
                             ThemeSettingsBubbleTarget.AI -> "bubble_ai"
                             ThemeSettingsBubbleTarget.USER -> "bubble_user"
                         }
@@ -295,7 +295,7 @@ internal fun rememberThemeSettingsChatRuntime(
                                 OKToast.LENGTH_LONG,
                             )
                             .show()
-                        return@launch
+                        return@launchThemeImport
                     }
 
                     val autoParams =
@@ -309,15 +309,15 @@ internal fun rememberThemeSettingsChatRuntime(
                                 OKToast.LENGTH_LONG,
                             )
                             .show()
-                        return@launch
+                        return@launchThemeImport
                     }
 
                     val internalUriString = internalUri.toString()
-                    state.editorSession.registerStagedAsset(internalUriString)
+                    if (!state.editorSession.acceptImport(key, request, internalUriString)) return@launchThemeImport
                     val renderMode = UserPreferencesManager.BUBBLE_IMAGE_RENDER_MODE_NINE_PATCH
                     state.editorSession.update { values ->
                         val updated = values.withString("bubble_image_render_mode", renderMode)
-                        when (bubbleImagePickerTarget) {
+                        when (target) {
                             ThemeSettingsBubbleTarget.AI ->
                                 updated
                                     .withString("bubble_ai_image_uri", internalUriString)
@@ -421,44 +421,28 @@ internal fun rememberThemeSettingsChatRuntime(
             if (result.isSuccessful) {
                 val croppedUri = result.uriContent
                 if (croppedUri != null) {
-                    state.scope.launch {
+                    val target = avatarPickerMode
+                    val key = when (target) {
+                        ThemeSettingsAvatarPickerMode.AI -> "custom_ai_avatar_uri"
+                        ThemeSettingsAvatarPickerMode.USER -> "custom_user_avatar_uri"
+                        ThemeSettingsAvatarPickerMode.GLOBAL_USER -> "global_user_avatar_uri"
+                    }
+                    val request = state.editorSession.startImport(key)
+                    state.scope.launchThemeImport {
                         val internalUri =
                             FileUtils.copyFileToInternalStorage(
                                 context,
                                 croppedUri,
-                                avatarPickerMode.uniqueName,
+                                target.uniqueName,
                             )
                         if (internalUri != null) {
-                            when (avatarPickerMode) {
-                                ThemeSettingsAvatarPickerMode.USER -> {
-                                    AppLogger.d(
-                                        "ThemeSettings",
-                                        "User avatar saved to: $internalUri",
-                                    )
-                                    state.editorSession.registerStagedAsset(internalUri.toString())
-                                    state.editorSession.setOptionalString(
-                                        "custom_user_avatar_uri",
-                                        internalUri.toString(),
-                                    )
-                                }
-                                ThemeSettingsAvatarPickerMode.AI -> {
-                                    AppLogger.d("ThemeSettings", "AI avatar saved to: $internalUri")
-                                    state.editorSession.registerStagedAsset(internalUri.toString())
-                                    state.editorSession.setOptionalString(
-                                        "custom_ai_avatar_uri",
-                                        internalUri.toString(),
-                                    )
-                                }
-                                ThemeSettingsAvatarPickerMode.GLOBAL_USER -> {
-                                    AppLogger.d(
-                                        "ThemeSettings",
-                                        "Global user avatar saved to: $internalUri",
-                                    )
-                                    state.onGlobalUserAvatarUriInputChange(internalUri.toString())
-                                    state.displayPreferencesManager.saveDisplaySettings(
-                                        globalUserAvatarUri = internalUri.toString()
-                                    )
-                                }
+                            val global = target == ThemeSettingsAvatarPickerMode.GLOBAL_USER
+                            val address = internalUri.toString()
+                            if (!state.editorSession.acceptImport(key, request, address, stage = !global)) return@launchThemeImport
+                            if (global) {
+                                state.displayPreferencesManager.saveDisplaySettings(globalUserAvatarUri = address)
+                            } else {
+                                state.editorSession.setOptionalString(key, address)
                             }
                             OKToast.success(
                                     context,
@@ -524,12 +508,12 @@ internal fun rememberThemeSettingsChatRuntime(
             bubbleImagePickerLauncher.launch("image/*")
         },
         onClearBubbleUserImage = {
-            state.editorSession.setOptionalString("bubble_user_image_uri", null)
-            state.editorSession.setBoolean("bubble_user_use_image", false)
+            state.editorSession.cancelImport("bubble_user_image_uri")
+            state.editorSession.update { it.withString("bubble_user_image_uri", null).withBoolean("bubble_user_use_image", false) }
         },
         onClearBubbleAiImage = {
-            state.editorSession.setOptionalString("bubble_ai_image_uri", null)
-            state.editorSession.setBoolean("bubble_ai_use_image", false)
+            state.editorSession.cancelImport("bubble_ai_image_uri")
+            state.editorSession.update { it.withString("bubble_ai_image_uri", null).withBoolean("bubble_ai_use_image", false) }
         },
         avatarImagePicker = avatarImagePicker,
         onAvatarPickerModeChange = { avatarPickerMode = ThemeSettingsAvatarPickerMode.fromKey(it) },
@@ -537,12 +521,15 @@ internal fun rememberThemeSettingsChatRuntime(
 }
 
 @Composable
-internal fun ThemeSettingsChatTab(
+internal fun ThemeMessageChapter(
+    runtime: ThemeSettingsChatRuntime,
+    bubbleFontPicker: BubbleFontPicker,
+    user: Boolean,
+    onUserChange: (Boolean) -> Unit,
     shared: ThemeSettingsShared,
     cardColors: androidx.compose.material3.CardColors,
 ) {
     val editorSession = shared.editorSession
-    val displayPreferencesManager = shared.displayPreferencesManager
     val values by editorSession.values.collectAsState()
     val defaultCursorUserBubbleColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
     val defaultBubbleUserBubbleColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
@@ -550,7 +537,6 @@ internal fun ThemeSettingsChatTab(
 
     val userChatStyleInput = values.requiredString("user_chat_style")
     val aiChatStyleInput = values.requiredString("ai_chat_style")
-    val inputStyleInput = values.requiredString("input_style")
     val bubbleShowAvatarInput = values.requiredBoolean("bubble_show_avatar")
     val bubbleWideLayoutEnabledInput = values.requiredBoolean("bubble_wide_layout_enabled")
     val cursorUserBubbleFollowThemeInput = values.requiredBoolean("cursor_user_bubble_follow_theme")
@@ -645,52 +631,15 @@ internal fun ThemeSettingsChatTab(
     val bubbleUserContentPaddingRightInput = values.requiredFloat("bubble_content_padding_right")
     val bubbleAiContentPaddingLeftInput = values.requiredFloat("bubble_ai_content_padding_left")
     val bubbleAiContentPaddingRightInput = values.requiredFloat("bubble_ai_content_padding_right")
-    val userAvatarUriInput = values.string("custom_user_avatar_uri")
-    val aiAvatarUriInput = values.string("custom_ai_avatar_uri")
-    val globalUserAvatarUri by
-        displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)
-    var globalUserAvatarUriInput by
-        remember(globalUserAvatarUri) { mutableStateOf(globalUserAvatarUri) }
-    val globalUserNameInput by editorSession.globalUserNameFlow.collectAsState()
-    val avatarShapeInput = values.requiredString("avatar_shape")
-    val avatarCornerRadiusInput = values.requiredFloat("avatar_corner_radius")
-    val showThinkingProcessInput = values.requiredBoolean("show_thinking_process")
-    val showStatusTagsInput = values.requiredBoolean("show_status_tags")
-    val showModelProviderInput = values.requiredBoolean("show_model_provider")
-    val showModelNameInput = values.requiredBoolean("show_model_name")
-    val showRoleNameInput = values.requiredBoolean("show_role_name")
-    val showUserNameInput = values.requiredBoolean("show_user_name")
-    val showMessageTokenStatsInput = values.requiredBoolean("show_message_token_stats")
-    val showMessageTimingStatsInput = values.requiredBoolean("show_message_timing_stats")
-    val showMessageTokenSpeedInput = values.requiredBoolean("show_message_token_speed")
-    val showMessageTimestampInput = values.requiredBoolean("show_message_timestamp")
-    val showInputProcessingStatusInput = values.requiredBoolean("show_input_processing_status")
-    val showChatFloatingDotsAnimationInput =
-        values.requiredBoolean("show_chat_floating_dots_animation")
     val recentColors by editorSession.recentColorsFlow.collectAsState(initial = emptyList())
     var showColorPicker by remember { mutableStateOf(false) }
     var currentColorPickerMode by remember { mutableStateOf("bubbleUserBubble") }
 
-    val bubbleFontPicker = rememberBubbleFontPicker(shared = shared)
-    val runtime =
-        rememberThemeSettingsChatRuntime(
-            state =
-                ThemeSettingsChatRuntimeState(
-                    context = shared.context,
-                    scope = shared.scope,
-                    editorSession = editorSession,
-                    displayPreferencesManager = displayPreferencesManager,
-                    onGlobalUserAvatarUriInputChange = { globalUserAvatarUriInput = it },
-                )
-        )
-
-    var showAvatarSettings by remember { mutableStateOf(false) }
     ThemeSettingsChatStyleSection(
         cardColors = cardColors,
         editorSession = editorSession,
         userChatStyleInput = userChatStyleInput,
         aiChatStyleInput = aiChatStyleInput,
-        inputStyleInput = inputStyleInput,
         bubbleShowAvatarInput = bubbleShowAvatarInput,
         bubbleWideLayoutEnabledInput = bubbleWideLayoutEnabledInput,
         cursorUserBubbleFollowThemeInput = cursorUserBubbleFollowThemeInput,
@@ -715,8 +664,6 @@ internal fun ThemeSettingsChatTab(
         bubbleAiSystemFontNameInput = bubbleAiSystemFontNameInput,
         bubbleAiCustomFontPathInput = bubbleAiCustomFontPathInput,
         onPickBubbleAiFont = bubbleFontPicker.onPickBubbleAiFont,
-        previewUserAvatarUri = userAvatarUriInput ?: globalUserAvatarUriInput,
-        previewAiAvatarUri = aiAvatarUriInput,
         onShowColorPicker = {
             currentColorPickerMode = it
             showColorPicker = true
@@ -754,48 +701,9 @@ internal fun ThemeSettingsChatTab(
         bubbleUserContentPaddingRightInput = bubbleUserContentPaddingRightInput,
         bubbleAiContentPaddingLeftInput = bubbleAiContentPaddingLeftInput,
         bubbleAiContentPaddingRightInput = bubbleAiContentPaddingRightInput,
-        showInputStyleControls = false,
-        onAvatarSettings = { showAvatarSettings = true },
+        user = user,
+        onUserChange = onUserChange,
     )
-
-    if (showAvatarSettings)
-        ThemeWorkbenchDialog(
-            stringResource(R.string.theme_workbench_avatar_identity),
-            { showAvatarSettings = false },
-        ) {
-            ThemeWorkbenchAvatarEditor(
-                editorSession = editorSession,
-                scope = shared.scope,
-                displayPreferencesManager = displayPreferencesManager,
-                userAvatarUriInput = userAvatarUriInput,
-                aiAvatarUriInput = aiAvatarUriInput,
-                globalUserAvatarUriInput = globalUserAvatarUriInput,
-                onGlobalUserAvatarUriInputChange = { globalUserAvatarUriInput = it },
-                globalUserNameInput = globalUserNameInput,
-                onGlobalUserNameInputChange = editorSession::setGlobalUserName,
-                avatarShapeInput = avatarShapeInput,
-                avatarCornerRadiusInput = avatarCornerRadiusInput,
-                avatarImagePicker = runtime.avatarImagePicker,
-                onAvatarPickerModeChange = runtime.onAvatarPickerModeChange,
-            )
-        }
-    ThemeSettingsDisplayOptionsSection(
-        cardColors = cardColors,
-        editorSession = editorSession,
-        showThinkingProcessInput = showThinkingProcessInput,
-        showStatusTagsInput = showStatusTagsInput,
-        showModelProviderInput = showModelProviderInput,
-        showModelNameInput = showModelNameInput,
-        showRoleNameInput = showRoleNameInput,
-        showUserNameInput = showUserNameInput,
-        showMessageTokenStatsInput = showMessageTokenStatsInput,
-        showMessageTimingStatsInput = showMessageTimingStatsInput,
-        showMessageTokenSpeedInput = showMessageTokenSpeedInput,
-        showMessageTimestampInput = showMessageTimestampInput,
-        showInputProcessingStatusInput = showInputProcessingStatusInput,
-        showChatFloatingDotsAnimationInput = showChatFloatingDotsAnimationInput,
-    )
-
     if (showColorPicker) {
         ColorPickerDialog(
             showColorPicker = showColorPicker,
@@ -824,30 +732,33 @@ internal fun ThemeSettingsChatTab(
     }
 }
 
-private data class BubbleFontPicker(
+internal data class BubbleFontPicker(
     val onPickBubbleUserFont: () -> Unit,
     val onPickBubbleAiFont: () -> Unit,
 )
 
 @Composable
-private fun rememberBubbleFontPicker(shared: ThemeSettingsShared): BubbleFontPicker {
+internal fun rememberBubbleFontPicker(shared: ThemeSettingsShared): BubbleFontPicker {
     val context = shared.context
     var targetName by remember { mutableStateOf("bubble_user_font") }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) {
-                shared.scope.launch {
+                val target = targetName
+                val isUser = target == "bubble_user_font"
+                val key = if (isUser) "bubble_user_custom_font_path" else "bubble_ai_custom_font_path"
+                val request = shared.editorSession.startImport(key)
+                shared.scope.launchThemeImport {
                     val extension = FileUtils.getFileExtension(context, uri)?.lowercase()
                     if (
                         extension != null &&
                             (extension == "ttf" || extension == "otf" || extension == "ttc")
                     ) {
                         val internalUri =
-                            FileUtils.copyFileToInternalStorage(context, uri, targetName)
+                            FileUtils.copyFileToInternalStorage(context, uri, target)
                         if (internalUri != null) {
-                            val isUser = targetName == "bubble_user_font"
                             val internalUriString = internalUri.toString()
-                            shared.editorSession.registerStagedAsset(internalUriString)
+                            if (!shared.editorSession.acceptImport(key, request, internalUriString)) return@launchThemeImport
                             shared.editorSession.update { values ->
                                 if (isUser) {
                                     values
@@ -953,4 +864,37 @@ private fun setSelectedChatColor(
         "bubbleAiText" ->
             bubbleAiTextColor?.let { shared.editorSession.setInt("bubble_ai_text_color", it) }
     }
+}
+
+@Composable
+internal fun rememberInlineChatRuntime(shared: ThemeSettingsShared): ThemeSettingsChatRuntime =
+    rememberThemeSettingsChatRuntime(
+        ThemeSettingsChatRuntimeState(
+            context = shared.context,
+            scope = shared.scope,
+            editorSession = shared.editorSession,
+            displayPreferencesManager = shared.displayPreferencesManager,
+        )
+    )
+
+@Composable
+internal fun ThemeIdentityChapter(shared: ThemeSettingsShared, runtime: ThemeSettingsChatRuntime) {
+    val session = shared.editorSession
+    val values by session.values.collectAsState()
+    val name by session.globalUserNameFlow.collectAsState()
+    val global by shared.displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)
+    ThemeWorkbenchAvatarEditor(
+        editorSession = session,
+        scope = shared.scope,
+        displayPreferencesManager = shared.displayPreferencesManager,
+        userAvatarUriInput = values.string("custom_user_avatar_uri"),
+        aiAvatarUriInput = values.string("custom_ai_avatar_uri"),
+        globalUserAvatarUriInput = global,
+        globalUserNameInput = name,
+        onGlobalUserNameInputChange = session::setGlobalUserName,
+        avatarShapeInput = values.requiredString("avatar_shape"),
+        avatarCornerRadiusInput = values.requiredFloat("avatar_corner_radius"),
+        avatarImagePicker = runtime.avatarImagePicker,
+        onAvatarPickerModeChange = runtime.onAvatarPickerModeChange,
+    )
 }
