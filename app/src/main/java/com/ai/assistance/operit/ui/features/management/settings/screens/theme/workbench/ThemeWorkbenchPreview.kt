@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.SettingsScene
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.SidebarScene
+import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.LocalThemePreviewUserName
+import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -36,7 +41,6 @@ import com.ai.assistance.operit.ui.theme.*
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptHost
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptViewportBox
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
@@ -84,30 +88,24 @@ internal fun ThemeWorkbenchPreview(
     ) {
         if (full || expanded) {
             ThemePreviewFrame(values, Modifier.fillMaxWidth().padding(8.dp).height(420.dp).clip(RoundedCornerShape(14.dp)),
-                draft = draft, previewMode = previewMode, playVideo = true) {
+                userName, layoutSettings, draft = draft, previewMode = previewMode, playVideo = true) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     if (layoutPreview) {
                         com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout
-                            .ThemeLayoutPreviewContent(values, layoutSettings, userName)
+                            .ThemeLayoutPreviewContent(layoutSettings)
                     } else Column(
                         Modifier.fillMaxWidth().padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        ThemePreviewMessage(values, user = true, userName = userName)
-                        ThemePreviewMessage(values, user = false, userName = userName)
-                        ThemePreviewInput(values)
+                        ThemePreviewMessage(user = true)
+                        ThemePreviewMessage(user = false)
+                        ThemePreviewInput(layoutSettings.chatSettingsButtonEndPadding)
                         if (showComponentSamples) {
-                            ThemeScriptSurface("settingsCard") {
-                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(stringResource(R.string.theme_area_settings_card), style = MaterialTheme.typography.titleSmall)
-                                    ThemeScriptSurface("navigationItem", selected = true) {
-                                        Text(stringResource(R.string.theme_area_navigation_item), Modifier.fillMaxWidth().padding(8.dp))
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ThemeScriptButton(onClick = {}) { Text(stringResource(R.string.theme_area_button)) }
-                                        ThemeScriptOutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.theme_appearance_disabled)) }
-                                    }
-                                }
+                            SettingsScene()
+                            SidebarScene()
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ThemeScriptButton(onClick = {}) { Text(stringResource(R.string.theme_area_button)) }
+                                ThemeScriptOutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.theme_appearance_disabled)) }
                             }
                         }
                     }
@@ -208,6 +206,8 @@ internal fun ThemePreviewVideo(uri: String, muted: Boolean, loop: Boolean, modif
 internal fun ThemePreviewFrame(
     values: ThemePreferenceValues,
     modifier: Modifier,
+    userName: String,
+    layout: ChatLayoutSettings,
     draft: ThemeScriptBundle? = null,
     previewMode: String? = null,
     playVideo: Boolean = false,
@@ -245,6 +245,11 @@ internal fun ThemePreviewFrame(
     val backdrop = rememberLayerBackdrop()
     val water = if (isWaterGlassSupported()) rememberLiquidState() else null
     CompositionLocalProvider(
+        LocalIsThemePagePreview provides true,
+        LocalThemePreviewUserName provides userName,
+        LocalPreviewMarkdownLayout provides AiMarkdownTextLayoutSettings(
+            layout.aiMarkdownLineHeightMultiplier, layout.aiMarkdownLetterSpacing, layout.aiMarkdownParagraphSpacing,
+        ),
         LocalThemePreferenceSnapshot provides snapshot,
         LocalLiquidGlassBackdrop provides backdrop,
         LocalWaterGlassState provides water,
@@ -262,7 +267,10 @@ internal fun ThemePreviewFrame(
                             ThemePreviewBackground(values, playVideo)
                             Box(Modifier.fillMaxSize().themeScriptDecoration("background", values.requiredFloat("background_image_opacity")))
                         }
-                        content()
+                        CompositionLocalProvider(
+                            LocalContentColor provides themeScriptContentColor("background", MaterialTheme.colorScheme.onBackground),
+                            content = content,
+                        )
                     }
                 }
             }

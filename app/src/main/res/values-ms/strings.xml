@@ -7945,7 +7945,7 @@
     <string name="theme_layout_ai_typography">Tipografi balasan AI</string>
     <string name="theme_layout_ai_typography_desc">Daripada satu baris hingga satu perenggan.</string>
     <string name="theme_layout_button">Jidar kanan butang tetapan sembang</string>
-    <string name="theme_layout_button_desc">Laraskan jarak butang tetapan di atas sembang dari tepi kanan.</string>
+    <string name="theme_layout_button_desc">Hanya untuk butang tetapan input klasik.</string>
     <string name="theme_layout_horizontal">Ruang mendatar kawasan sembang</string>
     <string name="theme_layout_horizontal_desc">Laraskan ruang kosong pada kedua-dua sisi kawasan mesej.</string>
     <string name="theme_layout_line">Pengganda tinggi baris balasan AI</string>
@@ -7954,7 +7954,7 @@
     <string name="theme_layout_letter_desc">Laraskan jarak huruf; nilai negatif disokong.</string>
     <string name="theme_layout_paragraph">Jarak perenggan balasan AI</string>
     <string name="theme_layout_paragraph_desc">Laraskan ruang antara perenggan supaya kandungan lebih mudah dibezakan.</string>
-    <string name="theme_layout_input_hint">Lima tetapan ini terpakai kepada semua watak. Ketik nilai untuk memasukkan perpuluhan, kemudian simpan bersama tema.</string>
+    <string name="theme_layout_input_hint">Ketik nilai untuk memasukkan perpuluhan, kemudian simpan bersama tema.</string>
     <string name="theme_layout_range">%1$s–%2$s %3$s · Lalai %4$s %3$s</string>
     <string name="theme_layout_invalid">Masukkan nilai antara %1$s dan %2$s %3$s.</string>
     <string name="theme_layout_apply_value">Gunakan nilai</string>
@@ -8466,7 +8466,7 @@
     <string name="script_filter_disabled">Skrip tidak aktif</string>
     <string name="script_list_count">%1$d skrip</string>
     <string name="studio_resources_imported">%1$d sumber diimport</string>
-    <string name="studio_import_resource_hint">Pilih beberapa imej PNG, JPEG, WebP, SVG statik atau fon TTF dan OTF</string>
+    <string name="studio_import_resource_hint">Pilih beberapa imej PNG, JPEG, GIF, WebP, SVG statik atau fon TTF dan OTF</string>
     <string name="extension_detail_plugin">Pemalam</string>
     <string name="extension_detail_script">Skrip</string>
     <string name="builtin_market_type">Jenis</string>

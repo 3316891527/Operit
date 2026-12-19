@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.ui.theme.script.ThemeGif
+import com.ai.assistance.operit.ui.theme.script.playThemeGifs
+import com.ai.assistance.operit.ui.theme.script.drawThemeLayer
+import com.ai.assistance.operit.data.theme.script.ThemeScriptLayer
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.Canvas
@@ -43,6 +47,11 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptImage
 internal fun StudioAssetThumbnail(image: ThemeScriptImage, modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         when (image) {
+            is ThemeGif -> {
+                val layer = remember { ThemeScriptLayer("image", asset = "thumbnail", fit = "crop") }
+                val assets = remember(image) { mapOf("thumbnail" to image) }
+                Canvas(Modifier.fillMaxSize().playThemeGifs(listOf(image))) { drawThemeLayer(layer, assets, 1f) }
+            }
             is ThemeScriptImage.Bitmap -> Image(image.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             is ThemeScriptImage.Vector -> Canvas(Modifier.fillMaxSize()) { drawContext.canvas.nativeCanvas.drawPicture(image.picture, android.graphics.RectF(0f, 0f, size.width, size.height)) }
             is ThemeScriptImage.Font -> Text("Aa 字", fontFamily = image.family, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)

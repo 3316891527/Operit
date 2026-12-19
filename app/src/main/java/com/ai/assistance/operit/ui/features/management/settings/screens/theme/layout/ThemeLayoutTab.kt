@@ -99,7 +99,6 @@ internal fun ThemeLayoutTab(editorSession: ThemeEditorSession) {
     ThemeWorkbenchCard(
         stringResource(R.string.theme_layout_chat_spacing),
         icon = Icons.Default.Tune,
-        subtitle = stringResource(R.string.theme_layout_chat_spacing_desc),
     ) {
         listOf(ThemeLayoutField.BUTTON, ThemeLayoutField.HORIZONTAL).forEachIndexed { index, field
             ->
@@ -112,7 +111,6 @@ internal fun ThemeLayoutTab(editorSession: ThemeEditorSession) {
     ThemeWorkbenchCard(
         stringResource(R.string.theme_layout_ai_typography),
         icon = Icons.Default.FormatSize,
-        subtitle = stringResource(R.string.theme_layout_ai_typography_desc),
     ) {
         listOf(
                 ThemeLayoutField.LINE_HEIGHT,

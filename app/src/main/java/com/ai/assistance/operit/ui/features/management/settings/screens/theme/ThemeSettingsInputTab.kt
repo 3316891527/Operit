@@ -66,6 +66,7 @@ internal fun ThemeSettingsInputTab(shared: ThemeSettingsShared, cardColors: Card
     var showThinkingParticleColorPicker by remember { mutableStateOf(false) }
 
     ThemeWorkbenchCard(stringResource(R.string.input_style_title), icon = Icons.Default.Keyboard) {
+        ThemeFieldAnchor("input_style")
         ThemeWorkbenchSegments(
             options =
                 listOf(

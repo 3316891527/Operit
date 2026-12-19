@@ -1,9 +1,12 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme
 
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.NativeSidebarSample
+import com.ai.assistance.operit.ui.features.management.settings.screens.PersonalizationSettings
+import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageAcquisitionActions
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.PackageListItemWithTag
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.scrollable
@@ -30,7 +33,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout.ThemeLayoutPreviewContent
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.*
@@ -42,7 +44,6 @@ import com.ai.assistance.operit.ui.features.management.settings.sections.withPai
 import com.ai.assistance.operit.ui.theme.*
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
@@ -57,20 +58,19 @@ private enum class CompareMode(val label: Int) {
 @Composable
 private fun MessagePair(frame: ThemeEditFrame, details: Boolean = false) {
     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        for (user in listOf(true, false)) ThemePreviewMessageSample(
-            frame.theme, user, frame.name,
-            stringResource(if (user) R.string.chat_style_preview_user_message else R.string.chat_style_preview_ai_message),
-            showDetails = details,
-        )
+        ThemePreviewMessage(user = true, details = details)
+        ThemePreviewMessage(user = false, details = details, expanded = details)
+        if (details) ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding, processing = true)
     }
 }
 
 @Composable
 internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEditFrame, floating: Boolean = false) {
     val height = when (block) {
-        EditBlock.INPUT -> 112.dp
-        EditBlock.INFO -> 194.dp
-        EditBlock.FONT, EditBlock.IDENTITY, EditBlock.GLASS, EditBlock.BACKGROUND -> 92.dp
+        EditBlock.INPUT -> 158.dp
+        EditBlock.INFO -> 252.dp
+        EditBlock.GLASS -> if (editor.region == GlassRegion.GLOBAL) 92.dp else 184.dp
+        EditBlock.FONT, EditBlock.IDENTITY, EditBlock.BACKGROUND -> 92.dp
         EditBlock.LAYOUT -> 210.dp
         else -> 146.dp
     }
@@ -83,7 +83,7 @@ internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEd
         .clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), shape)
     CompositionLocalProvider(LocalSampleJump provides go) {
         val theme = if (block == EditBlock.FONT) frame.theme.withBoolean("use_background_image", false) else frame.theme
-        ThemePreviewFrame(theme, sample) {
+        ThemePreviewFrame(theme, sample, frame.name, frame.layout) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 when (block) {
                     EditBlock.FONT -> Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
@@ -101,12 +101,14 @@ internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEd
                                 theme.requiredFloat("avatar_corner_radius"), Modifier.size(54.dp))
                         }
                     }
-                    EditBlock.INPUT -> Box(Modifier.padding(8.dp)) { ThemePreviewInput(theme) }
-                    EditBlock.GLASS -> Box(Modifier.fillMaxWidth().padding(16.dp).height(56.dp).liquidGlass(
-                        isLiquidGlassSupported(), shape, MaterialTheme.colorScheme.primaryContainer, region = editor.region),
-                        contentAlignment = Alignment.Center) { Text(stringResource(R.string.glass_preview)) }
+                    EditBlock.INPUT -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding)
+                    }
+                    EditBlock.GLASS -> key(editor.region) {
+                        GlassRegionSample(editor.region, frame)
+                    }
                     EditBlock.LAYOUT -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        ThemeLayoutPreviewContent(theme, frame.layout, frame.name)
+                        ThemeLayoutPreviewContent(frame.layout)
                     }
                     EditBlock.BACKGROUND -> Text(stringResource(R.string.theme_background_preview))
                     else -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -134,7 +136,7 @@ internal fun PairTrial(session: ThemeEditorSession, close: () -> Unit) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(if (before) R.string.inline_draft else R.string.inline_trial_color),
                                 style = MaterialTheme.typography.labelMedium)
-                            ThemePreviewFrame(trial.theme, Modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(12.dp))) {
+                            ThemePreviewFrame(trial.theme, Modifier.fillMaxWidth().height(224.dp).clip(RoundedCornerShape(12.dp)), trial.name, trial.layout) {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                     MessagePair(trial)
                                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,51 +157,66 @@ internal fun PairTrial(session: ThemeEditorSession, close: () -> Unit) {
     )
 }
 
+/** 全局是独立的材质试片；分区直接显示正式组件，不能替用户打开对应的玻璃开关。 */
 @Composable
-private fun RegionScene(values: ThemePreferenceValues, scene: ThemeScene) {
-    val colors = MaterialTheme.colorScheme
-    val jump = LocalSampleJump.current
-    val side = scene == ThemeScene.SIDE
-    val entries = if (side) listOf(
-        Triple("navigation_drawer_water_glass", GlassRegion.SIDEBAR, R.string.theme_area_navigation),
-        Triple("navigation_drawer_button_liquid_glass", GlassRegion.SIDEBAR_BUTTONS, R.string.theme_area_navigation_item),
-        Triple("glass_conversation_list", GlassRegion.CONVERSATION_LIST, R.string.theme_workbench_example_conversation),
-    ) else listOf(
-        Triple("glass_settings_cards", GlassRegion.SETTINGS_CARDS, R.string.theme_area_settings_card),
-        Triple("glass_package_cards", GlassRegion.PACKAGE_CARDS, R.string.glass_package_cards),
-    )
-    Column(Modifier.fillMaxWidth(if (side) .9f else 1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((key, region, label) in entries) {
-            val shape = RoundedCornerShape(14.dp)
-            val sidebar = region == GlassRegion.SIDEBAR
-            val item = region == GlassRegion.SIDEBAR_BUTTONS
-            val id = when { sidebar -> "navigation"; item -> "navigationItem"; side -> "listItem"; else -> "settingsCard" }
-            val colorKey = if (sidebar) "custom_navigation_drawer_background_color" else "custom_navigation_drawer_accent_color"
-            val customColor = values.int(colorKey)
-            val tint = when {
-                (item || sidebar) && customColor != null && values.requiredBoolean("use_$colorKey") -> Color(customColor)
-                item -> colors.primaryContainer
-                else -> colors.surfaceContainerLow
-            }
-            val enabled = values.requiredBoolean(key)
-            val glass = when {
-                enabled && sidebar && isWaterGlassSupported() -> Modifier.waterGlass(true, shape, tint, region = region)
-                enabled && !sidebar && isLiquidGlassSupported() -> Modifier.liquidGlass(true, shape, tint, region = region)
-                else -> Modifier.background(tint, shape)
-            }
-            Box(Modifier.fillMaxWidth().then(glass).then(if (jump == null) Modifier else Modifier.clickable { jump(key) })) {
-                ThemeScriptSurface(id, selected = item, originalShape = shape) {
-                    Text(stringResource(label), Modifier.fillMaxWidth().padding(18.dp), style = MaterialTheme.typography.titleSmall)
+private fun GlassRegionSample(region: GlassRegion, frame: ThemeEditFrame) {
+    if (region == GlassRegion.GLOBAL) {
+        Box(Modifier.fillMaxWidth().padding(16.dp).height(56.dp).liquidGlass(
+            isLiquidGlassSupported(), RoundedCornerShape(13.dp), MaterialTheme.colorScheme.primaryContainer, region = region),
+            contentAlignment = Alignment.Center) { Text(stringResource(R.string.glass_preview)) }
+        return
+    }
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+        when (region) {
+            GlassRegion.SIDEBAR, GlassRegion.SIDEBAR_BUTTONS, GlassRegion.CONVERSATION_LIST -> {
+                SidebarScene()
+                if (region == GlassRegion.CONVERSATION_LIST) LaunchedEffect(scroll) {
+                    snapshotFlow { scroll.maxValue }.collect { max ->
+                        if (max != Int.MAX_VALUE) scroll.scrollTo(max / 2)
+                    }
                 }
             }
+            GlassRegion.PACKAGE_CARDS, GlassRegion.SETTINGS_CARDS -> SettingsScene(only = region)
+            GlassRegion.INPUT -> ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding)
+            GlassRegion.USER_MESSAGE, GlassRegion.AI_MESSAGE -> Box(Modifier.padding(8.dp)) {
+                ThemePreviewMessage(user = region == GlassRegion.USER_MESSAGE, details = false)
+            }
+            GlassRegion.GLOBAL -> Unit
         }
-        if (!side) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((key, label) in listOf("package_market_button_color" to R.string.glass_market_button_color,
-                "package_add_button_color" to R.string.glass_add_button_color)) {
-                val color = values.int(key)?.let { Color(it) } ?: if (key == "package_market_button_color") colors.secondaryContainer else colors.primaryContainer
-                Text(stringResource(label), Modifier.weight(1f).background(color, RoundedCornerShape(12.dp))
-                    .then(if (jump == null) Modifier else Modifier.clickable { jump(key) }).padding(12.dp),
-                    color = getTextColorForBackground(color), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun SidebarScene() {
+    // 真实侧栏含带权重的历史列表。分界两侧由外层滚动，列表始终收到有限的高度。
+    ReadOnlySample("navigation_drawer_water_glass", stringResource(R.string.theme_area_navigation),
+        Modifier.widthIn(max = 360.dp).fillMaxWidth().height(568.dp),
+        actions = listOf(
+            "navigation_drawer_button_liquid_glass" to stringResource(R.string.theme_area_navigation_item),
+            "glass_conversation_list" to stringResource(R.string.theme_workbench_example_conversation),
+        ),
+    ) { NativeSidebarSample("Operit") }
+}
+
+@Composable
+internal fun SettingsScene(only: GlassRegion? = null) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (only != GlassRegion.PACKAGE_CARDS) ReadOnlySample("glass_settings_cards", stringResource(R.string.theme_area_settings_card)) {
+            PersonalizationSettings({}, {})
+        }
+        if (only != GlassRegion.SETTINGS_CARDS) ReadOnlySample("glass_package_cards", stringResource(R.string.glass_package_cards), actions = listOf(
+            "package_market_button_color" to stringResource(R.string.glass_market_button_color),
+            "package_add_button_color" to stringResource(R.string.glass_add_button_color),
+        )) {
+            Column {
+                PackageAcquisitionActions(R.string.package_market, R.string.package_add_dialog_title_package, {}, {})
+                Spacer(Modifier.height(12.dp))
+                PackageListItemWithTag(
+                    packageName = "Operit", toolPackage = null, isImported = true, categoryTag = null,
+                    category = "Other", categoryColor = MaterialTheme.colorScheme.primary,
+                    onPackageClick = {}, onToggleImport = {}, preview = true,
+                )
             }
         }
     }
@@ -209,10 +226,13 @@ private fun RegionScene(values: ThemePreferenceValues, scene: ThemeScene) {
 private fun SceneFrame(frame: ThemeEditFrame, scene: ThemeScene, modifier: Modifier, scroll: ScrollState,
                        play: Boolean, onJump: ((String) -> Unit)?) {
     CompositionLocalProvider(LocalSampleJump provides onJump) {
-        ThemePreviewFrame(frame.theme, modifier, playVideo = play) {
+        ThemePreviewFrame(frame.theme, modifier, frame.name, frame.layout, playVideo = play) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                if (scene == ThemeScene.CHAT) ThemeLayoutPreviewContent(frame.theme, frame.layout, frame.name)
-                else RegionScene(frame.theme, scene)
+                when (scene) {
+                    ThemeScene.CHAT -> ThemeLayoutPreviewContent(frame.layout)
+                    ThemeScene.SIDE -> SidebarScene()
+                    ThemeScene.SETTINGS -> SettingsScene()
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.ui.theme.script.ThemeGif
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.graphics.Bitmap
@@ -168,6 +169,7 @@ internal fun StudioColorPicker(
 @Composable
 internal fun StudioImageSampler(image: ThemeScriptImage, onClose: () -> Unit, onPicked: (Int) -> Unit) {
     val bitmap = remember(image) { when (image) {
+        is ThemeGif -> image.sample()
         is ThemeScriptImage.Bitmap -> image.image.asAndroidBitmap()
         is ThemeScriptImage.Vector -> Bitmap.createBitmap(image.picture.width, image.picture.height, Bitmap.Config.ARGB_8888).also { AndroidCanvas(it).drawPicture(image.picture) }
         is ThemeScriptImage.Font -> error("Cannot sample a font resource")

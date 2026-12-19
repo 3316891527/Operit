@@ -7790,7 +7790,7 @@
     <string name="theme_layout_ai_typography">AI 답장 글자 배치</string>
     <string name="theme_layout_ai_typography_desc">한 줄의 글에서 한 문단까지.</string>
     <string name="theme_layout_button">채팅 설정 버튼 오른쪽 여백</string>
-    <string name="theme_layout_button_desc">채팅 상단 설정 버튼과 오른쪽 가장자리 사이 거리를 조정합니다.</string>
+    <string name="theme_layout_button_desc">클래식 입력창의 설정 버튼에만 적용됩니다.</string>
     <string name="theme_layout_horizontal">채팅 영역 가로 안쪽 여백</string>
     <string name="theme_layout_horizontal_desc">메시지 영역 양쪽의 여백을 조정합니다.</string>
     <string name="theme_layout_line">AI 답장 줄 높이 배율</string>
@@ -7799,7 +7799,7 @@
     <string name="theme_layout_letter_desc">글자 간격을 조정합니다. 음수도 지원합니다.</string>
     <string name="theme_layout_paragraph">AI 답장 문단 간격</string>
     <string name="theme_layout_paragraph_desc">문단 사이 여백을 조정하여 내용을 쉽게 구분합니다.</string>
-    <string name="theme_layout_input_hint">다섯 설정은 모든 캐릭터에 적용됩니다. 값을 눌러 소수를 입력한 후 테마와 함께 저장하세요.</string>
+    <string name="theme_layout_input_hint">값을 눌러 소수를 입력한 후 테마와 함께 저장하세요.</string>
     <string name="theme_layout_range">%1$s~%2$s %3$s · 기본값 %4$s %3$s</string>
     <string name="theme_layout_invalid">%1$s~%2$s %3$s 사이의 값을 입력하세요.</string>
     <string name="theme_layout_apply_value">값 적용</string>
@@ -8311,7 +8311,7 @@
     <string name="script_filter_disabled">비활성 스크립트</string>
     <string name="script_list_count">스크립트 %1$d개</string>
     <string name="studio_resources_imported">리소스 %1$d개를 가져왔습니다</string>
-    <string name="studio_import_resource_hint">PNG, JPEG, WebP, 정적 SVG 이미지와 TTF, OTF 글꼴을 여러 개 선택할 수 있습니다</string>
+    <string name="studio_import_resource_hint">PNG, JPEG, GIF, WebP, 정적 SVG 이미지와 TTF, OTF 글꼴을 여러 개 선택할 수 있습니다</string>
     <string name="extension_detail_plugin">플러그인</string>
     <string name="extension_detail_script">스크립트</string>
     <string name="builtin_market_type">유형</string>

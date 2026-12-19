@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.data.resources.theme.themeGifPixels
 import android.graphics.BitmapFactory
 import android.graphics.Picture
 import android.graphics.Typeface
@@ -49,19 +50,28 @@ internal object ThemeScriptAssets {
                     val typeface = Typeface.createFromFile(file)
                     ThemeScriptImage.Font(FontFamily(typeface), typeface)
                 }
+                "gif" -> {
+                    val pixels = themeGifPixels(path, bytes)
+                    ThemeResourceLimit.BitmapPixels.check(pixels, used = bitmapPixels, resource = path)
+                    ThemeGif(bytes, pixels)
+                }
                 "svg" -> ThemeScriptImage.Vector(SVG.getFromString(bytes.toString(Charsets.UTF_8)).renderToPicture(512, 512))
                 else -> {
                     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    require(options.outWidth > 0 && options.outHeight > 0) { "Invalid theme bitmap: $path" }
+                    require(options.outMimeType != "image/gif" && options.outWidth > 0 && options.outHeight > 0) { "Invalid theme bitmap: $path" }
                     // Check the cumulative budget before allocating the next decoded bitmap.
                     ThemeResourceLimit.BitmapPixels.check(options.outWidth.toLong() * options.outHeight, used = bitmapPixels, resource = path)
                     val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "Cannot decode theme bitmap" }
                     ThemeScriptImage.Bitmap(bitmap.asImageBitmap())
                 }
             }
-            if (image is ThemeScriptImage.Bitmap) {
-                val incoming = image.image.width.toLong() * image.image.height
+            val incoming = when (image) {
+                is ThemeScriptImage.Bitmap -> image.image.width.toLong() * image.image.height
+                is ThemeGif -> image.width.toLong() * image.height
+                else -> 0L
+            }
+            if (incoming > 0L) {
                 ThemeResourceLimit.BitmapPixels.check(incoming, used = bitmapPixels, resource = path)
                 bitmapPixels += incoming
             }
@@ -74,6 +84,8 @@ internal object ThemeScriptAssets {
         fun ensure(path: List<String>, accepted: Boolean, reason: String) {
             if (!accepted) throw com.ai.assistance.operit.data.theme.script.authoring.ThemeContractException(path, reason)
         }
+        fun drawable(image: ThemeScriptImage?) = image is ThemeScriptImage.Bitmap ||
+            image is ThemeScriptImage.Vector || image is ThemeGif
         fun text(style: com.ai.assistance.operit.data.theme.script.ThemeAppearanceText, path: List<String>) {
             val family = style.family
             if (family != null && family.startsWith("asset:")) ensure(path + "family", images[family.removePrefix("asset:")] is ThemeScriptImage.Font, "Theme text requires an imported TTF or OTF font resource")
@@ -81,7 +93,7 @@ internal object ThemeScriptAssets {
         fun part(surfaces: Map<String, com.ai.assistance.operit.data.theme.script.ThemeScriptSurface>, icons: Map<String, com.ai.assistance.operit.data.theme.script.ThemeAppearanceIcon>, typography: com.ai.assistance.operit.data.theme.script.ThemeAppearanceText?, textStyles: Map<String, com.ai.assistance.operit.data.theme.script.ThemeAppearanceText>, path: List<String>) {
             typography?.let { text(it, path + "typography") }
             textStyles.forEach { (id, style) -> text(style, path + listOf("textStyles", id)) }
-            icons.forEach { (id, icon) -> ensure(path + listOf("icons", id, "asset"), images[icon.asset] is ThemeScriptImage.Bitmap || images[icon.asset] is ThemeScriptImage.Vector, "Icon requires an imported image resource") }
+            icons.forEach { (id, icon) -> ensure(path + listOf("icons", id, "asset"), drawable(images[icon.asset]), "Icon requires an imported image resource") }
             surfaces.forEach { (id, surface) ->
                 val p = path + listOf("surfaces", id)
                 text(surface.textStyle, p + "textStyle")
@@ -89,10 +101,10 @@ internal object ThemeScriptAssets {
                 surface.layers.forEachIndexed { index, layer ->
                     val l = p + listOf("layers", index.toString())
                     ensure(l + "blur", layer.blur == 0f || Build.VERSION.SDK_INT >= 31, "Layer blur requires Android 12 (API 31)+; current API is ${Build.VERSION.SDK_INT}")
-                    if (layer.type == "image") ensure(l + "asset", images[layer.asset] is ThemeScriptImage.Bitmap || images[layer.asset] is ThemeScriptImage.Vector, "Drawing layer requires an imported image resource")
+                    if (layer.type == "image") ensure(l + "asset", drawable(images[layer.asset]), "Drawing layer requires an imported image resource")
                     if (layer.type == "nineSlice") {
                         val bitmap = images[layer.asset] as? ThemeScriptImage.Bitmap
-                        ensure(l + "asset", bitmap != null, "Nine-slice skins require bitmap assets; SVG and fonts are not supported")
+                        ensure(l + "asset", bitmap != null, "Nine-slice skins require static bitmap assets; GIF, SVG and fonts are not supported")
                         val image = requireNotNull(bitmap).image
                         val edge = layer.slices
                         ensure(l + "slices", edge.start.roundToInt() + edge.end.roundToInt() < image.width && edge.top.roundToInt() + edge.bottom.roundToInt() < image.height, "Nine-slice insets must leave a nonempty image center (${image.width} × ${image.height} px)")

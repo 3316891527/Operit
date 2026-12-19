@@ -480,11 +480,12 @@ internal fun ClassicChatSettingsContent(
 
     // The passed modifier will align this Box within its parent.
     Box(modifier = modifier.padding(end = chatSettingsBarRightMargin.dp)) {
-        IconButton(
+        ClassicSettingsButton(
+            iconScale = iconScale,
             onClick = {
                 showMenu = !showMenu
                 if (showMenu) {
-                    return@IconButton
+                    return@ClassicSettingsButton
                 }
                 showModelDropdown = false
                 showMemoryDropdown = false
@@ -493,19 +494,7 @@ internal fun ClassicChatSettingsContent(
                 showToolsSection = false
                 showPluginsSection = false
             },
-            modifier = Modifier
-                .padding(vertical = 8.dp, horizontal = 2.dp)
-                .size(28.dp)
-                .align(Alignment.BottomEnd)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Tune,
-                contentDescription = stringResource(R.string.settings_options),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp).scale(iconScale)
-            )
-        }
-
+        )
         if (showMenu) {
             Popup(
                 alignment = Alignment.TopEnd,
@@ -1670,6 +1659,25 @@ private fun ActionSettingItem(
                 .weight(1f)
                 .padding(horizontal = 8.dp)
                 .clearAndSetSemantics {}
+        )
+    }
+}
+
+/** 预览只复用触发按钮，不初始化记忆空间、模型菜单及写入回调。 */
+@Composable
+internal fun BoxScope.ClassicSettingsButton(iconScale: Float, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .padding(vertical = 8.dp, horizontal = 2.dp)
+            .size(28.dp)
+            .align(Alignment.BottomEnd)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Tune,
+            contentDescription = stringResource(R.string.settings_options),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp).scale(iconScale)
         )
     }
 }

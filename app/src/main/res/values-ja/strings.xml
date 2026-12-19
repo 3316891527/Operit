@@ -1155,7 +1155,7 @@
     <string name="theme_layout_ai_typography">AI 返信の文字組み</string>
     <string name="theme_layout_ai_typography_desc">一行の文字から、段落全体まで。</string>
     <string name="theme_layout_button">チャット設定ボタンの右余白</string>
-    <string name="theme_layout_button_desc">チャット上部の設定ボタンと右端の距離を調整します。</string>
+    <string name="theme_layout_button_desc">クラシック入力の設定ボタンにのみ適用されます。</string>
     <string name="theme_layout_horizontal">チャット領域の左右余白</string>
     <string name="theme_layout_horizontal_desc">メッセージ領域の左右の余白を調整します。</string>
     <string name="theme_layout_line">AI 返信の行高倍率</string>
@@ -1164,7 +1164,7 @@
     <string name="theme_layout_letter_desc">文字間の密度を調整します。負の値にも対応します。</string>
     <string name="theme_layout_paragraph">AI 返信の段落間隔</string>
     <string name="theme_layout_paragraph_desc">段落間の余白を調整し、内容を見分けやすくします。</string>
-    <string name="theme_layout_input_hint">この5項目は全キャラクターに適用します。数値をタップして小数を入力し、テーマと一緒に保存できます。</string>
+    <string name="theme_layout_input_hint">数値をタップして小数を入力し、テーマと一緒に保存できます。</string>
     <string name="theme_layout_range">%1$s～%2$s %3$s · 初期値 %4$s %3$s</string>
     <string name="theme_layout_invalid">%1$s～%2$s %3$s の数値を入力してください。</string>
     <string name="theme_layout_apply_value">数値を適用</string>
@@ -8304,7 +8304,7 @@
     <string name="script_filter_disabled">無効なスクリプト</string>
     <string name="script_list_count">%1$d 個のスクリプト</string>
     <string name="studio_resources_imported">%1$d 個のリソースをインポートしました</string>
-    <string name="studio_import_resource_hint">PNG、JPEG、WebP、静的SVG画像、TTF・OTFフォントを複数選択できます</string>
+    <string name="studio_import_resource_hint">PNG、JPEG、GIF、WebP、静的SVG画像、TTF・OTFフォントを複数選択できます</string>
     <string name="extension_detail_plugin">プラグイン</string>
     <string name="extension_detail_script">スクリプト</string>
     <string name="builtin_market_type">種類</string>

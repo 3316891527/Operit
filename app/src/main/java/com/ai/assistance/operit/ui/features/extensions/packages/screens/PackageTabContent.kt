@@ -226,7 +226,7 @@ private fun QuickPluginCreatorEntry(
 }
 
 @Composable
-private fun PackageListItemWithTag(
+internal fun PackageListItemWithTag(
     packageName: String,
     toolPackage: ToolPackage?,
     isImported: Boolean,
@@ -234,7 +234,8 @@ private fun PackageListItemWithTag(
     category: String,
     categoryColor: Color,
     onPackageClick: () -> Unit,
-    onToggleImport: (Boolean) -> Unit
+    onToggleImport: (Boolean) -> Unit,
+    preview: Boolean = false,
 ) {
     val context = LocalContext.current
     val packageDisplayName =
@@ -324,11 +325,12 @@ private fun PackageListItemWithTag(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion(
+                    if (!preview) com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion(
                         packageName, toolPackage?.version.orEmpty(), toolPackage?.isBuiltIn == true)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(
+                if (preview) ExtensionSwitch(checked = isImported, onCheckedChange = {})
+                else com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(
                     packageName = packageName, checked = isImported, onToggle = onToggleImport,
                 )
             }

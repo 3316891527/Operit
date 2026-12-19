@@ -82,6 +82,7 @@ internal fun MessageGenerationDetails(
     showMessageTimingStats: Boolean,
     showMessageTokenSpeed: Boolean,
     modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
 ) {
     val showTokens = showMessageTokenStats && hasDisplayableTokenStats(message)
     val showTiming = showMessageTimingStats && hasDisplayableTimingStats(message)
@@ -92,8 +93,8 @@ internal fun MessageGenerationDetails(
     if (!showTokens && !showTiming && !showSpeed) return
 
     // 同一条消息的统计更新不重置展开选择；切换回答版本时恢复默认折叠。
-    var expanded by rememberSaveable(message.timestamp, message.selectedVariantIndex) {
-        mutableStateOf(false)
+    var expanded by rememberSaveable(message.timestamp, message.selectedVariantIndex, initiallyExpanded) {
+        mutableStateOf(initiallyExpanded)
     }
     val expansionState = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
     val toggleLabel = stringResource(if (expanded) R.string.collapse else R.string.expand)

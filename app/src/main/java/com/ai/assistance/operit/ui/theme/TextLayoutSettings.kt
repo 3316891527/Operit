@@ -26,8 +26,15 @@ val LocalAiMarkdownTextLayoutSettings = compositionLocalOf {
     AiMarkdownTextLayoutSettings()
 }
 
+internal val LocalPreviewMarkdownLayout = compositionLocalOf<AiMarkdownTextLayoutSettings?> { null }
+
 @Composable
 fun ProvideAiMarkdownTextLayoutSettings(content: @Composable () -> Unit) {
+    val preview = LocalPreviewMarkdownLayout.current
+    if (preview != null) {
+        CompositionLocalProvider(LocalAiMarkdownTextLayoutSettings provides preview, content = content)
+        return
+    }
     val context = LocalContext.current
     val preferencesManager = remember { UserPreferencesManager.getInstance(context) }
     val lineHeightMultiplier by preferencesManager.aiMarkdownLineHeightMultiplier.collectAsState(initial = 1f)

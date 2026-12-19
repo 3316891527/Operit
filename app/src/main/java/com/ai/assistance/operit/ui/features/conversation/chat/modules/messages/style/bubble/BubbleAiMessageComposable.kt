@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble
 
+import com.ai.assistance.operit.ui.theme.previewTarget
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.themeScriptShape
@@ -146,7 +148,9 @@ fun BubbleAiMessageComposable(
     val toolCollapseMode by displayPreferencesManager.toolCollapseMode.collectAsState(initial = ToolCollapseMode.ALL)
 
     // 根据角色名获取头像
-    val avatarFlow = if (slice?.first == false || !bubbleShowAvatar) null else remember(message.roleName, themeSnapshot.customAiAvatarUri, slice?.appearance) {
+    // 样张中的角色名只用于展示，不能拿它查找已保存的同名角色头像。
+    val preview = LocalIsThemePagePreview.current
+    val avatarFlow = if (slice?.first == false || !bubbleShowAvatar || preview) null else remember(message.roleName, themeSnapshot.customAiAvatarUri, slice?.appearance) {
         val createFlow = {
         if (message.roleName != null) {
             try {
@@ -168,7 +172,7 @@ fun BubbleAiMessageComposable(
         val appearance = slice?.appearance
         if (appearance == null) createFlow() else appearance.avatarFlows.getOrPut(message.roleName to themeSnapshot.customAiAvatarUri, createFlow)
     }
-    val aiAvatarUri = avatarFlow?.collectAsState(initial = null)?.value
+    val aiAvatarUri = if (preview) themeSnapshot.customAiAvatarUri else avatarFlow?.collectAsState(initial = null)?.value
 
     val avatarShape = remember(avatarShapePref, avatarCornerRadius) {
         if (avatarShapePref == UserPreferencesManager.AVATAR_SHAPE_SQUARE) {
@@ -309,7 +313,7 @@ fun BubbleAiMessageComposable(
         if (bubbleWideLayoutEnabled) {
         val headerVisible = bubbleShowAvatar || roleNameText.isNotEmpty() || metadataText.isNotEmpty()
         val avatarModifier = Modifier
-            .size(themeScriptAvatarSize("assistantAvatar", 32.dp))
+            .size(themeScriptAvatarSize("assistantAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
             .clip(themeScriptShape("assistantAvatar", avatarShape)).themeScriptDecoration("assistantAvatar", originalShape = avatarShape)
             .combinedClickable(
                 onClick = {},
@@ -367,6 +371,7 @@ fun BubbleAiMessageComposable(
                         if (roleNameText.isNotEmpty()) {
                             Text(
                                 text = roleNameText,
+                                modifier = Modifier.previewTarget("show_role_name"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -378,6 +383,7 @@ fun BubbleAiMessageComposable(
                         if (metadataText.isNotEmpty()) {
                             Text(
                                 text = metadataText,
+                                modifier = Modifier.previewTarget(if (showModelName) "show_model_name" else "show_model_provider"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -535,7 +541,7 @@ fun BubbleAiMessageComposable(
         if (bubbleShowAvatar) {
             if (slice?.first != false) {
             val avatarModifier = Modifier
-                .size(themeScriptAvatarSize("assistantAvatar", 32.dp))
+                .size(themeScriptAvatarSize("assistantAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
                 .clip(themeScriptShape("assistantAvatar", avatarShape)).themeScriptDecoration("assistantAvatar", originalShape = avatarShape)
                 .combinedClickable(
                     onClick = {},
@@ -610,7 +616,11 @@ fun BubbleAiMessageComposable(
                     text = displayText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)
+                    modifier = Modifier.previewTarget(when {
+                        showRoleName -> "show_role_name"
+                        showModelName -> "show_model_name"
+                        else -> "show_model_provider"
+                    }).padding(bottom = 4.dp, start = 4.dp)
                 )
             }
 

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
 
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import kotlinx.coroutines.flow.StateFlow
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
@@ -295,7 +296,7 @@ internal fun ClassicChatInputContent(
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
 
-    val toolProgressEvent by ToolProgressBus.progress.collectAsState()
+    val toolProgressEvent = if (LocalIsThemePagePreview.current) null else ToolProgressBus.progress.collectAsState().value
 
     // Token limit calculation
     val currentWindowSize = runtime.currentWindowSize

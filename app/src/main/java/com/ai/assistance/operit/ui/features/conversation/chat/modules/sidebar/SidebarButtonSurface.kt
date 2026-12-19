@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
 
+import com.ai.assistance.operit.ui.theme.previewTarget
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Surface
@@ -30,7 +31,7 @@ internal fun SidebarButtonSurface(
         val fill = themeScriptFill("navigationItem", containerColor)
         Surface(
             onClick = onClick,
-            modifier = modifier.alpha(themeSurface("navigationItem")?.opacity ?: 1f).liquidGlass(
+            modifier = modifier.previewTarget("navigation_drawer_button_liquid_glass").alpha(themeSurface("navigationItem")?.opacity ?: 1f).liquidGlass(
                 enabled = appearance.buttonLiquidGlassEnabled,
                 shape = itemShape,
                 containerColor = fill,

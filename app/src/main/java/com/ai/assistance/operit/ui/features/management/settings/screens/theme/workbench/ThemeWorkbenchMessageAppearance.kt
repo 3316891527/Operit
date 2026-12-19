@@ -412,10 +412,6 @@ internal fun ThemeSettingsChatStyleSection(
                                 stringResource(R.string.chat_style_preview_user_source_title),
                                 previewUserImageStyle,
                             )
-                        Text(
-                            stringResource(R.string.chat_style_bubble_image_render_mode_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -634,10 +630,6 @@ internal fun ThemeSettingsChatStyleSection(
                                 stringResource(R.string.chat_style_preview_ai_source_title),
                                 previewAiImageStyle,
                             )
-                        Text(
-                            stringResource(R.string.chat_style_bubble_image_render_mode_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
