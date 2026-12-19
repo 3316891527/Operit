@@ -17,7 +17,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal enum class WorkspaceSvgFormat(val extension: String) { XML("xml"), PNG("png") }
-internal fun isWorkspaceSvg(path: String): Boolean = path.substringAfterLast('.').equals("svg", true)
+internal fun isWorkspaceSvg(path: String): Boolean = path.endsWith(".svg", ignoreCase = true)
 internal fun validSvgExportSize(width: Int?, height: Int?): Boolean =
     width != null && height != null && width in 1..4096 && height in 1..4096 && width.toLong() * height <= SvgImageAsset.MAX_PIXELS
 

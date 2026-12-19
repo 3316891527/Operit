@@ -85,6 +85,7 @@ internal fun WorkspaceFileLinkDialog(
     onDismiss: () -> Unit,
     onFileOpen: ((OpenFileInfo) -> Unit)? = null,
     prepared: WorkspaceFileLinkContent? = null,
+    browserFile: OpenFileInfo? = null,
     temporaryCopy: Boolean = false,
     onOpenResult: (Boolean) -> Unit = {},
 ) {
@@ -100,7 +101,13 @@ internal fun WorkspaceFileLinkDialog(
     var archiveEntry by remember { mutableStateOf<WorkspaceFileLink?>(null) }
     var fileInfo by remember { mutableStateOf<FileExistsData?>(null) }
 
-    LaunchedEffect(target) {
+    LaunchedEffect(target, browserFile) {
+        // 目录内单击已经完成读取与格式选择，不能再按原后缀重派发。
+        if (browserFile != null) {
+            file = browserFile
+            loading = false
+            return@LaunchedEffect
+        }
         try {
             val (info, openedFile, route) = withContext(Dispatchers.IO) {
                 prepared ?: readWorkspaceFileLink(context, target)

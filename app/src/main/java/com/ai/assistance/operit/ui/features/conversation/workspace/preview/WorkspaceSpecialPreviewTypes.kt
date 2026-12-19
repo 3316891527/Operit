@@ -20,7 +20,8 @@ internal fun isWorkspaceSqliteName(path: String): Boolean = workspaceSpecialBina
 
 // 显式以文本打开时保留文本会话，预览类型由实际打开路由决定。
 internal val OpenFileInfo.isFontPreview: Boolean
-    get() = !mimeType.startsWith("text/", ignoreCase = true) && workspaceSpecialBinaryKind(path) == WorkspaceSpecialBinaryKind.FONT
+    get() = mimeType == "font/*" ||
+        (!mimeType.startsWith("text/", ignoreCase = true) && workspaceSpecialBinaryKind(path) == WorkspaceSpecialBinaryKind.FONT)
 
 internal val OpenFileInfo.isSqlitePreview: Boolean
     get() = mimeType.equals(WORKSPACE_SQLITE_MIME, ignoreCase = true) ||

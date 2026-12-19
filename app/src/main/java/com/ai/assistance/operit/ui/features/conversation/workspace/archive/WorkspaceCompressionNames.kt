@@ -3,6 +3,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserClipboardItem
 
 internal fun workspaceArchiveExtension(kind: WorkspaceArchiveKind): String = when (kind) {
+    WorkspaceArchiveKind.DETECT -> error("自动识别仅用于读取归档")
     WorkspaceArchiveKind.ZIP -> "zip"
     WorkspaceArchiveKind.SEVEN_Z -> "7z"
     WorkspaceArchiveKind.RAR -> "rar"

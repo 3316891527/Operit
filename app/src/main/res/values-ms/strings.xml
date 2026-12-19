@@ -8515,6 +8515,18 @@
     <string name="image_editor_eraser">Pemadam</string>
 
     <!-- SVG 预览、编辑与转换 -->
+    <string name="workspace_preview_save_first">Simpan fail sebelum bertukar kepada pratonton baca sahaja.</string>
+    <string name="workspace_as_text">Edit teks</string>
+    <string name="workspace_as_archive">Buka arkib</string>
+    <string name="workspace_as_image">Lihat imej</string>
+    <string name="workspace_as_audio">Main audio</string>
+    <string name="workspace_as_video">Main video</string>
+    <string name="workspace_as_xml">Edit XML</string>
+    <string name="workspace_as_apk">Maklumat APK</string>
+    <string name="workspace_as_font">Lihat fon</string>
+    <string name="workspace_as_html">Pratonton web</string>
+    <string name="workspace_as_svg">Alat SVG</string>
+    <string name="workspace_as_sqlite">Lihat SQLite</string>
     <string name="workspace_svg_edit">Edit sumber</string>
     <string name="workspace_svg_to_xml">Tukar kepada XML</string>
     <string name="workspace_svg_to_png">Tukar kepada PNG</string>
