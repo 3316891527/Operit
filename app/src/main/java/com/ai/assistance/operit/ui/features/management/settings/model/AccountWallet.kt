@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
 
+import android.text.format.DateUtils
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,15 +30,12 @@ import com.ai.assistance.operit.data.config.model.WalletProtocol
 import com.ai.assistance.operit.data.config.model.selectedWallet
 import com.ai.assistance.operit.data.config.model.walletIdentity
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.data.preferences.WalletReading
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal data class WalletReading(val identity: String, val amount: WalletAmount?, val failed: Boolean,
-    val time: Long = System.currentTimeMillis())
 
 @Composable
 internal fun WalletBadge(amount: WalletAmount, large: Boolean = false) {
@@ -49,7 +49,7 @@ internal fun WalletBadge(amount: WalletAmount, large: Boolean = false) {
 
 @Composable
 internal fun AccountWallet(
-    config: ModelConfigData, manager: ModelConfigManager, readings: MutableMap<String, WalletReading>,
+    config: ModelConfigData, manager: ModelConfigManager, reading: WalletReading?, readFailed: Boolean,
     afterSaving: (suspend () -> Unit) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -57,26 +57,28 @@ internal fun AccountWallet(
     val protocol = config.selectedWallet
     val identity = remember(config) { config.walletIdentity() }
     val latestIdentity by rememberUpdatedState(identity)
-    val result = readings[config.id]?.takeIf { it.identity == identity }
+    val amount = reading?.amount
+    var notice by remember(identity) { mutableStateOf<Int?>(null) }
     var open by remember(config.id) { mutableStateOf(false) }
     var picker by remember(config.id) { mutableStateOf(false) }
     var busy by remember(identity) { mutableStateOf(false) }
     val scope = key(identity) { rememberCoroutineScope() }
     val close: () -> Unit = { picker = false; open = false }
+    val latestNotice = notice
     val status = stringResource(when {
         protocol == null -> R.string.disabled
         identity == null -> R.string.mo_no_key
         busy -> R.string.loading
-        result == null -> R.string.mo_pending
-        result.failed -> R.string.mo_failed
-        else -> R.string.mo_no_wallet
+        latestNotice != null -> latestNotice
+        readFailed -> R.string.common_load_failed
+        else -> R.string.mo_pending
     })
     val narrow = LocalConfiguration.current.screenWidthDp <= 375
     Row(Modifier.fillMaxWidth().clickable { afterSaving { open = true } }.heightIn(min = 45.dp).padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(if (narrow) 7.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.width(if (narrow) 69.dp else 82.dp), color = colors.onSurfaceVariant, fontSize = 13.5.sp)
         Box(Modifier.weight(1f)) {
-            if (result?.amount != null) WalletBadge(result.amount) else Text(status, fontSize = 13.sp)
+            if (amount != null) WalletBadge(amount) else Text(status, fontSize = 13.sp, color = colors.onSurface)
         }
         Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
     }
@@ -87,7 +89,6 @@ internal fun AccountWallet(
                 WorkspaceOption(option?.label ?: stringResource(R.string.disabled), detail = option?.path.orEmpty(), selected = option == protocol) {
                     if (option == protocol) picker = false else afterSaving {
                         manager.saveWalletProtocol(config, option?.name.orEmpty())
-                        readings.remove(config.id)
                         picker = false
                     }
                 }
@@ -99,10 +100,15 @@ internal fun AccountWallet(
         if (protocol != null) {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 15.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (result?.amount != null) {
-                    WalletBadge(result.amount, large = true)
-                    Text(stringResource(R.string.mo_updated, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(result.time))),
-                        fontSize = 12.sp, color = colors.onSurfaceVariant)
+                if (reading != null) {
+                    WalletBadge(reading.amount, large = true)
+                    val checkedAt = DateUtils.formatDateTime(LocalContext.current, reading.checkedAt,
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME)
+                    Text(stringResource(R.string.mo_updated, checkedAt), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    val errorNotice = notice?.takeIf { it == R.string.mo_failed || it == R.string.save_failed }
+                    if (!busy && errorNotice != null) {
+                        Text(stringResource(errorNotice), fontSize = 12.sp, color = colors.error)
+                    }
                 } else {
                     Text(status, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 }
@@ -123,24 +129,36 @@ internal fun AccountWallet(
                     busy = true
                     scope.launch {
                         try {
-                            val target = manager.requireKeyEditorSource(config)
-                            require(target.walletIdentity() == identity)
-                            val amount = ProviderWallet.query(target)
-                            if (manager.requireModelConfig(config.id).walletIdentity() == identity && latestIdentity == identity) {
-                                readings[config.id] = WalletReading(identity, amount, false)
+                            val query = manager.prepareWalletQuery(config)
+                            val fetched = try {
+                                ProviderWallet.query(query.config)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // 响应可能包含账户信息，不记录或显示原始错误正文。
+                                if (latestIdentity == identity) notice = R.string.mo_failed
+                                return@launch
+                            }
+                            val saved = manager.saveWalletQuery(query, fetched, System.currentTimeMillis())
+                            if (saved && latestIdentity == identity) {
+                                notice = if (fetched == null) R.string.mo_no_wallet else null
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            // 错误正文可能包含账户信息，不能写入日志或回显。
-                            if (latestIdentity == identity) readings[config.id] = WalletReading(identity, null, true)
+                            if (latestIdentity == identity) notice = R.string.save_failed
                         } finally {
                             busy = false
                         }
                     }
                 }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(9.dp)) {
-                Text(stringResource(if (busy) R.string.loading else if (result == null) R.string.mo_query else R.string.refresh))
+                val action = when {
+                    busy -> R.string.loading
+                    reading != null || notice != null || readFailed -> R.string.refresh
+                    else -> R.string.mo_query
+                }
+                Text(stringResource(action))
             }
         }
     }

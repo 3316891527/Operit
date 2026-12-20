@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 import com.ai.assistance.operit.data.config.model.supportsModelClock
-import androidx.compose.runtime.mutableStateMapOf
+import com.ai.assistance.operit.data.config.model.walletIdentity
 
 import androidx.compose.material.icons.automirrored.filled.List
 
@@ -57,6 +57,7 @@ import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.data.preferences.WalletReadings
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.character.ActivePrompt
@@ -303,14 +304,8 @@ private fun ModelConfigContent(
         }
     }
     fun afterSaving(change: suspend () -> Unit) { scope.launch { saveAndRun(change) } }
-    val wallets = remember { mutableStateMapOf<String, WalletReading>() }
-    // 删除、导入或更换账户后立即丢弃旧读数，即使之后再选回原密钥也要手动刷新。
-    LaunchedEffect(selection.allConfigs) {
-        val targets = selection.allConfigs.associate { it.id to it.walletIdentity }
-        wallets.keys.toList().forEach { id ->
-            if (wallets[id]?.identity != targets[id]) wallets.remove(id)
-        }
-    }
+    val walletFlow = remember(configManager) { configManager.walletReadings }
+    val wallets by walletFlow.collectAsState(initial = WalletReadings())
     var editing by remember { mutableStateOf<Pair<ModelConfigData, String>?>(null) }
     fun openModel(id: String, model: String) = afterSaving {
         val source = configManager.requireModelConfig(id)
@@ -400,7 +395,7 @@ private fun ModelConfigContent(
                     }
                 }
                 workspaceDirectory(selection, mappings, usage, localAgents.size, expanded,
-                    editModel = ::openModel, wallets = wallets,
+                    editModel = ::openModel, wallets = wallets.byId,
                     onExpand = { id -> expanded = if (id in expanded) expanded - id else expanded + id },
                     onGroup = { panel = WorkspacePanel.GROUPS }, onOpen = { afterSaving { openProfile(it) } },
                     onNew = { panel = WorkspacePanel.CREATE }, onPage = ::navigate)
@@ -435,13 +430,21 @@ private fun ModelConfigContent(
                                             ?: functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT)
                                     }
                                 }
+                                // 目录摘要与详情配置独立发射，不能把新账户的读数显示在仍未更新的旧详情上。
+                                val readingId = remember(config, current) {
+                                    val identity = config.walletIdentity()
+                                    current?.takeIf { identity != null && it.walletIdentity == identity }?.walletReadingId
+                                }
                                 ModelApiSettingsSection(
                                     config = config, configManager = configManager, saveCoordinator = saveCoordinator,
                                     showNotification = ::showNotification, navigateToMnnModelDownload = navigateToMnnModelDownload,
                                     groupName = groupName, onGroupClick = { panel = WorkspacePanel.EDIT },
                                     modelUsage = usage[config.id].orEmpty(),
                                     openModel = { openModel(config.id, it) },
-                                    walletContent = { AccountWallet(config, configManager, wallets, ::afterSaving) },
+                                    walletContent = {
+                                        AccountWallet(config, configManager, readingId?.let(wallets.byId::get),
+                                            wallets.hasReadError(readingId), ::afterSaving)
+                                    },
                                     keyPoolContent = { ApiKeyPoolSettingsSection(config, configManager, saveCoordinator, tester) },
                                     modelSettingsContent = { WorkspaceSettings(config, ::navigate) { afterSaving { panel = WorkspacePanel.HEADERS } } },
                                 )

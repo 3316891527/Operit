@@ -329,7 +329,7 @@ internal fun PackageListItemWithTag(
                         packageName, toolPackage?.version.orEmpty(), toolPackage?.isBuiltIn == true)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                if (preview) ExtensionSwitch(checked = isImported, onCheckedChange = {})
+                if (preview) ExtensionSwitch(checked = isImported, onCheckedChange = {}, hapticsEnabled = false)
                 else com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(
                     packageName = packageName, checked = isImported, onToggle = onToggleImport,
                 )

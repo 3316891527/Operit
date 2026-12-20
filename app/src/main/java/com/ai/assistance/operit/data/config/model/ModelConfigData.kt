@@ -367,6 +367,7 @@ data class ModelConfigSummary(
         val modelIndex: Int = 0,
         // 目录只保留展示所需的状态，不携带任何密钥或请求头内容。
         @kotlinx.serialization.Transient internal val walletIdentity: String? = null,
+        @kotlinx.serialization.Transient internal val walletReadingId: String? = null,
         @kotlinx.serialization.Transient internal val defaultCapabilities: Int = 0,
         @kotlinx.serialization.Transient internal val modelCapabilities: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,

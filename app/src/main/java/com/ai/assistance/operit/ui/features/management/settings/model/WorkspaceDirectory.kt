@@ -30,6 +30,7 @@ import com.ai.assistance.operit.data.config.model.applySavedModelOrder
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import com.ai.assistance.operit.data.preferences.WalletReading
 import com.ai.assistance.operit.ui.features.management.settings.sections.getProviderDisplayName
 
 internal fun ModelConfigSummary.workspaceModels(): List<String> =
@@ -63,7 +64,7 @@ internal fun LazyListScope.workspaceDirectory(
     onGroup: () -> Unit,
     onOpen: (String) -> Unit,
     editModel: (String, String) -> Unit,
-    wallets: Map<String, WalletReading>,
+    wallets: Map<String, WalletReading?>,
     onNew: () -> Unit,
     onPage: (ModelWorkspaceTab) -> Unit,
 ) {
@@ -116,7 +117,7 @@ internal fun LazyListScope.workspaceDirectory(
                     Column(Modifier.weight(1f)) {
                         Text(config.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            wallets[config.id]?.takeIf { it.identity == config.walletIdentity }?.amount?.let {
+                            config.walletReadingId?.takeIf { config.walletIdentity != null }?.let(wallets::get)?.amount?.let {
                                 Box(Modifier.widthIn(max = 112.dp)) { WalletBadge(it) }
                             }
                             Text(label, fontSize = 12.5.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

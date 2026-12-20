@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.preferences
 import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.config.model.WalletAmount
 import com.ai.assistance.operit.data.config.model.normalizeOverrides
 import com.ai.assistance.operit.data.config.model.onTargetEdited
 import com.ai.assistance.operit.data.config.model.capabilityMask
@@ -50,6 +51,7 @@ import com.ai.assistance.operit.data.config.model.StandardModelParameters
 import com.ai.assistance.operit.data.config.model.SummarySectionOverride
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
+import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +104,7 @@ class ModelConfigManager internal constructor(
         private val context: Context,
         configDataStore: DataStore<Preferences>,
         subagentProvider: () -> SubagentPreferences = { SubagentPreferences(context) },
+        walletStoreProvider: () -> WalletReadingStore = { WalletReadingStore.local(context) },
     private val prepareModelBindings: suspend () -> Unit,
 ) {
     constructor(
@@ -113,6 +116,7 @@ class ModelConfigManager internal constructor(
     })
 
     private val subagents by lazy(subagentProvider)
+    private val walletStore by lazy(walletStoreProvider)
     private val configDataStore = configDataStore
     private val tokenUsageRepository = TokenUsageRepository.getInstance(context.applicationContext)
 
@@ -716,6 +720,7 @@ class ModelConfigManager internal constructor(
                     defaultCapabilities = config.capabilityMask(),
                     modelCapabilities = config.modelCapabilityMasks(),
                     walletIdentity = config.walletIdentity(),
+                    walletReadingId = prefs[walletReadingKey(configId)],
                     modelOrder = config.modelOrder,
             )
         }
@@ -756,13 +761,16 @@ class ModelConfigManager internal constructor(
         val configKey = stringPreferencesKey("config_${config.id}")
         var previous: ModelConfigData? = null
         var normalized = normalizeConfig(config)
+        var retiredWalletId: String? = null
         configDataStore.edit { preferences ->
             if (preferences[configKey] != null) {
                 previous = readConfig(preferences, config.id)
                 normalized = normalized.onTargetEdited(requireNotNull(previous))
             }
+            retiredWalletId = preferences.detachWalletIfChanged(previous, normalized)
             preferences[configKey] = json.encodeToString(normalized)
         }
+        removeRetiredWallet(retiredWalletId)
         previous?.let { onConnectionSaved(it, normalized) }
     }
 
@@ -803,6 +811,7 @@ class ModelConfigManager internal constructor(
         val configKey = stringPreferencesKey("config_${configId}")
         var updated: ModelConfigData? = null
         var previous: ModelConfigData? = null
+        var retiredWalletId: String? = null
         configDataStore.edit { preferences ->
             val current = if (requireExisting) {
                 requireStoredConfig(preferences, configId)
@@ -837,10 +846,12 @@ class ModelConfigManager internal constructor(
                     thinkingOptionId = resolveThinkingOptionIdForModels(transformed),
                 )
             } else transformed
+            retiredWalletId = preferences.detachWalletIfChanged(current, newConfig)
             preferences[configKey] = json.encodeToString(newConfig)
             previous = current
             updated = newConfig
         }
+        removeRetiredWallet(retiredWalletId)
         previous?.let { old ->
             updated?.let { onConnectionSaved(old, it) }
         }
@@ -927,6 +938,60 @@ class ModelConfigManager internal constructor(
             require(!draft.clock || current.supportsModelClock(model))
             current.withOverride(model, draft)
         }
+
+    private fun walletReadingKey(configId: String) = stringPreferencesKey("wallet_reading_$configId")
+
+    internal val walletReadings: Flow<WalletReadings>
+        get() = walletStore.readings
+
+    internal suspend fun prepareWalletQuery(source: ModelConfigData): WalletQuery {
+        val identity = requireNotNull(source.walletIdentity())
+        val key = walletReadingKey(source.id)
+        var query: WalletQuery? = null
+        configDataStore.edit { preferences ->
+            val current = requireStoredConfig(preferences, source.id)
+            require(current.walletIdentity() == identity) { "余额查询账户已变更" }
+            // 本机读数只使用随机记录 ID，不写入端点、凭据或其指纹。记录 ID 不参与配置导出。
+            val readingId = preferences[key] ?: UUID.randomUUID().toString().also { preferences[key] = it }
+            query = WalletQuery(current, readingId)
+        }
+        return checkNotNull(query)
+    }
+
+    internal suspend fun saveWalletQuery(query: WalletQuery, amount: WalletAmount?, checkedAt: Long): Boolean {
+        var saved = false
+        configDataStore.edit { preferences ->
+            val source = query.config
+            // 与账户编辑串行校验；即使更换后再选回同一密钥，旧查询也不能重新写入读数。
+            if (preferences[walletReadingKey(source.id)] != query.readingId) return@edit
+            val current = requireStoredConfig(preferences, source.id)
+            if (current.walletIdentity() != source.walletIdentity()) return@edit
+            // 在同一个配置快照下识别无索引的旧记录，清理中途退出时留下的数据。
+            val activeIds = readConfigListFromPrefs(preferences).mapNotNullTo(mutableSetOf()) {
+                preferences[walletReadingKey(it)]
+            }
+            walletStore.write(query.readingId, amount?.let { WalletReading(it, checkedAt) }, activeIds)
+            saved = true
+        }
+        return saved
+    }
+
+    private fun MutablePreferences.detachWalletIfChanged(previous: ModelConfigData?, updated: ModelConfigData): String? {
+        val key = walletReadingKey(updated.id)
+        if (this[key] == null || (previous != null && previous.walletIdentity() == updated.walletIdentity())) return null
+        return remove(key)
+    }
+
+    private suspend fun removeRetiredWallet(readingId: String?) {
+        if (readingId == null) return
+        // 仅在配置事务提交后清理，配置写入失败不应删除当前账户的读数。
+        try {
+            walletStore.remove(readingId)
+        } catch (error: IOException) {
+            // 索引已失效，清理失败不会令旧余额重新出现在界面上。
+            AppLogger.w("ModelConfigManager", "本机余额记录清理失败：${error.javaClass.simpleName}")
+        }
+    }
 
     internal suspend fun saveWalletProtocol(source: ModelConfigData, protocol: String) =
         updateConfigInternal(source.id, requireExisting = true) { current ->
@@ -1211,10 +1276,7 @@ class ModelConfigManager internal constructor(
             return emptyList()
         }
 
-        val configList = configListFlow.first().toMutableList()
-        if (!configList.remove(configId)) {
-            return emptyList()
-        }
+        if (configId !in configListFlow.first()) return emptyList()
 
         val functionalConfigManager = FunctionalConfigManager(context)
         val mappingRepair = remapDeletedConfigReferences(
@@ -1225,12 +1287,15 @@ class ModelConfigManager internal constructor(
             functionalConfigManager.saveFunctionConfigMappingWithIndex(mappingRepair.mapping)
         }
 
+        var retiredWalletId: String? = null
         configDataStore.edit { preferences ->
+            retiredWalletId = preferences.remove(walletReadingKey(configId))
             // 删除配置记录 - 修复null赋值问题
             preferences.remove(stringPreferencesKey("config_${configId}"))
             // 更新配置列表
-            preferences[CONFIG_LIST_KEY] = json.encodeToString(configList)
+            preferences[CONFIG_LIST_KEY] = json.encodeToString(readConfigListFromPrefs(preferences).filterNot { it == configId })
         }
+        removeRetiredWallet(retiredWalletId)
         ClockProtocolStore.local(context)?.clearProfile(configId)
         // 统计库故障不能回滚模型配置删除；历史用量在下次修复后仍可处理。
         try {
@@ -1880,7 +1945,7 @@ class ModelConfigManager internal constructor(
         var updatedCount = 0
         var skippedCount = 0
         val keyChanges = mutableListOf<Pair<ModelConfigData, ModelConfigData>>()
-
+        val retiredWalletIds = mutableListOf<String>()
         configDataStore.edit { preferences ->
             val existingConfigList = readConfigListFromPrefs(preferences).toMutableList()
             val existingConfigIds = existingConfigList.toMutableSet()
@@ -1909,6 +1974,7 @@ class ModelConfigManager internal constructor(
                 )
                 // 新增项没有旧冷却状态，不生成虚构的默认配置参与比较。
                 val previous = if (config.id in existingConfigIds) readConfig(preferences, config.id) else null
+                preferences.detachWalletIfChanged(previous, config)?.let(retiredWalletIds::add)
                 preferences[stringPreferencesKey("config_${config.id}")] =
                         json.encodeToString(config)
                 if (previous != null) keyChanges.add(previous to config)
@@ -1925,6 +1991,7 @@ class ModelConfigManager internal constructor(
             preferences[CONFIG_LIST_KEY] = json.encodeToString(existingConfigList)
         }
 
+        for (readingId in retiredWalletIds) removeRetiredWallet(readingId)
         keyChanges.forEach { (previous, config) -> onConnectionSaved(previous, config) }
         return Triple(newCount, updatedCount, skippedCount)
     }
