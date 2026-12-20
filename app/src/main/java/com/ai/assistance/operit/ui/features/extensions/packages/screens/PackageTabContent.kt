@@ -6,7 +6,6 @@ import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
-import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
 import com.ai.assistance.operit.ui.theme.glass.rememberGlassAppearance
@@ -206,7 +205,6 @@ internal fun PackageListItemWithTag(
     categoryColor: Color,
     onPackageClick: () -> Unit,
     onToggleImport: (Boolean) -> Unit,
-    preview: Boolean = false,
 ) {
     val context = LocalContext.current
     val packageDisplayName =
@@ -263,7 +261,6 @@ internal fun PackageListItemWithTag(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            horizontal = if (preview) 16.dp else 0.dp,
                             vertical = if (categoryTag != null) 4.dp else 9.dp
                         ),
                 verticalAlignment = Alignment.CenterVertically
@@ -296,12 +293,11 @@ internal fun PackageListItemWithTag(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (!preview) com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion(
+                    com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion(
                         packageName, toolPackage?.version.orEmpty(), toolPackage?.isBuiltIn == true)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                if (preview) ExtensionSwitch(checked = isImported, onCheckedChange = {}, hapticsEnabled = false)
-                else com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(
+                com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(
                     packageName = packageName, checked = isImported, onToggle = onToggleImport,
                 )
             }

@@ -15,6 +15,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
+import com.ai.assistance.operit.ui.features.extensions.packages.management.packageAddButtonDefault
+import com.ai.assistance.operit.ui.features.extensions.packages.management.packageMarketButtonDefault
 import com.ai.assistance.operit.ui.features.management.settings.components.ColorPickerDialog
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeEditorSession
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
@@ -50,12 +52,12 @@ internal fun GlassSettingsSection(editorSession: ThemeEditorSession, region: Gla
             Triple(
                 "package_market_button_color",
                 R.string.glass_market_button_color,
-                colors.secondaryContainer.toArgb(),
+                colors.packageMarketButtonDefault.toArgb(),
             ),
             Triple(
                 "package_add_button_color",
                 R.string.glass_add_button_color,
-                colors.primaryContainer.toArgb(),
+                colors.packageAddButtonDefault.toArgb(),
             ),
         )
     val legacyColorFlags =

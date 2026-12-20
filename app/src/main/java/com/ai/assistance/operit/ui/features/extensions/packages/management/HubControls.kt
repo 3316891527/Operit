@@ -35,6 +35,10 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 internal fun hubIcon(name: String): ImageVector = checkNotNull(CardIcons.get("lucide:$name"))
 
+/** 按钮、调色面板和重置后的色块使用同一组主题默认色。 */
+internal val ColorScheme.packageMarketButtonDefault: Color get() = surfaceContainer
+internal val ColorScheme.packageAddButtonDefault: Color get() = primary
+
 @Composable
 internal fun HubButton(
     label: String, icon: String, modifier: Modifier = Modifier, active: Boolean = false,
@@ -45,8 +49,8 @@ internal fun HubButton(
     val values = LocalThemePreferenceSnapshot.current.values
     val shape = RoundedCornerShape(9.dp)
     val background = when {
-        filled -> values.int("package_add_button_color")?.let(::Color) ?: colors.primary
-        market -> values.int("package_market_button_color")?.let(::Color) ?: colors.surfaceContainer
+        filled -> values.int("package_add_button_color")?.let(::Color) ?: colors.packageAddButtonDefault
+        market -> values.int("package_market_button_color")?.let(::Color) ?: colors.packageMarketButtonDefault
         active -> colors.primary.copy(alpha = 0.13f)
         else -> Color.Transparent
     }
@@ -76,7 +80,11 @@ internal fun HubButton(
 }
 
 @Composable
-internal fun HubHeader(title: Int, count: Int, enabled: Int, action: Int, onAdd: () -> Unit) {
+internal fun HubHeader(
+    title: Int, count: Int, enabled: Int, action: Int,
+    actionModifier: Modifier = Modifier,
+    onAdd: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
@@ -98,7 +106,7 @@ internal fun HubHeader(title: Int, count: Int, enabled: Int, action: Int, onAdd:
                 }
             }
         }
-        HubButton(stringResource(action), "plus", Modifier.widthIn(max = 146.dp), filled = true, onClick = onAdd)
+        HubButton(stringResource(action), "plus", actionModifier.widthIn(max = 146.dp), filled = true, onClick = onAdd)
     }
 }
 
