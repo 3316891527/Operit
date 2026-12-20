@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
@@ -67,6 +68,10 @@ class WalletReadingPersistenceTest {
             val scope = CoroutineScope(job + Dispatchers.IO)
             val context = Mockito.mock(Context::class.java)
             Mockito.`when`(context.applicationContext).thenReturn(context)
+            // 完整导出会读取空子代理存储的默认预设；模拟的 Context 需要提供这三项资源。
+            Mockito.`when`(context.getString(R.string.subagent_default_name)).thenReturn("通用")
+            Mockito.`when`(context.getString(R.string.subagent_default_description)).thenReturn("通用子代理预设")
+            Mockito.`when`(context.getString(R.string.subagent_default_prompt)).thenReturn("执行分配的子任务。")
             val models = RejectableStore(PreferenceDataStoreFactory.create(scope = scope) {
                 File(folder.root, "models.preferences_pb")
             })
