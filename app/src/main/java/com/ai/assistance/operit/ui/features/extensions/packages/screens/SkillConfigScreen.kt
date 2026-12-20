@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.horizontalScroll
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
@@ -37,11 +41,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -49,11 +51,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,10 +73,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import androidx.compose.material.icons.filled.MoreVert
-import com.ai.assistance.operit.ui.components.ActionSheet
-import com.ai.assistance.operit.ui.components.ActionSheetItem
-import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageAcquisitionActions
 import com.ai.assistance.operit.core.tools.skill.SkillPackage
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
@@ -117,7 +112,9 @@ fun SkillConfigScreen(
     var skillLoadErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showSkillLoadErrorsDialog by remember { mutableStateOf(false) }
 
-    var showActions by remember { mutableStateOf(false) }
+    var skillFilter by rememberSaveable { mutableStateOf(PluginFilter.ALL) }
+    var showOrder by remember { mutableStateOf(false) }
+    var enabledNames by remember { mutableStateOf(emptySet<String>()) }
     var showImportDialog by remember { mutableStateOf(false) }
     var importTabIndex by remember { mutableStateOf(0) }
     var repoUrlInput by remember { mutableStateOf("") }
@@ -132,11 +129,12 @@ fun SkillConfigScreen(
     val refreshSkills: suspend () -> Unit = {
         isLoading = true
         try {
-            val loaded =
-                withContext(Dispatchers.IO) {
-                    skillRepository.getAvailableSkillPackagesSnapshot()
-                }
+            val (loaded, visible) = withContext(Dispatchers.IO) {
+                val snapshot = skillRepository.getAvailableSkillPackagesSnapshot()
+                snapshot to snapshot.first.values.map { it.name }.filter { skillVisibilityPreferences.isSkillVisibleToAi(it) }.toSet()
+            }
             skills = loaded.first
+            enabledNames = visible
             skillLoadErrors = loaded.second
         } finally {
             isLoading = false
@@ -170,48 +168,55 @@ fun SkillConfigScreen(
         manualAttachments = updated
     }
 
-    LaunchedEffect(Unit) {
-        refreshSkills()
+    val active = LocalIsCurrentScreen.current
+    LaunchedEffect(active) {
+        if (active) refreshSkills()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            PackageAcquisitionActions(
-                marketLabelRes = R.string.screen_title_skill_market,
-                importLabelRes = R.string.import_action,
-                onMarketClick = onNavigateToSkillMarket,
-                onImportClick = { showImportDialog = true },
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.skill_list_count, skills.size),
-                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                IconButton(onClick = { showActions = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.plugin_manage_more))
+            val counts = HubCounts(skills.size, enabledNames.size)
+            HubHeader(R.string.hub_imported_label, counts.total, counts.enabled, R.string.hub_import_skill) { showImportDialog = true }
+            Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HubFilter(counts, skillFilter) { skillFilter = it }
+                    HubButton(stringResource(R.string.model_keys_reorder), "grip-vertical") { showOrder = true }
+                }
+                TextButton(enabled = !isLoading && !isImporting, onClick = {
+                    scope.launch {
+                        refreshSkills()
+                        OKToast.success(context, context.getString(R.string.skillmgr_refreshed), OKToast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(hubIcon("refresh-cw"), null, Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(stringResource(R.string.refresh))
                 }
             }
-
-            val displayedSkills =
-                remember(skills, searchQuery, skillOrder) {
-                    val searchText = searchQuery.trim()
-                    val filtered = skills.values
-                        .filter { skill ->
-                            searchText.isEmpty() ||
-                                skill.name.contains(searchText, ignoreCase = true) ||
-                                skill.description.contains(searchText, ignoreCase = true) ||
-                                skill.directory.absolutePath.contains(searchText, ignoreCase = true)
-                        }
-                    if (searchText.isEmpty() && skillOrder.isNotEmpty()) {
-                        val orderIndex = skillOrder.withIndex().associate { (i, name) -> name to i }
-                        filtered.sortedBy { orderIndex[it.name] ?: Int.MAX_VALUE }
-                    } else {
-                        filtered.sortedBy { it.name }
-                    }
+            HubDivider()
+            if (skillLoadErrors.isNotEmpty()) TextButton(onClick = { showSkillLoadErrorsDialog = true }) {
+                Text(stringResource(R.string.plugin_manage_load_errors, skillLoadErrors.size), color = MaterialTheme.colorScheme.error)
+            }
+            val allSkills = remember(skills, skillOrder) {
+                val rank = skillOrder.withIndex().associate { it.value to it.index }
+                skills.values.sortedWith(compareBy<SkillPackage> { rank[it.name] ?: Int.MAX_VALUE }.thenBy { it.name })
+            }
+            val displayedSkills = remember(allSkills, searchQuery, enabledNames, skillFilter) {
+                val term = searchQuery.trim()
+                allSkills.filter { skill ->
+                    val allowed = skillFilter == PluginFilter.ALL || (skill.name in enabledNames) == (skillFilter == PluginFilter.ENABLED)
+                    allowed && (term.isEmpty() || skill.name.contains(term, true) || skill.description.contains(term, true) ||
+                        skill.directory.absolutePath.contains(term, true))
                 }
-
+            }
+            fun saveVisible(order: List<String>) {
+                onSaveSkillOrder(mergeVisiblePluginOrder(allSkills.map { it.name }, skillOrder, order))
+            }
+            if (showOrder) HubOrderDialog(displayedSkills.map { it.name }, { it }, { showOrder = false }, ::saveVisible)
             if (skills.isEmpty()) {
                 Text(
                     text = stringResource(R.string.skillmgr_no_skills_found, skillRepository.getSkillsDirectoryPath()),
@@ -228,13 +233,12 @@ fun SkillConfigScreen(
                         add(to.index, removeAt(from.index))
                     }
                     val newOrder = orderedSkills.map { it.name }
-                    onSaveSkillOrder(newOrder)
+                    saveVisible(newOrder)
                 }
 
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     if (orderedSkills.isEmpty()) {
@@ -274,13 +278,17 @@ fun SkillConfigScreen(
                                 color = if (isDragging) {
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    Color.Transparent
                                 },
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 SkillListItem(
                                     skill = skill,
-                                    skillVisibilityPreferences = skillVisibilityPreferences,
+                                    visibleToAi = skill.name in enabledNames,
+                                    onVisibility = { checked ->
+                                        skillVisibilityPreferences.setSkillVisibleToAi(skill.name, checked)
+                                        enabledNames = if (checked) enabledNames + skill.name else enabledNames - skill.name
+                                    },
                                     onClick = {
                                         val targetPath = skill.directory.absolutePath
                                         selectedSkill = skill
@@ -305,7 +313,7 @@ fun SkillConfigScreen(
                             }
                             if (index < orderedSkills.lastIndex) {
                                 HorizontalDivider(
-                                    thickness = 0.5.dp,
+                                    modifier = Modifier.padding(start = 55.dp), thickness = 0.5.dp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
                                 )
                             }
@@ -325,61 +333,19 @@ fun SkillConfigScreen(
         }
     }
 
-    if (showActions) {
-        ActionSheet(stringResource(R.string.plugin_manage_more), onDismissRequest = { showActions = false }) {
-            ActionSheetItem(stringResource(R.string.refresh), Icons.Filled.Refresh, enabled = !isLoading && !isImporting) {
-                showActions = false
-                scope.launch {
-                    refreshSkills()
-                    OKToast.success(context, context.getString(R.string.skillmgr_refreshed), OKToast.LENGTH_SHORT).show()
-                }
-            }
-            if (skillLoadErrors.isNotEmpty()) {
-                ActionSheetItem(stringResource(R.string.plugin_manage_load_errors, skillLoadErrors.size), Icons.Filled.Error) {
-                    showActions = false
-                    showSkillLoadErrorsDialog = true
-                }
-            }
-        }
-    }
-
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { if (!isImporting) showImportDialog = false },
-            title = { Text(stringResource(R.string.import_or_install_skill)) },
+            title = { Text(stringResource(R.string.hub_import_skill), style = MaterialTheme.typography.titleMedium) },
+            shape = RoundedCornerShape(20.dp),
             text = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp),
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SecondaryScrollableTabRow(
-                        selectedTabIndex = importTabIndex,
-                        edgePadding = 8.dp,
-                        contentColor = TabRowDefaults.primaryContentColor,
-                        divider = {},
-                        indicator = {
-                            TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(importTabIndex))
-                        }
-                    ) {
-                        Tab(
-                            selected = importTabIndex == 0,
-                            onClick = { importTabIndex = 0 },
-                            text = { Text(stringResource(R.string.import_from_repo), maxLines = 1) }
-                        )
-                        Tab(
-                            selected = importTabIndex == 1,
-                            onClick = { importTabIndex = 1 },
-                            text = { Text(stringResource(R.string.import_from_zip), maxLines = 1) }
-                        )
-                        Tab(
-                            selected = importTabIndex == 2,
-                            onClick = { importTabIndex = 2 },
-                            text = { Text(stringResource(R.string.import_from_direct), maxLines = 1) }
-                        )
-                    }
-
+                    HubImportTabs(listOf(R.string.hub_repo, R.string.hub_zip, R.string.hub_manual), importTabIndex) { importTabIndex = it }
                     when (importTabIndex) {
                         0 -> {
                             Row(
@@ -1028,16 +994,13 @@ private fun SkillLoadErrorsDialog(
 @Composable
 private fun SkillListItem(
     skill: SkillPackage,
-    skillVisibilityPreferences: SkillVisibilityPreferences,
+    visibleToAi: Boolean,
+    onVisibility: (Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
     val glassEnabled = rememberGlassAppearance().packageCards
-    var visibleToAi by remember(skill.name) {
-        mutableStateOf(skillVisibilityPreferences.isSkillVisibleToAi(skill.name))
-    }
-
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth()
@@ -1045,32 +1008,19 @@ private fun SkillListItem(
                 region = GlassRegion.PACKAGE_CARDS,
             ),
         shape = RoundedCornerShape(14.dp),
-        color = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surface,
-        tonalElevation = if (glassEnabled) 0.dp else 1.dp
+        color = Color.Transparent,
+        tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(22.dp),
-                color = accentColor,
-                shape = RoundedCornerShape(2.dp)
-            ) {}
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Icon(
-                imageVector = Icons.Filled.Build,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = accentColor
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-
+            Surface(Modifier.size(41.dp), shape = RoundedCornerShape(12.dp), color = accentColor.copy(alpha = 0.13f)) {
+                Icon(hubIcon("pen-line"), null, Modifier.padding(10.dp), tint = accentColor)
+            }
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = skill.name,
@@ -1093,10 +1043,7 @@ private fun SkillListItem(
 
             ExtensionSwitch(
                 checked = visibleToAi,
-                onCheckedChange = { checked ->
-                    visibleToAi = checked
-                    skillVisibilityPreferences.setSkillVisibleToAi(skill.name, checked)
-                }
+                onCheckedChange = onVisibility
             )
         }
     }

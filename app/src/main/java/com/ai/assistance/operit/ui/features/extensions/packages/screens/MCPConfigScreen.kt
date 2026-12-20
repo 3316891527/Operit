@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -56,7 +58,6 @@ import com.ai.assistance.operit.data.mcp.plugins.MCPBridge
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageAcquisitionActions
 import com.ai.assistance.operit.ui.features.extensions.packages.management.MCPServiceActions
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import org.json.JSONObject
@@ -124,7 +125,7 @@ fun MCPConfigScreen(
 
 
     // 仅记录首次配置读取是否完成，不启动服务。
-    var initialRefreshCompleted = remember { mutableStateOf(false) }
+    val initialRefreshCompleted = remember { mutableStateOf(false) }
 
     var isRefreshing by remember { mutableStateOf(false) }
     var isToolsLoading by remember { mutableStateOf(true) }
@@ -164,38 +165,13 @@ fun MCPConfigScreen(
         }
     }
 
-    // 进入页面时读取配置与运行状态，启动服务仅由用户操作触发。
-    LaunchedEffect(Unit) {
-        // 仅在首次加载时执行一次
-        if (!initialRefreshCompleted.value) {
-            com.ai.assistance.operit.util.logging.AppLogger.d("MCPConfigScreen", "初始化 - 检查服务器状态")
-
-            refreshMcpScreen()
-
-            // 检查已经存在的运行状态，不执行部署或启动。
-            val anyServerRunning = visiblePluginIds.any { pluginId ->
-                mcpLocalServer.isServerLikelyRunning(pluginId)
-            }
-            if (anyServerRunning) {
-                com.ai.assistance.operit.util.logging.AppLogger.d("MCPConfigScreen", "MCP服务器已在运行")
-            } else {
-                com.ai.assistance.operit.util.logging.AppLogger.d("MCPConfigScreen", "MCP服务器未运行")
-            }
-
-            // 读取并记录已安装的MCP插件列表，但不执行任何操作
-            com.ai.assistance.operit.util.logging.AppLogger.d("MCPConfigScreen", "已安装的MCP插件列表:")
-            visiblePluginIds.forEach { pluginId ->
-                try {
-                    val isEnabled = mcpLocalServer.isServerEnabled(pluginId) // 从配置读取
-                    com.ai.assistance.operit.util.logging.AppLogger.d("MCPConfigScreen", "插件ID: $pluginId, 已启用: $isEnabled")
-                } catch (e: Exception) {
-                    com.ai.assistance.operit.util.logging.AppLogger.e("MCPConfigScreen", "无法读取插件 $pluginId 的启用状态: ${e.message}")
-                }
-            }
-
-            initialRefreshCompleted.value = true
-            toolRefreshTrigger++
-        }
+    // 返回时重新同步安装目录，不隐式启动服务或部署插件。
+    val active = LocalIsCurrentScreen.current
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        refreshMcpScreen()
+        initialRefreshCompleted.value = true
+        toolRefreshTrigger++
     }
 
     // 界面状态
@@ -610,102 +586,19 @@ fun MCPConfigScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { Text(stringResource(R.string.import_or_connect_mcp_service)) },
+            title = { Text(stringResource(R.string.hub_add_mcp), style = MaterialTheme.typography.titleMedium) },
+            shape = RoundedCornerShape(20.dp),
             text = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = importDialogMaxContentHeight)
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp),
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // 添加顶部导入方式选择
-                    Column {
-                        SecondaryScrollableTabRow(
-                            selectedTabIndex = importTabIndex,
-                            containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            edgePadding = 8.dp,
-                            divider = {},
-                            indicator = {
-                                TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(importTabIndex))
-                            }
-                        ) {
-                        Tab(
-                            selected = importTabIndex == 0,
-                            onClick = { importTabIndex = 0 },
-                            text = {
-                                Text(
-                                    stringResource(R.string.import_from_repo),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                        Tab(
-                            selected = importTabIndex == 1,
-                            onClick = { importTabIndex = 1 },
-                            text = {
-                                Text(
-                                    stringResource(R.string.import_from_zip),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                        Tab(
-                            selected = importTabIndex == 2,
-                            onClick = { importTabIndex = 2 },
-                            text = {
-                                Text(
-                                    stringResource(R.string.connect_remote_service),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                        Tab(
-                            selected = importTabIndex == 3,
-                            onClick = { importTabIndex = 3 },
-                            text = {
-                                Text(
-                                    stringResource(R.string.mcp_config_import),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                    }
-
-                        // 滚动提示
-                        if (importTabIndex < 2) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = stringResource(R.string.mcp_more_options),
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    stringResource(R.string.mcp_swipe_for_more),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
+                    HubImportTabs(listOf(R.string.hub_repo, R.string.hub_zip, R.string.hub_remote, R.string.hub_config),
+                        importTabIndex) { importTabIndex = it }
+                    Spacer(Modifier.height(8.dp))
                     when (importTabIndex) {
                         0 -> {
                             // 从仓库导入
@@ -1116,14 +1009,13 @@ fun MCPConfigScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        PackageAcquisitionActions(
-            marketLabelRes = R.string.mcp_market,
-            importLabelRes = R.string.import_action,
-            onMarketClick = onNavigateToMCPMarket,
-            onImportClick = { showImportDialog = true },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-        )
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            HubHeader(R.string.hub_services, visiblePluginIds.size, totalEnabledPlugins, R.string.hub_add_service) {
+                showImportDialog = true
+            }
+        }
         MCPServiceActions(
+            running = visiblePluginIds.any { mcpLocalServer.isServerLikelyRunning(it) },
             readyCount = successfulToolRequests.value,
             enabledCount = totalEnabledPlugins,
             isLoading = isAnyLoading,
@@ -1254,51 +1146,25 @@ fun MCPConfigScreen(
                             invalidConfigReason = invalidConfigReason,
                             startupError = lastStartupError
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 4.dp))
+                    HubDivider(Modifier.padding(start = 64.dp, end = 12.dp))
                 }
             } else {
-                // 无插件提示
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Extension,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    stringResource(
-                                        if (searchQuery.isBlank()) {
-                                            R.string.no_plugins
-                                        } else {
-                                            R.string.no_matching_plugins_found
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    stringResource(R.string.use_import_function_to_add),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 54.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(hubIcon("cable"), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                        if (searchQuery.isBlank()) {
+                            Text(stringResource(R.string.hub_empty_mcp), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.hub_mcp_hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            HubToolbar {
+                                HubButton(stringResource(R.string.screen_title_market), "store", onClick = onNavigateToMCPMarket)
+                                TextButton(onClick = { importTabIndex = 2; showImportDialog = true }) {
+                                    Text(stringResource(R.string.connect_remote_service))
+                                    Icon(hubIcon("arrow-right"), null, Modifier.size(15.dp))
+                                }
                             }
-                        }
+                        } else Text(stringResource(R.string.no_matching_plugins_found))
                     }
                 }
             }
@@ -1464,9 +1330,9 @@ private fun PluginListItem(
             )
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
-            containerColor = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surface
+            containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (glassEnabled) 0.dp else 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier

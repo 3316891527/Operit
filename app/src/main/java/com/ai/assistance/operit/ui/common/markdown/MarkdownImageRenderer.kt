@@ -7,7 +7,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,14 +55,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ErrorResult
-import coil.request.ImageRequest
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.image.currentAppImageLoader
 import java.io.File
 import java.io.FileOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -146,7 +140,7 @@ fun MarkdownImageRenderer(
     var showFullScreen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val request = remember(context, imageUrl) {
-        ImageRequest.Builder(context).data(imageUrl).crossfade(true).build()
+        markdownImageRequest(context, imageUrl)
     }
     var failedResult by remember(request) { mutableStateOf<ErrorResult?>(null) }
     var lastLoggedFailure by remember(request) { mutableStateOf<MarkdownImageLoadDiagnostic?>(null) }
@@ -285,11 +279,7 @@ private fun FullScreenImageDialog(imageUrl: String, imageAlt: String, onDismiss:
             Box(modifier = Modifier.fillMaxSize()) {
                 // 图片内容
                 SubcomposeAsyncImage(
-                        model =
-                                ImageRequest.Builder(context)
-                                        .data(imageUrl)
-                                        .crossfade(true)
-                                        .build(),
+                        model = remember(context, imageUrl) { markdownImageRequest(context, imageUrl) },
                         contentDescription = imageAlt,
                         imageLoader = currentAppImageLoader(),
                         modifier =
@@ -456,61 +446,49 @@ private fun FullScreenImageDialog(imageUrl: String, imageAlt: String, onDismiss:
     }
 }
 
-/** 从URL保存图片到设备相册 */
+/** 两个查看入口与保存使用同一地址规则，直接保留图片原始字节。 */
 private suspend fun saveImageFromUrl(context: Context, imageUrl: String): Boolean =
-        withContext(Dispatchers.IO) {
-            try {
-                // 创建图片文件名
-                val fileName =
-                        "markdown_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())}.jpg"
-
-                // 根据Android版本选择不同的保存策略
+    withContext(Dispatchers.IO) {
+        val image = sandboxImageOrNull(imageUrl)
+        try {
+            val ext = image?.extension ?: "jpg"
+            val mime = image?.mime ?: "image/jpeg"
+            val name = "markdown_${System.currentTimeMillis()}.$ext"
+            val stream = if (image != null) image.open(context) else java.net.URL(imageUrl).openStream()
+            stream.use { input ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val contentValues =
-                            ContentValues().apply {
-                                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                                put(
-                                        MediaStore.MediaColumns.RELATIVE_PATH,
-                                        "${Environment.DIRECTORY_PICTURES}/Markdown"
-                                )
-                            }
-
-                    val uri =
-                            context.contentResolver.insert(
-                                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                                    contentValues
-                            )
-                    uri?.let { imageUri ->
-                        context.contentResolver.openOutputStream(imageUri)?.use { outputStream ->
-                            // 下载图片
-                            val connection = java.net.URL(imageUrl).openConnection()
-                            connection.connect()
-                            connection.getInputStream().use { input -> input.copyTo(outputStream) }
-                            return@withContext true
-                        }
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Markdown")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: return@withContext false
+                    try {
+                        checkNotNull(resolver.openOutputStream(uri)).use { input.copyTo(it) }
+                        values.clear()
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        check(resolver.update(uri, values, null, null) > 0)
+                    } catch (error: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw error
                     }
                 } else {
-                    // 较老版本的Android使用传统文件访问方式
-                    val imagesDir =
-                            Environment.getExternalStoragePublicDirectory(
-                                    Environment.DIRECTORY_PICTURES
-                            )
-                    val markdownDir = File(imagesDir, "Markdown").apply { if (!exists()) mkdirs() }
-
-                    val imageFile = File(markdownDir, fileName)
-                    FileOutputStream(imageFile).use { outputStream ->
-                        // 下载图片
-                        val connection = java.net.URL(imageUrl).openConnection()
-                        connection.connect()
-                        connection.getInputStream().use { input -> input.copyTo(outputStream) }
-                        return@withContext true
+                    val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                    val file = File(File(pictures, "Markdown").apply { mkdirs() }, name)
+                    try {
+                        FileOutputStream(file).use { input.copyTo(it) }
+                    } catch (error: Exception) {
+                        file.delete()
+                        throw error
                     }
                 }
-
-                return@withContext false
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "保存图片失败", e)
-                return@withContext false
             }
+            true
+        } catch (error: Exception) {
+            AppLogger.w(TAG, "保存图片失败：${error.javaClass.simpleName}")
+            false
         }
+    }

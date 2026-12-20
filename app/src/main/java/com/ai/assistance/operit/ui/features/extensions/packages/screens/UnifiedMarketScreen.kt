@@ -1,10 +1,22 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
+import androidx.compose.runtime.key
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalConfiguration
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSortOption
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSpotlight
+import com.ai.assistance.operit.ui.features.extensions.packages.market.marketSpotlights
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseControls
+import com.ai.assistance.operit.ui.features.extensions.packages.market.BuiltInMarketPanel
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,48 +31,34 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Api
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -75,9 +73,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,13 +82,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.api.MarketV2Entry
-import com.ai.assistance.operit.data.api.MarketV2ManifestCategory
 import com.ai.assistance.operit.data.api.MarketV2Notification
 import com.ai.assistance.operit.ui.features.extensions.packages.market.BindMarketSearchToTopBar
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseSection
-import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketStatsType
 import com.ai.assistance.operit.ui.features.extensions.packages.market.UnifiedMarketBrowseConfig
-import com.ai.assistance.operit.ui.features.extensions.packages.market.UnifiedMarketCategoryConfig
 import com.ai.assistance.operit.ui.features.extensions.packages.market.toUnifiedMarketBrowseEntry
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketNotificationBadge
 import com.ai.assistance.operit.ui.features.extensions.packages.market.RefreshMarketNotificationBadge
@@ -102,21 +95,12 @@ import com.ai.assistance.operit.ui.features.extensions.packages.screens.market.v
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
-enum class MarketHomeTab(@StringRes val labelRes: Int) {
-    ALL(R.string.market_tab_all),
-    CATEGORIES(R.string.market_tab_categories),
-    MINE(R.string.market_tab_mine)
-}
-
-private enum class MarketCategoryTypeFilter(
-    @StringRes val labelRes: Int,
-    val wireType: String
-) {
+enum class MarketHomeTab(@StringRes val labelRes: Int, val wireType: String) {
     ALL(R.string.market_category_type_all, ""),
-    SCRIPT(R.string.market_category_type_script, "script"),
     PACKAGE(R.string.market_category_type_package, "package"),
+    SCRIPT(R.string.market_category_type_script, "script"),
     SKILL(R.string.market_category_type_skill, "skill"),
-    MCP(R.string.market_category_type_mcp, "mcp")
+    MCP(R.string.hub_mcp_short, "mcp"),
 }
 
 private val MarketCategoryNameResById =
@@ -166,90 +150,36 @@ fun marketCategoryLabel(context: Context, categoryId: String): String {
 @Composable
 fun UnifiedMarketScreen(
     initialTab: MarketHomeTab = MarketHomeTab.ALL,
-    onNavigateToArtifactPublish: () -> Unit = {},
-    onNavigateToRepoPublish: (MarketStatsType) -> Unit = {},
-    onNavigateToGitHubAccount: () -> Unit = {},
-    onNavigateToEditArtifact: (MarketV2Entry) -> Unit = {},
-    onNavigateToEditRepo: (MarketStatsType, MarketV2Entry) -> Unit = { _, _ -> },
-    onNavigateToPublishArtifactVersion: (MarketV2Entry, Boolean) -> Unit = { _, _ -> },
-    onNavigateToPublishRepoVersion: (MarketStatsType, MarketV2Entry, Boolean) -> Unit = { _, _, _ -> },
+    onNavigateToCreator: () -> Unit = {},
     onNavigateToDetail: (MarketV2Entry) -> Unit = {},
-    onNavigateToCategory: (String) -> Unit = {},
+    onPickCategory: ((String) -> Unit)? = null,
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToBuiltInDetail: ((String) -> Unit)? = null,
 ) {
-    var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val inbox = rememberMarketNotificationInbox()
     val inboxState by inbox.state.collectAsStateWithLifecycle()
     RefreshMarketNotificationBadge(inbox, inboxState.accountId)
-
-    val openEntry: (MarketV2Entry) -> Unit = onNavigateToDetail
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f)) {
-            when (selectedTab) {
-                MarketHomeTab.ALL -> MarketTypedListPane(
-                    stateKey = "market-all-types",
-                    scopeFactory = { selectedType ->
-                        if (selectedType == MarketCategoryTypeFilter.ALL) {
-                            UnifiedMarketBrowseScope.All
-                        } else {
-                            UnifiedMarketBrowseScope.type(selectedType.wireType)
-                        }
-                    },
-                    config = UnifiedMarketBrowseConfig,
-                    viewModelKeyFactory = { selectedType -> "market-all-${selectedType.name}" },
-                    onOpenEntry = openEntry,
-                    onOpenBuiltInDetail = onNavigateToBuiltInDetail,
-                )
-
-                MarketHomeTab.CATEGORIES -> MarketCategoryIndexPane(
-                    onOpenCategory = onNavigateToCategory
-                )
-
-                MarketHomeTab.MINE -> UnifiedMarketManageScreen(
-                    onNavigateToGitHubAccount = onNavigateToGitHubAccount,
-                    onNavigateToEditArtifact = onNavigateToEditArtifact,
-                    onNavigateToEditRepo = onNavigateToEditRepo,
-                    onNavigateToPublishArtifactVersion = onNavigateToPublishArtifactVersion,
-                    onNavigateToPublishRepoVersion = onNavigateToPublishRepoVersion,
-                    onNavigateToPublishArtifact = onNavigateToArtifactPublish,
-                    onNavigateToPublishRepo = onNavigateToRepoPublish,
-                    onNavigateToDetail = onNavigateToDetail,
-                    onNavigateToNotifications = onNavigateToNotifications,
-                    embedded = true,
-                )
-            }
-        }
-
-        NavigationBar(
-            modifier = Modifier.height(56.dp)
-        ) {
-            MarketHomeTab.entries.forEach { tab ->
-                NavigationBarItem(
-                    selected = selectedTab == tab,
-                    onClick = {
-                        selectedTab = tab
-                    },
-                    icon = {
-                        val badgeCount = if (tab == MarketHomeTab.MINE) inboxState.unreadCount else 0
-                        MarketNotificationBadge(badgeCount) {
-                            Icon(
-                                imageVector = when (tab) {
-                                    MarketHomeTab.ALL -> Icons.Default.Store
-                                    MarketHomeTab.CATEGORIES -> Icons.AutoMirrored.Filled.List
-                                    MarketHomeTab.MINE -> Icons.Default.Person
-                                },
-                                contentDescription = stringResource(tab.labelRes),
-                            )
-                        }
-                    },
-                    label = null
-                )
+    MarketTypedListPane(initialTab, onNavigateToDetail, onNavigateToBuiltInDetail, onPickCategory = onPickCategory) {
+        MarketBell(inboxState.unreadCount, onNavigateToNotifications)
+        val title = stringResource(R.string.market_creator_center)
+        TextButton(onClick = onNavigateToCreator, contentPadding = PaddingValues(horizontal = 5.dp)) {
+            Icon(hubIcon("user-round-pen"), title, Modifier.size(18.dp))
+            if (LocalConfiguration.current.screenWidthDp >= 375) {
+                Spacer(Modifier.width(5.dp))
+                Text(title, Modifier.widthIn(max = 90.dp), style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
 
+@Composable
+internal fun MarketBell(count: Int, open: () -> Unit) {
+    IconButton(onClick = open) {
+        MarketNotificationBadge(count) {
+            Icon(hubIcon("bell"), stringResource(R.string.market_notifications_title), Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable
@@ -274,270 +204,145 @@ fun UnifiedMarketCategoryScreen(
         }
     }
 
-    MarketCategoryDetailPane(
-        categoryId = categoryId,
-        onOpenEntry = openEntry
-    )
+    MarketTypedListPane(MarketHomeTab.ALL, openEntry, fixedCategory = categoryId)
 }
 
-@Composable
-private fun UnifiedMarketListPane(
-    scope: UnifiedMarketBrowseScope,
-    config: com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseSectionConfig,
-    viewModelKey: String,
-    onOpenEntry: (MarketV2Entry) -> Unit,
-    onOpenBuiltInDetail: ((String) -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val viewModel: UnifiedMarketBrowseViewModel =
-        viewModel(
-            key = viewModelKey,
-            factory = UnifiedMarketBrowseViewModel.Factory(
-                context.applicationContext,
-                scope
-            )
-        )
-    val entries by viewModel.entries.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
-    val hasMore by viewModel.hasMore.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val sortOption by viewModel.sortOption.collectAsState()
-    val featuredOnly by viewModel.featuredOnly.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val installStates by viewModel.installStates.collectAsState()
-    val localInstallStates by viewModel.localInstallStates.collectAsState()
-    val listScrollIndex by viewModel.listScrollIndex.collectAsState()
-    val listScrollOffset by viewModel.listScrollOffset.collectAsState()
-    BindMarketSearchToTopBar(
-        enabled = true,
-        searchQuery = searchQuery,
-        onSearchQueryChanged = viewModel::onSearchQueryChanged,
-        searchPlaceholderRes = config.searchPlaceholderRes
-    )
-
-    LaunchedEffect(viewModelKey) {
-        viewModel.loadEntriesIfNeeded()
-    }
-
-    errorMessage?.let { error ->
-        LaunchedEffect(error) {
-            OKToast.error(context, error, OKToast.LENGTH_LONG).show()
-            viewModel.clearError()
-        }
-    }
-
-    MarketBrowseSection(
-        builtInType = scope.type.takeIf { it in setOf("", "script", "package") },
-        onOpenBuiltInDetail = onOpenBuiltInDetail,
-        items = entries,
-        isLoading = isLoading,
-        isLoadingMore = isLoadingMore,
-        hasMore = hasMore,
-        searchQuery = searchQuery,
-        sortOption = sortOption,
-        onSearchQueryChanged = viewModel::onSearchQueryChanged,
-        onSortOptionChanged = viewModel::onSortOptionChanged,
-        featuredOnly = featuredOnly,
-        onFeaturedOnlyChanged = viewModel::onFeaturedOnlyChanged,
-        onRefresh = viewModel::loadEntries,
-        onLoadMore = viewModel::loadMoreEntries,
-        config = config,
-        itemKey = { it.id },
-        initialFirstVisibleItemIndex = listScrollIndex,
-        initialFirstVisibleItemScrollOffset = listScrollOffset,
-        onScrollPositionChanged = viewModel::updateListScrollPosition,
-        updatedAtSelector = { entry ->
-            if (sortOption == com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSortOption.UPDATED) {
-                entry.updatedAt ?: entry.publishedAt ?: entry.createdAt.orEmpty()
-            } else {
-                entry.publishedAt ?: entry.updatedAt ?: entry.createdAt.orEmpty()
-            }
-        },
-        entryFactory = { entry ->
-            entry.toUnifiedMarketBrowseEntry(
-                installStates = installStates,
-                localInstallStates = localInstallStates,
-                onViewDetails = onOpenEntry,
-                onInstallEntry = viewModel::installEntry
-            )
-        }
-    )
-}
-
-@Composable
-private fun MarketCategoryIndexPane(
-    onOpenCategory: (String) -> Unit
-) {
-    val context = LocalContext.current
-    val viewModel: UnifiedMarketBrowseViewModel =
-        viewModel(
-            key = "market-categories",
-            factory = UnifiedMarketBrowseViewModel.Factory(
-                context.applicationContext,
-                UnifiedMarketBrowseScope.All
-            )
-        )
-    val categories by viewModel.categories.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-
-    BindMarketSearchToTopBar(
-        enabled = false,
-        searchQuery = "",
-        onSearchQueryChanged = { _ -> },
-        searchPlaceholderRes = UnifiedMarketBrowseConfig.searchPlaceholderRes
-    )
-
-    LaunchedEffect(Unit) {
-        viewModel.loadManifest()
-    }
-
-    errorMessage?.let { error ->
-        LaunchedEffect(error) {
-            OKToast.error(context, error, OKToast.LENGTH_LONG).show()
-            viewModel.clearError()
-        }
-    }
-
-    if (categories.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
-        ) {
-            items(categories, key = { it.id }) { category ->
-                MarketCategoryCard(
-                    category = category,
-                    onClick = { onOpenCategory(category.id) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketCategoryCard(
-    category: MarketV2ManifestCategory,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = marketCategoryIcon(category.id),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = marketCategoryLabel(category.id),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-private fun marketCategoryIcon(categoryId: String): ImageVector {
-    return MarketCategoryIconById[categoryId] ?: Icons.Default.Folder
-}
-
-@Composable
-private fun MarketCategoryDetailPane(
-    categoryId: String,
-    onOpenEntry: (MarketV2Entry) -> Unit
-) {
-    MarketTypedListPane(
-        stateKey = "market-category-$categoryId-types",
-        scopeFactory = { selectedType ->
-            if (selectedType == MarketCategoryTypeFilter.ALL) {
-                UnifiedMarketBrowseScope.category(categoryId)
-            } else {
-                UnifiedMarketBrowseScope.typeCategory(selectedType.wireType, categoryId)
-            }
-        },
-        config = UnifiedMarketCategoryConfig,
-        viewModelKeyFactory = { selectedType -> "market-category-${categoryId}-${selectedType.name}" },
-        onOpenEntry = onOpenEntry
-    )
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MarketTypedListPane(
-    stateKey: String,
-    scopeFactory: (MarketCategoryTypeFilter) -> UnifiedMarketBrowseScope,
-    config: com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseSectionConfig,
-    viewModelKeyFactory: (MarketCategoryTypeFilter) -> String,
+    initialTab: MarketHomeTab,
     onOpenEntry: (MarketV2Entry) -> Unit,
     onOpenBuiltInDetail: ((String) -> Unit)? = null,
+    fixedCategory: String? = null,
+    onPickCategory: ((String) -> Unit)? = null,
+    actions: @Composable () -> Unit = {},
 ) {
-    var selectedType by rememberSaveable(stateKey) { mutableStateOf(MarketCategoryTypeFilter.ALL) }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        SecondaryScrollableTabRow(
-            contentColor = TabRowDefaults.primaryContentColor,
-            selectedTabIndex = selectedType.ordinal,
-            edgePadding = 12.dp
-        ) {
-            MarketCategoryTypeFilter.entries.forEach { filter ->
-                Tab(
-                    selected = selectedType == filter,
-                    onClick = { selectedType = filter },
-                    text = {
-                        Text(
-                            text = stringResource(filter.labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+    val context = LocalContext.current
+    val config = UnifiedMarketBrowseConfig
+    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+    var category by rememberSaveable(fixedCategory) { mutableStateOf(fixedCategory.orEmpty()) }
+    var chooseCategory by remember { mutableStateOf(onPickCategory != null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(MarketSortOption.UPDATED) }
+    var featured by rememberSaveable { mutableStateOf(false) }
+    var builtIn by rememberSaveable { mutableStateOf(false) }
+    val tabStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val supportsBuiltIn = onOpenBuiltInDetail != null && tab in listOf(MarketHomeTab.ALL, MarketHomeTab.PACKAGE, MarketHomeTab.SCRIPT)
+    val scope = when {
+        category.isEmpty() && tab == MarketHomeTab.ALL -> UnifiedMarketBrowseScope.All
+        category.isEmpty() -> UnifiedMarketBrowseScope.type(tab.wireType)
+        tab == MarketHomeTab.ALL -> UnifiedMarketBrowseScope.category(category)
+        else -> UnifiedMarketBrowseScope.typeCategory(tab.wireType, category)
+    }
+    val viewKey = "market:${fixedCategory.orEmpty()}:${tab.name}:$category"
+    val vm: UnifiedMarketBrowseViewModel = viewModel(key = viewKey,
+        factory = UnifiedMarketBrowseViewModel.Factory(context.applicationContext, scope))
+    val entries by key(vm) { vm.entries.collectAsState() }
+    val loading by key(vm) { vm.isLoading.collectAsState() }
+    val loadingMore by key(vm) { vm.isLoadingMore.collectAsState() }
+    val hasMore by key(vm) { vm.hasMore.collectAsState() }
+    val error by key(vm) { vm.errorMessage.collectAsState() }
+    val installs by vm.installStates.collectAsState()
+    val localInstalls by key(vm) { vm.localInstallStates.collectAsState() }
+    val categories by key(vm) { vm.categories.collectAsState() }
+    val complete by key(vm) { vm.complete.collectAsState() }
+    val currentScreen = LocalIsCurrentScreen.current
+    val initialPosition = remember(vm, builtIn) { vm.scrollPosition }
+    val visibleCount = remember(entries, complete, chooseCategory) {
+        if (chooseCategory && complete) entries.groupingBy { it.categoryId }.eachCount() else emptyMap()
+    }
+    val cards = remember(entries, query, sort, category, featured, builtIn) {
+        if (query.isBlank() && !featured && !builtIn && category.isEmpty() && sort == MarketSortOption.UPDATED)
+            marketSpotlights(entries) else emptyList()
+    }
+    BindMarketSearchToTopBar(true, query, { query = it }, config.searchPlaceholderRes, additionalActions = actions)
+    LaunchedEffect(vm, builtIn, sort, query, featured) {
+        if (!builtIn) vm.browse(sort, query, featured)
+    }
+    LaunchedEffect(vm, builtIn, currentScreen, installs.keys.toSet()) {
+        if (currentScreen && !builtIn && installs.isEmpty()) vm.refreshInstalled()
+    }
+    LaunchedEffect(vm, chooseCategory) {
+        if (chooseCategory && categories.isEmpty()) vm.loadManifest()
+    }
+    LaunchedEffect(vm, currentScreen, error) {
+        if (currentScreen) error?.let { OKToast.error(context, it, OKToast.LENGTH_LONG).show(); vm.clearError() }
+    }
+    if (chooseCategory) {
+        HubDialog(stringResource(R.string.hub_browse_categories), { chooseCategory = false }) {
+            val ids = categories.map { it.id }.distinct()
+            val choices = if (onPickCategory == null) listOf("") + ids else ids
+            if (ids.isEmpty() && vm.manifestLoading.collectAsState().value) {
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
+            } else if (ids.isEmpty()) {
+                TextButton(onClick = vm::loadManifest) { Text(stringResource(R.string.refresh)) }
+            }
+            choices.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { id ->
+                        val all = id.isEmpty()
+                        HubChoice(if (all) stringResource(R.string.hub_all_categories) else marketCategoryLabel(id),
+                            if (all) hubIcon("layout-grid") else MarketCategoryIconById[id] ?: Icons.Default.Folder,
+                            checked = category == id, modifier = Modifier.weight(1f),
+                            count = if (!all && category.isEmpty() && complete) visibleCount.getOrDefault(id, 0) else null) {
+                            chooseCategory = false
+                            if (onPickCategory != null) onPickCategory(id) else category = id
+                        }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent, divider = { HubDivider() },
+            indicator = { TabRowDefaults.PrimaryIndicator(modifier = Modifier.tabIndicatorOffset(tab.ordinal), width = 46.dp, height = 2.dp) }) {
+            MarketHomeTab.entries.forEach { type ->
+                Tab(selected = tab == type, onClick = {
+                    tab = type
+                    if (type == MarketHomeTab.SKILL || type == MarketHomeTab.MCP) builtIn = false
+                }, selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+                    Box(Modifier.heightIn(min = 46.dp).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(type.labelRes), style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        val controls: @Composable () -> Unit = {
+            MarketBrowseControls(sort, { sort = it }, config.sortOptions, featured, { featured = it },
+                supportsBuiltIn, builtIn, { builtIn = it },
+                category = category.takeIf { fixedCategory == null },
+                count = if (complete && !loading) entries.size else null,
+                onChooseCategory = { chooseCategory = true }, onClearCategory = { category = "" },
+                onRefresh = vm::loadEntries, loading = loading)
+        }
+        tabStates.SaveableStateProvider(viewKey) {
+            var page by rememberSaveable { mutableStateOf(0) }
+            if (builtIn && supportsBuiltIn && onOpenBuiltInDetail != null) {
+                Box(Modifier.padding(horizontal = 20.dp)) { controls() }
+                BuiltInMarketPanel(query, tab.wireType, onOpenBuiltInDetail)
+            } else {
+                MarketBrowseSection(
+                    items = entries, isLoading = loading, isLoadingMore = loadingMore, hasMore = hasMore,
+                    searchQuery = query, sortOption = sort, featuredOnly = featured,
+                    onRefresh = vm::loadEntries, onLoadMore = vm::loadMoreEntries, config = config,
+                    itemKey = { "entry:${it.id}" },
+                    initialFirstVisibleItemIndex = initialPosition.first,
+                    initialFirstVisibleItemScrollOffset = initialPosition.second,
+                    onScrollPositionChanged = vm::updateListScrollPosition,
+                    updatedAtSelector = { it.updatedAt ?: it.publishedAt ?: it.createdAt.orEmpty() },
+                    header = {
+                        MarketSpotlight(cards, page, { page = it }, onOpenEntry)
+                        controls()
+                    },
+                    entryFactory = { entry ->
+                        entry.toUnifiedMarketBrowseEntry(installs, localInstalls, onOpenEntry, vm::installEntry)
+                    },
                 )
             }
         }
-
-        UnifiedMarketListPane(
-            scope = scopeFactory(selectedType),
-            config = config,
-            viewModelKey = viewModelKeyFactory(selectedType),
-            onOpenEntry = onOpenEntry,
-            onOpenBuiltInDetail = onOpenBuiltInDetail
-        )
     }
 }
 

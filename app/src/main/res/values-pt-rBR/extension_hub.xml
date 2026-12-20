@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_market_title">Mercado de extensões</string>
+    <string name="hub_mcp_short">MCP</string>
+    <string name="hub_plugin_sort">Ordenar plugins</string>
+    <string name="hub_local">Local</string>
+    <string name="hub_resource_short">Pacote %1$s</string>
+    <string name="hub_expand">Expandir tudo</string>
+    <string name="hub_collapse">Recolher tudo</string>
+    <string name="hub_auto">Automação</string>
+    <string name="hub_experimental">Experimental</string>
+    <string name="hub_draw">Desenho</string>
+    <string name="hub_imported_label">Importados</string>
+    <string name="hub_import_skill">Importar habilidade</string>
+    <string name="hub_services">Serviços</string>
+    <string name="hub_add_service">Adicionar serviço</string>
+    <string name="hub_add_mcp">Adicionar serviço MCP</string>
+    <string name="hub_running">Serviços ativos</string>
+    <string name="hub_stopped">Serviços parados</string>
+    <string name="hub_empty_mcp">Nenhum serviço MCP</string>
+    <string name="hub_mcp_hint">Instale pelo mercado ou conecte um serviço remoto.</string>
+    <string name="hub_repo">Repo</string>
+    <string name="hub_zip">ZIP</string>
+    <string name="hub_remote">Remoto</string>
+    <string name="hub_config">Config.</string>
+    <string name="hub_manual">Manual</string>
+    <string name="hub_editors">Destaques</string>
+    <string name="hub_browse_categories">Explorar categorias</string>
+    <string name="hub_all_categories">Todas as categorias</string>
+    <string name="hub_earlier">Anteriores</string>
+    <string name="hub_load_more">Carregar mais</string>
+    <string name="hub_get">Obter</string>
+    <string name="hub_incompatible">Incompatível</string>
+    <string name="hub_publish">Publicar extensão</string>
+</resources>

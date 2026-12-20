@@ -1,7 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import androidx.compose.foundation.background
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
-import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
@@ -25,8 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,6 +74,8 @@ fun PluginTabContent(
     pluginOrder: List<String> = emptyList(),
     onSavePluginOrder: (List<String>) -> Unit = {},
     sort: PluginSortSelection = PluginSortSelection(),
+    showReorder: Boolean = false,
+    dismissReorder: () -> Unit = {},
     activities: Map<String, PluginActivity> = emptyMap()
 ) {
     val glassEnabled = rememberGlassAppearance().packageCards
@@ -96,6 +97,7 @@ fun PluginTabContent(
             customOrder = pluginOrder
         ).map { it.packageName }
     }
+    if (showReorder) HubOrderDialog(orderedPluginList, { plugins.getValue(it).displayName }, dismissReorder, onSavePluginOrder)
     var orderedItems by remember(orderedPluginList) { mutableStateOf(orderedPluginList) }
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -128,14 +130,14 @@ fun PluginTabContent(
                     else withContext(Dispatchers.IO) { loadPluginLogo(packageName) }
                 }
                 val logoPainter = if (details.isBuiltIn && details.logoResourceKey == null) {
-                    rememberBuiltInExtensionLogo(packageName, 32.dp)
+                    rememberBuiltInExtensionLogo(packageName, 36.dp)
                 } else {
                     rememberImageAssetPainter(
                         imageKey = "$packageName:${details.version}:${details.logoResourceKey}",
                         bytes = logo?.bytes,
                         mimeType = logo?.mimeType,
                         fileName = logo?.fileName,
-                        size = 32.dp
+                        size = 36.dp
                     )
                 }
                 ReorderableItem(
@@ -167,7 +169,9 @@ fun PluginTabContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                modifier = Modifier.size(36.dp).alpha(if (isEnabled) 1f else 0.55f),
+                                modifier = Modifier.size(40.dp).alpha(if (isEnabled) 1f else 0.75f)
+                                    .background(if (logoPainter == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                        else Color.Transparent, RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (logoPainter != null) {
@@ -175,15 +179,15 @@ fun PluginTabContent(
                                         painter = logoPainter,
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(36.dp)
                                     )
                                 } else {
-                                    // 默认图标跟随已启用的定制主色，自带 Logo 与禁用透明度沿用原样。
+                                    // 默认图标跟随定制主色，自带 Logo 保留原始配色。
                                     Icon(
-                                        imageVector = Icons.Default.Apps,
+                                        imageVector = hubIcon("puzzle"),
                                         contentDescription = null,
                                         tint = if (useCustomColors) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -191,9 +195,9 @@ fun PluginTabContent(
                             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
                                     text = details.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

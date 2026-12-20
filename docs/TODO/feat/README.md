@@ -129,3 +129,4 @@
 - [只读窗口与显示环境](theme-viewport/index.md)
 
 - [模型请求覆盖与账户余额](model-request-overrides/index.md)
+- [扩展管理、市场与会话图片](extension-hub/index.md)

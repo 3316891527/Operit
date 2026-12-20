@@ -1,49 +1,36 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import androidx.compose.foundation.layout.widthIn
+import com.ai.assistance.operit.ui.features.extensions.packages.market.marketTypeLabel
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Api
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NewReleases
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.rememberAsyncImagePainter
@@ -93,7 +79,6 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSta
 import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishArtifactType
 import com.ai.assistance.operit.ui.features.extensions.packages.market.labelResId
 import com.ai.assistance.operit.ui.features.extensions.packages.market.resolveMarketReviewSnapshot
-import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketNotificationBadge
 import com.ai.assistance.operit.ui.features.extensions.packages.market.RefreshMarketNotificationBadge
 import com.ai.assistance.operit.ui.features.extensions.packages.market.rememberMarketNotificationInbox
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.market.viewmodel.UnifiedMarketManageKind
@@ -101,20 +86,14 @@ import com.ai.assistance.operit.ui.features.extensions.packages.screens.market.v
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class ManageTypeTab(val labelRes: Int) {
-    ALL(R.string.market_tab_all),
-    SCRIPT(R.string.market_category_type_script),
-    PLUGIN(R.string.market_category_type_package);
+private enum class ManageTypeTab(val labelRes: Int, val wire: String) {
+    ALL(R.string.market_tab_all, ""),
+    PLUGIN(R.string.market_category_type_package, "package"),
+    SCRIPT(R.string.market_category_type_script, "script"),
+    SKILL(R.string.market_category_type_skill, "skill"),
+    MCP(R.string.hub_mcp_short, "mcp");
 
-    fun matches(type: String): Boolean = when (this) {
-        ALL -> true
-        PLUGIN -> type in setOf(
-            MarketStatsType.PACKAGE.wireValue,
-            MarketStatsType.SKILL.wireValue,
-            MarketStatsType.MCP.wireValue,
-        )
-        SCRIPT -> type == MarketStatsType.SCRIPT.wireValue
-    }
+    fun matches(type: String): Boolean = this == ALL || wire.equals(type, ignoreCase = true)
 }
 
 @Composable
@@ -159,17 +138,21 @@ fun UnifiedMarketManageScreen(
     var showReviewDialog by remember { mutableStateOf<MarketV2PublisherEntrySummary?>(null) }
     var showGitHubLogin by remember { mutableStateOf(false) }
 
+    var query by rememberSaveable { mutableStateOf("") }
+    var showPublish by remember { mutableStateOf(false) }
+    var showFilter by remember { mutableStateOf(false) }
     BindMarketSearchToTopBar(
-        enabled = false,
-        searchQuery = "",
-        onSearchQueryChanged = {},
+        enabled = true, searchQuery = query, onSearchQueryChanged = { query = it },
         searchPlaceholderRes = UnifiedMarketBrowseConfig.searchPlaceholderRes,
+        additionalActions = { MarketBell(inboxState.unreadCount, onNavigateToNotifications) },
     )
-
     // 账号切换时清除旧账号的发布列表和弹窗。
     LaunchedEffect(isLoggedIn, currentUser?.id) {
         viewModel.reset()
         selectedTab = ManageTypeTab.ALL
+        showPublish = false
+        showFilter = false
+        query = ""
         showDeleteDialog = null
         showReviewDialog = null
         if (isLoggedIn && currentUser != null) {
@@ -180,66 +163,77 @@ fun UnifiedMarketManageScreen(
     val accountReady = isLoggedIn && currentUser != null
     val showManageLoading = accountReady && !hasLoaded && errorMessage == null
     val showRequestLoading = accountReady && hasLoaded && isLoading
-    val filteredEntries = remember(entries, selectedTab) {
-        entries.filter { selectedTab.matches(it.type.lowercase()) }
+    val filteredEntries = remember(entries, selectedTab, query) {
+        entries.filter { selectedTab.matches(it.type) && it.title.contains(query.trim(), ignoreCase = true) }
     }
-
-    MarketManageScaffold(
-        isRefreshing = accountReady && isRefreshing,
-        onRefresh = {
-            if (accountReady) {
-                viewModel.loadEntries(refresh = true)
-                val accountId = inboxState.accountId
-                if (accountId == currentUser?.id && accountId != null) {
-                    coroutineScope.launch { inbox.refreshUnread(accountId) }
-                }
+    val refresh: () -> Unit = {
+        if (accountReady && !isRefreshing) {
+            viewModel.loadEntries(refresh = true)
+            val id = inboxState.accountId
+            if (id != null && id == currentUser?.id) coroutineScope.launch { inbox.refreshUnread(id) }
+        }
+    }
+    if (accountReady && showPublish) HubDialog(stringResource(R.string.hub_publish), { showPublish = false }) {
+        HubChoice(stringResource(R.string.market_publish_artifact), hubIcon("puzzle"),
+            detail = stringResource(R.string.market_creator_publish_artifact_hint)) {
+            showPublish = false
+            onNavigateToPublishArtifact()
+        }
+        HubChoice(stringResource(R.string.market_publish_skill), hubIcon("sparkles")) {
+            showPublish = false
+            onNavigateToPublishRepo(MarketStatsType.SKILL)
+        }
+        HubChoice(stringResource(R.string.market_publish_mcp), hubIcon("cable")) {
+            showPublish = false
+            onNavigateToPublishRepo(MarketStatsType.MCP)
+        }
+    }
+    if (accountReady && showFilter) HubDialog(stringResource(R.string.plugin_filter_action), { showFilter = false }) {
+        ManageTypeTab.entries.forEach { tab ->
+            val count = entries.count { tab.matches(it.type) && it.title.contains(query.trim(), ignoreCase = true) }
+            HubChoice("${stringResource(tab.labelRes)} · $count", hubIcon("list-filter"), selectedTab == tab) {
+                selectedTab = tab
+                showFilter = false
             }
-        },
-        embedded = embedded,
-    ) {
+        }
+        HubDivider()
+        Row(Modifier.fillMaxWidth()) {
+            CreatorStatCell(entries.count { it.isOpen() && it.listingState != "pending_listing" },
+                stringResource(R.string.published), Modifier.weight(1f))
+            CreatorStatCell(entries.count { it.resolveMarketReviewSnapshot().state == MarketReviewState.PENDING },
+                stringResource(R.string.market_review_pending), Modifier.weight(1f))
+            CreatorStatCell(entries.count { it.resolveMarketReviewSnapshot().state == MarketReviewState.CHANGES_REQUESTED },
+                stringResource(R.string.market_creator_needs_changes), Modifier.weight(1f))
+        }
+    }
+    MarketManageScaffold(isRefreshing = accountReady && isRefreshing, onRefresh = refresh, embedded = embedded) {
         item(key = "account") {
-            CreatorAccountHeader(
-                isLoggedIn = accountReady,
-                currentUser = currentUser,
-                publishedCount = entries.count { it.isOpen() && it.listingState != "pending_listing" },
-                reviewingCount = entries.count { it.resolveMarketReviewSnapshot().state == MarketReviewState.PENDING },
-                changesCount = entries.count { it.resolveMarketReviewSnapshot().state == MarketReviewState.CHANGES_REQUESTED },
-                unreadNotificationCount = if (inboxState.accountId == currentUser?.id) inboxState.unreadCount else 0,
-                onLogin = { showGitHubLogin = true },
-                onOpenAccount = onNavigateToGitHubAccount,
-                onLogout = { coroutineScope.launch { githubAuth.logout() } },
-                onOpenNotifications = onNavigateToNotifications,
-            )
+            CreatorAccountHeader(isLoggedIn = accountReady, currentUser = currentUser,
+                onLogin = { showGitHubLogin = true }, onOpenAccount = onNavigateToGitHubAccount,
+                onLogout = { coroutineScope.launch { githubAuth.logout() } })
+            HubDivider()
         }
         item(key = "publish") {
-            CreatorPublishSection(
-                enabled = accountReady,
-                onPublishArtifact = onNavigateToPublishArtifact,
-                onPublishSkill = { onNavigateToPublishRepo(MarketStatsType.SKILL) },
-                onPublishMcp = { onNavigateToPublishRepo(MarketStatsType.MCP) },
-            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.market_creator_my_publications), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                HubButton(stringResource(R.string.hub_publish), "plus", Modifier.widthIn(max = 165.dp), filled = true) {
+                    if (accountReady) showPublish = true else showGitHubLogin = true
+                }
+            }
         }
-        // Account data, filters and owned entries are private content; guests only see login and locked actions.
         if (accountReady) {
             item(key = "publications-header") {
-                Column(
-                    modifier = Modifier.padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.market_creator_my_publications),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    CreatorFilterRow(
-                        selected = selectedTab,
-                        counts = ManageTypeTab.entries.associateWith { tab ->
-                            entries.count { tab.matches(it.type.lowercase()) }
-                        },
-                        onSelected = { selectedTab = it },
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    HubButton(stringResource(selectedTab.labelRes), "list-filter", dropdown = true) { showFilter = true }
+                    TextButton(onClick = refresh, enabled = !isLoading && !isRefreshing) {
+                        Icon(hubIcon("refresh-cw"), null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stringResource(R.string.refresh))
+                    }
                 }
+                HubDivider()
             }
             errorMessage?.let { message ->
                 item(key = "error") { MarketManageErrorCard(message) }
@@ -316,155 +310,89 @@ fun UnifiedMarketManageScreen(
 private fun CreatorAccountHeader(
     isLoggedIn: Boolean,
     currentUser: GitHubUser?,
-    publishedCount: Int,
-    reviewingCount: Int,
-    changesCount: Int,
-    unreadNotificationCount: Int,
     onLogin: () -> Unit,
     onOpenAccount: () -> Unit,
     onLogout: () -> Unit,
-    onOpenNotifications: () -> Unit,
 ) {
-    androidx.compose.material3.Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (isLoggedIn && currentUser != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (currentUser.avatarUrl.isNotBlank()) {
-                        Image(
-                            painter = rememberAsyncImagePainter(currentUser.avatarUrl),
-                            contentDescription = stringResource(R.string.user_avatar),
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
-                            contentScale = ContentScale.Crop,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(52.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = currentUser.name?.takeIf { it.isNotBlank() } ?: currentUser.login,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "@${currentUser.login}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onOpenAccount) {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = stringResource(R.string.github_account),
-                        )
-                    }
-                    IconButton(onClick = onLogout) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = stringResource(R.string.logout),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        if (isLoggedIn && currentUser != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (currentUser.avatarUrl.isNotBlank()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(currentUser.avatarUrl),
+                        contentDescription = stringResource(R.string.user_avatar),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
                     Icon(
                         imageVector = Icons.Default.AccountCircle,
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(42.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.github_account_not_logged_in),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = stringResource(R.string.github_account_not_logged_in_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    OutlinedButton(onClick = onLogin) {
-                        Text(stringResource(R.string.login_github))
-                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = currentUser.name?.takeIf { it.isNotBlank() } ?: currentUser.login,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "@${currentUser.login}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onOpenAccount) {
+                    Icon(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = stringResource(R.string.github_account),
+                    )
+                }
+                IconButton(onClick = onLogout) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = stringResource(R.string.logout),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-
-            if (isLoggedIn) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CreatorStatCell(
-                        value = publishedCount,
-                        label = stringResource(R.string.published),
-                        modifier = Modifier.weight(1f),
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AccountCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.github_account_not_logged_in),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                    CreatorStatCell(
-                        value = reviewingCount,
-                        label = stringResource(R.string.market_review_pending),
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = stringResource(R.string.github_account_not_logged_in_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    CreatorStatCell(
-                        value = changesCount,
-                        label = stringResource(R.string.market_creator_needs_changes),
-                        modifier = Modifier.weight(1f),
-                        emphasis = changesCount > 0,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(role = Role.Button, onClick = onOpenNotifications)
-                            .padding(vertical = 9.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Box(modifier = Modifier.height(28.dp), contentAlignment = Alignment.Center) {
-                            MarketNotificationBadge(unreadNotificationCount) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.market_notifications_title),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                }
+                OutlinedButton(onClick = onLogin) {
+                    Text(stringResource(R.string.login_github))
                 }
             }
         }
@@ -496,136 +424,6 @@ private fun CreatorStatCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun CreatorPublishSection(
-    enabled: Boolean,
-    onPublishArtifact: () -> Unit,
-    onPublishSkill: () -> Unit,
-    onPublishMcp: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.publish_to_market),
-            color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        CreatorPublishAction(
-            title = stringResource(R.string.market_publish_artifact),
-            subtitle = stringResource(R.string.market_creator_publish_artifact_hint),
-            icon = Icons.Default.Extension,
-            enabled = enabled,
-            onClick = onPublishArtifact,
-        )
-        CreatorPublishAction(
-            title = stringResource(R.string.market_publish_skill),
-            subtitle = stringResource(R.string.market_category_type_skill),
-            icon = Icons.Default.AutoAwesome,
-            enabled = enabled,
-            onClick = onPublishSkill,
-        )
-        CreatorPublishAction(
-            title = stringResource(R.string.market_publish_mcp),
-            subtitle = stringResource(R.string.market_category_type_mcp),
-            icon = Icons.Default.Api,
-            enabled = enabled,
-            onClick = onPublishMcp,
-        )
-    }
-}
-
-@Composable
-private fun CreatorPublishAction(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val titleColor = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
-    val detailColor = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f)
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (enabled) colors.surfaceContainerLow else colors.onSurface.copy(alpha = 0.04f),
-        contentColor = titleColor,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp)
-                    .background(
-                        color = if (enabled) colors.primaryContainer else colors.onSurface.copy(alpha = 0.06f),
-                        shape = RoundedCornerShape(12.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (enabled) colors.onPrimaryContainer else detailColor,
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(text = title, color = titleColor, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(text = subtitle, color = detailColor, style = MaterialTheme.typography.bodySmall)
-            }
-            Icon(
-                imageVector = if (enabled) Icons.Default.ChevronRight else Icons.Default.Lock,
-                contentDescription = if (enabled) null else stringResource(R.string.market_creator_publish_locked),
-                tint = detailColor,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CreatorFilterRow(
-    selected: ManageTypeTab,
-    counts: Map<ManageTypeTab, Int>,
-    onSelected: (ManageTypeTab) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ManageTypeTab.entries.forEach { tab ->
-            val isSelected = tab == selected
-            val shape = RoundedCornerShape(50)
-            val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-            Surface(
-                modifier = Modifier.heightIn(min = 28.dp).clip(shape).selectable(
-                    selected = isSelected,
-                    role = Role.Tab,
-                    onClick = { onSelected(tab) },
-                ),
-                shape = shape,
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(text = stringResource(tab.labelRes), style = MaterialTheme.typography.labelSmall, color = contentColor)
-                    Text(text = counts.getValue(tab).toString(), style = MaterialTheme.typography.labelSmall, color = contentColor.copy(alpha = 0.75f))
-                }
-            }
-        }
     }
 }
 
@@ -723,7 +521,17 @@ private fun ManagedEntryCard(
     MarketManageItemCard(
         title = entry.title,
         description = entry.manageSummaryText(),
-        showActions = canPublishNewVersion || canSubmitRevision || (canManageEntry && entry.isOpen()),
+        summary = {
+            val status = when {
+                review.state != MarketReviewState.APPROVED -> review.state.labelResId()
+                canOpenPublicEntry -> R.string.published
+                else -> R.string.market_review_step_scheduled
+            }
+            Text(stringResource(marketTypeLabel(entry.type.lowercase())), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium)
+            Text(" · ${stringResource(status)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
+                color = if (review.state == MarketReviewState.REJECTED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        },
         onClick = {
             if (canOpenPublicEntry) {
                 viewModel.openEntryDetail(entry, onNavigateToDetail)
@@ -761,12 +569,13 @@ private fun ManagedEntryCard(
                 )
             }
         },
-        actions = {
+        actions = { close ->
             if (canManageEntry && canOpenPublicEntry) {
                 MarketManageSecondaryActionButton(
                     label = stringResource(R.string.edit),
                     icon = Icons.Default.Edit,
                     onClick = {
+                        close()
                         viewModel.openEntryDetail(entry) { fullEntry ->
                             when (val type = fullEntry.marketStatsType()) {
                                 MarketStatsType.SCRIPT,
@@ -784,6 +593,7 @@ private fun ManagedEntryCard(
                     label = stringResource(R.string.market_publish_new_version),
                     icon = Icons.Default.NewReleases,
                     onClick = {
+                        close()
                         val openNewVersionScreen = { fullEntry: MarketV2Entry ->
                             when (val type = fullEntry.marketStatsType()) {
                                 MarketStatsType.SCRIPT,
@@ -805,14 +615,14 @@ private fun ManagedEntryCard(
                 MarketManageDangerActionButton(
                     label = stringResource(R.string.remove),
                     icon = Icons.Default.Delete,
-                    onClick = { onDelete(entry) }
+                    onClick = { close(); onDelete(entry) }
                 )
             }
             if (canSubmitRevision) {
                 MarketManagePrimaryActionButton(
                     label = stringResource(R.string.market_manage_submit_revision),
                     icon = Icons.Default.NewReleases,
-                    onClick = { onRequestRevision(entry) }
+                    onClick = { close(); onRequestRevision(entry) }
                 )
             }
         }

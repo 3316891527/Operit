@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_market_title">Pasaran sambungan</string>
+    <string name="hub_mcp_short">MCP</string>
+    <string name="hub_plugin_sort">Isih pemalam</string>
+    <string name="hub_local">Tempatan</string>
+    <string name="hub_resource_short">Pek %1$s</string>
+    <string name="hub_expand">Kembangkan semua</string>
+    <string name="hub_collapse">Runtuhkan semua</string>
+    <string name="hub_auto">Automasi</string>
+    <string name="hub_experimental">Percubaan</string>
+    <string name="hub_draw">Lukisan</string>
+    <string name="hub_imported_label">Diimport</string>
+    <string name="hub_import_skill">Import kemahiran</string>
+    <string name="hub_services">Perkhidmatan</string>
+    <string name="hub_add_service">Tambah servis</string>
+    <string name="hub_add_mcp">Tambah servis MCP</string>
+    <string name="hub_running">Servis berjalan</string>
+    <string name="hub_stopped">Servis dihentikan</string>
+    <string name="hub_empty_mcp">Belum ada servis MCP</string>
+    <string name="hub_mcp_hint">Pasang dari pasaran atau sambung ke servis jauh.</string>
+    <string name="hub_repo">Repo</string>
+    <string name="hub_zip">ZIP</string>
+    <string name="hub_remote">Jauh</string>
+    <string name="hub_config">Konfig.</string>
+    <string name="hub_manual">Manual</string>
+    <string name="hub_editors">Pilihan editor</string>
+    <string name="hub_browse_categories">Lihat kategori</string>
+    <string name="hub_all_categories">Semua kategori</string>
+    <string name="hub_earlier">Terdahulu</string>
+    <string name="hub_load_more">Muat lagi</string>
+    <string name="hub_get">Dapatkan</string>
+    <string name="hub_incompatible">Tidak serasi</string>
+    <string name="hub_publish">Terbitkan sambungan</string>
+</resources>

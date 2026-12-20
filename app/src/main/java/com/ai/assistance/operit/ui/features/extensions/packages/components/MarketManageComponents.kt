@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.components
 
+import androidx.compose.runtime.*
+import androidx.compose.material3.IconButton
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -44,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,75 +92,34 @@ fun MarketManageItemCard(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    showActions: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    leadingContent: @Composable RowScope.() -> Unit = {},
-    headerContent: @Composable RowScope.() -> Unit = {},
-    supportingContent: @Composable ColumnScope.() -> Unit = {},
-    actions: @Composable RowScope.() -> Unit
+    summary: @Composable RowScope.() -> Unit,
+    onClick: () -> Unit,
+    leadingContent: @Composable RowScope.() -> Unit,
+    headerContent: @Composable RowScope.() -> Unit,
+    supportingContent: @Composable ColumnScope.() -> Unit,
+    actions: @Composable RowScope.(close: () -> Unit) -> Unit,
 ) {
-    val clickableModifier =
-        if (onClick != null) {
-            modifier.clickable(onClick = onClick)
-        } else {
-            modifier
+    var showDetails by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        leadingContent()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, content = summary)
         }
-
-    Box(modifier = clickableModifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, content = leadingContent)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        headerContent()
-                    }
-                }
-            }
-
-            if (description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                content = supportingContent
-            )
-
-            if (showActions) {
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    actions()
-                }
-            }
+        IconButton(onClick = { showDetails = true }) {
+            Icon(hubIcon("ellipsis"), stringResource(R.string.more), Modifier.size(18.dp))
+        }
+    }
+    HubDivider(Modifier.padding(start = 54.dp))
+    if (showDetails) HubDialog(title, { showDetails = false }) {
+        Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), content = headerContent)
+        Text(description, modifier = Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        supportingContent()
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+            actions { showDetails = false }
         }
     }
 }

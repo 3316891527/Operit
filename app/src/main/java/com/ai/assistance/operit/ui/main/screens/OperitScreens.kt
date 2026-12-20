@@ -210,9 +210,10 @@ sealed class Screen(
         ) {
             val context = LocalContext.current
             PackageManagerScreen(
-                onNavigateToMCPMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
-                onNavigateToSkillMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
-                onNavigateToArtifactMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
+                onNavigateToMCPMarket = { navigateTo(Market(MarketHomeTab.MCP)) },
+                onNavigateToSkillMarket = { navigateTo(Market(MarketHomeTab.SKILL)) },
+                onNavigateToScriptMarket = { navigateTo(Market(MarketHomeTab.SCRIPT)) },
+                onNavigateToArtifactMarket = { navigateTo(Market(MarketHomeTab.PACKAGE)) },
                 onOpenMarketDetail = { entry ->
                     navigateTo(MarketEntryDetail(entry = entry))
                 },
@@ -252,8 +253,8 @@ sealed class Screen(
         override fun getTitle(): String = title
     }
 
-    data class Market(val initialTab: MarketHomeTab = MarketHomeTab.ALL) :
-            Screen(navItem = NavItem.Packages, titleRes = R.string.screen_title_market) {
+    data class Market(val initialTab: MarketHomeTab = MarketHomeTab.ALL, val chooseCategory: Boolean = false) :
+            Screen(navItem = NavItem.Packages, titleRes = R.string.hub_market_title) {
         @Composable
         override fun Content(
                 navController: NavController,
@@ -267,22 +268,10 @@ sealed class Screen(
             UnifiedMarketScreen(
                 initialTab = initialTab,
                 onNavigateToBuiltInDetail = { navigateTo(BuiltInMarketDetail(it)) },
-                onNavigateToArtifactPublish = { navigateTo(ArtifactPublish) },
-                onNavigateToRepoPublish = { type -> navigateTo(RepoPublish(type)) },
-                onNavigateToGitHubAccount = { navigateTo(GitHubAccount) },
-                onNavigateToEditArtifact = { issue -> navigateTo(ArtifactEdit(issue)) },
-                onNavigateToEditRepo = { type, issue -> navigateTo(RepoEdit(type, issue)) },
-                onNavigateToPublishArtifactVersion = { issue, canEditEntry ->
-                    navigateTo(ArtifactContinuePublish(issue.toArtifactPublishClusterContext(canEditEntry)))
-                },
-                onNavigateToPublishRepoVersion = { type, issue, canEditEntry ->
-                    navigateTo(RepoPublishVersion(type, issue, canEditEntry))
-                },
+                onNavigateToCreator = { navigateTo(MarketManage) },
+                onPickCategory = if (chooseCategory) ({ id -> navigateTo(MarketCategory(id)) }) else null,
                 onNavigateToDetail = { issue ->
                     navigateTo(MarketEntryDetail(issue))
-                },
-                onNavigateToCategory = { categoryId ->
-                    navigateTo(MarketCategory(categoryId))
                 },
                 onNavigateToNotifications = {
                     navigateTo(MarketNotifications)

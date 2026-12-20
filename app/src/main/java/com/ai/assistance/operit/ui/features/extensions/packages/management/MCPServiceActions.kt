@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.management
 
+import androidx.compose.foundation.background
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,7 @@ import com.ai.assistance.operit.R
 /** 将 MCP 初始化和刷新放在状态行，明确区分导入与服务启动。 */
 @Composable
 fun MCPServiceActions(
+    running: Boolean,
     readyCount: Int,
     enabledCount: Int,
     isLoading: Boolean,
@@ -26,21 +28,23 @@ fun MCPServiceActions(
     onRefresh: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(
+            MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)
+        ).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.mcp_management), style = MaterialTheme.typography.titleSmall,
+            Text(stringResource(if (running) R.string.hub_running else R.string.hub_stopped), style = MaterialTheme.typography.titleSmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.mcp_services_ready_count, readyCount, enabledCount),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FilledTonalButton(
+        OutlinedButton(
             onClick = onStart,
             enabled = !isLoading && !isRefreshing,
             shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 5.dp),
         ) {
             if (isLoading) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

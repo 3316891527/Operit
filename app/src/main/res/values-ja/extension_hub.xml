@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_market_title">拡張機能マーケット</string>
+    <string name="hub_mcp_short">MCP</string>
+    <string name="hub_plugin_sort">プラグインの並べ替え</string>
+    <string name="hub_local">ローカル</string>
+    <string name="hub_resource_short">リソース %1$s</string>
+    <string name="hub_expand">すべて展開</string>
+    <string name="hub_collapse">すべて折りたたむ</string>
+    <string name="hub_auto">自動化</string>
+    <string name="hub_experimental">試験的機能</string>
+    <string name="hub_draw">描画</string>
+    <string name="hub_imported_label">インポート済み</string>
+    <string name="hub_import_skill">スキルを追加</string>
+    <string name="hub_services">サービス</string>
+    <string name="hub_add_service">サービスを追加</string>
+    <string name="hub_add_mcp">MCP サービスを追加</string>
+    <string name="hub_running">サービス実行中</string>
+    <string name="hub_stopped">サービス停止中</string>
+    <string name="hub_empty_mcp">MCP サービスはありません</string>
+    <string name="hub_mcp_hint">マーケットから追加するか、リモートサービスに接続します。</string>
+    <string name="hub_repo">リポジトリ</string>
+    <string name="hub_zip">ZIP</string>
+    <string name="hub_remote">リモート</string>
+    <string name="hub_config">設定</string>
+    <string name="hub_manual">手動</string>
+    <string name="hub_editors">おすすめ</string>
+    <string name="hub_browse_categories">カテゴリを見る</string>
+    <string name="hub_all_categories">すべてのカテゴリ</string>
+    <string name="hub_earlier">以前</string>
+    <string name="hub_load_more">さらに読み込む</string>
+    <string name="hub_get">入手</string>
+    <string name="hub_incompatible">非対応</string>
+    <string name="hub_publish">拡張機能を公開</string>
+</resources>

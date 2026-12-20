@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -26,14 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoMode
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +57,10 @@ fun PackageTabContent(
     enabledPackageNames: List<String>,
     isLoading: Boolean,
     isSearchActive: Boolean,
-    onQuickPluginCreatorClick: () -> Unit,
+    showGroups: Boolean,
+    dismissGroups: () -> Unit,
+    collapsedGroups: List<String>,
+    onCollapsedGroupsChange: (List<String>) -> Unit,
     onPackageClick: (String) -> Unit,
     onTogglePackage: (String, Boolean) -> Unit
 ) {
@@ -66,7 +69,7 @@ fun PackageTabContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 20.dp)
     ) {
         if (packages.isEmpty() && isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -101,17 +104,27 @@ fun PackageTabContent(
                 val drawColor = MaterialTheme.colorScheme.secondary
                 val otherColor = MaterialTheme.colorScheme.onSurfaceVariant
 
+                fun toggle(group: String) {
+                    onCollapsedGroupsChange(if (group in collapsedGroups) collapsedGroups - group else collapsedGroups + group)
+                }
+                if (showGroups) HubDialog(stringResource(R.string.html_export_group), dismissGroups) {
+                    HubChoice(stringResource(R.string.hub_expand), hubIcon("layers")) {
+                        onCollapsedGroupsChange(emptyList())
+                        dismissGroups()
+                    }
+                    HubChoice(stringResource(R.string.hub_collapse), hubIcon("layers")) {
+                        onCollapsedGroupsChange(sortedCategories)
+                        dismissGroups()
+                    }
+                    HubDivider()
+                    sortedCategories.forEach { category ->
+                        HubChoice(scriptGroupLabel(category), hubIcon("folder"), category !in collapsedGroups) { toggle(category) }
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp)
+                    contentPadding = PaddingValues(bottom = 32.dp)
                 ) {
-                    if (!isSearchActive) {
-                        item(key = "quick_plugin_creator_entry") {
-                            QuickPluginCreatorEntry(onClick = onQuickPluginCreatorClick)
-                        }
-                    }
-
                     if (packages.isEmpty()) {
                         item(key = "empty_packages_state") {
                             EmptyState(
@@ -135,17 +148,23 @@ fun PackageTabContent(
                             else -> otherColor
                         }
 
-                        items(
-                            packagesInCategory.keys.toList(),
-                            key = { it }
-                        ) { packageName ->
-                            val isFirstInCategory = packageName == packagesInCategory.keys.first()
-
+                        val folded = category in collapsedGroups
+                        item(key = "group:$category") {
+                            Row(Modifier.fillMaxWidth().clickable { toggle(category) }.heightIn(min = 42.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${scriptGroupLabel(category)}   ${packagesInCategory.size}",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HubDivider(Modifier.weight(1f))
+                                Icon(hubIcon(if (folded) "chevron-right" else "chevron-down"), null, Modifier.size(14.dp))
+                            }
+                        }
+                        val names = packagesInCategory.keys.toList()
+                        if (!folded) items(names, key = { "script:$it" }) { packageName ->
                             PackageListItemWithTag(
                                 packageName = packageName,
                                 toolPackage = packagesInCategory[packageName],
                                 isImported = enabledPackageNames.contains(packageName),
-                                categoryTag = if (isFirstInCategory) category else null,
+                                categoryTag = null,
                                 category = category,
                                 categoryColor = categoryColor,
                                 onPackageClick = { onPackageClick(packageName) },
@@ -153,6 +172,7 @@ fun PackageTabContent(
                                     onTogglePackage(packageName, isChecked)
                                 }
                             )
+                            if (packageName != names.last()) HubDivider(Modifier.padding(start = 50.dp))
                         }
                     }
                 }
@@ -168,61 +188,12 @@ fun PackageTabContent(
 }
 
 @Composable
-private fun QuickPluginCreatorEntry(
-    onClick: () -> Unit
-) {
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        onClick = onClick,
-        colors =
-            CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AutoMode,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.quick_plugin_creator_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = stringResource(R.string.quick_plugin_creator_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
+private fun scriptGroupLabel(group: String): String = when (group) {
+    "Automatic" -> stringResource(R.string.hub_auto)
+    "Experimental" -> stringResource(R.string.hub_experimental)
+    "Draw" -> stringResource(R.string.hub_draw)
+    "Other" -> stringResource(R.string.market_category_other)
+    else -> group
 }
 
 @Composable
@@ -292,16 +263,16 @@ internal fun PackageListItemWithTag(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            horizontal = 16.dp,
-                            vertical = if (categoryTag != null) 4.dp else 8.dp
+                            horizontal = if (preview) 16.dp else 0.dp,
+                            vertical = if (categoryTag != null) 4.dp else 9.dp
                         ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val logo = if (toolPackage?.isBuiltIn == true) {
-                    rememberBuiltInExtensionLogo(packageName, 20.dp)
+                    rememberBuiltInExtensionLogo(packageName, 32.dp)
                 } else null
                 if (logo != null) {
-                    Image(logo, contentDescription = null, modifier = Modifier.size(20.dp), contentScale = ContentScale.Fit)
+                    Image(logo, contentDescription = null, modifier = Modifier.size(34.dp), contentScale = ContentScale.Fit)
                 } else {
                     Icon(
                         imageVector = when (category) {
@@ -312,11 +283,11 @@ internal fun PackageListItemWithTag(
                             else -> Icons.Default.Extension
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(34.dp),
                         tint = categoryColor
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayName,

@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.management
 
-import androidx.compose.material.icons.automirrored.filled.Sort
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
@@ -14,79 +13,100 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.components.ActionSheet
-import com.ai.assistance.operit.ui.components.ActionSheetItem
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+internal data class HubCounts(val total: Int, val enabled: Int, val builtIn: Int? = null)
 
 @Composable
-fun PluginListToolbar(
-    count: Int,
+internal fun HubFilter(counts: HubCounts, filter: PluginFilter, onSelect: (PluginFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    HubButton(stringResource(filterLabel(filter)), "list-filter", active = filter != PluginFilter.ALL, dropdown = true) { open = true }
+    if (open) HubDialog(stringResource(R.string.plugin_filter_action), { open = false }) {
+        PluginFilter.entries.forEach { option ->
+            val count = when (option) {
+                PluginFilter.ALL -> counts.total
+                PluginFilter.ENABLED -> counts.enabled
+                PluginFilter.DISABLED -> counts.total - counts.enabled
+                PluginFilter.BUILT_IN -> counts.builtIn ?: return@forEach
+            }
+            val icon = when (option) {
+                PluginFilter.ALL -> hubIcon("layout-grid")
+                PluginFilter.ENABLED -> Icons.Default.ToggleOn
+                PluginFilter.DISABLED -> Icons.Default.ToggleOff
+                PluginFilter.BUILT_IN -> hubIcon("package")
+            }
+            HubChoice("${stringResource(filterLabel(option))} · $count", icon, filter == option) {
+                onSelect(option)
+                open = false
+            }
+        }
+    }
+}
+
+private fun filterLabel(filter: PluginFilter): Int = when (filter) {
+    PluginFilter.ALL -> R.string.hub_all
+    PluginFilter.ENABLED -> R.string.extension_detail_enabled
+    PluginFilter.DISABLED -> R.string.model_v51_disabled
+    PluginFilter.BUILT_IN -> R.string.hub_filter_builtin
+}
+
+@Composable
+internal fun PluginListToolbar(
+    counts: HubCounts,
     sort: PluginSortSelection,
     filter: PluginFilter,
     onSortChanged: (PluginSortSelection) -> Unit,
     onFilterChanged: (PluginFilter) -> Unit,
-    showSorting: Boolean = true,
-    scripts: Boolean = false,
-    updateControls: (@Composable () -> Unit)? = null,
+    onGroup: (() -> Unit)? = null,
+    onReorder: () -> Unit = {},
+    updateControls: @Composable () -> Unit,
 ) {
     var showSort by remember { mutableStateOf(false) }
-    var showFilter by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(filterLabel(filter, scripts)), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(stringResource(if (scripts) R.string.script_list_count else R.string.plugin_list_count, count),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HubFilter(counts, filter, onFilterChanged)
+            if (onGroup != null) {
+                HubButton(stringResource(R.string.html_export_group), "layers", dropdown = true, onClick = onGroup)
+            } else {
+                val label = if (sort.mode == PluginSortMode.CUSTOM) R.string.custom else sortLabel(sort.mode)
+                HubButton(stringResource(label), "arrow-up-down", dropdown = true) { showSort = true }
+            }
         }
-        updateControls?.invoke()
-        if (showSorting) IconButton(onClick = { showSort = true }, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.plugin_sort_action))
-        }
-        IconButton(onClick = { showFilter = true }, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.plugin_filter_action),
-                tint = if (filter == PluginFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface)
-        }
+        Box(Modifier.widthIn(max = 158.dp), contentAlignment = Alignment.CenterEnd) { updateControls() }
     }
+    HubDivider()
     if (showSort) {
-        ActionSheet(stringResource(R.string.plugin_sort_action), onDismissRequest = { showSort = false }) {
+        var draft by remember { mutableStateOf(sort) }
+        HubDialog(stringResource(R.string.hub_plugin_sort), { showSort = false }, footer = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showSort = false }) { Text(stringResource(R.string.cancel)) }
+                Button(onClick = { onSortChanged(draft); showSort = false }, shape = RoundedCornerShape(9.dp)) {
+                    Text(stringResource(R.string.colorpicker_apply))
+                }
+            }
+        }) {
             PluginSortMode.entries.forEach { mode ->
-                ActionSheetItem(stringResource(sortLabel(mode)), sortIcon(mode), selected = sort.mode == mode) {
-                    // 保留时间排序默认倒序的规则，面板内可继续切换正反方向。
-                    onSortChanged(if (sort.mode == mode) sort else PluginSortSelection(
-                        mode = mode,
-                        descending = mode == PluginSortMode.INSTALLED || mode == PluginSortMode.LAST_USED,
-                    ))
+                HubChoice(stringResource(sortLabel(mode)), sortIcon(mode), draft.mode == mode) {
+                    if (draft.mode != mode) draft = PluginSortSelection(mode,
+                        mode == PluginSortMode.INSTALLED || mode == PluginSortMode.LAST_USED)
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            listOf(false, true).forEach { descending ->
-                ActionSheetItem(
-                    stringResource(if (descending) R.string.plugin_sort_reverse else R.string.plugin_sort_forward),
-                    if (descending) Icons.Default.South else Icons.Default.North,
-                    selected = sort.descending == descending,
-                ) {
-                    onSortChanged(sort.copy(descending = descending))
-                    showSort = false
+            Text(stringResource(R.string.workspace_sqlite_direction), Modifier.padding(8.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(false, true).forEach { reverse ->
+                    HubChoice(stringResource(if (reverse) R.string.plugin_sort_reverse else R.string.plugin_sort_forward),
+                        if (reverse) Icons.Default.South else Icons.Default.North,
+                        checked = reverse == draft.descending, modifier = Modifier.weight(1f)) {
+                        draft = draft.copy(descending = reverse)
+                    }
                 }
             }
-        }
-    }
-    if (showFilter) {
-        ActionSheet(stringResource(R.string.plugin_filter_action), onDismissRequest = { showFilter = false }) {
-            PluginFilter.entries.forEach { option ->
-                ActionSheetItem(stringResource(filterLabel(option, scripts)),
-                    when (option) {
-                        PluginFilter.ALL -> Icons.Default.Apps
-                        PluginFilter.ENABLED -> Icons.Default.ToggleOn
-                        PluginFilter.DISABLED -> Icons.Default.ToggleOff
-                        PluginFilter.BUILT_IN -> Icons.Default.Apps
-                    }, selected = filter == option) {
-                    onFilterChanged(option)
-                    showFilter = false
-                }
+            TextButton(onClick = { showSort = false; onReorder() }) {
+                Icon(hubIcon("grip-vertical"), null, Modifier.size(16.dp))
+                Text(stringResource(R.string.model_keys_reorder))
             }
         }
     }
@@ -108,11 +128,4 @@ private fun sortLabel(mode: PluginSortMode): Int = when (mode) {
     PluginSortMode.INSTALLED -> R.string.plugin_sort_installed
     PluginSortMode.LAST_USED -> R.string.plugin_sort_last_used
     PluginSortMode.ENABLED -> R.string.plugin_sort_enabled
-}
-
-private fun filterLabel(filter: PluginFilter, scripts: Boolean): Int = when (filter) {
-    PluginFilter.ALL -> if (scripts) R.string.script_filter_all else R.string.plugin_filter_all
-    PluginFilter.ENABLED -> if (scripts) R.string.script_filter_enabled else R.string.plugin_filter_enabled
-    PluginFilter.DISABLED -> if (scripts) R.string.script_filter_disabled else R.string.plugin_filter_disabled
-    PluginFilter.BUILT_IN -> R.string.hub_filter_builtin
 }

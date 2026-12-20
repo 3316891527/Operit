@@ -1,28 +1,22 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -92,8 +86,9 @@ internal fun rememberMarketNotificationInbox(): MarketNotificationInbox {
 @Composable
 internal fun RefreshMarketNotificationBadge(inbox: MarketNotificationInbox, accountId: Long?) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(inbox, accountId, lifecycle) {
-        if (accountId != null) {
+    val active = LocalIsCurrentScreen.current
+    LaunchedEffect(inbox, accountId, lifecycle, active) {
+        if (active && accountId != null) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (isActive) {
                     inbox.refreshUnread(accountId)
@@ -106,8 +101,7 @@ internal fun RefreshMarketNotificationBadge(inbox: MarketNotificationInbox, acco
 
 @Composable
 internal fun MarketNotificationBadge(count: Int, content: @Composable () -> Unit) {
-    val label = marketNotificationBadgeText(count)
-    if (label == null) {
+    if (count <= 0) {
         content()
         return
     }
@@ -115,29 +109,7 @@ internal fun MarketNotificationBadge(count: Int, content: @Composable () -> Unit
     BadgedBox(
         modifier = Modifier.semantics { stateDescription = description },
         badge = {
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 14.dp, minHeight = 14.dp)
-                    .background(Color(0xFFD61C30), CircleShape)
-                    .padding(horizontal = 3.dp)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.sp,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+            Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
         },
-    ) {
-        content()
-    }
+    ) { content() }
 }
