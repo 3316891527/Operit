@@ -31,5 +31,15 @@
     <string name="hub_load_more">加载更多</string>
     <string name="hub_get">获取</string>
     <string name="hub_incompatible">不兼容</string>
-    <string name="hub_publish">发布扩展</string>
+    <string name="creator_connected">GitHub 已连接</string>
+    <string name="creator_artifact">脚本或工具包</string>
+    <string name="creator_local">从本地选择脚本或 .toolpkg 文件</string>
+    <string name="creator_skill_repo">从 GitHub 仓库导入技能</string>
+    <string name="creator_mcp">MCP 服务</string>
+    <string name="creator_mcp_repo">从 GitHub 仓库导入服务</string>
+    <string name="creator_all_status">全部状态</string>
+    <string name="creator_search">搜索名称或分类</string>
+    <string name="creator_revise">修改并重提</string>
+    <string name="creator_retry_filter">查看全部发布</string>
+    <string name="creator_logout">退出当前 GitHub 账户？</string>
 </resources>

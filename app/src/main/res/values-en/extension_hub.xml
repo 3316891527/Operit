@@ -31,5 +31,15 @@
     <string name="hub_load_more">Load more</string>
     <string name="hub_get">Get</string>
     <string name="hub_incompatible">Incompatible</string>
-    <string name="hub_publish">Publish extension</string>
+    <string name="creator_connected">GitHub connected</string>
+    <string name="creator_artifact">Script or tool package</string>
+    <string name="creator_local">Choose a local script or .toolpkg file</string>
+    <string name="creator_skill_repo">Import a skill from a GitHub repository</string>
+    <string name="creator_mcp">MCP server</string>
+    <string name="creator_mcp_repo">Import a server from a GitHub repository</string>
+    <string name="creator_all_status">All statuses</string>
+    <string name="creator_search">Search by title or category</string>
+    <string name="creator_revise">Revise and resubmit</string>
+    <string name="creator_retry_filter">Show all publications</string>
+    <string name="creator_logout">Sign out of this GitHub account?</string>
 </resources>

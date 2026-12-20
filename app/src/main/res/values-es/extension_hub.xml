@@ -31,5 +31,15 @@
     <string name="hub_load_more">Cargar más</string>
     <string name="hub_get">Obtener</string>
     <string name="hub_incompatible">Incompatible</string>
-    <string name="hub_publish">Publicar extensión</string>
+    <string name="creator_connected">GitHub conectado</string>
+    <string name="creator_artifact">Script o paquete de herramientas</string>
+    <string name="creator_local">Elige un script o archivo .toolpkg local</string>
+    <string name="creator_skill_repo">Importa una habilidad desde GitHub</string>
+    <string name="creator_mcp">Servidor MCP</string>
+    <string name="creator_mcp_repo">Importa un servidor desde GitHub</string>
+    <string name="creator_all_status">Todos los estados</string>
+    <string name="creator_search">Buscar por título o categoría</string>
+    <string name="creator_revise">Corregir y reenviar</string>
+    <string name="creator_retry_filter">Ver todas las publicaciones</string>
+    <string name="creator_logout">¿Cerrar la sesión de GitHub?</string>
 </resources>

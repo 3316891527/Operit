@@ -7,7 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -109,7 +110,8 @@ internal fun MarketNotificationBadge(count: Int, content: @Composable () -> Unit
     BadgedBox(
         modifier = Modifier.semantics { stateDescription = description },
         badge = {
-            Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+            // 未读提示固定使用红点，不把主题主色或消息数量绘制在铃铛上。
+            Box(Modifier.size(8.dp).testTag("market-unread-dot").background(Color(0xFFFF535C), CircleShape))
         },
     ) { content() }
 }

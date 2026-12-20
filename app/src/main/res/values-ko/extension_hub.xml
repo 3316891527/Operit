@@ -31,5 +31,15 @@
     <string name="hub_load_more">더 불러오기</string>
     <string name="hub_get">받기</string>
     <string name="hub_incompatible">호환 안 됨</string>
-    <string name="hub_publish">확장 게시</string>
+    <string name="creator_connected">GitHub 연결됨</string>
+    <string name="creator_artifact">스크립트 또는 도구 패키지</string>
+    <string name="creator_local">기기에서 스크립트 또는 .toolpkg 파일 선택</string>
+    <string name="creator_skill_repo">GitHub 저장소에서 스킬 가져오기</string>
+    <string name="creator_mcp">MCP 서버</string>
+    <string name="creator_mcp_repo">GitHub 저장소에서 서버 가져오기</string>
+    <string name="creator_all_status">모든 상태</string>
+    <string name="creator_search">이름 또는 카테고리 검색</string>
+    <string name="creator_revise">수정 후 다시 제출</string>
+    <string name="creator_retry_filter">모든 게시물 보기</string>
+    <string name="creator_logout">현재 GitHub 계정에서 로그아웃할까요?</string>
 </resources>

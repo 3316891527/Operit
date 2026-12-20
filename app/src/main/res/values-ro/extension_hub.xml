@@ -31,5 +31,15 @@
     <string name="hub_load_more">Încarcă mai multe</string>
     <string name="hub_get">Obține</string>
     <string name="hub_incompatible">Incompatibil</string>
-    <string name="hub_publish">Publică extensia</string>
+    <string name="creator_connected">GitHub conectat</string>
+    <string name="creator_artifact">Script sau pachet de instrumente</string>
+    <string name="creator_local">Alege un script sau un fișier .toolpkg local</string>
+    <string name="creator_skill_repo">Importă o abilitate dintr-un depozit GitHub</string>
+    <string name="creator_mcp">Server MCP</string>
+    <string name="creator_mcp_repo">Importă un server dintr-un depozit GitHub</string>
+    <string name="creator_all_status">Toate stările</string>
+    <string name="creator_search">Caută după titlu sau categorie</string>
+    <string name="creator_revise">Modifică și retrimite</string>
+    <string name="creator_retry_filter">Vezi toate publicările</string>
+    <string name="creator_logout">Te deconectezi de la acest cont GitHub?</string>
 </resources>

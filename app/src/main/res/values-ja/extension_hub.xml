@@ -31,5 +31,15 @@
     <string name="hub_load_more">さらに読み込む</string>
     <string name="hub_get">入手</string>
     <string name="hub_incompatible">非対応</string>
-    <string name="hub_publish">拡張機能を公開</string>
+    <string name="creator_connected">GitHub 接続済み</string>
+    <string name="creator_artifact">スクリプトまたはツールパッケージ</string>
+    <string name="creator_local">端末からスクリプトか .toolpkg ファイルを選択</string>
+    <string name="creator_skill_repo">GitHub リポジトリからスキルをインポート</string>
+    <string name="creator_mcp">MCP サーバー</string>
+    <string name="creator_mcp_repo">GitHub リポジトリからサーバーをインポート</string>
+    <string name="creator_all_status">すべての状態</string>
+    <string name="creator_search">名前またはカテゴリを検索</string>
+    <string name="creator_revise">修正して再提出</string>
+    <string name="creator_retry_filter">すべての投稿を表示</string>
+    <string name="creator_logout">この GitHub アカウントからログアウトしますか？</string>
 </resources>

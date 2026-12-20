@@ -31,5 +31,15 @@
     <string name="hub_load_more">Muat lagi</string>
     <string name="hub_get">Dapatkan</string>
     <string name="hub_incompatible">Tidak serasi</string>
-    <string name="hub_publish">Terbitkan sambungan</string>
+    <string name="creator_connected">GitHub disambungkan</string>
+    <string name="creator_artifact">Skrip atau pakej alat</string>
+    <string name="creator_local">Pilih skrip atau fail .toolpkg tempatan</string>
+    <string name="creator_skill_repo">Import kemahiran daripada repositori GitHub</string>
+    <string name="creator_mcp">Pelayan MCP</string>
+    <string name="creator_mcp_repo">Import pelayan daripada repositori GitHub</string>
+    <string name="creator_all_status">Semua status</string>
+    <string name="creator_search">Cari tajuk atau kategori</string>
+    <string name="creator_revise">Semak dan hantar semula</string>
+    <string name="creator_retry_filter">Lihat semua penerbitan</string>
+    <string name="creator_logout">Log keluar daripada akaun GitHub ini?</string>
 </resources>
