@@ -1157,13 +1157,6 @@ fun MCPConfigScreen(
                             Text(stringResource(R.string.hub_empty_mcp), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.hub_mcp_hint), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            HubToolbar {
-                                HubButton(stringResource(R.string.screen_title_market), "store", onClick = onNavigateToMCPMarket)
-                                TextButton(onClick = { importTabIndex = 2; showImportDialog = true }) {
-                                    Text(stringResource(R.string.connect_remote_service))
-                                    Icon(hubIcon("arrow-right"), null, Modifier.size(15.dp))
-                                }
-                            }
                         } else Text(stringResource(R.string.no_matching_plugins_found))
                     }
                 }
