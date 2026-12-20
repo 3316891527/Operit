@@ -77,6 +77,17 @@ internal object LegacyThinkingPresets {
         "OPENAI_RESPONSES" to RESPONSES_V9, "OPENAI_RESPONSES_GENERIC" to RESPONSES_V9,
     )
 
+    // c1a092ef4 的 v10 内置规则；通用 Gemini 与 Google 共享同一份预设。
+    private const val GEMINI_V10 = "5164adcadf5880da589fe339447e12c654e896565255f734d3189dec680557f1"
+    private val versionTenHashes = mapOf(
+        "GOOGLE" to GEMINI_V10,
+        "GEMINI_GENERIC" to GEMINI_V10,
+        "MISTRAL" to "f8d918689ee2a0684747e67c90ec2702b61f96f3011c331836362c3dfaaaf862",
+    )
+
+    fun replacementFromVersionTen(providerTypeId: String, stored: String): String? =
+        replaceUnmodified(providerTypeId, stored, versionTenHashes)
+
     fun replacementFromVersionNine(providerTypeId: String, stored: String): String? =
         replaceUnmodified(providerTypeId, stored, versionNineHashes)
 

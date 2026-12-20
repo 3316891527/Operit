@@ -49,6 +49,10 @@ enum class ApiProviderType {
         PPINFRA, // 派欧云（PPIO）
         NOVITA, // Novita（Novita AI）
         MINIMAX, // MiniMax（MiniMax）
+        STEPFUN, // 阶跃星辰
+        LONGCAT, // 美团 LongCat
+        GROQ, // GroqCloud
+        OLLAMA_CLOUD, // Ollama 云端服务
         OTHER; // 其他（自定义）
 
         companion object {
@@ -94,6 +98,10 @@ enum class ApiProviderType {
                 NVIDIA,
                 PPINFRA,
                 NOVITA,
+                STEPFUN,
+                LONGCAT,
+                GROQ,
+                OLLAMA_CLOUD,
                 MINIMAX,
                 OTHER,
                 -> true

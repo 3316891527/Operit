@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -55,6 +56,44 @@ class ModelThinkingPresetMigrationTest {
         val original = storedConfig()
         assertEquals(null, original["thinkingConfigurations"])
         assertEquals(original, migrate(original))
+    }
+
+    @Test
+    fun versionTenOnlyRefreshesIntactGeminiAndMistralLists() {
+        val cases = listOf(
+            Triple(ApiProviderType.GOOGLE, "gemini-4-neon", "XHIGH"),
+            Triple(ApiProviderType.GEMINI_GENERIC, "gemini-4-hydrogen", "MEDIUM"),
+            Triple(ApiProviderType.MISTRAL, "mistral-large-4", "medium"),
+        )
+        for ((provider, model, level) in cases) {
+            val current = ModelThinkingConfigDefaults.forProvider(provider.name)
+            val previous = JSONArray(current).apply { remove(0) }
+            val custom = JSONArray(previous.toString()).apply { getJSONObject(0).put("name", "自定义") }
+            val reordered = JSONArray(previous.toString()).apply { put(remove(0)) }
+            for (rules in listOf(previous.toString(), custom.toString(), reordered.toString(), "[]", current)) {
+                val config = ModelConfigData(
+                    id = "provider", name = "预设", apiProviderType = provider, apiProviderTypeId = provider.name,
+                    modelName = model, thinkingOptionId = level, thinkingConfigurations = rules,
+                )
+                val json = ModelConfigManager.json
+                val fields = json.parseToJsonElement(json.encodeToString(config)).jsonObject
+                val stored = JsonObject(fields + mapOf(
+                    "thinkingConfigurations" to JsonPrimitive(rules), "futureMetadata" to JsonPrimitive(42),
+                ))
+                val key = stringPreferencesKey("config_provider")
+                val preferences = mutablePreferencesOf(
+                    ModelConfigManager.CONFIG_LIST_KEY to """["provider"]""", key to stored.toString(),
+                )
+                ModelConfigManager.migratePreferencesFromVersionTen(preferences)
+                val updated = json.parseToJsonElement(requireNotNull(preferences[key])).jsonObject
+                val expected = if (rules == previous.toString()) {
+                    JsonObject(stored + ("thinkingConfigurations" to JsonPrimitive(current)))
+                } else stored
+                assertEquals(provider.name, expected, updated)
+                ModelConfigManager.migratePreferencesFromVersionTen(preferences)
+                assertEquals(updated, json.parseToJsonElement(requireNotNull(preferences[key])).jsonObject)
+            }
+        }
     }
 
     private fun storedConfig(rules: String? = null): JsonObject {

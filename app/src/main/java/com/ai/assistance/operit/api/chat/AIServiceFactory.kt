@@ -638,7 +638,7 @@ object AIServiceFactory {
                     thinkingOptionId = config.thinkingOptionId,
                 )
 
-            // 其他中文服务商，当前使用OpenAI Provider (大多数兼容OpenAI格式)
+            // 以下服务共用 Chat Completions 协议，思考规则由各自的供应商标识选择。
             ApiProviderType.BAIDU,
             ApiProviderType.XUNFEI,
             ApiProviderType.ZHIPU,
@@ -646,6 +646,10 @@ object AIServiceFactory {
             ApiProviderType.INFINIAI,
             ApiProviderType.ALIPAY_BAILING,
             ApiProviderType.PPINFRA,
+            ApiProviderType.STEPFUN,
+            ApiProviderType.LONGCAT,
+            ApiProviderType.GROQ,
+            ApiProviderType.OLLAMA_CLOUD,
             ApiProviderType.NOVITA,
             ApiProviderType.MINIMAX,
             ApiProviderType.OTHER ->

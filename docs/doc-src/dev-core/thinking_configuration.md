@@ -14,6 +14,14 @@
 
 升级时会刷新与旧内置模板完全一致的规则列表，保留仍有效的已选档位。手工规则、规则顺序和显式空列表继续按现有配置使用。
 
+## 新供应商和思考预设
+
+阶跃星辰、LongCat、Groq 和 Ollama Cloud 使用独立的供应商配置。阶跃星辰默认使用国内 Step Plan，按量账号请选择对应的按量地址。Ollama Cloud 使用云端密钥，与本机 Ollama 分开。选择 Mistral 5 时使用「Mistral API」地址，原有 Codestral 连接不会自动切换。
+
+Gemini Helium 使用五档 `MINIMAL` 至 `XHIGH`，Mistral 5 Nano 和 Flash 使用 `low / high / max`，Step 5 使用五档 `low` 至 `max`。LongCat 只提供思考开关。完整逐型号说明见[供应商目录和模型档位](../../TODO/feat/provider-thinking-parameters/05_provider_levels.md)。
+
+模型配置从版本 10 升到 11 时，只更新未编辑过的 Google、Gemini 通用和 Mistral 内置列表。自定义规则可通过「从预设添加」单独加入新模板，并检查更靠前的规则是否已经匹配。
+
 ## Terra 和 Luna
 
 OpenAI Chat、Responses 和对应的通用服务分别提供 Terra、Luna 独立预设。支持 GPT-5.6 Terra、GPT-6.1 Terra、GPT-5.6 Luna、GPT-6 Luna、日期快照和 `-fast` 别名。模型配置从版本 9 升级至 10 时只替换完整匹配旧预设的列表。自定义列表可按需从预设添加。
