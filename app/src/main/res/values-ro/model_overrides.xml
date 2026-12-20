@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">Valori implicite</string>
-    <string name="mo_count">Personalizări: %1$d</string>
     <string name="mo_inherit">Moștenește profilul</string>
+    <string name="mo_on">Activează</string>
+    <string name="mo_off">Dezactivează</string>
+    <string name="mo_clock_icon">Ceasul serverului</string>
     <string name="mo_inherited">Moștenit · %1$s</string>
     <string name="mo_restore">Restabilește moștenirea</string>
     <string name="mo_hide">Dezactivează doar aici</string>

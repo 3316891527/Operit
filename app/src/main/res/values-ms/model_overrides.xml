@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">Lalai profil</string>
-    <string name="mo_count">Diubah: %1$d</string>
     <string name="mo_inherit">Warisi profil</string>
+    <string name="mo_on">Hidupkan</string>
+    <string name="mo_off">Matikan</string>
+    <string name="mo_clock_icon">Jam pelayan</string>
     <string name="mo_inherited">Diwarisi · %1$s</string>
     <string name="mo_restore">Pulihkan warisan</string>
     <string name="mo_hide">Matikan untuk model ini</string>

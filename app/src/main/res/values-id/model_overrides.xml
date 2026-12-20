@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">Default profil</string>
-    <string name="mo_count">Diubah: %1$d</string>
     <string name="mo_inherit">Warisi profil</string>
+    <string name="mo_on">Aktifkan</string>
+    <string name="mo_off">Nonaktifkan</string>
+    <string name="mo_clock_icon">Jam server</string>
     <string name="mo_inherited">Diwarisi · %1$s</string>
     <string name="mo_restore">Pulihkan pewarisan</string>
     <string name="mo_hide">Nonaktifkan untuk model ini</string>

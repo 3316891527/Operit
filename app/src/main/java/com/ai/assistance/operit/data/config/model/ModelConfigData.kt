@@ -365,9 +365,10 @@ data class ModelConfigSummary(
         val thinkingConfigurations: String = "[]",
         val thinkingOptionId: String = "",
         val modelIndex: Int = 0,
-        // 目录只需知道是否存在记录和展示顺序，不携带任何密钥内容。
+        // 目录只保留展示所需的状态，不携带任何密钥或请求头内容。
         @kotlinx.serialization.Transient internal val walletIdentity: String? = null,
-        @kotlinx.serialization.Transient internal val overrideCounts: Map<String, Int> = emptyMap(),
+        @kotlinx.serialization.Transient internal val defaultCapabilities: Int = 0,
+        @kotlinx.serialization.Transient internal val modelCapabilities: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
         @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
 )

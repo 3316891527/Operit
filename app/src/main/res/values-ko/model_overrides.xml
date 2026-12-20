@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">구성 기본값</string>
-    <string name="mo_count">맞춤 설정 %1$d개</string>
     <string name="mo_inherit">구성에서 상속</string>
+    <string name="mo_on">켜기</string>
+    <string name="mo_off">끄기</string>
+    <string name="mo_clock_icon">서버 시계</string>
     <string name="mo_inherited">상속 · %1$s</string>
     <string name="mo_restore">상속 복원</string>
     <string name="mo_hide">이 모델만 끄기</string>

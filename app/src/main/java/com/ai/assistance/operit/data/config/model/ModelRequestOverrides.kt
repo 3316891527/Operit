@@ -61,9 +61,44 @@ internal fun ModelConfigData.withOverride(model: String, value: RequestOverrides
     return copy(modelOverrides = if (encoded.isEmpty()) modelOverrides - model else modelOverrides + (model to encoded))
 }
 
-internal fun ModelConfigData.overrideCounts() = modelOverrides.mapValues { (_, item) ->
-    item.size + ((item["headers"] as? JsonObject)?.let { it.size - 1 } ?: 0)
+// 仅用于列表显示的瞬时位集，不写入模型配置、备份或请求。目录不携带请求头或密钥。
+internal object RequestCapability {
+    const val STREAM = 1
+    const val TOOLS = 1 shl 1
+    const val IMAGE = 1 shl 2
+    const val AUDIO = 1 shl 3
+    const val VIDEO = 1 shl 4
+    const val CLOCK = 1 shl 5
+    const val GOOGLE_SEARCH = 1 shl 6
+    const val CODEX_SEARCH = 1 shl 7
+    const val CLAUDE_CACHE = 1 shl 8
 }
+
+internal fun ModelConfigData.capabilityMask(): Int {
+    var mask = 0
+    if (enableStreamOutput) mask = mask or RequestCapability.STREAM
+    if (enableToolCall) mask = mask or RequestCapability.TOOLS
+    if (enableDirectImageProcessing) mask = mask or RequestCapability.IMAGE
+    if (apiProviderType != ApiProviderType.OPENAI_CODEX && apiProviderType != ApiProviderType.ANTIGRAVITY) {
+        if (enableDirectAudioProcessing) mask = mask or RequestCapability.AUDIO
+        if (enableDirectVideoProcessing) mask = mask or RequestCapability.VIDEO
+    }
+    when (apiProviderType) {
+        ApiProviderType.OPENAI_RESPONSES, ApiProviderType.OPENAI_RESPONSES_GENERIC ->
+            if (enablePersistentClock) mask = mask or RequestCapability.CLOCK
+        ApiProviderType.GOOGLE, ApiProviderType.GEMINI_GENERIC ->
+            if (enableGoogleSearch) mask = mask or RequestCapability.GOOGLE_SEARCH
+        ApiProviderType.OPENAI_CODEX -> if (enableCodexWebSearch) mask = mask or RequestCapability.CODEX_SEARCH
+        ApiProviderType.ANTHROPIC, ApiProviderType.ANTHROPIC_GENERIC ->
+            if (enableClaude1hPromptCache) mask = mask or RequestCapability.CLAUDE_CACHE
+        else -> Unit
+    }
+    return mask
+}
+
+// 只解析确有覆盖的型号，其他数百个型号共用默认值。全关的 0 也是有效覆盖。
+internal fun ModelConfigData.modelCapabilityMasks(): Map<String, Int> =
+    modelOverrides.keys.associateWith { model -> forModel(model).capabilityMask() }
 
 // 旧开关只迁移到保存时已存在且实际含持久动作的模型，绝不传播给后来添加的模型。
 internal fun ModelConfigData.normalizeOverrides(): ModelConfigData {

@@ -1,18 +1,27 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,6 +103,35 @@ private fun OverrideLine(label: String, detail: String, inherited: Boolean, open
 }
 
 @Composable
+private fun OverrideChoice(label: String, selected: Boolean, detail: String? = null, choose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape)
+            .border(1.dp, if (selected) colors.primary else colors.outlineVariant, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = choose)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp,
+            color = if (selected) colors.primary else colors.onSurface)
+        if (detail != null) {
+            Text(detail, Modifier.widthIn(max = 106.dp)
+                .background(colors.surfaceContainerHigh, RoundedCornerShape(6.dp))
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+                fontSize = 12.sp, color = colors.onSurfaceVariant)
+        }
+        Icon(
+            if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = if (selected) colors.primary else colors.outline,
+        )
+    }
+}
+
+@Composable
 internal fun ModelOverrideDialog(
     source: ModelConfigData, model: String, saving: Boolean, close: () -> Unit, save: (RequestOverrides) -> Unit,
 ) {
@@ -111,12 +149,16 @@ internal fun ModelOverrideDialog(
         val back: () -> Unit = { selected = null }
         val choose: (Any?) -> Unit = { draft = item.change(draft, it); back() }
         ModelWorkspaceDialog(stringResource(item.title), close, onBack = back) {
-            WorkspaceOption(stringResource(R.string.mo_inherit), item.label(base), selected = inherited) { choose(null) }
             if (base is Boolean) {
-                listOf(true, false).forEach { value ->
-                    WorkspaceOption(item.label(value), selected = !inherited && item.value(effective) == value) { choose(value) }
+                // 默认值只是继承选项的说明；显式开关与默认值相同时仍然只选中一项。
+                Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OverrideChoice(stringResource(R.string.mo_inherit), inherited, item.label(base)) { choose(null) }
+                    val enabled = item.value(effective) == true
+                    OverrideChoice(stringResource(R.string.mo_on), !inherited && enabled) { choose(true) }
+                    OverrideChoice(stringResource(R.string.mo_off), !inherited && !enabled) { choose(false) }
                 }
             } else {
+                WorkspaceOption(stringResource(R.string.mo_inherit), item.label(base), selected = inherited) { choose(null) }
                 var text by remember(item) { mutableStateOf(item.number(item.value(effective))) }
                 val value = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
                 val parsed: Any? = when (item) {

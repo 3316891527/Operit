@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">Padrões do perfil</string>
-    <string name="mo_count">Personalizados: %1$d</string>
     <string name="mo_inherit">Herdar perfil</string>
+    <string name="mo_on">Ativar</string>
+    <string name="mo_off">Desativar</string>
+    <string name="mo_clock_icon">Relógio do servidor</string>
     <string name="mo_inherited">Herdado · %1$s</string>
     <string name="mo_restore">Restaurar herança</string>
     <string name="mo_hide">Desativar só neste modelo</string>

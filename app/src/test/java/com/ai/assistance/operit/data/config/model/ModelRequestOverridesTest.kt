@@ -90,6 +90,49 @@ class ModelRequestOverridesTest {
         assertTrue(runCatching { ProviderWallet.request(profile.withApiKeys(emptyList())) }.isFailure)
     }
 
+    @Test fun enabledIconsFollowEffectiveSettingsNotTheNumberOfCustomizations() {
+        val profile = base.copy(enableStreamOutput = true, enableToolCall = true,
+            enableDirectImageProcessing = true, enableDirectAudioProcessing = true, enableDirectVideoProcessing = true)
+        val visible = RequestCapability.STREAM or RequestCapability.TOOLS or RequestCapability.IMAGE
+        val full = visible or RequestCapability.AUDIO or RequestCapability.VIDEO
+        assertEquals(full, profile.capabilityMask())
+        assertTrue(profile.modelCapabilityMasks().isEmpty())
+        val edited = profile.withOverride(astra, RequestOverrides(audio = false, video = false, messages = 8))
+        assertEquals(visible, edited.modelCapabilityMasks().getValue(astra))
+        assertEquals(full, edited.modelCapabilityMasks()["plain"] ?: edited.capabilityMask())
+        val changed = edited.copy(enableStreamOutput = false, modelName = "$astra,plain")
+        assertEquals(RequestCapability.TOOLS or RequestCapability.IMAGE, changed.modelCapabilityMasks().getValue(astra))
+        val off = profile.withOverride(astra, RequestOverrides(stream = false, tools = false,
+            images = false, audio = false, video = false))
+        assertEquals(0, off.modelCapabilityMasks().getValue(astra))
+        val clock = edited.withOverride(astra, RequestOverrides(clock = true))
+        assertEquals(full or RequestCapability.CLOCK, clock.modelCapabilityMasks().getValue(astra))
+        assertEquals(full, clock.capabilityMask())
+
+        // 切换供应商时，只有当前协议适用的专属开关可见。
+        fun providerMask(provider: ApiProviderType) = profile.copy(
+            apiProviderType = provider, apiProviderTypeId = provider.name,
+            enableGoogleSearch = true, enableCodexWebSearch = true, enableClaude1hPromptCache = true,
+        ).capabilityMask()
+        assertEquals(visible or RequestCapability.CODEX_SEARCH, providerMask(ApiProviderType.OPENAI_CODEX))
+        assertEquals(visible, providerMask(ApiProviderType.ANTIGRAVITY))
+        assertEquals(full or RequestCapability.GOOGLE_SEARCH, providerMask(ApiProviderType.GEMINI_GENERIC))
+        assertEquals(full or RequestCapability.CLAUDE_CACHE, providerMask(ApiProviderType.ANTHROPIC))
+    }
+
+    @Test fun walletRoundsOnlyTheDisplayedValueToTwoDecimals() {
+        fun wallet(amount: String) = WalletAmount(amount.toBigDecimal(), "USD")
+        assertEquals("$0.00", wallet("0").display())
+        assertEquals("$1.20", wallet("1.2").display())
+        assertEquals("$1.79", wallet("1.7949").display())
+        assertEquals("$1.80", wallet("1.795").display())
+        assertEquals("−$1.80", wallet("-1.795").display())
+        assertEquals("$0.00", wallet("-0.0001").display())
+        assertTrue(wallet("0.0001").positive)
+        assertFalse(wallet("-0.0001").positive)
+        assertEquals("CNY 8.50", WalletAmount("8.5".toBigDecimal(), "CNY").display())
+    }
+
     @Test fun walletReadsAccountRatherThanLimits() {
         fun read(json: String) = ProviderWallet.parse(WalletProtocol.SUB2API, JSONObject(json))
         assertNull(read("""{"mode":"quota_limited","remaining":99,"rate_limits":[{"window":"5h","limit":100}]}"""))

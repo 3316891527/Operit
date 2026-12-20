@@ -84,7 +84,10 @@ internal fun WorkspaceLine(label: String, value: String, icon: ImageVector? = nu
 }
 
 @Composable
-internal fun WorkspaceModelRow(name: String, usage: List<String>, branch: Boolean = false, last: Boolean = false, custom: Int = 0, onClick: () -> Unit) {
+internal fun WorkspaceModelRow(
+    name: String, usage: List<String>, capabilities: Int,
+    branch: Boolean = false, last: Boolean = false, onClick: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.outlineVariant
     val active = usage.firstOrNull() == stringResource(R.string.mw_chat)
@@ -105,8 +108,7 @@ internal fun WorkspaceModelRow(name: String, usage: List<String>, branch: Boolea
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = if (branch) 13.5.sp else 14.sp,
                 fontWeight = if (branch) FontWeight.Normal else FontWeight.Medium)
-            if (custom > 0) Text(stringResource(R.string.mo_count, custom), fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.primary)
+            ModelCapabilityIcons(capabilities)
         }
         if (usage.isEmpty()) {
             Text(stringResource(R.string.mw_free), color = muted, fontSize = 12.sp)

@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">Profile defaults</string>
-    <string name="mo_count">Customized: %1$d</string>
     <string name="mo_inherit">Inherit profile</string>
+    <string name="mo_on">On</string>
+    <string name="mo_off">Off</string>
+    <string name="mo_clock_icon">Server clock</string>
     <string name="mo_inherited">Inherited · %1$s</string>
     <string name="mo_restore">Restore inheritance</string>
     <string name="mo_hide">Disable for this model</string>

@@ -1,7 +1,9 @@
 <resources>
     <string name="mo_defaults">配置默认值</string>
-    <string name="mo_count">已自定义 %1$d 项</string>
     <string name="mo_inherit">继承配置</string>
+    <string name="mo_on">开启</string>
+    <string name="mo_off">关闭</string>
+    <string name="mo_clock_icon">服务端时钟 · Clock</string>
     <string name="mo_inherited">继承 · %1$s</string>
     <string name="mo_restore">恢复继承</string>
     <string name="mo_hide">仅此模型停用</string>

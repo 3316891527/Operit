@@ -2,6 +2,7 @@ package com.ai.assistance.operit.data.config.model
 
 import java.io.IOException
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,9 +35,10 @@ internal fun ModelConfigData.walletIdentity(): String? {
 internal data class WalletAmount(val value: BigDecimal, val unit: String) {
     val positive get() = value.signum() > 0
     fun display(): String {
-        val number = value.abs().stripTrailingZeros()
+        // 仅显示时四舍五入；圆点仍按账户原始正负判断，避免把负零显示成欠费。
+        val number = value.setScale(2, RoundingMode.HALF_UP)
         val prefix = if (unit == "USD") "$" else "$unit "
-        return (if (value.signum() < 0) "−" else "") + prefix + number.setScale(maxOf(number.scale(), 2)).toPlainString()
+        return (if (number.signum() < 0) "−" else "") + prefix + number.abs().toPlainString()
     }
 }
 

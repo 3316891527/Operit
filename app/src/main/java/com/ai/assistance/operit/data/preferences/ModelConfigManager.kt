@@ -2,7 +2,8 @@ package com.ai.assistance.operit.data.preferences
 import com.ai.assistance.operit.data.config.model.RequestOverrides
 import com.ai.assistance.operit.data.config.model.normalizeOverrides
 import com.ai.assistance.operit.data.config.model.onTargetEdited
-import com.ai.assistance.operit.data.config.model.overrideCounts
+import com.ai.assistance.operit.data.config.model.capabilityMask
+import com.ai.assistance.operit.data.config.model.modelCapabilityMasks
 import com.ai.assistance.operit.data.config.model.overridesFor
 import com.ai.assistance.operit.data.config.model.supportsModelClock
 import com.ai.assistance.operit.data.config.model.walletIdentity
@@ -712,7 +713,8 @@ class ModelConfigManager internal constructor(
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
                     hasSavedKeys = config.apiKeys.isNotEmpty(),
-                    overrideCounts = config.overrideCounts(),
+                    defaultCapabilities = config.capabilityMask(),
+                    modelCapabilities = config.modelCapabilityMasks(),
                     walletIdentity = config.walletIdentity(),
                     modelOrder = config.modelOrder,
             )

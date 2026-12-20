@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
-import com.ai.assistance.operit.data.config.model.overrideCounts
+import com.ai.assistance.operit.data.config.model.capabilityMask
+import com.ai.assistance.operit.data.config.model.modelCapabilityMasks
+import com.ai.assistance.operit.data.config.model.onTargetEdited
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
@@ -588,10 +590,27 @@ fun ModelApiSettingsSection(
         Text(stringResource(R.string.model_link_no_models), Modifier.padding(vertical = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    val counts = remember(config.modelOverrides) { config.overrideCounts() }
+    // 详情页立即反映正在编辑的默认值，不等待防抖保存；切换连接后不显示旧目标的专属能力。
+    val requestDraft = remember(config, buildAutoSaveState()) {
+        config.copy(
+            apiProviderType = selectedApiProvider ?: ApiProviderType.OTHER,
+            apiProviderTypeId = selectedProviderTypeId,
+            apiEndpoint = apiEndpointInput,
+            enableStreamOutput = enableStreamOutputInput,
+            enableToolCall = enableToolCallInput,
+            enableDirectImageProcessing = enableDirectImageProcessingInput,
+            enableDirectAudioProcessing = enableDirectAudioProcessingInput,
+            enableDirectVideoProcessing = enableDirectVideoProcessingInput,
+            enableGoogleSearch = enableGoogleSearchInput,
+            enableCodexWebSearch = enableCodexWebSearchInput,
+            enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
+        ).onTargetEdited(config)
+    }
+    val defaults = requestDraft.capabilityMask()
+    val overrides = remember(requestDraft) { requestDraft.modelCapabilityMasks() }
     modelNames.forEachIndexed { index, model ->
         if (index > 0) HorizontalDivider(thickness = .6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .56f))
-        WorkspaceModelRow(name = model, usage = modelUsage[model].orEmpty(), custom = counts[model] ?: 0) {
+        WorkspaceModelRow(name = model, usage = modelUsage[model].orEmpty(), capabilities = overrides[model] ?: defaults) {
             if (providerSaved) openModel(model)
         }
     }

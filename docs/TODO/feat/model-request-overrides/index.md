@@ -15,4 +15,5 @@ branch: feat/model-request-overrides
 
 - 对照[模型工作区说明](../../../doc-src/dev-core/model-workspace.md)，在同一配置选择两个能力相反的模型，调换顺序并切换角色，核对附件、流式、总结和连接测试目标。检查取消草稿、单项继承、恢复全部及中英文窄屏。
 - JVM 回归源码：`ModelRequestOverridesTest`、`AstraThinkingTest`、`ClockProtocolStoreTest`、`MultiServiceManagerConfigRefreshTest`、`ModelConfigSummariesFlowTest`、`ModelRequestOptionsTest`。重点覆盖模型身份、规则优先级、旧开关迁移、请求头遮罩及钱包与周期限额的区分。
-- 待验证：Debug 构建、JVM 回归、设备交互以及具体服务的响应字段。离线协议样例不等同于真实账户验证。
+- 首轮设备反馈：关闭音频和视频后，连接测试只包含对话、工具调用和图片理解。该记录仅覆盖初版探测计划，不代表其余协议已验证。
+- 本轮复验：对照目录和详情的已开启图标、全部关闭与恢复继承、余额两位小数和右侧圆勾。主题设置仅更新消息信息多选标记，玻璃分区和网格尺寸不变。新候选的 Debug 构建、JVM 回归及设备交互待确认。
