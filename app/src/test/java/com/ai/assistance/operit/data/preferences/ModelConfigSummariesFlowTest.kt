@@ -460,6 +460,90 @@ class ModelConfigSummariesFlowTest {
         assertEquals(0, manager.requireModelConfig(changed.id).currentKeyIndex)
     }
 
+    @Test
+    fun `assigning other functions uses the exact chat model and preserves embedding and reasoning`() = runBlocking {
+        val context = testContext()
+        val chat = FunctionConfigMapping("chat-profile", modelIndex = 0, modelId = "chosen",
+            enableThinking = true, thinkingOptionId = "high")
+        val embedding = FunctionConfigMapping("embedding-profile", modelIndex = 2, modelId = "vector-model")
+        val others = FunctionConfigMapping("old-profile", modelIndex = 3, modelId = "old-model",
+            enableThinking = true, thinkingOptionId = "medium")
+        val before = FunctionType.values().associateWith { others } + mapOf(
+            FunctionType.CHAT to chat,
+            FunctionType.MEMORY_EMBEDDING to embedding,
+            FunctionType.AUDIO_RECOGNITION to others.copy(enableThinking = false),
+        )
+        val store = functionStore(before)
+        val manager = FunctionalConfigManager(context, store)
+        val models = ModelConfigManager(context, emptyStore(), prepareModelBindings = {})
+        models.importConfigs(Json.encodeToString(listOf(ModelConfigData(
+            id = chat.configId, name = "Chat", modelName = "first, chosen, other",
+            modelOrder = listOf("chosen", "first", "other"),
+        ))))
+
+        assertEquals(true, manager.assignOtherFunctionsToChatModel(models))
+        assertEquals(1, store.updateCount)
+        val after = manager.functionConfigMappingWithIndexFlow.first()
+        assertEquals(before.mapValues { (function, binding) ->
+            if (function == FunctionType.CHAT || function == FunctionType.MEMORY_EMBEDDING) binding
+            else binding.copy(configId = chat.configId, modelIndex = 1, modelId = "chosen")
+        }, after)
+
+        manager.setConfigForFunction(FunctionType.CHAT, chat.configId, 0, "first")
+        assertEquals(after.getValue(FunctionType.SUMMARY), manager.getConfigMappingForFunction(FunctionType.SUMMARY))
+    }
+
+    @Test
+    fun `assigning with a legacy chat index stores the selected raw model ID`() = runBlocking {
+        val context = testContext()
+        val chat = FunctionConfigMapping("chat-profile", modelIndex = 1)
+        val store = functionStore(mapOf(FunctionType.CHAT to chat))
+        val manager = FunctionalConfigManager(context, store)
+        val models = ModelConfigManager(context, emptyStore(), prepareModelBindings = {})
+        models.importConfigs(Json.encodeToString(listOf(ModelConfigData(
+            id = chat.configId, name = "Chat", modelName = "first, second",
+        ))))
+
+        assertEquals(true, manager.assignOtherFunctionsToChatModel(models))
+        assertEquals(chat, manager.getConfigMappingForFunction(FunctionType.CHAT))
+        assertEquals("", manager.getConfigMappingForFunction(FunctionType.MEMORY_EMBEDDING).configId)
+        assertEquals(chat.copy(modelId = "second"), manager.getConfigMappingForFunction(FunctionType.TITLE_GENERATION))
+    }
+
+    @Test
+    fun `invalid chat bindings never overwrite existing function assignments`() = runBlocking {
+        val context = testContext()
+        val models = ModelConfigManager(context, emptyStore(), prepareModelBindings = {})
+        models.importConfigs(Json.encodeToString(listOf(
+            ModelConfigData(id = "chat-profile", name = "Chat", modelName = "first, replacement"),
+            ModelConfigData(id = "empty-profile", name = "Empty", modelName = ""),
+        )))
+        val invalid = listOf(
+            FunctionConfigMapping("chat-profile", modelIndex = 1, modelId = "removed"),
+            FunctionConfigMapping("chat-profile", modelIndex = 2),
+            FunctionConfigMapping("empty-profile"),
+            FunctionConfigMapping("deleted-profile", modelId = "removed"),
+            FunctionConfigMapping(""),
+        )
+        for (chat in invalid) {
+            val store = functionStore(mapOf(
+                FunctionType.CHAT to chat,
+                FunctionType.SUMMARY to FunctionConfigMapping("keep", modelId = "keep-model"),
+                FunctionType.MEMORY_EMBEDDING to FunctionConfigMapping("embedding", modelId = "vector-model"),
+            ))
+            val manager = FunctionalConfigManager(context, store)
+            val before = store.data.first()
+            assertEquals(false, manager.assignOtherFunctionsToChatModel(models))
+            assertEquals(before, store.data.first())
+        }
+    }
+
+    private fun functionStore(mapping: Map<FunctionType, FunctionConfigMapping>) = TestPreferencesDataStore(
+        MutableStateFlow<Preferences>(mutablePreferencesOf(
+            FunctionalConfigManager.FUNCTION_CONFIG_MAPPING to Json.encodeToString(mapping.mapKeys { it.key.name }),
+        )),
+    )
+
     private val backupJson = Json { encodeDefaults = true }
 
     private fun emptyStore() = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
