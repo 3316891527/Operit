@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">構成の既定値</string>
+    <string name="mo_count">変更済み：%1$d 件</string>
+    <string name="mo_inherit">構成から継承</string>
+    <string name="mo_inherited">継承 · %1$s</string>
+    <string name="mo_restore">継承に戻す</string>
+    <string name="mo_hide">このモデルのみ無効</string>
+    <string name="mo_reset">モデルをリセットしますか？</string>
+    <string name="mo_reset_hint">上書き、追加ヘッダー、専用設定を消去します。</string>
+    <string name="mo_wallet">アカウント残高</string>
+    <string name="mo_protocol">照会プロトコル</string>
+    <string name="mo_first_key">最初の有効なキーを使い、残高は合算しません。</string>
+    <string name="mo_updated">更新 %1$s</string>
+    <string name="mo_no_key">有効なキーなし</string>
+    <string name="mo_pending">未照会</string>
+    <string name="mo_failed">プロトコルとキーを確認してください</string>
+    <string name="mo_no_wallet">残高情報なし</string>
+    <string name="mo_query">残高を照会</string>
+</resources>

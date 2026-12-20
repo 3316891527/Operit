@@ -1,0 +1,125 @@
+package com.ai.assistance.operit.data.config.model
+
+import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
+import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
+import com.ai.assistance.operit.ui.features.management.settings.model.buildModelConfigPreview
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class ModelRequestOverridesTest {
+    private val astra = "relay/GPT-6-3-Astra"
+    private val base = ModelConfigData(id = "profile", name = "Responses", modelName = "plain,$astra",
+        apiProviderType = ApiProviderType.OPENAI_RESPONSES, apiEndpoint = "https://example.invalid/v1/responses",
+        thinkingConfigurations = ModelThinkingConfigDefaults.forProvider("OPENAI_RESPONSES"),
+        enableStreamOutput = true, customHeaders = """{"X-A":"a","X-B":"b"}""")
+
+    @Test fun roundTripKeepsExplicitFalseHeaderTombstoneAndOriginalId() {
+        val profile = base.withOverride(astra, RequestOverrides(stream = false, clock = true, threshold = .75f,
+            headers = mapOf("x-a" to null, "x-b" to "replacement", "X-C" to "sample-private")))
+        val loaded = Json.decodeFromString<ModelConfigData>(Json.encodeToString(profile)).copy(
+            modelName = "$astra,plain", contextLength = 256f)
+        val actual = loaded.atBinding(1, astra)
+        assertEquals(astra, actual.modelName)
+        assertFalse(actual.enableStreamOutput)
+        assertTrue(actual.modelOverrides.isEmpty())
+        assertSame(actual, actual.forModel(astra))
+        assertTrue(loaded.forModel("plain").modelOverrides.isEmpty())
+        assertTrue(actual.enablePersistentClock)
+        assertEquals(256f, actual.contextLength)
+        assertEquals(.75f, actual.summaryTokenThreshold)
+        assertEquals(mapOf("x-b" to "replacement", "X-C" to "sample-private"), parseRequestHeaders(actual.customHeaders))
+        assertFalse(buildModelConfigPreview(loaded).contains("sample-private"))
+        assertEquals(base.customHeaders, loaded.forModel("plain").customHeaders)
+        assertTrue(loaded.withOverride(astra, RequestOverrides()).modelOverrides.isEmpty())
+        assertTrue(loaded.copy(modelName = "plain").normalizeOverrides().modelOverrides.isEmpty())
+    }
+
+    @Test fun migrateOnlyExistingMatchedModelsAndDoNotReuseAuthorization() {
+        val migrated = base.copy(enablePersistentClock = true).normalizeOverrides()
+        assertFalse(migrated.enablePersistentClock)
+        assertEquals(setOf(astra), migrated.modelOverrides.keys)
+        assertTrue(migrated.forModel(astra).enablePersistentClock)
+        val expanded = migrated.copy(modelName = "$astra,plain,gpt-6.3-astra").normalizeOverrides()
+        assertFalse(expanded.forModel("gpt-6.3-astra").enablePersistentClock)
+        assertFalse(expanded.copy(apiEndpoint = "https://other.invalid").onTargetEdited(expanded).forModel(astra).enablePersistentClock)
+        assertFalse(expanded.copy(thinkingConfigurations = "[]").normalizeOverrides().onTargetEdited(expanded).forModel(astra).enablePersistentClock)
+        assertFalse(base.copy(apiProviderTypeId = "OPENAI").supportsModelClock(astra))
+    }
+
+    @Test fun modelOverridesStayIsolatedAndDisappearWhenTheirTargetChanges() {
+        val source = base.copy(walletProtocol = WalletProtocol.SUB2API.name).withOverride(astra, RequestOverrides(
+            images = true, audio = false, video = true, tools = false, maximum = 96f,
+            summary = true, byCount = true, messages = 7, clock = true,
+            headers = mapOf("X-Mode" to "private", "x-b" to null),
+        ))
+        val selected = source.atBinding(0, astra)
+        assertTrue(selected.enableDirectImageProcessing)
+        assertFalse(selected.enableDirectAudioProcessing)
+        assertTrue(selected.enableDirectVideoProcessing)
+        assertFalse(selected.enableToolCall)
+        assertTrue(selected.enableSummary && selected.enableSummaryByMessageCount)
+        assertEquals(7, selected.summaryMessageCountThreshold)
+        assertEquals(96f, selected.contextLength)
+        assertEquals(96f, selected.maxContextLength)
+        val moved = source.copy(apiEndpoint = "https://new.invalid/v1").onTargetEdited(source)
+        assertEquals("", moved.walletProtocol)
+        assertTrue(moved.overridesFor(astra).headers.isEmpty())
+        assertFalse(moved.forModel(astra).enablePersistentClock)
+        assertTrue(moved.forModel(astra).enableDirectVideoProcessing)
+        val changed = source.copy(apiProviderTypeId = "OPENAI").onTargetEdited(source)
+        assertTrue(changed.modelOverrides.isEmpty())
+        assertEquals("", changed.walletProtocol)
+        assertTrue(runCatching { RequestOverrides(headers = mapOf("X-Test" to "bad\nvalue")) }.isFailure)
+        assertTrue(runCatching { RequestOverrides(headers = mapOf("A" to null, "a" to "1")) }.isFailure)
+    }
+
+    @Test fun walletRequestOnlyUsesOneCredentialAndTheSelectedHttpsHost() {
+        val profile = base.copy(walletProtocol = WalletProtocol.SUB2API.name,
+            apiEndpoint = "https://example.invalid:8443/v1/responses?secret=not-for-wallet#fragment"
+        ).withApiKeys(listOf(ApiKeyInfo("empty", " "), ApiKeyInfo("a", "example-a"), ApiKeyInfo("b", "example-b")))
+        val request = ProviderWallet.request(profile)
+        assertEquals("https://example.invalid:8443/v1/usage", request.url.toString())
+        assertEquals("Bearer example-a", request.header("Authorization"))
+        assertNull(request.header("X-A"))
+        assertTrue(runCatching { ProviderWallet.request(profile.copy(apiEndpoint = "http://example.invalid")) }.isFailure)
+        assertTrue(runCatching { ProviderWallet.request(profile.copy(apiEndpoint = "https://other@example.invalid")) }.isFailure)
+        assertTrue(runCatching { ProviderWallet.request(profile.withApiKeys(emptyList())) }.isFailure)
+    }
+
+    @Test fun walletReadsAccountRatherThanLimits() {
+        fun read(json: String) = ProviderWallet.parse(WalletProtocol.SUB2API, JSONObject(json))
+        assertNull(read("""{"mode":"quota_limited","remaining":99,"rate_limits":[{"window":"5h","limit":100}]}"""))
+        assertEquals("$1.79", read("""{"balance":1.79,"remaining":20}""")?.display())
+        assertEquals(true, read("""{"data":{"balance":"0.0001"}}""")?.positive)
+        assertEquals(false, read("""{"balance":0}""")?.positive)
+        assertEquals(false, read("""{"balance":-0.02}""")?.positive)
+        assertNull(ProviderWallet.parse(WalletProtocol.NEW_API, JSONObject("""{"data":{"total_available":500000}}""")))
+        assertEquals("$2.00", ProviderWallet.parse(WalletProtocol.NEW_API,
+            JSONObject("""{"data":{"user_quota":{"total_available":1000000}}}"""))?.display())
+        assertNull(ProviderWallet.parse(WalletProtocol.CREDIT_GRANTS, JSONObject("""{"hard_limit_usd":100}""")))
+        assertNull(ProviderWallet.parse(WalletProtocol.CREDIT_GRANTS, JSONObject("""{"total_available":99}""")))
+        assertEquals("$2.50", ProviderWallet.parse(WalletProtocol.CREDIT_GRANTS,
+            JSONObject("""{"object":"credit_summary","total_available":"2.5"}"""))?.display())
+        assertNull(read("""{"balance":100,"unit":"TOKEN"}"""))
+        assertEquals("$7.25", read("""{"mode":"unrestricted","remaining":7.25}""")?.display())
+        assertEquals("−$0.02", read("""{"balance":-0.02}""")?.display())
+        assertTrue(runCatching { read("""{"data":{"success":false,"balance":0}}""") }.isFailure)
+        assertTrue(runCatching { read("""{"success":false,"balance":0}""") }.isFailure)
+    }
+
+    @Test fun onlyFirstEnabledCredentialDeterminesTheWallet() {
+        val a = ApiKeyInfo("a", "example-a")
+        val b = ApiKeyInfo("b", "example-b")
+        val source = base.copy(walletProtocol = WalletProtocol.SUB2API.name)
+        assertNull(source.withApiKeys(listOf(a.copy(isEnabled = false))).walletIdentity())
+        val single = source.withApiKeys(listOf(a)).walletIdentity()
+        assertNotNull(single)
+        assertEquals(single, source.withApiKeys(listOf(a, b)).walletIdentity())
+        assertEquals(single, source.withApiKeys(listOf(b.copy(isEnabled = false), a)).walletIdentity())
+        assertNotEquals(single, source.withApiKeys(listOf(b, a)).walletIdentity())
+    }
+}

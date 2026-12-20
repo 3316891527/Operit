@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.api.chat.runtime
+import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.config.model.withOverride
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -323,6 +325,25 @@ class MultiServiceManagerConfigRefreshTest {
         requestLimitPerMinute = 0,
         maxConcurrentRequests = 0,
     )
+
+    @Test
+    fun modelSpecificLeaseAndProviderUseTheSameSnapshot() = runBlocking {
+        val f = Fixture()
+        val source = config().copy(modelName = "first,second", enableStreamOutput = true)
+            .withOverride("second", RequestOverrides(context = 128f, stream = false, images = true))
+        f.put(source)
+        f.bind(FunctionType.CHAT, source.id, 0, modelId = "second")
+        val lease = f.manager.acquireServiceForFunction(FunctionType.CHAT)
+        try {
+            assertEquals("second", lease.modelConfig.modelName)
+            assertEquals(128f, lease.modelConfig.contextLength)
+            assertEquals(false, lease.modelConfig.enableStreamOutput)
+            assertEquals(true, lease.modelConfig.enableDirectImageProcessing)
+            assertSame(lease.modelConfig, f.created.single().config)
+        } finally { lease.close() }
+        f.bind(FunctionType.CHAT, source.id, 0, modelId = "first")
+        assertEquals(true, f.manager.getModelConfigForFunction(FunctionType.CHAT).enableStreamOutput)
+    }
 
     private class Fixture {
         val context = configRefreshTestContext()

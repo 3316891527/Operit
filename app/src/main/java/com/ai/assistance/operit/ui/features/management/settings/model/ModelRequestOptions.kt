@@ -7,13 +7,12 @@ import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 
-internal enum class ProviderCapability { CODEX_SEARCH, GOOGLE_SEARCH, CLAUDE_CACHE, PERSISTENT_CLOCK }
+internal enum class ProviderCapability { CODEX_SEARCH, GOOGLE_SEARCH, CLAUDE_CACHE }
 
 internal fun providerCapability(provider: ApiProviderType?): ProviderCapability? = when (provider) {
     ApiProviderType.OPENAI_CODEX -> ProviderCapability.CODEX_SEARCH
     ApiProviderType.GOOGLE, ApiProviderType.GEMINI_GENERIC -> ProviderCapability.GOOGLE_SEARCH
     ApiProviderType.ANTHROPIC, ApiProviderType.ANTHROPIC_GENERIC -> ProviderCapability.CLAUDE_CACHE
-    ApiProviderType.OPENAI_RESPONSES, ApiProviderType.OPENAI_RESPONSES_GENERIC -> ProviderCapability.PERSISTENT_CLOCK
     else -> null
 }
 

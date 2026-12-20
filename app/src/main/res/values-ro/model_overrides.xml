@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">Valori implicite</string>
+    <string name="mo_count">Personalizări: %1$d</string>
+    <string name="mo_inherit">Moștenește profilul</string>
+    <string name="mo_inherited">Moștenit · %1$s</string>
+    <string name="mo_restore">Restabilește moștenirea</string>
+    <string name="mo_hide">Dezactivează doar aici</string>
+    <string name="mo_reset">Resetezi modelul?</string>
+    <string name="mo_reset_hint">Șterge modificările, antetele adăugate și opțiunile specifice.</string>
+    <string name="mo_wallet">Sold cont</string>
+    <string name="mo_protocol">Protocol</string>
+    <string name="mo_first_key">Se folosește doar prima cheie activă, fără însumare.</string>
+    <string name="mo_updated">Actualizat %1$s</string>
+    <string name="mo_no_key">Nicio cheie activă</string>
+    <string name="mo_pending">Neverificat</string>
+    <string name="mo_failed">Verifică protocolul și cheia</string>
+    <string name="mo_no_wallet">Sold indisponibil</string>
+    <string name="mo_query">Verifică soldul</string>
+</resources>

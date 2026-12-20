@@ -275,12 +275,17 @@ data class ModelConfigData(
 
         // 持久推理和服务端时钟是两项能力，旧配置不主动声明时钟工具。
         internal val enablePersistentClock: Boolean = false,
+        // 用原始模型 ID 保留差异，不以列表索引或名称别名作为持久化键。
+        internal val modelOverrides: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap(),
+        internal val walletProtocol: String = "",
+
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()
 
     internal val hasProviderCredentials: Boolean
-        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders))
+        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders)) ||
+            modelOverrides.values.any { "headers" in it }
 
     internal val usesApiKeyPool: Boolean
         get() = apiKeys.size > 1
@@ -361,6 +366,8 @@ data class ModelConfigSummary(
         val thinkingOptionId: String = "",
         val modelIndex: Int = 0,
         // 目录只需知道是否存在记录和展示顺序，不携带任何密钥内容。
+        @kotlinx.serialization.Transient internal val walletIdentity: String? = null,
+        @kotlinx.serialization.Transient internal val overrideCounts: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
         @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
 )

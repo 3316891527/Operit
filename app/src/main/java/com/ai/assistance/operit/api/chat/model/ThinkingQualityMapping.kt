@@ -38,6 +38,9 @@ internal data class ResolvedThinkingRequest(
     val thinkingOptionId: String,
 )
 
+// 兼容已保存的内置表达式，不改写请求模型名和用户自定义匹配器。
+internal val astra63Model = Regex("gpt-6[.-]3-astra(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?", RegexOption.IGNORE_CASE)
+private const val ORIGINAL_ASTRA = "^(?:gpt-6[.]3-astra(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?)$"
 internal data class ThinkingRuleMatch(
     val index: Int,
     val id: String,
@@ -276,7 +279,8 @@ private data class ThinkingConfigurationRule(
         val provider = providerTypeId.trim().uppercase(Locale.US)
         val providerMatches =
             providerIds.isEmpty() || providerIds.any { it.equals(provider, ignoreCase = true) }
-        return providerMatches && (condition.matches(modelName, apiEndpoint) ||
+        val builtInAstra = id == "openai-responses-astra-63" || id == "openai-chat-astra-63"
+        return providerMatches && (condition.matches(modelName, apiEndpoint, builtInAstra) ||
             alternativeMatches.any { it.matches(modelName, apiEndpoint) })
     }
 
@@ -341,8 +345,8 @@ private data class ThinkingRuleCondition(
     val endpointSuffixes: List<String>,
     val endpointHosts: Set<String>,
 ) {
-    fun matches(modelName: String, apiEndpoint: String): Boolean =
-        matcher.matches(modelName) && endpointMatches(apiEndpoint)
+    fun matches(modelName: String, apiEndpoint: String, builtInAstra: Boolean = false): Boolean =
+        matcher.matches(modelName, builtInAstra) && endpointMatches(apiEndpoint)
 
     fun isEmpty(): Boolean = matcher.isEmpty() && endpointSuffixes.isEmpty() && endpointHosts.isEmpty()
 
@@ -394,7 +398,7 @@ private data class ThinkingModelMatcher(
     val lastSegmentContains: List<String>,
     val lastSegmentRegex: List<String>,
 ) {
-    fun matches(modelName: String): Boolean {
+    fun matches(modelName: String, builtInAstra: Boolean): Boolean {
         if (isEmpty()) return true
 
         val model = modelName.trim().lowercase(Locale.US)
@@ -410,7 +414,10 @@ private data class ThinkingModelMatcher(
             firstSegment.any { first == it } ||
             lastSegmentPrefix.any { last.startsWith(it) } ||
             lastSegmentContains.any { last.contains(it) } ||
-            lastSegmentRegex.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(last) }
+            lastSegmentRegex.any { pattern ->
+                if (builtInAstra && pattern == ORIGINAL_ASTRA) astra63Model.matches(last)
+                else Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(last)
+            }
     }
 
     fun isEmpty(): Boolean =
@@ -441,7 +448,6 @@ private data class ThinkingModelMatcher(
 }
 
 internal object ThinkingConfigurationApplier {
-    private val responsesProviders = setOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC")
 
     fun apply(
         context: Context,
@@ -492,7 +498,7 @@ internal object ThinkingConfigurationApplier {
         if (thinking.enableThinking && mapping.control == ThinkingQualityControl.LEVELS) {
             val selected = requireNotNull(mapping.optionFor(thinking.thinkingOptionId))
             selected.actions.forEach { applyAction(requestJson, it) }
-            if (providerTypeId.trim().uppercase(Locale.US) in responsesProviders) {
+            if (PersistentReasoning.acceptsProvider(providerTypeId)) {
                 PersistentReasoning.apply(requestJson, mapping, selected, enablePersistentClock)
             }
         }

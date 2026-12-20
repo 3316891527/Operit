@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">Default profil</string>
+    <string name="mo_count">Diubah: %1$d</string>
+    <string name="mo_inherit">Warisi profil</string>
+    <string name="mo_inherited">Diwarisi · %1$s</string>
+    <string name="mo_restore">Pulihkan pewarisan</string>
+    <string name="mo_hide">Nonaktifkan untuk model ini</string>
+    <string name="mo_reset">Setel ulang model?</string>
+    <string name="mo_reset_hint">Hapus perubahan, header baru, dan opsi khusus model.</string>
+    <string name="mo_wallet">Saldo akun</string>
+    <string name="mo_protocol">Protokol</string>
+    <string name="mo_first_key">Hanya kunci aktif pertama, tanpa penjumlahan saldo.</string>
+    <string name="mo_updated">Diperbarui %1$s</string>
+    <string name="mo_no_key">Tidak ada kunci aktif</string>
+    <string name="mo_pending">Belum diperiksa</string>
+    <string name="mo_failed">Periksa protokol dan kunci</string>
+    <string name="mo_no_wallet">Saldo tidak diberikan</string>
+    <string name="mo_query">Periksa saldo</string>
+</resources>

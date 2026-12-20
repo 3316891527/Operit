@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.services.core
+import com.ai.assistance.operit.data.config.model.atBinding
 
 import com.ai.assistance.operit.core.chat.tools.timing.ToolTimingState
 import com.ai.assistance.operit.core.chat.voice.VoiceAnalysis
@@ -452,8 +453,9 @@ class MessageProcessingDelegate(
         chatId: String? = null
     ): String = withContext(Dispatchers.IO) {
         val totalStartTime = messageTimingNow()
-        val configId = functionalConfigManager.getConfigIdForFunction(FunctionType.CHAT)
-        val currentModelConfig = modelConfigManager.getModelConfigFlow(configId).first()
+        val binding = functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT)
+        val configId = binding.configId
+        val currentModelConfig = modelConfigManager.getModelConfigFlow(configId).first().atBinding(binding.modelIndex, binding.modelId)
         val enableDirectImageProcessing = currentModelConfig.enableDirectImageProcessing
         val enableDirectFileProcessing =
             currentModelConfig.apiProviderType == ApiProviderType.OPENAI_CODEX &&
@@ -1025,10 +1027,13 @@ class MessageProcessingDelegate(
                     AppLogger.d(TAG, "开始处理用户消息：附件数量=${attachments.size}")
 
                     // 获取当前模型配置以检查是否启用直接图片处理
-                    val configId = chatModelConfigIdOverride?.takeIf { it.isNotBlank() }
-                        ?: functionalConfigManager.getConfigIdForFunction(FunctionType.CHAT)
+                    val binding = if (chatModelConfigIdOverride.isNullOrBlank())
+                        functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT) else null
+                    val configId = binding?.configId ?: requireNotNull(chatModelConfigIdOverride)
                     val loadModelConfigStartTime = messageTimingNow()
-                    val currentModelConfig = modelConfigManager.getModelConfigFlow(configId).first()
+                    val currentModelConfig = modelConfigManager.getModelConfigFlow(configId).first().atBinding(
+                        binding?.modelIndex ?: chatModelIndexOverride ?: 0, binding?.modelId ?: chatModelIdOverride,
+                    )
                     val enableDirectImageProcessing = currentModelConfig.enableDirectImageProcessing
                     val enableDirectFileProcessing =
                         currentModelConfig.apiProviderType == ApiProviderType.OPENAI_CODEX &&
@@ -1405,6 +1410,7 @@ class MessageProcessingDelegate(
                                     groupParticipantNamesText = groupParticipantNamesText,
                                     chatModelConfigIdOverride = chatModelConfigIdOverride,
                                     chatModelIndexOverride = chatModelIndexOverride,
+                                    chatModelIdOverride = chatModelIdOverride,
                                     memorySpaceIdOverride = memorySpaceIdOverride,
                                     publishEstimate = false
                                 )

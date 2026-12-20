@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">配置默认值</string>
+    <string name="mo_count">已自定义 %1$d 项</string>
+    <string name="mo_inherit">继承配置</string>
+    <string name="mo_inherited">继承 · %1$s</string>
+    <string name="mo_restore">恢复继承</string>
+    <string name="mo_hide">仅此模型停用</string>
+    <string name="mo_reset">恢复模型默认值？</string>
+    <string name="mo_reset_hint">清除该模型的覆盖项、新增请求头及专属开关。</string>
+    <string name="mo_wallet">账户余额</string>
+    <string name="mo_protocol">查询协议</string>
+    <string name="mo_first_key">仅用首个启用的密钥查询账户，不合计密钥池。</string>
+    <string name="mo_updated">更新于 %1$s</string>
+    <string name="mo_no_key">没有启用的密钥</string>
+    <string name="mo_pending">尚未查询</string>
+    <string name="mo_failed">未能查询余额，请检查协议和密钥</string>
+    <string name="mo_no_wallet">未提供账户余额</string>
+    <string name="mo_query">查询余额</string>
+</resources>

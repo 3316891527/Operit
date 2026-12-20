@@ -1,4 +1,8 @@
 package com.ai.assistance.operit.services.core
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.config.model.atBinding
+import com.ai.assistance.operit.data.config.model.withOverride
 
 import android.content.Context
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
@@ -168,33 +172,23 @@ class ApiConfigDelegate(
             _activeChatModelConfig.asStateFlow()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val effectiveBinding = activePromptManager.activePromptFlow.flatMapLatest { prompt ->
+        val global = functionalConfigManager.functionConfigMappingWithIndexFlow.map { it.getValue(FunctionType.CHAT) }
+        when (prompt) {
+            is ActivePrompt.CharacterCard -> combine(
+                characterCardManager.getCharacterCardFlow(prompt.id), global,
+            ) { card, binding ->
+                val fixed = card?.takeIf { CharacterCardChatModelBindingMode.normalize(it.chatModelBindingMode) ==
+                    CharacterCardChatModelBindingMode.FIXED_CONFIG && !it.chatModelConfigId.isNullOrBlank() }
+                if (fixed == null) binding else FunctionConfigMapping(
+                    configId = fixed.chatModelConfigId.orEmpty().trim(), modelIndex = fixed.chatModelIndex, modelId = fixed.chatModelId,
+                )
+            }
+            is ActivePrompt.CharacterGroup -> global
+        }
+    }
     val effectiveChatConfigTarget: StateFlow<EffectiveChatConfigTarget> =
-            activePromptManager.activePromptFlow
-                .flatMapLatest { prompt ->
-                    when (prompt) {
-                        is ActivePrompt.CharacterCard ->
-                            combine(
-                                characterCardManager.getCharacterCardFlow(prompt.id),
-                                activeConfigId
-                            ) { card, globalConfigId ->
-                                val lockedConfigId =
-                                    card?.takeIf {
-                                        CharacterCardChatModelBindingMode.normalize(
-                                            it.chatModelBindingMode
-                                        ) == CharacterCardChatModelBindingMode.FIXED_CONFIG
-                                    }
-                                        ?.chatModelConfigId
-                                        ?.trim()
-                                        ?.takeIf { it.isNotEmpty() }
-                                lockedConfigId ?: globalConfigId
-                            }
-
-                        is ActivePrompt.CharacterGroup -> activeConfigId
-                    }
-                }
-                .map { configId ->
-                    EffectiveChatConfigTarget(configId = configId, isResolved = true)
-                }
+            effectiveBinding.map { EffectiveChatConfigTarget(configId = it.configId, isResolved = true) }
                 .stateIn(
                     configScope,
                     kotlinx.coroutines.flow.SharingStarted.Eagerly,
@@ -215,8 +209,9 @@ class ApiConfigDelegate(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val effectiveChatConfig: StateFlow<ModelConfigData> =
-            effectiveChatConfigId
-                .flatMapLatest { configId -> modelConfigManager.getModelConfigFlow(configId) }
+            effectiveBinding.flatMapLatest { binding ->
+                modelConfigManager.getModelConfigFlow(binding.configId).map { it.atBinding(binding.modelIndex, binding.modelId) }
+            }
                 .stateIn(
                     configScope,
                     kotlinx.coroutines.flow.SharingStarted.Eagerly,
@@ -406,13 +401,17 @@ class ApiConfigDelegate(
         )
     }
 
+    // 请求可能来自后台对话或群成员；无固定绑定时必须与实际服务一样读取全局主对话。
+    internal suspend fun resolveRequestContext(binding: FunctionConfigMapping?): ChatContextSettings {
+        val target = binding ?: functionalConfigManager.getConfigMappingForFunction(FunctionType.CHAT)
+        val config = modelConfigManager.requireModelConfig(target.configId)
+        return buildChatContextSettings(target.configId, config.atBinding(target.modelIndex, target.modelId))
+    }
+
     suspend fun resolveChatContextSettings(configIdOverride: String? = null): ChatContextSettings {
-        val configId =
-            configIdOverride?.trim()?.takeIf { it.isNotEmpty() } ?: effectiveChatConfigId.value
-        val config = requireNotNull(modelConfigManager.getModelConfig(configId)) {
-            "Model config not found: $configId"
-        }
-        return buildChatContextSettings(configId, config)
+        val binding = effectiveBinding.first()
+        val id = configIdOverride?.trim()?.takeIf { it.isNotEmpty() } ?: binding.configId
+        return resolveRequestContext(if (id == binding.configId) binding else FunctionConfigMapping(configId = id))
     }
 
     private suspend fun resolveEditableChatConfigId(): String {
@@ -478,8 +477,8 @@ class ApiConfigDelegate(
 
         // Collect disable stream output setting
         configScope.launch {
-            apiPreferences.disableStreamOutputFlow.collect { disabled ->
-                _disableStreamOutput.value = disabled
+            effectiveChatConfig.collect { selected ->
+                _disableStreamOutput.value = !selected.enableStreamOutput
             }
         }
 
@@ -644,9 +643,11 @@ class ApiConfigDelegate(
     fun toggleDisableStreamOutput() {
         configScope.launch {
             val newValue = !_disableStreamOutput.value
-            apiPreferences.saveDisableStreamOutput(newValue)
+            modelConfigManager.editChatRequest(effectiveBinding.first()) { source, model, d ->
+                if (d.stream == null) source.copy(enableStreamOutput = !newValue)
+                else source.withOverride(model, d.copy(stream = !newValue))
+            }
             com.ai.assistance.operit.api.chat.EnhancedAIService.refreshAllServices(context)
-            _disableStreamOutput.value = newValue
         }
     }
 
@@ -659,46 +660,21 @@ class ApiConfigDelegate(
         }
     }
 
-    /** 更新上下文长度 */
-    fun updateContextLength(length: Float) {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            modelConfigManager.updateContextSettings(
-                    configId = configId,
-                    contextLength = length,
-                    maxContextLength = current.maxContextLength,
-                    enableMaxContextMode = current.enableMaxContextMode
-            )
-        }
+    private fun editBoundRequest(change: (ModelConfigData, String, RequestOverrides) -> ModelConfigData) {
+        configScope.launch { modelConfigManager.editChatRequest(effectiveBinding.first(), change) }
     }
-    fun updateSummaryTokenThreshold(threshold: Float) {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            modelConfigManager.updateSummarySettings(
-                    configId = configId,
-                    enableSummary = current.enableSummary,
-                    summaryTokenThreshold = threshold,
-                    enableSummaryByMessageCount = current.enableSummaryByMessageCount,
-                    summaryMessageCountThreshold = current.summaryMessageCountThreshold
-            )
-        }
+    fun updateContextLength(length: Float) = editBoundRequest { source, model, d ->
+        if (d.context == null) source.copy(contextLength = length)
+        else source.withOverride(model, d.copy(context = length))
     }
-
-    fun updateMaxContextLength(length: Float) {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            modelConfigManager.updateContextSettings(
-                    configId = configId,
-                    contextLength = current.contextLength,
-                    maxContextLength = length,
-                    enableMaxContextMode = current.enableMaxContextMode
-            )
-        }
+    fun updateSummaryTokenThreshold(threshold: Float) = editBoundRequest { source, model, d ->
+        if (d.threshold == null) source.copy(summaryTokenThreshold = threshold)
+        else source.withOverride(model, d.copy(threshold = threshold))
     }
-
+    fun updateMaxContextLength(length: Float) = editBoundRequest { source, model, d ->
+        if (d.maximum == null) source.copy(maxContextLength = length)
+        else source.withOverride(model, d.copy(maximum = length))
+    }
     fun toggleEnableMaxContextMode() {
         configScope.launch {
             val configId = resolveEditableChatConfigId()
@@ -712,53 +688,19 @@ class ApiConfigDelegate(
             )
         }
     }
-    /** 切换启用总结功能 */
-    fun toggleEnableSummary() {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            val newValue = !current.enableSummary
-            modelConfigManager.updateSummarySettings(
-                    configId = configId,
-                    enableSummary = newValue,
-                    summaryTokenThreshold = current.summaryTokenThreshold,
-                    enableSummaryByMessageCount = current.enableSummaryByMessageCount,
-                    summaryMessageCountThreshold = current.summaryMessageCountThreshold
-            )
-        }
+    fun toggleEnableSummary() = editBoundRequest { source, model, d ->
+        if (d.summary == null) source.copy(enableSummary = !source.enableSummary)
+        else source.withOverride(model, d.copy(summary = !d.summary))
     }
-
-    /** 切换按消息数量启用总结 */
-    fun toggleEnableSummaryByMessageCount() {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            val newValue = !current.enableSummaryByMessageCount
-            modelConfigManager.updateSummarySettings(
-                    configId = configId,
-                    enableSummary = current.enableSummary,
-                    summaryTokenThreshold = current.summaryTokenThreshold,
-                    enableSummaryByMessageCount = newValue,
-                    summaryMessageCountThreshold = current.summaryMessageCountThreshold
-            )
-        }
+    fun toggleEnableSummaryByMessageCount() = editBoundRequest { source, model, d ->
+        if (d.byCount == null) source.copy(enableSummaryByMessageCount = !source.enableSummaryByMessageCount)
+        else source.withOverride(model, d.copy(byCount = !d.byCount))
     }
-
-    /** 更新总结消息数量阈值 */
-    fun updateSummaryMessageCountThreshold(threshold: Int) {
-        configScope.launch {
-            val configId = resolveEditableChatConfigId()
-            val current = modelConfigManager.getModelConfig(configId) ?: return@launch
-            modelConfigManager.updateSummarySettings(
-                    configId = configId,
-                    enableSummary = current.enableSummary,
-                    summaryTokenThreshold = current.summaryTokenThreshold,
-                    enableSummaryByMessageCount = current.enableSummaryByMessageCount,
-                    summaryMessageCountThreshold = threshold.coerceIn(1, ModelConfigDefaults.MAX_SUMMARY_MESSAGE_COUNT_THRESHOLD)
-            )
-        }
+    fun updateSummaryMessageCountThreshold(threshold: Int) = editBoundRequest { source, model, d ->
+        val n = threshold.coerceIn(1, ModelConfigDefaults.MAX_SUMMARY_MESSAGE_COUNT_THRESHOLD)
+        if (d.messages == null) source.copy(summaryMessageCountThreshold = n)
+        else source.withOverride(model, d.copy(messages = n))
     }
-
     /** 切换工具启用/禁用 */
     fun toggleTools() {
         configScope.launch {

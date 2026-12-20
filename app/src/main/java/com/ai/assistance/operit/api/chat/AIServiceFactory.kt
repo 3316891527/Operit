@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat
+import com.ai.assistance.operit.data.config.model.forModel
 
 import com.ai.assistance.operit.api.chat.error.RequestFailureTrace
 import com.ai.assistance.operit.api.chat.error.RequestPhase
@@ -330,9 +331,10 @@ object AIServiceFactory {
         require(getModelList(config.modelName).isNotEmpty()) {
             context.getString(R.string.chat_model_configuration_missing_model)
         }
-        val rawService = buildService(config, modelConfigManager, context)
+        val effective = config.forModel(config.modelName)
+        val rawService = buildService(effective, modelConfigManager, context)
         return TokenTrackingAIService(
-            delegate = ConfiguredStreamingAIService(rawService, config.enableStreamOutput),
+            delegate = ConfiguredStreamingAIService(rawService, effective.enableStreamOutput),
             context = context,
             configId = config.id,
             effortForRequest = requestEffortSnapshot(config.apiProviderTypeId, config.modelName,

@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.api.chat.protocol.openai.responses.astra
+import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.config.model.withOverride
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
@@ -47,6 +49,21 @@ class ClockProtocolStoreTest {
             assertFalse(store.lookup(key(id = "different")))
             assertFalse(key().contains("example"))
             time++
+            assertFalse(store.lookup(key()))
+        }
+    }
+
+    @Test
+    fun onlyChangingTheModelRouteInvalidatesTheLearnedProtocol() = runBlocking {
+        val model = "gpt-6.3-astra"
+        val source = ModelConfigData(id = "first", name = "profile", modelName = model)
+        val shorter = source.withOverride(model, RequestOverrides(context = 128f, stream = false))
+        val routed = source.withOverride(model, RequestOverrides(headers = mapOf("X-Route" to "new")))
+        open { store ->
+            store.remember(key())
+            store.onSaved(source, shorter)
+            assertTrue(store.lookup(key()))
+            store.onSaved(shorter, routed)
             assertFalse(store.lookup(key()))
         }
     }

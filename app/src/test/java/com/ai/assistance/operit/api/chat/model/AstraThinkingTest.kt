@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.api.chat.model
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.PersistentReasoning
+import com.ai.assistance.operit.api.chat.provider.openai.astra.AstraMedia
 
 import com.ai.assistance.operit.data.collects.LegacyThinkingPresets
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
@@ -36,6 +38,47 @@ class AstraThinkingTest {
         rules: String = ModelThinkingConfigDefaults.forProvider(provider),
         clock: Boolean = false,
     ) = ThinkingConfigurationApplier.apply(body, provider, name, "", rules, false, option, enablePersistentClock = clock)
+
+    @Test
+    fun customAliasUsesTheWinningActionNotTheOptionNameOrVideoMatcher() {
+        val provider = "OPENAI_RESPONSES_GENERIC"
+        val modelAlias = "Retail-Long"
+        val custom = """{"id":"custom","match":{"modelId":["retail-long"]},"control":"levels","required":true,
+            "parameterLabel":"reasoning.effort","options":[{"id":"later","path":"reasoning.experimental.persistent.deadline","value":"24h"}]}"""
+        val ordinary = """{"id":"regular","match":{"modelId":["retail-long"]},"control":"levels","required":true,
+            "parameterLabel":"reasoning.effort","options":[{"id":"persistent","value":"high"}]}"""
+        assertFalse(AstraMedia.matches(modelAlias))
+        assertTrue(PersistentReasoning.supportsClock(provider, modelAlias, "", "[$custom,$ordinary]"))
+        assertFalse(PersistentReasoning.supportsClock(provider, modelAlias, "", "[$ordinary,$custom]"))
+        assertFalse(PersistentReasoning.supportsClock("OPENAI", modelAlias, "", custom))
+        assertFalse(PersistentReasoning.supportsClock(provider, modelAlias, "", custom.replace("levels", "toggle_only")))
+        val body = JSONObject()
+        apply(provider, "later", body, name = modelAlias, rules = custom, clock = true)
+        assertEquals("clock", body.getJSONArray("tools").getJSONObject(0).getString("type"))
+        val notPersistent = JSONObject()
+        apply(provider, "persistent", notPersistent, name = modelAlias, rules = ordinary, clock = true)
+        assertFalse(notPersistent.has("tools"))
+    }
+
+    @Test
+    fun versionSeparatorAndCaseDoNotChangeClockOrFutureModels() {
+        for (provider in responses) {
+            for (alias in listOf("GPT-6.3-ASTRA", "Gpt-6-3-astra", "relay/GPT-6-3-Astra-2026-12-01")) {
+                assertTrue(AstraMedia.matches(alias))
+                val request = JSONObject()
+                apply(provider, "persistent", request, name = alias, clock = true)
+                assertEquals("clock", request.getJSONArray("tools").getJSONObject(0).getString("type"))
+                val normal = JSONObject()
+                apply(provider, "high", normal, name = alias, clock = true)
+                assertFalse(normal.has("tools"))
+            }
+            for (id in listOf("gpt-6-30-astra", "gpt-6-4-astra", "gpt-6-3-sol", "gpt-6-3-astra-pro")) {
+                val rules = ModelThinkingConfigDefaults.forProvider(provider)
+                assertFalse(AstraMedia.matches(id))
+                assertNull(ThinkingQualityMappingRegistry.resolve(provider, id, "", rules).optionFor("persistent"))
+            }
+        }
+    }
 
     @Test
     fun fixedLevelsUseProtocolSpecificFieldsAndNeverOfferPro() {

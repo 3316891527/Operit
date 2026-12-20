@@ -1,4 +1,12 @@
 package com.ai.assistance.operit.data.preferences
+import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.config.model.normalizeOverrides
+import com.ai.assistance.operit.data.config.model.onTargetEdited
+import com.ai.assistance.operit.data.config.model.overrideCounts
+import com.ai.assistance.operit.data.config.model.overridesFor
+import com.ai.assistance.operit.data.config.model.supportsModelClock
+import com.ai.assistance.operit.data.config.model.walletIdentity
+import com.ai.assistance.operit.data.config.model.withOverride
 
 import android.content.Context
 import com.ai.assistance.operit.core.agent.SubagentConfiguration
@@ -704,6 +712,8 @@ class ModelConfigManager internal constructor(
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
                     hasSavedKeys = config.apiKeys.isNotEmpty(),
+                    overrideCounts = config.overrideCounts(),
+                    walletIdentity = config.walletIdentity(),
                     modelOrder = config.modelOrder,
             )
         }
@@ -713,8 +723,9 @@ class ModelConfigManager internal constructor(
         return groupId?.trim()?.takeIf { it.isNotEmpty() }
     }
 
+    // 先按旧列表解析已授权的 Clock，再执行编辑；写回时只保存模型级字段，不升高存储版本。
     private fun normalizeConfig(config: ModelConfigData): ModelConfigData {
-        return config.withApiKeys(config.apiKeys).copy(groupId = normalizeConfigGroupId(config.groupId))
+        return config.withApiKeys(config.apiKeys).copy(groupId = normalizeConfigGroupId(config.groupId)).normalizeOverrides()
     }
 
     private fun fallbackConfigFor(configId: String): ModelConfigData {
@@ -742,9 +753,12 @@ class ModelConfigManager internal constructor(
         prepareModelBindings()
         val configKey = stringPreferencesKey("config_${config.id}")
         var previous: ModelConfigData? = null
-        val normalized = normalizeConfig(config)
+        var normalized = normalizeConfig(config)
         configDataStore.edit { preferences ->
-            previous = readConfig(preferences, config.id)
+            if (preferences[configKey] != null) {
+                previous = readConfig(preferences, config.id)
+                normalized = normalized.onTargetEdited(requireNotNull(previous))
+            }
             preferences[configKey] = json.encodeToString(normalized)
         }
         previous?.let { onConnectionSaved(it, normalized) }
@@ -811,7 +825,7 @@ class ModelConfigManager internal constructor(
                 }
             }
 
-            val transformed = normalizeConfig(transform(normalizeConfig(current)))
+            val transformed = normalizeConfig(transform(normalizeConfig(current))).onTargetEdited(current)
             val targetChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
                 current.apiEndpoint != transformed.apiEndpoint
             val thinkingChanged = targetChanged || current.modelName != transformed.modelName ||
@@ -819,8 +833,6 @@ class ModelConfigManager internal constructor(
             val newConfig = if (thinkingChanged) {
                 transformed.copy(
                     thinkingOptionId = resolveThinkingOptionIdForModels(transformed),
-                    // 时钟兼容性属于端点。旧编辑入口切换服务时也不能沿用授权。
-                    enablePersistentClock = !targetChanged && transformed.enablePersistentClock,
                 )
             } else transformed
             preferences[configKey] = json.encodeToString(newConfig)
@@ -876,7 +888,7 @@ class ModelConfigManager internal constructor(
     private fun requireCredentialSource(current: ModelConfigData, source: ModelConfigData) {
         require(current.id == source.id && current.apiProviderTypeId == source.apiProviderTypeId &&
             current.apiEndpoint == source.apiEndpoint && current.customHeaders == source.customHeaders &&
-            current.apiKeys == source.apiKeys) { "Model connection changed during editing" }
+            current.apiKeys == source.apiKeys && current.modelOverrides == source.modelOverrides) { "Model connection changed during editing" }
     }
 
     internal suspend fun advanceKeyIndex(source: ModelConfigData, index: Int) {
@@ -893,6 +905,32 @@ class ModelConfigManager internal constructor(
         updateConfigInternal(source.id, requireExisting = true) {
             requireCredentialSource(it, source)
             it.withApiKeys(apiKeys)
+        }
+
+    // 聊天快捷操作只改命中的覆盖项；未覆盖时保持原有配置级写入行为。
+    internal suspend fun editChatRequest(
+        binding: FunctionConfigMapping,
+        change: (ModelConfigData, String, RequestOverrides) -> ModelConfigData,
+    ) = updateConfigInternal(binding.configId, requireExisting = true) { source ->
+        val models = getModelList(source.modelName)
+        val model = binding.modelId?.takeIf { it.isNotBlank() } ?: models.getOrNull(binding.modelIndex)
+        if (model == null || model !in models) source
+        else change(source, model, source.overridesFor(model))
+    }
+
+    internal suspend fun saveModelOverrides(source: ModelConfigData, model: String, draft: RequestOverrides) =
+        updateConfigInternal(source.id, requireExisting = true) { current ->
+            requireCredentialSource(current, source)
+            require(current.thinkingConfigurations == source.thinkingConfigurations)
+            require(!draft.clock || current.supportsModelClock(model))
+            current.withOverride(model, draft)
+        }
+
+    internal suspend fun saveWalletProtocol(source: ModelConfigData, protocol: String) =
+        updateConfigInternal(source.id, requireExisting = true) { current ->
+            requireCredentialSource(current, source)
+            require(current.walletProtocol == source.walletProtocol)
+            current.copy(walletProtocol = protocol)
         }
 
     internal suspend fun updateWorkspaceHeaders(source: ModelConfigData, headers: String): ModelConfigData =
@@ -1328,7 +1366,6 @@ class ModelConfigManager internal constructor(
             enableToolCall: Boolean,
             enableStreamOutput: Boolean,
             providerSwitchSource: ModelConfigData? = null,
-            enablePersistentClock: Boolean? = null,
             expectedProviderId: String? = null,
             expectedEndpoint: String? = null,
             legacyApiKey: String? = null,
@@ -1365,7 +1402,6 @@ class ModelConfigManager internal constructor(
                     enableDirectVideoProcessing = enableDirectVideoProcessing,
                     enableGoogleSearch = enableGoogleSearch,
                     enableCodexWebSearch = enableCodexWebSearch,
-                    enablePersistentClock = enablePersistentClock ?: it.enablePersistentClock,
                     enableClaude1hPromptCache = enableClaude1hPromptCache,
                     enableToolCall = enableToolCall,
                     enableStreamOutput = enableStreamOutput,

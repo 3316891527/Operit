@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
+import com.ai.assistance.operit.data.config.model.atBinding
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -32,9 +33,6 @@ import com.ai.assistance.operit.data.embedding.MemoryEmbeddingModelResolver
 import com.ai.assistance.operit.services.CloudEmbeddingService
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigSummary
-import com.ai.assistance.operit.data.config.model.getModelByIndex
-import com.ai.assistance.operit.data.config.model.getValidModelIndex
-import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.core.config.FunctionalPrompts
@@ -42,6 +40,7 @@ import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import com.ai.assistance.operit.util.android.LocaleUtils
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,44 +56,29 @@ internal fun ModelFunctionEditor(
     val scope = rememberCoroutineScope()
     val modelConfigManager = remember { ModelConfigManager(context) }
     var isTestingConnection by remember { mutableStateOf(false) }
-    var testResult by remember { mutableStateOf<FunctionTestDisplay?>(null) }
+    var testResult by remember(functionType, currentConfig.id, currentModelIndex, currentMapping.modelId) { mutableStateOf<FunctionTestDisplay?>(null) }
     var mediaSupportWarningResId by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(functionType, currentConfig.id) {
+    LaunchedEffect(functionType, currentConfig.id, currentModelIndex, currentMapping.modelId) {
         mediaSupportWarningResId = null
-        if (
-            functionType != FunctionType.IMAGE_RECOGNITION &&
-            functionType != FunctionType.AUDIO_RECOGNITION &&
-            functionType != FunctionType.VIDEO_RECOGNITION
-        ) {
-            return@LaunchedEffect
-        }
-
-        val configId = currentConfig.id
-        val fullConfig: ModelConfigData = try {
-            modelConfigManager.getModelConfigFlow(configId).first()
-        } catch (e: Exception) {
-            return@LaunchedEffect
-        }
-
-        val isSupported = when (functionType) {
-            FunctionType.IMAGE_RECOGNITION -> fullConfig.enableDirectImageProcessing
-            FunctionType.AUDIO_RECOGNITION -> fullConfig.enableDirectAudioProcessing
-            FunctionType.VIDEO_RECOGNITION -> fullConfig.enableDirectVideoProcessing
-            else -> true
-        }
-
-        if (!isSupported) {
-            mediaSupportWarningResId = when (functionType) {
-                FunctionType.IMAGE_RECOGNITION -> R.string.functional_config_warning_image_unsupported
-                FunctionType.AUDIO_RECOGNITION -> R.string.functional_config_warning_audio_unsupported
-                FunctionType.VIDEO_RECOGNITION -> R.string.functional_config_warning_video_unsupported
+        if (functionType !in setOf(FunctionType.IMAGE_RECOGNITION, FunctionType.AUDIO_RECOGNITION,
+                FunctionType.VIDEO_RECOGNITION)) return@LaunchedEffect
+        // 同一配置切换型号或原地修改覆盖时，提示与探测读取同一模型的有效能力。
+        modelConfigManager.getModelConfigFlow(currentConfig.id).collect { source ->
+            val selected = source.atBinding(currentModelIndex, currentMapping.modelId)
+            mediaSupportWarningResId = when {
+                functionType == FunctionType.IMAGE_RECOGNITION && !selected.enableDirectImageProcessing ->
+                    R.string.functional_config_warning_image_unsupported
+                functionType == FunctionType.AUDIO_RECOGNITION && !selected.enableDirectAudioProcessing ->
+                    R.string.functional_config_warning_audio_unsupported
+                functionType == FunctionType.VIDEO_RECOGNITION && !selected.enableDirectVideoProcessing ->
+                    R.string.functional_config_warning_video_unsupported
                 else -> null
             }
         }
     }
     Text(getFunctionDescription(functionType), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(getModelByIndex(currentConfig.modelName, currentModelIndex), style = MaterialTheme.typography.titleSmall)
+    Text(currentMapping.resolveModelId(currentConfig.modelName), style = MaterialTheme.typography.titleSmall)
     if (functionType != FunctionType.CHAT && functionType != FunctionType.MEMORY_EMBEDDING) {
         FunctionThinkingControls(
                 currentConfig = currentConfig,
@@ -186,10 +170,7 @@ internal fun ModelFunctionEditor(
                     val fullConfig =
                             modelConfigManager.getModelConfigFlow(configId).first()
 
-                    // 根据 modelIndex 选择具体的模型
-                    val actualIndex = getValidModelIndex(fullConfig.modelName, currentModelIndex)
-                    val selectedModelName = getModelByIndex(fullConfig.modelName, actualIndex)
-                    val configWithSelectedModel = fullConfig.copy(modelName = selectedModelName)
+                    val configWithSelectedModel = fullConfig.atBinding(currentModelIndex, currentMapping.modelId)
 
                     val service by lazy {
                             AIServiceFactory.createService(
@@ -262,7 +243,7 @@ internal fun ModelFunctionEditor(
                                     append(MediaCapabilityProbe.IMAGE_PROMPT)
                                 }
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -296,7 +277,7 @@ internal fun ModelFunctionEditor(
                                     append(MediaCapabilityProbe.AUDIO_PROMPT)
                                 }
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -330,7 +311,7 @@ internal fun ModelFunctionEditor(
                                     append(MediaCapabilityProbe.VIDEO_PROMPT)
                                 }
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -353,7 +334,7 @@ internal fun ModelFunctionEditor(
                                     useEnglish = useEnglish
                                 )
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -371,7 +352,7 @@ internal fun ModelFunctionEditor(
                             val userPrompt =
                                 context.getString(R.string.functional_config_test_ui_controller_prompt)
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -402,7 +383,7 @@ internal fun ModelFunctionEditor(
                             val userPrompt =
                                 context.getString(R.string.functional_config_test_memory_prompt)
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -419,7 +400,7 @@ internal fun ModelFunctionEditor(
                         }
                         FunctionType.CHAT -> {
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val buffer = StringBuilder()
                             service.sendMessage(
                                 context,
@@ -434,7 +415,7 @@ internal fun ModelFunctionEditor(
                         }
                         FunctionType.ROLE_RESPONSE_PLANNER -> {
                             val parameters =
-                                modelConfigManager.getModelParametersForConfig(configWithSelectedModel.id)
+                                modelConfigManager.getModelParametersForSnapshot(configWithSelectedModel)
                             val prompt =
                                 "Connection test: return {\"order\":[{\"id\":\"test\",\"speak\":true}]} only."
                             val buffer = StringBuilder()

@@ -152,6 +152,7 @@ open class OpenAIProvider(
     private val executor by lazy {
         OpenAIRequestExecutor(
             clockProfileId = clockProfileId,
+            thinkingConfigurations = thinkingConfigurations,
             useResponsesApi = useResponsesApi,
             calls = calls,
             apiEndpoint = apiEndpoint,

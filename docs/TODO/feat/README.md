@@ -127,3 +127,5 @@
 - [主题源码诊断、补全与能力查询](theme-source-assistance/index.md)
 
 - [只读窗口与显示环境](theme-viewport/index.md)
+
+- [模型请求覆盖与账户余额](model-request-overrides/index.md)

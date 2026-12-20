@@ -62,9 +62,15 @@ internal class ClockProtocolStore(
 
     suspend fun clearProfile(id: String) = removePrefixes(setOf(prefix(id)))
 
+    // 只比较影响线路的字段，修改上下文长度、流式等不应清空已学习的协议。
+    private fun routeOverrides(config: ModelConfigData) = config.modelOverrides.mapValues { (_, diff) ->
+        diff.filterKeys { it == "clock" || it == "headers" }
+    }.filterValues { it.isNotEmpty() }
+
     suspend fun onSaved(old: ModelConfigData, updated: ModelConfigData) {
         if (old.apiEndpoint != updated.apiEndpoint || old.apiProviderTypeId != updated.apiProviderTypeId ||
-            old.enablePersistentClock != updated.enablePersistentClock || old.customHeaders != updated.customHeaders
+            old.enablePersistentClock != updated.enablePersistentClock || old.customHeaders != updated.customHeaders ||
+            (old.modelOverrides != updated.modelOverrides && routeOverrides(old) != routeOverrides(updated))
         ) {
             clearProfile(old.id)
             return

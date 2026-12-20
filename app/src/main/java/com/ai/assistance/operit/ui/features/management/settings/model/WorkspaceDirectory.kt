@@ -62,6 +62,8 @@ internal fun LazyListScope.workspaceDirectory(
     onExpand: (String) -> Unit,
     onGroup: () -> Unit,
     onOpen: (String) -> Unit,
+    editModel: (String, String) -> Unit,
+    wallets: Map<String, WalletReading>,
     onNew: () -> Unit,
     onPage: (ModelWorkspaceTab) -> Unit,
 ) {
@@ -113,8 +115,13 @@ internal fun LazyListScope.workspaceDirectory(
                     Box(Modifier.size(29.dp), contentAlignment = Alignment.Center) { ProviderLogo(config.apiProviderTypeId, size = 24.dp) }
                     Column(Modifier.weight(1f)) {
                         Text(config.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(label, fontSize = 12.5.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            wallets[config.id]?.takeIf { it.identity == config.walletIdentity }?.amount?.let {
+                                Box(Modifier.widthIn(max = 112.dp)) { WalletBadge(it) }
+                            }
+                            Text(label, fontSize = 12.5.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Row(Modifier.clickable(enabled = models.isNotEmpty()) { onExpand(config.id) }.heightIn(min = 48.dp),
@@ -127,7 +134,8 @@ internal fun LazyListScope.workspaceDirectory(
         }
         if (open) {
             itemsIndexed(models, key = { _, name -> "branch:${config.id}:$name" }) { position, model ->
-                WorkspaceModelRow(model, usage[config.id]?.get(model).orEmpty(), branch = true, last = position == models.lastIndex)
+                WorkspaceModelRow(model, usage[config.id]?.get(model).orEmpty(), branch = true, last = position == models.lastIndex,
+                    custom = config.overrideCounts[model] ?: 0) { editModel(config.id, model) }
             }
         }
     }

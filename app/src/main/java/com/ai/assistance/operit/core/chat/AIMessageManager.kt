@@ -551,7 +551,8 @@ object AIMessageManager {
         chatModelConfigIdOverride: String? = null,
         chatModelIndexOverride: Int? = null,
         memorySpaceIdOverride: String? = null,
-        publishEstimate: Boolean = true
+        publishEstimate: Boolean = true,
+        chatModelIdOverride: String? = null,
     ): Long {
         return calculateStableContextWindowSnapshot(
             enhancedAiService = enhancedAiService,
@@ -569,6 +570,7 @@ object AIMessageManager {
             proxySenderName = proxySenderName,
             chatModelConfigIdOverride = chatModelConfigIdOverride,
             chatModelIndexOverride = chatModelIndexOverride,
+            chatModelIdOverride = chatModelIdOverride,
             memorySpaceIdOverride = memorySpaceIdOverride,
             publishEstimate = publishEstimate
         ).windowTokens
@@ -591,7 +593,8 @@ object AIMessageManager {
         chatModelConfigIdOverride: String? = null,
         chatModelIndexOverride: Int? = null,
         memorySpaceIdOverride: String? = null,
-        publishEstimate: Boolean = false
+        publishEstimate: Boolean = false,
+        chatModelIdOverride: String? = null,
     ): RequestWindowSnapshot {
         val memory =
             getMemoryFromMessages(
@@ -619,6 +622,7 @@ object AIMessageManager {
             proxySenderName = proxySenderName,
             chatModelConfigIdOverride = chatModelConfigIdOverride,
             chatModelIndexOverride = chatModelIndexOverride,
+            chatModelIdOverride = chatModelIdOverride,
             memorySpaceIdOverride = memorySpaceIdOverride,
             publishEstimate = publishEstimate
         )

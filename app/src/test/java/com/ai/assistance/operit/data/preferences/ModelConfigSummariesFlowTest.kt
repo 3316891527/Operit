@@ -1,4 +1,7 @@
 package com.ai.assistance.operit.data.preferences
+import com.ai.assistance.operit.data.config.model.forModel
+import com.ai.assistance.operit.data.config.model.RequestOverrides
+import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
 
 import android.content.Context
 import com.ai.assistance.operit.R
@@ -337,11 +340,33 @@ class ModelConfigSummariesFlowTest {
     }
 
     @Test
+    fun legacyClockIsPersistedOnlyForModelsPresentBeforeTheEdit() = runBlocking {
+        val existing = "gpt-6.3-astra"
+        val added = "relay/GPT-6-3-ASTRA"
+        val source = ModelConfigData(id = "legacy-clock", name = "Responses", modelName = "plain,$existing",
+            apiProviderType = ApiProviderType.OPENAI_RESPONSES, enablePersistentClock = true,
+            thinkingConfigurations = ModelThinkingConfigDefaults.forProvider("OPENAI_RESPONSES"))
+        val key = stringPreferencesKey("config_${source.id}")
+        val data = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf(
+            key to Json.encodeToString(source),
+            ModelConfigManager.CONFIG_LIST_KEY to Json.encodeToString(listOf(source.id)),
+        )))
+        val manager = ModelConfigManager(testContext(), data, prepareModelBindings = {})
+        manager.updateModelConfig(source.id, "", source.apiEndpoint, "$added,$existing,plain")
+        val persisted = Json.decodeFromString<ModelConfigData>(requireNotNull(data.data.first()[key]))
+        assertEquals(false, persisted.enablePersistentClock)
+        assertEquals(setOf(existing), persisted.modelOverrides.keys)
+        assertEquals(false, persisted.forModel(added).enablePersistentClock)
+        assertEquals(true, persisted.forModel(existing).enablePersistentClock)
+    }
+
+    @Test
     fun `persistent clock opt in survives model edits but not connection changes`() = runBlocking {
         val store = emptyStore()
         val manager = ModelConfigManager(testContext(), store, prepareModelBindings = {})
         val original = ModelConfigData(
             id = "responses", name = "Responses", modelName = "gpt-6.3-astra",
+            thinkingConfigurations = ModelThinkingConfigDefaults.forProvider("OPENAI_RESPONSES"),
             apiProviderType = ApiProviderType.OPENAI_RESPONSES, apiEndpoint = "https://a.invalid/v1/responses",
         )
         manager.importConfigs(Json.encodeToString(listOf(original)))
@@ -349,19 +374,20 @@ class ModelConfigSummariesFlowTest {
         suspend fun save(source: ModelConfigData, provider: ApiProviderType) = manager.updateApiSettingsFull(
             configId = source.id, apiEndpoint = source.apiEndpoint, modelName = source.modelName,
             apiProviderType = provider, expectedEndpoint = source.apiEndpoint, expectedProviderId = source.apiProviderTypeId,
-            providerSwitchSource = source.takeIf { provider != it.apiProviderType }, enablePersistentClock = true,
+            providerSwitchSource = source.takeIf { provider != it.apiProviderType },
             mnnForwardType = 0, mnnThreadCount = 4, llamaThreadCount = 4, llamaContextSize = 2048, llamaGpuLayers = 0,
             enableDirectImageProcessing = false, enableDirectAudioProcessing = false, enableDirectVideoProcessing = false,
             enableGoogleSearch = false, enableCodexWebSearch = false, enableClaude1hPromptCache = false,
             enableToolCall = true, enableStreamOutput = true,
         )
-        save(original, original.apiProviderType)
-        assertEquals(true, manager.requireModelConfig(original.id).enablePersistentClock)
+        manager.saveModelOverrides(manager.requireModelConfig(original.id), original.modelName, RequestOverrides(clock = true))
+        assertEquals(true, manager.requireModelConfig(original.id).forModel(original.modelName).enablePersistentClock)
         val edited = manager.updateModelConfig(original.id, "", original.apiEndpoint, "gpt-6.3-astra, gpt-6.1-sol")
-        assertEquals(true, edited.enablePersistentClock)
+        assertEquals(true, edited.forModel(original.modelName).enablePersistentClock)
+        assertEquals(false, edited.forModel("gpt-6.1-sol").enablePersistentClock)
         val moved = manager.updateModelConfig(original.id, "", "https://b.invalid/v1/responses", original.modelName)
-        assertEquals(false, moved.enablePersistentClock)
-        val optedIn = save(moved, moved.apiProviderType)
+        assertEquals(false, moved.forModel(original.modelName).enablePersistentClock)
+        val optedIn = manager.saveModelOverrides(moved, original.modelName, RequestOverrides(clock = true))
         val withHeaders = manager.updateWorkspaceHeaders(optedIn, """{"X-Test":"sample"}""")
         val target = ApiProviderType.OPENAI_RESPONSES_GENERIC
         assertEquals(true, runCatching { save(optedIn, target) }.exceptionOrNull() is IllegalArgumentException)

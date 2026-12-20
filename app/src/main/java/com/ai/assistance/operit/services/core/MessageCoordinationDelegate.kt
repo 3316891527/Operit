@@ -227,7 +227,9 @@ class MessageCoordinationDelegate(
             chatHistoryDelegate.chatHistories.value.firstOrNull { it.id == chatId }
         ) { "无法读取对话的上下文配置" }
         val currentRoleName = characterCardManager.getCharacterCardFlow(roleCardId).first().name
-        val (modelConfigId, modelIndex) = resolveRoleCardChatModelOverrides(roleCardId)
+        val modelBinding = resolveRoleCardChatModelBinding(roleCardId)
+        val modelConfigId = modelBinding?.configId
+        val modelIndex = modelBinding?.modelIndex
         val snapshot = AIMessageManager.calculateStableContextWindowSnapshot(
             enhancedAiService = service,
             chatId = chatId,
@@ -242,10 +244,11 @@ class MessageCoordinationDelegate(
             groupParticipantNamesText = buildBoundGroupParticipantNamesText(chatId),
             chatModelConfigIdOverride = modelConfigId,
             chatModelIndexOverride = modelIndex,
+            chatModelIdOverride = modelBinding?.modelId,
             memorySpaceIdOverride = resolveRoleCardMemoryProfileOverride(roleCardId),
             publishEstimate = false
         )
-        val settings = resolveChatContextSettingsForRequest(modelConfigId)
+        val settings = apiConfigDelegate.resolveRequestContext(modelBinding)
         return ContextWindowBreakdownEstimator.fromSnapshot(
             snapshot = snapshot,
             maxWindowTokens = (settings.effectiveContextLength * 1024f).toLong(),
@@ -748,7 +751,7 @@ class MessageCoordinationDelegate(
         val resolvedMemorySpaceIdOverride =
             resolveRoleCardMemoryProfileOverride(roleCardId)
         val chatContextSettings =
-            resolveChatContextSettingsForRequest(resolvedChatModelConfigIdOverride)
+            apiConfigDelegate.resolveRequestContext(modelBinding)
 
         try {
             messageProcessingDelegate.regenerateAiMessageVariant(
@@ -1006,7 +1009,7 @@ class MessageCoordinationDelegate(
         }
         val chatContextSettings =
             withContext(Dispatchers.IO) {
-                resolveChatContextSettingsForRequest(resolvedChatModelConfigIdOverride)
+                apiConfigDelegate.resolveRequestContext(resolvedModelBinding)
             }
 
         if (!isAutoContinuation) {
@@ -1779,7 +1782,7 @@ class MessageCoordinationDelegate(
     ) {
         val requestConfiguration = requestConfigurationFor(chatId)
         val chatContextSettings =
-            resolveChatContextSettingsForRequest(requestConfiguration.modelBinding?.configId)
+            apiConfigDelegate.resolveRequestContext(requestConfiguration.modelBinding)
         if (!chatContextSettings.enableSummary) return
 
         val currentTokens = tokenStatsDelegate.getLastCurrentWindowSize(chatId)
@@ -1810,18 +1813,13 @@ class MessageCoordinationDelegate(
         }
     }
 
-    private suspend fun resolveRoleCardChatModelOverrides(roleCardId: String): Pair<String?, Int?> {
-        val binding = resolveRoleCardChatModelBinding(roleCardId)
-        return binding?.configId to binding?.resolveCurrentModelIndex()
-    }
-
     private suspend fun resolveRoleCardChatModelBinding(roleCardId: String): FunctionConfigMapping? {
         val card = characterCardManager.getCharacterCardFlow(roleCardId).first()
         val mode = CharacterCardChatModelBindingMode.normalize(card.chatModelBindingMode)
         val configId = card.chatModelConfigId
         if (mode != CharacterCardChatModelBindingMode.FIXED_CONFIG || configId.isNullOrBlank()) return null
         return FunctionConfigMapping(
-            configId = configId,
+            configId = configId.trim(),
             modelIndex = card.chatModelIndex.coerceAtLeast(0),
             modelId = card.chatModelId,
         )
@@ -1847,11 +1845,6 @@ class MessageCoordinationDelegate(
         }
     }
 
-    private suspend fun resolveChatContextSettingsForRequest(
-        chatModelConfigIdOverride: String?
-    ): ChatContextSettings {
-        return apiConfigDelegate.resolveChatContextSettings(chatModelConfigIdOverride)
-    }
 
     /**
      * 手动更新记忆

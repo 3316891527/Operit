@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
+import com.ai.assistance.operit.data.config.model.supportsModelClock
+import androidx.compose.runtime.mutableStateMapOf
 
 import androidx.compose.material.icons.automirrored.filled.List
 
@@ -301,6 +303,31 @@ private fun ModelConfigContent(
         }
     }
     fun afterSaving(change: suspend () -> Unit) { scope.launch { saveAndRun(change) } }
+    val wallets = remember { mutableStateMapOf<String, WalletReading>() }
+    // 删除、导入或更换账户后立即丢弃旧读数，即使之后再选回原密钥也要手动刷新。
+    LaunchedEffect(selection.allConfigs) {
+        val targets = selection.allConfigs.associate { it.id to it.walletIdentity }
+        wallets.keys.toList().forEach { id ->
+            if (wallets[id]?.identity != targets[id]) wallets.remove(id)
+        }
+    }
+    var editing by remember { mutableStateOf<Pair<ModelConfigData, String>?>(null) }
+    fun openModel(id: String, model: String) = afterSaving {
+        val source = configManager.requireModelConfig(id)
+        require(model in getModelList(source.modelName))
+        // 在可提示错误的保存入口校验旧配置，拒绝把无效数据悄悄当作空配置。
+        com.ai.assistance.operit.data.config.model.parseRequestHeaders(source.customHeaders)
+        source.supportsModelClock(model)
+        editing = source to model
+    }
+    editing?.let { (source, model) ->
+        ModelOverrideDialog(source, model, savingSelection, { editing = null }) { draft ->
+            afterSaving {
+                configManager.saveModelOverrides(source, model, draft)
+                editing = null
+            }
+        }
+    }
     fun showPage(page: ModelWorkspaceTab) {
         fromFunctions = page == ModelWorkspaceTab.SUBAGENTS && workspaceTab == ModelWorkspaceTab.FUNCTIONS
         if (page == ModelWorkspaceTab.DIRECTORY) enteredDirectly = false
@@ -373,6 +400,7 @@ private fun ModelConfigContent(
                     }
                 }
                 workspaceDirectory(selection, mappings, usage, localAgents.size, expanded,
+                    editModel = ::openModel, wallets = wallets,
                     onExpand = { id -> expanded = if (id in expanded) expanded - id else expanded + id },
                     onGroup = { panel = WorkspacePanel.GROUPS }, onOpen = { afterSaving { openProfile(it) } },
                     onNew = { panel = WorkspacePanel.CREATE }, onPage = ::navigate)
@@ -412,6 +440,8 @@ private fun ModelConfigContent(
                                     showNotification = ::showNotification, navigateToMnnModelDownload = navigateToMnnModelDownload,
                                     groupName = groupName, onGroupClick = { panel = WorkspacePanel.EDIT },
                                     modelUsage = usage[config.id].orEmpty(),
+                                    openModel = { openModel(config.id, it) },
+                                    walletContent = { AccountWallet(config, configManager, wallets, ::afterSaving) },
                                     keyPoolContent = { ApiKeyPoolSettingsSection(config, configManager, saveCoordinator, tester) },
                                     modelSettingsContent = { WorkspaceSettings(config, ::navigate) { afterSaving { panel = WorkspacePanel.HEADERS } } },
                                 )

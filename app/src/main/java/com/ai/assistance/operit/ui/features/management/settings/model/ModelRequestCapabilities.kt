@@ -42,7 +42,7 @@ internal const val AudioPath = "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
 internal const val VideoPath = "M5 5h9q2 0 2 2v10q0 2-2 2H5q-3 0-3-3V8q0-3 3-3Zm11 5 6-3v10l-6-3"
 
 private const val SearchPath = "M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"
-private const val ClockPath = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2"
+internal const val ClockPath = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2"
 private const val CachePath = "M4 5a8 3 0 1 0 16 0 8 3 0 1 0-16 0M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"
 
 internal data class ProviderCapabilitySwitch(
@@ -97,7 +97,6 @@ internal fun ModelRequestCapabilities(
             val path = when (providerSwitch.capability) {
                 ProviderCapability.CODEX_SEARCH, ProviderCapability.GOOGLE_SEARCH -> SearchPath
                 ProviderCapability.CLAUDE_CACHE -> CachePath
-                ProviderCapability.PERSISTENT_CLOCK -> ClockPath
             }
             CapabilityRow(path, providerSwitch.title, providerSwitch.checked, providerSwitch.onChange,
                 description = providerSwitch.description)
@@ -119,7 +118,7 @@ private fun CapabilityDivider() {
 }
 
 @Composable
-private fun CapabilityRow(
+internal fun CapabilityRow(
     iconPath: String,
     title: String,
     checked: Boolean,

@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">Valores del perfil</string>
+    <string name="mo_count">Cambios: %1$d</string>
+    <string name="mo_inherit">Heredar del perfil</string>
+    <string name="mo_inherited">Heredado · %1$s</string>
+    <string name="mo_restore">Restaurar herencia</string>
+    <string name="mo_hide">Desactivar solo aquí</string>
+    <string name="mo_reset">¿Restablecer modelo?</string>
+    <string name="mo_reset_hint">Borra cambios, encabezados añadidos y opciones exclusivas.</string>
+    <string name="mo_wallet">Saldo</string>
+    <string name="mo_protocol">Protocolo</string>
+    <string name="mo_first_key">Solo se usa la primera clave activa, sin sumar saldos.</string>
+    <string name="mo_updated">Actualizado %1$s</string>
+    <string name="mo_no_key">Sin clave activa</string>
+    <string name="mo_pending">Sin consultar</string>
+    <string name="mo_failed">Revisa el protocolo y la clave</string>
+    <string name="mo_no_wallet">Saldo no disponible</string>
+    <string name="mo_query">Consultar saldo</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="mo_defaults">Profile defaults</string>
+    <string name="mo_count">Customized: %1$d</string>
+    <string name="mo_inherit">Inherit profile</string>
+    <string name="mo_inherited">Inherited · %1$s</string>
+    <string name="mo_restore">Restore inheritance</string>
+    <string name="mo_hide">Disable for this model</string>
+    <string name="mo_reset">Reset this model?</string>
+    <string name="mo_reset_hint">Clear overrides, added headers and model-only switches.</string>
+    <string name="mo_wallet">Account balance</string>
+    <string name="mo_protocol">Balance protocol</string>
+    <string name="mo_first_key">Uses only the first enabled key. Pool balances are not added.</string>
+    <string name="mo_updated">Updated %1$s</string>
+    <string name="mo_no_key">No enabled key</string>
+    <string name="mo_pending">Not checked</string>
+    <string name="mo_failed">Check the protocol and key</string>
+    <string name="mo_no_wallet">Account balance not provided</string>
+    <string name="mo_query">Check balance</string>
+</resources>
