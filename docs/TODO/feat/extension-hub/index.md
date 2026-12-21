@@ -20,6 +20,7 @@ branch: feat/model-request-overrides
 - [02 市场与创作者中心](02-market.md)
 - [03 本机输出图片](03-images.md)
 - [04 创作者中心纵向工作台](04-creator.md)
+- [05 内置开发技能](05-authoring-skills.md)
 - [实现说明](../../../doc-src/dev-core/extension-hub.md)
 
 分步文档中的完成标记仅表示实现已写入。原型交互记录、静态检查和原生运行结果分开记录；未勾选的运行验收留待 Android 候选验证。

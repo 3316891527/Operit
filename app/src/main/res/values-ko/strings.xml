@@ -758,6 +758,13 @@
     <string name="quick_plugin_creator_pull_skill_update">스킬 업데이트 가져오기</string>
     <string name="quick_plugin_creator_setup_success">패키지 생성 스킬 설치 또는 업데이트 완료</string>
     <string name="quick_plugin_creator_setup_failed">패키지 생성 스킬을 설치하거나 업데이트하지 못했습니다.</string>
+    <string name="authoring_plugin_title">플러그인 개발 가이드</string>
+    <string name="authoring_plugin_description">타입 정의, 개발 문서, 예제로 스크립트와 ToolPkg 플러그인을 만드세요.</string>
+    <string name="authoring_theme_title">테마 제작 가이드</string>
+    <string name="authoring_theme_description">예제 프로젝트로 외관을 조정하고 테마 스크립트를 작성한 뒤 .oktheme 파일로 패키징하세요.</string>
+    <string name="authoring_theme_success">테마 제작 스킬 설치 또는 업데이트 완료</string>
+    <string name="authoring_theme_failed">테마 제작 스킬 설치 또는 업데이트 실패</string>
+    <string name="authoring_install_note">설치하거나 업데이트할 때 GitHub에서 자료를 다운로드합니다. 패키지 관리 → 스킬에서 관리할 수 있습니다. 업데이트 시 문서와 예제가 교체되므로 작업물은 따로 저장하세요.</string>
     <string name="quick_plugin_creator_step2_title">2. 만들기를 시작하려면 요구사항을 입력하세요.</string>
     <string name="quick_plugin_creator_requirement_hint">예: 다운로드 디렉터리의 이미지를 일괄 구성하고 색인을 생성하는 도구를 만듭니다.</string>
     <string name="quick_plugin_creator_requirement_empty">먼저 플러그인 요구 사항을 입력하세요.</string>

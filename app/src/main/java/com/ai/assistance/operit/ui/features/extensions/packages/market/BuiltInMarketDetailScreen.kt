@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.features.extensions.packages.market
 
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import android.text.format.Formatter
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.AuthoringSkill
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,11 @@ import kotlinx.coroutines.withContext
 /** A normal market detail route; it exposes only information provided by this resource source. */
 @Composable
 internal fun BuiltInMarketDetailScreen(resourceId: String, onOpenInstalled: (String, String) -> Unit) {
+    val authoringSkill = AuthoringSkill.entries.firstOrNull { it.route == resourceId }
+    if (authoringSkill != null) {
+        AuthoringSkillDetail(authoringSkill)
+        return
+    }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val manager = remember(context) { PackageManager.getInstance(context, AIToolHandler.getInstance(context)) }

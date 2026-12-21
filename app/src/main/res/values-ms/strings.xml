@@ -6338,6 +6338,13 @@
     <string name="mcp_plugin_comment_view_thread">Lihat tingkat</string>
     <string name="mcp_plugin_user_comments">Komen pengguna</string>
     <string name="quick_plugin_creator_setup_failed">Pemasangan atau kemas kini Skill penciptaan pakej gagal</string>
+    <string name="authoring_plugin_title">Panduan pembangunan pemalam</string>
+    <string name="authoring_plugin_description">Bina skrip dan pemalam ToolPkg dengan definisi jenis, dokumentasi dan contoh.</string>
+    <string name="authoring_theme_title">Panduan penciptaan tema</string>
+    <string name="authoring_theme_description">Mulakan dengan projek contoh, ubah rupa, tulis skrip tema dan pakejkan fail .oktheme.</string>
+    <string name="authoring_theme_success">Skill tema dipasang atau dikemas kini</string>
+    <string name="authoring_theme_failed">Gagal memasang atau mengemas kini Skill tema</string>
+    <string name="authoring_install_note">Fail dimuat turun daripada GitHub semasa pemasangan dan kemas kini. Urus dalam Pengurus pakej → Skill. Kemas kini menggantikan dokumen dan contoh. Simpan hasil kerja secara berasingan.</string>
     <string name="pkg_toolpkg_workflow_templates">Bilangan templat aliran kerja: %1$d</string>
     <string name="pkg_toolpkg_workspace_templates">Bilangan templat ruang kerja: %1$d</string>
     <string name="pkg_toolpkg_registered_workflow_templates">Templat aliran kerja</string>

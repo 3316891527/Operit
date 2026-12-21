@@ -227,7 +227,7 @@ private fun MarketTypedListPane(
     var featured by rememberSaveable { mutableStateOf(false) }
     var builtIn by rememberSaveable { mutableStateOf(false) }
     val tabStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val supportsBuiltIn = onOpenBuiltInDetail != null && tab in listOf(MarketHomeTab.ALL, MarketHomeTab.PACKAGE, MarketHomeTab.SCRIPT)
+    val supportsBuiltIn = onOpenBuiltInDetail != null && tab != MarketHomeTab.MCP
     val scope = when {
         category.isEmpty() && tab == MarketHomeTab.ALL -> UnifiedMarketBrowseScope.All
         category.isEmpty() -> UnifiedMarketBrowseScope.type(tab.wireType)
@@ -300,7 +300,7 @@ private fun MarketTypedListPane(
             MarketHomeTab.entries.forEach { type ->
                 Tab(selected = tab == type, onClick = {
                     tab = type
-                    if (type == MarketHomeTab.SKILL || type == MarketHomeTab.MCP) builtIn = false
+                    if (type == MarketHomeTab.MCP) builtIn = false
                 }, selectedContentColor = MaterialTheme.colorScheme.primary,
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
                     Box(Modifier.heightIn(min = 46.dp).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {

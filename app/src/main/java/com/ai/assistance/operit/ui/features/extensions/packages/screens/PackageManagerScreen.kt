@@ -1010,10 +1010,11 @@ fun PackageManagerScreen(
             }
 
             if (showQuickPluginCreatorDialog) {
+                val activeSetup by authoringSkillSetup.collectAsState()
                 QuickPluginCreatorDialog(
                     requirement = quickPluginRequirement,
                     onRequirementChange = { quickPluginRequirement = it },
-                    setupRunning = quickPluginSetupRunning,
+                    setupRunning = quickPluginSetupRunning || activeSetup != null,
                     setupResult = quickPluginSetupResult,
                     onRunSetup = {
                         scope.launch {

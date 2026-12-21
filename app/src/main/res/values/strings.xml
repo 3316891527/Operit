@@ -885,6 +885,13 @@
     <string name="quick_plugin_creator_pull_skill_update">拉取技能更新</string>
     <string name="quick_plugin_creator_setup_success">包创作技能安装或更新完成</string>
     <string name="quick_plugin_creator_setup_failed">包创作技能安装或更新失败</string>
+    <string name="authoring_plugin_title">插件开发指南</string>
+    <string name="authoring_plugin_description">用类型声明、开发文档和示例编写脚本与 ToolPkg 插件。</string>
+    <string name="authoring_theme_title">主题制作指南</string>
+    <string name="authoring_theme_description">从入门工程开始，学习调整外观、编写主题脚本和打包 .oktheme。</string>
+    <string name="authoring_theme_success">主题制作技能已安装或更新</string>
+    <string name="authoring_theme_failed">主题制作技能安装或更新失败</string>
+    <string name="authoring_install_note">安装或更新时从 GitHub 下载资料。安装后可在「包管理 → 技能」中管理。更新会替换配套文档和示例，请另存自己的作品。</string>
     <string name="quick_plugin_creator_step2_title">2. 输入需求开始创作</string>
     <string name="quick_plugin_creator_requirement_hint">例如：做一个可以批量整理下载目录图片并生成索引的工具</string>
     <string name="quick_plugin_creator_requirement_empty">请先输入插件需求</string>

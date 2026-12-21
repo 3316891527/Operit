@@ -1656,6 +1656,13 @@
     <string name="quick_plugin_creator_pull_skill_update">プルスキルのアップデート</string>
     <string name="quick_plugin_creator_setup_success">パッケージ作成スキルのインストールまたはアップデートが完了しました</string>
     <string name="quick_plugin_creator_setup_failed">パッケージオーサリングスキルのインストールまたは更新に失敗しました</string>
+    <string name="authoring_plugin_title">プラグイン開発ガイド</string>
+    <string name="authoring_plugin_description">型定義や開発資料、サンプルを使ってスクリプトや ToolPkg プラグインを作成します。</string>
+    <string name="authoring_theme_title">テーマ制作ガイド</string>
+    <string name="authoring_theme_description">サンプルプロジェクトを使って外観を調整し、テーマスクリプトの作成から .oktheme 形式でのパッケージ化まで学べます。</string>
+    <string name="authoring_theme_success">テーマ制作スキルをインストールまたは更新しました</string>
+    <string name="authoring_theme_failed">テーマ制作スキルのインストールまたは更新に失敗しました</string>
+    <string name="authoring_install_note">インストールや更新時に GitHub から資料をダウンロードします。「パッケージ管理 → スキル」で管理できます。更新時に資料とサンプルが置き換わるため、作品は別の場所に保存してください。</string>
     <string name="quick_plugin_creator_step2_title">2. 要件を入力して作成を開始します</string>
     <string name="quick_plugin_creator_requirement_hint">例: ダウンロードしたディレクトリ画像を一括ソートしてインデックスを生成できるツールを作成する</string>
     <string name="quick_plugin_creator_requirement_empty">最初にプラグイン要件を入力してください</string>

@@ -6179,6 +6179,13 @@
     <string name="mcp_plugin_comment_view_thread">Ver andar</string>
     <string name="mcp_plugin_user_comments">Comentários do usuário</string>
     <string name="quick_plugin_creator_setup_failed">Falha na instalação ou atualização do Skill de criação de pacote</string>
+    <string name="authoring_plugin_title">Guia de desenvolvimento de plugins</string>
+    <string name="authoring_plugin_description">Crie scripts e plugins ToolPkg com definições de tipos, documentação e exemplos.</string>
+    <string name="authoring_theme_title">Guia de criação de temas</string>
+    <string name="authoring_theme_description">Personalize um projeto de exemplo, escreva scripts de tema e crie arquivos .oktheme.</string>
+    <string name="authoring_theme_success">Skill de temas instalado ou atualizado</string>
+    <string name="authoring_theme_failed">Falha ao instalar ou atualizar o Skill de temas</string>
+    <string name="authoring_install_note">A instalação e as atualizações baixam arquivos do GitHub. Gerencie em Gerenciador de pacotes → Skills. As atualizações substituem documentos e exemplos. Salve seus projetos separadamente.</string>
     <string name="pkg_toolpkg_workflow_templates">Modelos de fluxo de trabalho: %1$d</string>
     <string name="pkg_toolpkg_workspace_templates">Modelos de espaço de trabalho: %1$d</string>
     <string name="pkg_toolpkg_registered_workflow_templates">Modelos de fluxo de trabalho</string>

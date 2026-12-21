@@ -17,14 +17,13 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 internal const val QUICK_PLUGIN_CREATOR_INSTALL_ASSET = "sandboxpackage-dev/scripts/install_or_update.js"
-internal const val QUICK_PLUGIN_CREATOR_INSTALL_PATH = "Download/Operit/skills/SandboxPackage_DEV/scripts/install_or_update.js"
 internal const val QUICK_PLUGIN_CREATOR_INSTALL_WAIT_MS = 600_000L
 
 /** 安装是宿主内部操作，沿用结构化命令，不再依赖包中已移除的枚举工具。 */
-internal fun quickPluginCreatorSetupTool(scriptPath: String): AITool {
+internal fun quickPluginCreatorSetupTool(scriptPath: String, skill: AuthoringSkill = AuthoringSkill.PLUGIN): AITool {
     val body = buildJsonObject {
         put("source_path", scriptPath)
-        put("script_label", "SandboxPackage_DEV installer")
+        put("script_label", "${skill.id} installer")
         put("wait_ms", QUICK_PLUGIN_CREATOR_INSTALL_WAIT_MS)
     }
     val args = buildJsonArray { add("script"); add("run"); add(body.toString()) }
@@ -36,6 +35,7 @@ internal fun quickPluginCreatorSetupResult(
     result: ToolResult,
     successMessage: String,
     failureMessage: String,
+    skill: AuthoringSkill = AuthoringSkill.PLUGIN,
 ): ToolResult {
     fun failure(message: String) = result.copy(success = false, error = message)
     if (!result.success) return result
@@ -53,7 +53,14 @@ internal fun quickPluginCreatorSetupResult(
     val verified = (data["documentation_verified_count"] as? JsonPrimitive)?.intOrNull
     if (count == null || count <= 0 || verified != count ||
         (data["installation_verified"] as? JsonPrimitive)?.booleanOrNull != true ||
-        (data["skill_name"] as? JsonPrimitive)?.contentOrNull != "SandboxPackage_DEV"
+        (data["skill_name"] as? JsonPrimitive)?.contentOrNull != skill.id
     ) return failure("$failureMessage: incomplete installation verification")
+    if (skill == AuthoringSkill.THEME) {
+        val repository = (data["documentation_repository"] as? JsonPrimitive)?.contentOrNull
+        val revision = (data["documentation_revision"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        if (repository != skill.repository || !revision.matches(Regex("[0-9a-f]{40}"))) {
+            return failure("$failureMessage: invalid theme source")
+        }
+    }
     return result.copy(success = true, result = StringResultData(successMessage), error = null)
 }

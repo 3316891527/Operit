@@ -29,6 +29,15 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (String) -> Unit) {
+    val skills = rememberAuthoringSkills(type, query)
+    if (type == "skill") {
+        // 技能不是离线资源包，不访问插件目录，也不显示资源包的更新检查。
+        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (skills.isEmpty()) item { Text(stringResource(R.string.no_matching_skills_found), Modifier.padding(16.dp)) }
+            authoringSkillItems(skills, onOpenDetail)
+        }
+        return
+    }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val manager = remember(context) { PackageManager.getInstance(context, AIToolHandler.getInstance(context)) }
@@ -59,6 +68,7 @@ internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (Stri
         }
         listOfNotNull(error).forEach { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            authoringSkillItems(skills, onOpenDetail)
             items(specs.filter {
                 checkScope.accepts(ExtensionUpdate.BuiltIn(it)) &&
                     (query.isBlank() || it.name.contains(query, true) || it.extension!!.packageNames.any { name -> name.contains(query, true) })

@@ -7573,6 +7573,13 @@
     <string name="mcp_plugin_user_comments">User comments</string>
 
     <string name="quick_plugin_creator_setup_failed">Failed to install or update the Skill for package creation</string>
+    <string name="authoring_plugin_title">Plugin development guide</string>
+    <string name="authoring_plugin_description">Build scripts and ToolPkg plugins with type definitions, documentation and examples.</string>
+    <string name="authoring_theme_title">Theme creation guide</string>
+    <string name="authoring_theme_description">Start with a sample project, customize the appearance, write theme scripts and package .oktheme files.</string>
+    <string name="authoring_theme_success">Theme skill installed or updated</string>
+    <string name="authoring_theme_failed">Could not install or update the theme skill</string>
+    <string name="authoring_install_note">Installation and updates download files from GitHub. Manage the skill in Package manager → Skills. Updates replace the bundled guides and examples, so save your work separately.</string>
     <string name="pkg_toolpkg_workflow_templates">Workflow templates: %1$d</string>
     <string name="pkg_toolpkg_workspace_templates">Workspace templates: %1$d</string>
     <string name="pkg_toolpkg_registered_workflow_templates">Workflow templates</string>

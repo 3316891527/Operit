@@ -59,6 +59,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import com.ai.assistance.operit.ui.common.icons.rememberImageAssetPainter
+import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -169,8 +172,9 @@ fun SkillConfigScreen(
     }
 
     val active = LocalIsCurrentScreen.current
-    LaunchedEffect(active) {
-        if (active) refreshSkills()
+    val installing by authoringSkillSetup.collectAsState()
+    LaunchedEffect(active, installing) {
+        if (active && installing == null) refreshSkills()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1017,8 +1021,14 @@ private fun SkillListItem(
                 .padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(Modifier.size(41.dp), shape = RoundedCornerShape(12.dp), color = accentColor.copy(alpha = 0.13f)) {
-                Icon(hubIcon("pen-line"), null, Modifier.padding(10.dp), tint = accentColor)
+            val guide = AuthoringSkill.entries.firstOrNull { it.id == skill.name && it.id == skill.directory.name }
+            if (guide != null) {
+                ExtensionTitleLogo(skill.name, rememberImageAssetPainter(guide.logo, 41.dp), 41.dp,
+                    MaterialTheme.typography.titleMedium, enabled = visibleToAi)
+            } else {
+                Surface(Modifier.size(41.dp), shape = RoundedCornerShape(12.dp), color = accentColor.copy(alpha = 0.13f)) {
+                    Icon(hubIcon("pen-line"), null, Modifier.padding(10.dp), tint = accentColor)
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
