@@ -91,11 +91,14 @@ internal object LegacyThinkingPresets {
         val previousHash = hashes[provider] ?: return null
         // 自定义规则、规则包装、空列表和损坏的 JSON 都留给原配置保管。
         val parsed = runCatching { Json.parseToJsonElement(stored) }.getOrNull() as? JsonArray ?: return null
-        val bytes = MessageDigest.getInstance("SHA-256")
-            .digest(canonical(parsed).toString().toByteArray(Charsets.UTF_8))
-        val actualHash = bytes.joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
-        if (actualHash != previousHash) return null
+        if (fingerprint(parsed) != previousHash) return null
         return ModelThinkingConfigDefaults.forProvider(provider).takeUnless { it == "[]" }
+    }
+
+    fun fingerprint(element: JsonElement): String {
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(canonical(element).toString().toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
     }
 
     private fun canonical(element: JsonElement): JsonElement = when (element) {

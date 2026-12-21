@@ -109,6 +109,8 @@ internal fun providerRegionWarningType(providerType: ApiProviderType?): Provider
         ApiProviderType.GOOGLE,
         ApiProviderType.ANTIGRAVITY,
         ApiProviderType.ANTHROPIC,
+        ApiProviderType.GROQ,
+        ApiProviderType.OLLAMA_CLOUD,
         ApiProviderType.MISTRAL,
         ApiProviderType.NVIDIA,
         ApiProviderType.NOUS_PORTAL -> ProviderRegionWarningType.OVERSEAS
@@ -1136,6 +1138,10 @@ internal fun getBuiltInProviderDisplayName(provider: ApiProviderType, context: a
         ApiProviderType.PPINFRA -> context.getString(R.string.provider_ppinfra)
         ApiProviderType.NOVITA -> context.getString(R.string.provider_novita)
         ApiProviderType.MINIMAX -> context.getString(R.string.provider_minimax)
+        ApiProviderType.STEPFUN -> context.getString(R.string.provider_stepfun)
+        ApiProviderType.LONGCAT -> context.getString(R.string.provider_longcat)
+        ApiProviderType.GROQ -> context.getString(R.string.provider_groq)
+        ApiProviderType.OLLAMA_CLOUD -> context.getString(R.string.provider_ollama_cloud)
         ApiProviderType.OTHER -> context.getString(R.string.provider_other)
     }
 }

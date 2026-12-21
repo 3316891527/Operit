@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.config.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
@@ -49,6 +50,10 @@ enum class ApiProviderType {
         PPINFRA, // 派欧云（PPIO）
         NOVITA, // Novita（Novita AI）
         MINIMAX, // MiniMax（MiniMax）
+        STEPFUN, // 阶跃星辰
+        LONGCAT, // 美团 LongCat
+        GROQ, // GroqCloud
+        OLLAMA_CLOUD, // Ollama 云端服务
         OTHER; // 其他（自定义）
 
         companion object {
@@ -94,6 +99,10 @@ enum class ApiProviderType {
                 NVIDIA,
                 PPINFRA,
                 NOVITA,
+                STEPFUN,
+                LONGCAT,
+                GROQ,
+                OLLAMA_CLOUD,
                 MINIMAX,
                 OTHER,
                 -> true
@@ -201,7 +210,7 @@ data class ModelConfigData(
         // 自定义参数JSON字符串
         val customParameters: String = "[]",
 
-        // 当前模型配置的思考规则；内置适配规则由data.collects集中维护并在配置创建或供应商切换时写入
+        // 当前配置独立保存的思考规则，按列表顺序匹配
         val thinkingConfigurations: String = "[]",
 
         // 当前模型配置选中的思考档位
@@ -275,6 +284,8 @@ data class ModelConfigData(
 
         // 持久推理和服务端时钟是两项能力，旧配置不主动声明时钟工具。
         internal val enablePersistentClock: Boolean = false,
+        // 只随配置保存和备份，不参与请求参数或规则编辑器的 JSON。
+        internal val thinkingPresetHistory: JsonObject? = null,
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()

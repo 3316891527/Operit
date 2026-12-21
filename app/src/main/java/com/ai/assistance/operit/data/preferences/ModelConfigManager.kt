@@ -59,7 +59,8 @@ import org.json.JSONObject
 private val Context.modelConfigDataStore: DataStore<Preferences> by
         versionedPreferencesDataStore(
                 name = "model_configs",
-                currentVersion = 10,
+                currentVersion = 11,
+                afterSchema = listOf(ThinkingPresetSync),
         ) { appContext ->
             preferenceSchemaMigration { version, preferences ->
                 when (version) {
@@ -76,6 +77,7 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
                     7 -> ModelConfigManager.migratePreferencesFromVersionSeven(preferences)
                     8 -> ModelConfigManager.migratePreferencesFromVersionEight(preferences)
                     9 -> ModelConfigManager.migratePreferencesFromVersionNine(preferences)
+                    10 -> ModelConfigManager.migratePreferencesFromVersionTen(preferences)
                     else -> missingPreferencesSchemaMigration(version)
                 }
             }
@@ -367,6 +369,9 @@ class ModelConfigManager internal constructor(
         internal fun migratePreferencesFromVersionNine(preferences: MutablePreferences) =
             migrateThinkingPresets(preferences, LegacyThinkingPresets::replacementFromVersionNine)
 
+        internal fun migratePreferencesFromVersionTen(preferences: MutablePreferences) =
+            ThinkingPresetSync.syncStored(preferences)
+
         private fun migrateThinkingPresets(
             preferences: MutablePreferences,
             replace: (String, String) -> String?,
@@ -449,13 +454,6 @@ class ModelConfigManager internal constructor(
         private fun isDeepSeekProvider(providerTypeId: String): Boolean =
                 providerTypeId.equals(ApiProviderType.DEEPSEEK.name, ignoreCase = true)
 
-        private fun isDeepSeekResponsesEndpoint(apiEndpoint: String): Boolean =
-                apiEndpoint.trim()
-                        .substringBefore('?')
-                        .substringBefore('#')
-                        .trimEnd('/')
-                        .endsWith("/responses", ignoreCase = true)
-
         internal fun addDeepSeekResponsesThinkingRule(thinkingConfigurations: String): String {
             val sourceRules = thinkingRulesJsonArray(thinkingConfigurations)
             if (sourceRules.hasThinkingRuleId(DEEPSEEK_RESPONSES_REASONING_EFFORT_RULE_ID)) {
@@ -522,20 +520,15 @@ class ModelConfigManager internal constructor(
                         .orEmpty()
         }
 
+        // 同供应商只切换端点，不得重新插入已被主动移除的规则。
         internal fun nextThinkingRulesForProvider(
                 current: ModelConfigData,
                 providerTypeId: String,
-                apiEndpoint: String = ""
-        ): String =
-                if (current.apiProviderTypeId == providerTypeId) {
-                    if (isDeepSeekProvider(providerTypeId) && isDeepSeekResponsesEndpoint(apiEndpoint)) {
-                        addDeepSeekResponsesThinkingRule(current.thinkingConfigurations)
-                    } else {
-                        current.thinkingConfigurations
-                    }
-                } else {
-                    thinkingRulesForProvider(providerTypeId)
-                }
+        ): String = if (current.apiProviderTypeId == providerTypeId) {
+            current.thinkingConfigurations
+        } else {
+            thinkingRulesForProvider(providerTypeId)
+        }
 
         internal fun nextThinkingOptionIdForProvider(
                 current: ModelConfigData,
@@ -543,7 +536,7 @@ class ModelConfigManager internal constructor(
                 modelName: String,
                 apiEndpoint: String = ""
         ): String {
-            val rules = nextThinkingRulesForProvider(current, providerTypeId, apiEndpoint)
+            val rules = nextThinkingRulesForProvider(current, providerTypeId)
             return resolveThinkingOptionIdForModels(
                 current.copy(
                     apiProviderTypeId = providerTypeId,
@@ -745,7 +738,7 @@ class ModelConfigManager internal constructor(
         val normalized = normalizeConfig(config)
         configDataStore.edit { preferences ->
             previous = readConfig(preferences, config.id)
-            preferences[configKey] = json.encodeToString(normalized)
+            preferences[configKey] = json.encodeToString(ThinkingPresetSync.onSave(normalized, previous))
         }
         previous?.let { onConnectionSaved(it, normalized) }
     }
@@ -811,7 +804,7 @@ class ModelConfigManager internal constructor(
                 }
             }
 
-            val transformed = normalizeConfig(transform(normalizeConfig(current)))
+            val transformed = ThinkingPresetSync.onSave(normalizeConfig(transform(normalizeConfig(current))), current)
             val targetChanged = current.apiProviderTypeId != transformed.apiProviderTypeId ||
                 current.apiEndpoint != transformed.apiEndpoint
             val thinkingChanged = targetChanged || current.modelName != transformed.modelName ||
@@ -955,7 +948,8 @@ class ModelConfigManager internal constructor(
                 "Unknown config group ID: $normalizedGroupId"
             }
             val configList = readConfigListFromPrefs(preferences)
-            preferences[stringPreferencesKey("config_${configId}")] = json.encodeToString(normalizeConfig(newConfig))
+            preferences[stringPreferencesKey("config_${configId}")] =
+                    json.encodeToString(ThinkingPresetSync.onSave(normalizeConfig(newConfig)))
             preferences[CONFIG_LIST_KEY] = json.encodeToString(configList + configId)
         }
 
@@ -1235,7 +1229,7 @@ class ModelConfigManager internal constructor(
                     modelName = modelName,
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
-                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
+                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId),
                     thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint)
             )
         }
@@ -1258,7 +1252,7 @@ class ModelConfigManager internal constructor(
                     modelName = modelName,
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
-                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
+                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId),
                     thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint),
                     mnnForwardType = mnnForwardType,
                     mnnThreadCount = mnnThreadCount
@@ -1353,7 +1347,7 @@ class ModelConfigManager internal constructor(
                     modelName = modelName,
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
-                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
+                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId),
                     thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint),
                     mnnForwardType = mnnForwardType,
                     mnnThreadCount = mnnThreadCount,
@@ -1863,7 +1857,7 @@ class ModelConfigManager internal constructor(
                         normalizeConfigGroupId(rawConfig.groupId)
                                 ?.takeIf { it in validGroupIds }
                 val config = normalizeConfig(
-                        rawConfig.copy(
+                        ThinkingPresetSync.sync(rawConfig).copy(
                                 id = configId,
                                 name = configName,
                                 groupId = groupId

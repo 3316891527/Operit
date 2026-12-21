@@ -30,6 +30,7 @@ internal fun preferenceSchemaMigration(
 internal fun versionedPreferencesDataStore(
     name: String,
     currentVersion: Int,
+    afterSchema: List<DataMigration<Preferences>> = emptyList(),
     createMigration: (Context) -> PreferencesSchemaMigration,
 ): ReadOnlyProperty<Context, DataStore<Preferences>> {
     require(currentVersion >= 0) { "Preference schema version must be non-negative: $currentVersion" }
@@ -41,7 +42,7 @@ internal fun versionedPreferencesDataStore(
                     currentVersion = currentVersion,
                     migration = createMigration(context.applicationContext),
                 )
-            )
+            ) + afterSchema
         },
     )
 }

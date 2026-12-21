@@ -16,6 +16,117 @@ internal object AdditionalThinkingPresets {
         """
         [
         {
+          "id": "stepfun-step5",
+          "name": "Step 5",
+          "providers": ["STEPFUN"],
+          "match": {"modelId":["step-5"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"},
+            {"id":"xhigh","label":"xhigh","value":"xhigh"},
+            {"id":"max","label":"max","value":"max"}
+          ]
+        },
+        {
+          "id": "stepfun-three-levels",
+          "name": "Step 3.7 Flash / Step 5 Preview (PAYG)",
+          "providers": ["STEPFUN"],
+          "match": {"modelId":["step-3.7-flash"]},
+          "alternativeMatches": [{"modelId":["step-5-preview"],"endpointHost":["api.stepfun.com","api.stepfun.ai"],"endpointSuffix":["api.stepfun.com/v1/chat/completions","api.stepfun.ai/v1/chat/completions","api.stepfun.com/v1","api.stepfun.ai/v1"]}],
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"}
+          ]
+        },
+        {
+          "id": "stepfun-flash35",
+          "name": "Step 3.5 Flash",
+          "providers": ["STEPFUN"],
+          "match": {"modelId":["step-3.5-flash","step-3.5-flash-2603"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"high","label":"high","value":"high"}
+          ]
+        },
+        {
+          "id": "longcat-thinking",
+          "name": "LongCat 2.5 / 2.6 Flash Preview",
+          "providers": ["LONGCAT"],
+          "match": {"modelId":["LongCat-2.5","LongCat-2.6-Flash-Preview"]},
+          "control": "toggle_only",
+          "parameterLabel": "thinking.type",
+          "enable": [{"path":"thinking.type","value":"enabled"}],
+          "disable": [{"path":"thinking.type","value":"disabled"}]
+        },
+        {
+          "id": "groq-oss",
+          "name": "GPT-OSS 20B / 120B",
+          "providers": ["GROQ"],
+          "match": {"modelId":["openai/gpt-oss-20b","openai/gpt-oss-120b"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"}
+          ]
+        },
+        {
+          "id": "groq-qwen38",
+          "name": "Qwen 3.8 27B",
+          "providers": ["GROQ"],
+          "match": {"modelId":["qwen/qwen3.8-27b"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "disable": [{"path":"reasoning_effort","value":"none"}],
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"}
+          ]
+        },
+        {
+          "id": "groq-muse",
+          "name": "Muse Spark Open",
+          "providers": ["GROQ"],
+          "match": {"modelId":["meta-models/muse-spark-open"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"},
+            {"id":"xhigh","label":"xhigh","value":"xhigh"}
+          ]
+        },
+        {
+          "id": "ollama-cloud-oss",
+          "name": "GPT-OSS 20B / 120B · Ollama Cloud",
+          "providers": ["OLLAMA_CLOUD"],
+          "match": {"modelId":["gpt-oss:20b","gpt-oss:120b"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"medium","label":"medium","value":"medium"},
+            {"id":"high","label":"high","value":"high"}
+          ]
+        },
+        {
           "id": "deepseek-reasoning-effort",
           "name": "DeepSeek V4 · Chat",
           "providers": ["DEEPSEEK"],
@@ -808,6 +919,20 @@ internal object AdditionalThinkingPresets {
           "options": [
             {"id":"medium","label":"medium","path":"reasoning_effort","value":"medium"},
             {"id":"high","label":"high","path":"reasoning_effort","value":"high"}
+          ]
+        },
+        {
+          "id": "mistral-5-effort",
+          "name": "Mistral 5 Nano / Flash",
+          "providers": ["MISTRAL"],
+          "match": {"modelId":["mistral-5-nano","mistral-5-0-nano","mistral-5-flash","mistral-5-0-flash"]},
+          "control": "levels",
+          "parameterLabel": "reasoning_effort",
+          "required": true,
+          "options": [
+            {"id":"low","label":"low","value":"low"},
+            {"id":"high","label":"high","value":"high"},
+            {"id":"max","label":"max","value":"max"}
           ]
         },
         {

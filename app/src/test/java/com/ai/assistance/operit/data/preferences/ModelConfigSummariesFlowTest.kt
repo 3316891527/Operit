@@ -162,6 +162,31 @@ class ModelConfigSummariesFlowTest {
     }
 
     @Test
+    fun `legacy import repairs missing presets but copies and backups preserve later deletions`() = runBlocking {
+        val manager = backupManager(emptyStore(), agentStore())
+        val old = ModelConfigData(
+            id = "old", name = "Responses", apiProviderType = ApiProviderType.OPENAI_RESPONSES,
+            modelName = "gpt-6.1-terra", thinkingOptionId = "xhigh",
+            thinkingConfigurations = """[{"id":"mine","match":{"modelId":["other"]},"control":"unsupported"}]""",
+        )
+        assertEquals(Triple(1, 0, 0), manager.importConfigs(Json.encodeToString(listOf(old))))
+        val repaired = manager.requireModelConfig(old.id)
+        assertEquals(true, "openai-responses-terra" in repaired.thinkingConfigurations)
+        assertEquals("xhigh", repaired.thinkingOptionId)
+        manager.updateThinkingConfigurations(old.id, old.thinkingConfigurations)
+        val copyId = manager.copyWorkspaceConfig(old.id, "副本")
+        val copied = manager.requireModelConfig(copyId)
+        manager.saveModelConfig(copied.copy(name = "改名", thinkingPresetHistory = null))
+        val target = backupManager(emptyStore(), agentStore())
+        assertEquals(Triple(2, 0, 0), target.importConfigs(manager.exportAllConfigs()))
+        for (id in listOf(old.id, copyId)) {
+            val restored = target.requireModelConfig(id)
+            assertEquals(old.thinkingConfigurations, restored.thinkingConfigurations)
+            assertEquals(copied.thinkingPresetHistory, restored.thinkingPresetHistory)
+        }
+    }
+
+    @Test
     fun `export includes groups and import recreates missing groups`() = runBlocking {
         val sourceStore = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
         val context = testContext()
