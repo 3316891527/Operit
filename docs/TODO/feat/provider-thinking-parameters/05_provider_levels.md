@@ -15,7 +15,7 @@
 ## 范围与验收
 
 - 四个新入口复用 Chat Completions、Bearer 认证和手动刷新，未添加新的公开脚本接口。Logo 采用二代目录中的单色 SVG，保留原素材署名。未接入云市场组合套餐、本地运行时、计费或余额查询。
-- 模型配置版本 10 → 11 只更新完整匹配旧内置列表的 Google、Gemini 通用、Mistral。改过顺序、内容或已清空的配置不动。
+- 模型配置版本 10 → 11 启用[按条同步](06_incremental_sync.md)，包含 Google、Gemini 通用、Mistral 和已有的 OpenAI Chat / Responses 配置。
 - [ ] 核对 `ProviderReasoningLevelsTest`、`ProviderCatalogUrlTest`、`ModelThinkingPresetMigrationTest`、内置预设编辑往返和图标解码结果。
 - [ ] 设备上切换深浅色和九语资源，核对四个供应商的显示名与标识，以及本地和云端 Ollama 的区分。
 - [ ] 在有权限的账号上检查手动刷新、实际模型目录、不同 Step 通道与各模型的请求字段。静态检查不能代替服务端验收。

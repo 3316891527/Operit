@@ -6,7 +6,9 @@ import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -59,7 +61,7 @@ class ModelThinkingPresetMigrationTest {
     }
 
     @Test
-    fun versionTenOnlyRefreshesIntactGeminiAndMistralLists() {
+    fun versionTenAppendsToAllNonEmptyListsWithoutReplacingEarlierRules() {
         val cases = listOf(
             Triple(ApiProviderType.GOOGLE, "gemini-4-neon", "XHIGH"),
             Triple(ApiProviderType.GEMINI_GENERIC, "gemini-4-hydrogen", "MEDIUM"),
@@ -86,10 +88,15 @@ class ModelThinkingPresetMigrationTest {
                 )
                 ModelConfigManager.migratePreferencesFromVersionTen(preferences)
                 val updated = json.parseToJsonElement(requireNotNull(preferences[key])).jsonObject
-                val expected = if (rules == previous.toString()) {
-                    JsonObject(stored + ("thinkingConfigurations" to JsonPrimitive(current)))
-                } else stored
-                assertEquals(provider.name, expected, updated)
+                val before = json.parseToJsonElement(rules).jsonArray
+                val expected = if (rules == current || before.isEmpty()) before else {
+                    JsonArray(before + json.parseToJsonElement(current).jsonArray.first())
+                }
+                val saved = updated.getValue("thinkingConfigurations").jsonPrimitive.content
+                assertEquals(provider.name, expected, json.parseToJsonElement(saved))
+                assertEquals(level, updated.getValue("thinkingOptionId").jsonPrimitive.content)
+                assertEquals(JsonPrimitive(42), updated["futureMetadata"])
+                assertEquals(before.isNotEmpty(), "thinkingPresetHistory" in updated)
                 ModelConfigManager.migratePreferencesFromVersionTen(preferences)
                 assertEquals(updated, json.parseToJsonElement(requireNotNull(preferences[key])).jsonObject)
             }

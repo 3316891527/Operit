@@ -7,5 +7,6 @@
 3. [预设名称与合并](03_preset_names.md)
 4. [初始化异常与订阅档位](04_runtime_and_subscriptions.md)
 5. [供应商目录和模型档位](05_provider_levels.md)
+6. [思考预设增量同步](06_incremental_sync.md)
 
 操作入口参见[思考规则、档位和模型连接测试](../../../doc-src/dev-core/thinking_configuration.md)。
