@@ -164,7 +164,6 @@ class ModelConfigSummariesFlowTest {
     @Test
     fun `export includes groups and import recreates missing groups`() = runBlocking {
         val sourceStore = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
-        val context = testContext()
         val source = backupManager(sourceStore, agentStore())
         val groupId = source.createConfigGroup("Remote")
         val configId = source.createConfig("Remote model", groupId)
@@ -172,7 +171,7 @@ class ModelConfigSummariesFlowTest {
         val exported = source.exportAllConfigs()
 
         val targetStore = TestPreferencesDataStore(MutableStateFlow<Preferences>(mutablePreferencesOf()))
-        val target = ModelConfigManager(context, targetStore, prepareModelBindings = {})
+        val target = backupManager(targetStore, agentStore())
         assertEquals(Triple(1, 0, 0), target.importConfigs(exported))
         assertEquals(listOf(groupId), target.configGroupsFlow.first().map { it.id })
         assertEquals(groupId, target.getModelConfig(configId)?.groupId)
@@ -443,9 +442,17 @@ class ModelConfigSummariesFlowTest {
         return TestPreferencesDataStore(MutableStateFlow<Preferences>(preferences))
     }
 
-    private fun backupManager(models: DataStore<Preferences>, agents: DataStore<Preferences>): ModelConfigManager {
+    private fun backupManager(
+        models: DataStore<Preferences>,
+        agents: DataStore<Preferences>,
+        functions: DataStore<Preferences>? = null,
+    ): ModelConfigManager {
         val context = testContext()
-        return ModelConfigManager(context, models, subagentProvider = { SubagentPreferences(context, agents) }) {}
+        return ModelConfigManager(
+            context, models,
+            functionalProvider = functions?.let { store -> { FunctionalConfigManager(context, store) } },
+            subagentProvider = { SubagentPreferences(context, agents) },
+        ) {}
     }
 
     private fun sampleBackup(): ModelConfigExport = ModelConfigExport(
@@ -476,54 +483,47 @@ class ModelConfigSummariesFlowTest {
         assertEquals(snapshot, backupJson.decodeFromString<ModelConfigExport>(encoded).subagent)
         val store = agentStore()
         val target = backupManager(emptyStore(), store)
-        var choices = 0
         repeat(2) { index ->
-            val result = requireNotNull(target.importBackup(encoded) {
-                assertEquals(snapshot, it)
-                choices++
-                SubagentImportChoice.REPLACE
-            })
+            val result = target.importBackup(encoded)
             assertEquals(if (index == 0) Triple(2, 0, 0) else Triple(0, 2, 0), result.counts)
-            assertEquals(SubagentImportOutcome.RESTORED, result.subagent)
+            assertEquals(BackupSectionOutcome.RESTORED, result.subagent)
             assertEquals(snapshot, SubagentPreferences(testContext(), store).configuration.first())
             assertEquals(snapshot, backupJson.decodeFromString<ModelConfigExport>(target.exportAllConfigs()).subagent)
         }
-        assertEquals(2, choices)
     }
 
     @Test
-    fun `cancel before writing and keep local agents when requested even for an empty backup`() = runBlocking {
+    fun `explicit empty subagent snapshot overwrites without prompting`() = runBlocking {
         val models = emptyStore()
         val local = requireNotNull(sampleBackup().subagent)
         val agents = agentStore(local)
         val manager = backupManager(models, agents)
         val encoded = backupJson.encodeToString(sampleBackup().copy(subagent = SubagentConfiguration()))
-        assertEquals(null, manager.importBackup(encoded) { SubagentImportChoice.CANCEL })
-        assertEquals(0, models.updateCount)
-        assertEquals(0, agents.updateCount)
-        val kept = requireNotNull(manager.importBackup(encoded) { SubagentImportChoice.KEEP })
-        assertEquals(SubagentImportOutcome.UNCHANGED, kept.subagent)
-        assertEquals(Triple(2, 0, 0), kept.counts)
-        assertEquals(0, agents.updateCount)
-        assertEquals(local, SubagentPreferences(testContext(), agents).configuration.first())
-        val replaced = requireNotNull(manager.importBackup(encoded) { SubagentImportChoice.REPLACE })
-        assertEquals(SubagentImportOutcome.RESTORED, replaced.subagent)
+        val replaced = manager.importBackup(encoded)
+        assertEquals(Triple(2, 0, 0), replaced.counts)
+        assertEquals(BackupSectionOutcome.UNCHANGED, replaced.functions)
+        assertEquals(BackupSectionOutcome.RESTORED, replaced.subagent)
         assertEquals(1, agents.updateCount)
         assertEquals(SubagentConfiguration(), SubagentPreferences(testContext(), agents).configuration.first())
     }
 
     @Test
     fun `old arrays and grouped objects never request a choice or access subagent storage`() = runBlocking {
-        val manager = ModelConfigManager(testContext(), emptyStore(), subagentProvider = { error("Unexpected access") }) {}
+        val manager = ModelConfigManager(
+            testContext(), emptyStore(),
+            functionalProvider = { error("Unexpected function access") },
+            subagentProvider = { error("Unexpected subagent access") },
+        ) {}
         val sample = sampleBackup().copy(subagent = null)
         for (content in listOf(Json.encodeToString(sample.configs), Json.encodeToString(sample))) {
-            val result = requireNotNull(manager.importBackup(content) { error("Unexpected choice") })
-            assertEquals(SubagentImportOutcome.UNCHANGED, result.subagent)
+            val result = manager.importBackup(content)
+            assertEquals(BackupSectionOutcome.UNCHANGED, result.functions)
+            assertEquals(BackupSectionOutcome.UNCHANGED, result.subagent)
         }
     }
 
     @Test
-    fun `invalid subagent sections are rejected before selection and before either write`() = runBlocking {
+    fun `invalid subagent sections are rejected before any write`() = runBlocking {
         val models = emptyStore()
         val agents = agentStore()
         val manager = backupManager(models, agents)
@@ -548,15 +548,13 @@ class ModelConfigSummariesFlowTest {
                 """{"other":"not a model backup"}""",
                 backupJson.encodeToString(sample).replace("\"enabled\"", "\"unknownFlag\""),
             )
-        var asked = false
         for (content in invalid) {
             val failure = runCatching {
-                manager.importBackup(content) { asked = true; SubagentImportChoice.REPLACE }
+                manager.importBackup(content)
             }.exceptionOrNull()
             assertEquals(true, failure is IllegalArgumentException)
             assertEquals("Invalid model backup", failure?.message)
         }
-        assertEquals(false, asked)
         assertEquals(0, models.updateCount)
         assertEquals(0, agents.updateCount)
     }
@@ -569,16 +567,99 @@ class ModelConfigSummariesFlowTest {
         val manager = backupManager(models, agents)
         val encoded = backupJson.encodeToString(sampleBackup())
         models.failUpdates = true
-        val failure = runCatching { manager.importBackup(encoded) { SubagentImportChoice.REPLACE } }.exceptionOrNull()
+        val failure = runCatching { manager.importBackup(encoded) }.exceptionOrNull()
         assertEquals(true, failure is IllegalArgumentException)
         assertEquals(0, agents.updateCount)
         models.failUpdates = false
         agents.failUpdates = true
-        val result = requireNotNull(manager.importBackup(encoded) { SubagentImportChoice.REPLACE })
+        val result = manager.importBackup(encoded)
         assertEquals(Triple(2, 0, 0), result.counts)
-        assertEquals(SubagentImportOutcome.FAILED, result.subagent)
+        assertEquals(BackupSectionOutcome.FAILED, result.subagent)
         assertEquals(listOf("one", "two"), manager.configListFlow.first())
         assertEquals(original, agents.data.first())
+    }
+
+    private fun completeBackup(): ModelConfigExport {
+        val original = sampleBackup()
+        val bindings = FunctionType.values().associate { function ->
+            function.name to when (function) {
+                FunctionType.CHAT -> FunctionConfigMapping("one", 1, true, "xhigh", "shared")
+                FunctionType.MEMORY_EMBEDDING -> FunctionConfigMapping("")
+                else -> FunctionConfigMapping("two", 0, false, "medium", "shared")
+            }
+        }
+        return original.copy(
+            configs = listOf(original.configs.first().copy(
+                modelName = "other,shared", modelOrder = listOf("shared", "other"),
+            ), original.configs.last()),
+            formatVersion = 2, functionalConfigs = bindings,
+        )
+    }
+
+    @Test
+    fun `v2 replaces both stores and keeps exact model ids order and thinking across exports`() = runBlocking {
+        val expected = completeBackup()
+        val functions = emptyStore()
+        val agents = agentStore()
+        val manager = backupManager(emptyStore(), agents, functions)
+        var encoded = backupJson.encodeToString(expected)
+        repeat(2) { index ->
+            val result = manager.importBackup(encoded)
+            assertEquals(if (index == 0) Triple(2, 0, 0) else Triple(0, 2, 0), result.counts)
+            assertEquals(BackupSectionOutcome.RESTORED, result.functions)
+            assertEquals(BackupSectionOutcome.RESTORED, result.subagent)
+            val actual = FunctionalConfigManager(testContext(), functions).functionConfigMappingWithIndexFlow.first()
+            assertEquals(expected.functionalConfigs, actual.mapKeys { it.key.name })
+            assertEquals(listOf("shared", "other"), manager.requireModelConfig("one").modelOrder)
+            encoded = manager.exportAllConfigs()
+            val exported = backupJson.decodeFromString<ModelConfigExport>(encoded)
+            assertEquals(2, exported.formatVersion)
+            assertEquals(expected.functionalConfigs, exported.functionalConfigs)
+            assertEquals(expected.subagent, exported.subagent)
+        }
+        val before = functions.data.first()
+        manager.importConfigs(Json.encodeToString(expected.configs))
+        assertEquals(before, functions.data.first())
+    }
+
+    @Test
+    fun `v2 rejects incomplete unknown and ambiguous bindings before writing anything`() = runBlocking {
+        val models = emptyStore()
+        val agents = agentStore()
+        val functions = emptyStore()
+        val manager = backupManager(models, agents, functions)
+        val sample = completeBackup()
+        val all = requireNotNull(sample.functionalConfigs)
+        val invalid = listOf(
+            sample.copy(formatVersion = 3), sample.copy(formatVersion = 1), sample.copy(functionalConfigs = null),
+            sample.copy(functionalConfigs = all - "CHAT"), sample.copy(functionalConfigs = all + ("NEW" to FunctionConfigMapping("one"))),
+            sample.copy(functionalConfigs = all + ("CHAT" to FunctionConfigMapping("outside"))),
+            sample.copy(functionalConfigs = all + ("CHAT" to FunctionConfigMapping(""))),
+            sample.copy(functionalConfigs = all + ("CHAT" to FunctionConfigMapping("one", -1))),
+            sample.copy(configs = sample.configs + sample.configs.first()),
+        ).map { backupJson.encodeToString(it) } +
+            backupJson.encodeToString(sample).replace("\"modelIndex\"", "\"unknownIndex\"")
+        for (payload in invalid) {
+            assertEquals(true, runCatching { manager.importBackup(payload) }.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertEquals(listOf(0, 0, 0), listOf(models.updateCount, functions.updateCount, agents.updateCount))
+    }
+
+    @Test
+    fun `failed function write still restores agents and retry does not duplicate models`() = runBlocking {
+        val functions = emptyStore().apply { failUpdates = true }
+        val agents = agentStore()
+        val manager = backupManager(emptyStore(), agents, functions)
+        val payload = backupJson.encodeToString(completeBackup())
+        val first = manager.importBackup(payload)
+        assertEquals(BackupSectionOutcome.FAILED, first.functions)
+        assertEquals(BackupSectionOutcome.RESTORED, first.subagent)
+        functions.failUpdates = false
+        agents.failUpdates = true
+        val next = manager.importBackup(payload)
+        assertEquals(Triple(0, 2, 0), next.counts)
+        assertEquals(BackupSectionOutcome.RESTORED, next.functions)
+        assertEquals(BackupSectionOutcome.FAILED, next.subagent)
     }
 
     private fun testContext(): Context =

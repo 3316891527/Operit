@@ -462,6 +462,15 @@ internal fun SnapshotScopeSheet(
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
                     SnapshotScopeRow(stringResource(R.string.data_recovery_snapshot_core_data), true, restoring)
+                    if (restore == null) {
+                        SnapshotScopeRow(stringResource(R.string.backup_snapshot_models), true, restoring)
+                    } else {
+                        restore.manifest.configurationFiles?.let { paths ->
+                            snapshotConfigLabels(paths).forEach { label ->
+                                SnapshotScopeRow(stringResource(label), true, restoring)
+                            }
+                        }
+                    }
                     SnapshotScopeRow(stringResource(R.string.data_recovery_snapshot_terminal_data), includeTerminal, restoring)
                     SnapshotScopeRow(stringResource(R.string.data_recovery_snapshot_log_data), includeLogs, restoring)
                 }

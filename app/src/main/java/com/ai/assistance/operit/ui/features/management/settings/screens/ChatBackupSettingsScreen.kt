@@ -52,8 +52,7 @@ import com.ai.assistance.operit.data.memory.profile.MemorySpace
 import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
-import com.ai.assistance.operit.data.preferences.SubagentImportChoice
-import com.ai.assistance.operit.data.preferences.SubagentImportOutcome
+import com.ai.assistance.operit.data.preferences.BackupSectionOutcome
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.data.repository.MemoryRepository
@@ -81,7 +80,6 @@ import com.ai.assistance.operit.ui.features.management.settings.components.Model
 import com.ai.assistance.operit.ui.features.management.settings.components.OperationProgressView
 import com.ai.assistance.operit.ui.features.management.settings.components.OperationResultCard
 import com.ai.assistance.operit.ui.features.management.settings.components.ProfileSelectionDialog
-import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.main.MainActivity
 import com.ai.assistance.operit.ui.recovery.SnapshotRestoreActivity
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
@@ -94,7 +92,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -153,7 +150,6 @@ internal fun ChatBackupSettingsScreen(
     var characterCardOperationMessage by remember { mutableStateOf("") }
     var memoryOperationState by remember { mutableStateOf(MemoryOperation.IDLE) }
     var memoryOperationMessage by remember { mutableStateOf("") }
-    var pendingSubagentImport by remember { mutableStateOf<PendingSubagentImport?>(null) }
     var modelConfigOperationState by remember { mutableStateOf(ModelConfigOperation.IDLE) }
     var modelConfigOperationMessage by remember { mutableStateOf("") }
     var roomDbBackupOperationState by remember { mutableStateOf(RoomDatabaseBackupOperation.IDLE) }
@@ -380,32 +376,32 @@ internal fun ChatBackupSettingsScreen(
                             showImportResult(context, R.string.mw_import_error) {
                                 val jsonContent = readBackupText(context, uri)
                                     ?: return@showImportResult OKToast.error(context, R.string.backup_import_failed_unreadable_file)
-                                val imported = modelConfigManager.importBackup(jsonContent) { snapshot ->
-                                    val request = PendingSubagentImport(snapshot.presets.size, snapshot.models.size)
-                                    pendingSubagentImport = request
-                                    try {
-                                        request.choice.await()
-                                    } finally {
-                                        pendingSubagentImport = null
-                                    }
-                                } ?: return@showImportResult null
+                                val imported = modelConfigManager.importBackup(jsonContent)
                                 val (added, updated, skipped) = imported.counts
-                                val message = context.getString(
-                                    R.string.backup_model_config_import_result_success,
-                                    added, updated, context.getString(R.string.backup_model_config_import_result_skipped, skipped),
+                                val sections = listOf(
+                                    imported.functions to R.string.settings_functional_model,
+                                    imported.subagent to R.string.subagent_configuration_title,
                                 )
-                                when (imported.subagent) {
-                                    SubagentImportOutcome.UNCHANGED -> if (added + updated == 0) {
-                                        OKToast.warning(context, message, OKToast.LENGTH_LONG)
-                                    } else {
-                                        OKToast.success(context, message, OKToast.LENGTH_LONG)
+                                val message = buildList {
+                                    add(context.getString(
+                                        R.string.backup_model_config_import_result_success, added, updated,
+                                        context.getString(R.string.backup_model_config_import_result_skipped, skipped),
+                                    ))
+                                    sections.forEach { (outcome, label) ->
+                                        val text = when (outcome) {
+                                            BackupSectionOutcome.UNCHANGED -> return@forEach
+                                            BackupSectionOutcome.RESTORED -> R.string.backup_section_restored
+                                            BackupSectionOutcome.FAILED -> R.string.backup_section_failed
+                                        }
+                                        add(context.getString(text, context.getString(label)))
                                     }
-                                    SubagentImportOutcome.RESTORED -> OKToast.success(
-                                        context, context.getString(R.string.backup_subagent_restored, message), OKToast.LENGTH_LONG,
-                                    )
-                                    SubagentImportOutcome.FAILED -> OKToast.error(
-                                        context, R.string.backup_subagent_save_failed, OKToast.LENGTH_LONG,
-                                    )
+                                }.joinToString("\n")
+                                when {
+                                    sections.any { it.first == BackupSectionOutcome.FAILED } ->
+                                        OKToast.error(context, message, OKToast.LENGTH_LONG)
+                                    added + updated == 0 && sections.none { it.first == BackupSectionOutcome.RESTORED } ->
+                                        OKToast.warning(context, message, OKToast.LENGTH_LONG)
+                                    else -> OKToast.success(context, message, OKToast.LENGTH_LONG)
                                 }
                             }
                         } finally {
@@ -900,6 +896,7 @@ internal fun ChatBackupSettingsScreen(
             title = { Text(stringResource(R.string.data_backup_snapshot_export_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.backup_snapshot_models), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.backup_raw_snapshot_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -1165,30 +1162,6 @@ internal fun ChatBackupSettingsScreen(
         )
     }
 
-    pendingSubagentImport?.let { request ->
-        ModelWorkspaceDialog(
-            title = stringResource(R.string.backup_subagent_import_title),
-            onDismiss = { request.choice.complete(SubagentImportChoice.CANCEL) },
-        ) {
-            Text(
-                stringResource(R.string.backup_subagent_import_detail, request.presetCount, request.modelCount),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Button(
-                onClick = { request.choice.complete(SubagentImportChoice.KEEP) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.backup_subagent_keep)) }
-            OutlinedButton(
-                onClick = { request.choice.complete(SubagentImportChoice.REPLACE) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.backup_subagent_replace), color = MaterialTheme.colorScheme.error) }
-            TextButton(
-                onClick = { request.choice.complete(SubagentImportChoice.CANCEL) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.cancel)) }
-        }
-    }
-
     // 模型配置导出安全警告对话框
     if (showModelConfigExportWarning) {
         ModelConfigExportWarningDialog(
@@ -1303,11 +1276,6 @@ internal fun ChatBackupSettingsScreen(
         )
     }
 
-}
-
-// 选择弹窗只持有数量，不把带有密钥和提示词的备份内容写进可保存的界面状态。
-private class PendingSubagentImport(val presetCount: Int, val modelCount: Int) {
-    val choice = CompletableDeferred<SubagentImportChoice>()
 }
 
 private suspend fun readBackupText(context: Context, uri: Uri): String? =

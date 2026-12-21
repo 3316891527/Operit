@@ -58,4 +58,9 @@
     <string name="data_backup_locked_chat">sembang terkunci</string>
     <string name="data_backup_ungrouped">Tidak berkumpulan</string>
     <string name="data_backup_memory_build_desc">Sembang %1$d dipilih. Kenangan akan diekstrak daripada mesej yang dipilih, mungkin mengakibatkan penggunaan model.</string>
+    <string name="bw_configs">%1$d konfigurasi · Import menimpa pemetaan fungsi dan tetapan subejen yang disertakan</string>
+    <string name="backup_snapshot_models">Model, pemetaan fungsi dan tetapan subejen</string>
+    <string name="backup_section_restored">Dikemas kini: %1$s</string>
+    <string name="backup_section_failed">Gagal menyimpan: %1$s</string>
+    <string name="backup_model_partial_failure">Model diimport. Sesetengah tetapan gagal disimpan. Semak storan dan cuba lagi.</string>
 </resources>

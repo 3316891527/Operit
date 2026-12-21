@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 
 // 无法确认为空对象的请求头也需要在切换前提示，不能按空配置处理。
 private val emptyHeaders = Regex("""\s*\{\s*\}\s*""")
@@ -153,6 +154,9 @@ data class ModelConfigExport(
         val configs: List<ModelConfigData> = emptyList(),
         // 旧备份没有此字段，不等于导出时主动清空了预设和模型池。
         val subagent: SubagentConfiguration? = null,
+        // 单项 JSON 自有版本，不等于应用快照版本或任一 DataStore 的迁移版本。
+        internal val formatVersion: Int = 1,
+        internal val functionalConfigs: Map<String, FunctionConfigMapping>? = null,
 )
 
 /** 表示完整的模型配置，包括API设置和模型参数 */

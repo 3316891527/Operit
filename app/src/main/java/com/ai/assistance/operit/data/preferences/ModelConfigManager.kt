@@ -1,7 +1,6 @@
 package com.ai.assistance.operit.data.preferences
 
 import android.content.Context
-import com.ai.assistance.operit.core.agent.SubagentConfiguration
 import com.ai.assistance.operit.core.agent.validateBackup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -81,28 +80,35 @@ private val Context.modelConfigDataStore: DataStore<Preferences> by
             }
         }
 
-internal enum class SubagentImportChoice { KEEP, REPLACE, CANCEL }
-internal enum class SubagentImportOutcome { UNCHANGED, RESTORED, FAILED }
+internal enum class BackupSectionOutcome { UNCHANGED, RESTORED, FAILED }
 
 internal data class ModelBackupImportResult(
     val counts: Triple<Int, Int, Int>,
-    val subagent: SubagentImportOutcome,
+    val functions: BackupSectionOutcome,
+    val subagent: BackupSectionOutcome,
 )
 
 class ModelConfigManager internal constructor(
         private val context: Context,
         configDataStore: DataStore<Preferences>,
+        // 独立存储只导出显式关联的功能绑定，不能混入另一个配置库的数据。
+        functionalProvider: (() -> FunctionalConfigManager)? = null,
         subagentProvider: () -> SubagentPreferences = { SubagentPreferences(context) },
     private val prepareModelBindings: suspend () -> Unit,
 ) {
     constructor(
         context: Context,
         configDataStore: DataStore<Preferences> = context.modelConfigDataStore,
-    ) : this(context, configDataStore, prepareModelBindings = {
-        FunctionalConfigManager(context).functionConfigMappingWithIndexFlow.first()
-        context.characterCardDataStore.data.first()
-    })
+    ) : this(
+        context, configDataStore,
+        functionalProvider = { FunctionalConfigManager(context) },
+        prepareModelBindings = {
+            FunctionalConfigManager(context).functionConfigMappingWithIndexFlow.first()
+            context.characterCardDataStore.data.first()
+        },
+    )
 
+    private val functions by lazy { functionalProvider?.invoke() }
     private val subagents by lazy(subagentProvider)
     private val configDataStore = configDataStore
     private val tokenUsageRepository = TokenUsageRepository.getInstance(context.applicationContext)
@@ -113,6 +119,7 @@ class ModelConfigManager internal constructor(
 
     // 定义key
     companion object {
+        private const val MODEL_BACKUP_VERSION = 2
         // 配置相关key
         val CONFIG_LIST_KEY = stringPreferencesKey("config_list")
         val CONFIG_GROUPS_KEY = stringPreferencesKey("config_groups")
@@ -1117,18 +1124,43 @@ class ModelConfigManager internal constructor(
                     "id" in fields && "enabled" in fields && "supplementalPrompt" in fields && "limitations" in fields
                 })
             }
-            return json.decodeFromJsonElement<ModelConfigExport>(root).also { it.validateSubagentReferences() }
+            val backup = json.decodeFromJsonElement<ModelConfigExport>(root)
+            if (backup.formatVersion == MODEL_BACKUP_VERSION) {
+                // 缺失字段与显式默认值不同。拒绝把截断的绑定当作默认配置写入。
+                require(root.keys.containsAll(listOf("configs", "groups", "subagent", "functionalConfigs")))
+                val required = setOf("configId", "modelId", "modelIndex", "enableThinking", "thinkingOptionId")
+                require(root.getValue("functionalConfigs").jsonObject.values.all { it.jsonObject.keys.containsAll(required) })
+            }
+            backup.validateBackupSections()
+            return backup
         }
         // 旧导出只有配置数组，不会带分组定义。
         return ModelConfigExport(configs = json.decodeFromString<List<ModelConfigData>>(trimmed))
     }
 
-    private fun ModelConfigExport.validateSubagentReferences() {
-        val snapshot = subagent ?: return
-        snapshot.validateBackup()
-        // 允许保留暂时不可用的型号及其提示词，但不能把池条目绑到备份外的本机配置。
+    private fun ModelConfigExport.validateBackupSections() {
         val byId = configs.filter { it.id.isNotBlank() && it.name.isNotBlank() }.groupBy { it.id.trim() }
-        require(snapshot.models.all { byId[it.configId]?.size == 1 })
+        subagent?.let { snapshot ->
+            snapshot.validateBackup()
+            // 池中允许保留暂时不可用的型号，但不能引用备份外的配置。
+            require(snapshot.models.all { byId[it.configId]?.size == 1 })
+        }
+        if (formatVersion == 1) {
+            require(functionalConfigs == null)
+            return
+        }
+        require(formatVersion == MODEL_BACKUP_VERSION && subagent != null)
+        require(byId.size == configs.size)
+        val bindings = requireNotNull(functionalConfigs)
+        require(bindings.keys == FunctionType.values().map { it.name }.toSet())
+        bindings.forEach { (function, binding) ->
+            require(binding.modelIndex >= 0 && (binding.modelId == null || binding.modelId.isNotBlank()))
+            if (binding.configId.isEmpty()) {
+                require(function == FunctionType.MEMORY_EMBEDDING.name && binding.modelId == null)
+            } else {
+                require(byId[binding.configId]?.size == 1)
+            }
+        }
     }
 
     private fun mergeImportedGroups(
@@ -1787,46 +1819,48 @@ class ModelConfigManager internal constructor(
             groups = preferences[CONFIG_GROUPS_KEY]?.let { json.decodeFromString<List<ModelConfigGroup>>(it) }.orEmpty(),
             configs = readConfigListFromPrefs(preferences).map { decodeStoredConfig(preferences, it) },
             subagent = subagents.configuration.first(),
+            formatVersion = if (functions == null) 1 else MODEL_BACKUP_VERSION,
+            functionalConfigs = functions?.functionConfigMappingWithIndexFlow?.first()?.mapKeys { it.key.name },
         )
-        backup.validateSubagentReferences()
+        backup.validateBackupSections()
         Json {
             prettyPrint = true
             encodeDefaults = true
         }.encodeToString(backup)
     }
 
-    /** 旧调用没有确认替换的交互，只导入模型与分组。 */
-    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> =
-        requireNotNull(importBackup(jsonContent) { SubagentImportChoice.KEEP }).counts
+    suspend fun importConfigs(jsonContent: String): Triple<Int, Int, Int> {
+        val result = importBackup(jsonContent)
+        if (result.functions == BackupSectionOutcome.FAILED || result.subagent == BackupSectionOutcome.FAILED) {
+            throw IllegalStateException(context.getString(R.string.backup_model_partial_failure))
+        }
+        return result.counts
+    }
 
-    /** 选择发生在任何写入前。取消返回空，旧格式不读取或创建子代理偏好。 */
-    internal suspend fun importBackup(
-        jsonContent: String,
-        choose: suspend (SubagentConfiguration) -> SubagentImportChoice,
-    ): ModelBackupImportResult? {
+    private suspend fun <T : Any> restoreSection(value: T?, save: suspend (T) -> Unit): BackupSectionOutcome {
+        if (value == null) return BackupSectionOutcome.UNCHANGED
+        return try {
+            save(value)
+            BackupSectionOutcome.RESTORED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            BackupSectionOutcome.FAILED
+        }
+    }
+
+    internal suspend fun importBackup(jsonContent: String): ModelBackupImportResult {
         try {
             val imported = withContext(Dispatchers.Default) { decodeImportedConfigs(jsonContent) }
-            val snapshot = imported.subagent
-            val choice = if (snapshot == null) SubagentImportChoice.KEEP else choose(snapshot)
-            if (choice == SubagentImportChoice.CANCEL) return null
+            if (imported.functionalConfigs != null) requireNotNull(functions)
             prepareModelBindings()
             currentCoroutineContext().ensureActive()
-            // 两个存储没有共享事务。开始写入后不因页面退出而中断第二步，磁盘错误则明确返回部分成功。
+            // 三份存储不共享事务。先写模型，再分别覆盖备份中存在的区段，独立报告失败。
             return withContext(NonCancellable + Dispatchers.IO) {
                 val counts = saveImportedConfigs(imported)
-                val outcome = if (choice == SubagentImportChoice.REPLACE) {
-                    try {
-                        subagents.replaceFromBackup(requireNotNull(snapshot))
-                        SubagentImportOutcome.RESTORED
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        SubagentImportOutcome.FAILED
-                    }
-                } else {
-                    SubagentImportOutcome.UNCHANGED
-                }
-                ModelBackupImportResult(counts, outcome)
+                val bindings = restoreSection(imported.functionalConfigs) { requireNotNull(functions).replaceFromBackup(it) }
+                val agents = restoreSection(imported.subagent) { subagents.replaceFromBackup(it) }
+                ModelBackupImportResult(counts, bindings, agents)
             }
         } catch (e: CancellationException) {
             throw e
