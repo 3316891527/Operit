@@ -72,7 +72,7 @@ class MarketNotificationInboxTest {
     }
 
     @Test
-    fun countsUnreadAcrossPagesAndKeepsBadgeCompact() = runBlocking {
+    fun countsUnreadAcrossPagesOnlyForTheActiveAccount() = runBlocking {
         val fake = Fixture().apply { rows = history(12) }
         val inbox = fake.inbox()
         inbox.refreshUnread(1)
@@ -82,10 +82,9 @@ class MarketNotificationInboxTest {
 
         assertEquals(listOf(0, 50, 100), fake.requests)
         assertEquals(125, inbox.state.value.unreadCount)
-        assertEquals("99+", marketNotificationBadgeText(inbox.state.value.unreadCount))
-        assertEquals("1", marketNotificationBadgeText(1))
-        assertEquals("99", marketNotificationBadgeText(99))
-        assertNull(marketNotificationBadgeText(0))
+        assertEquals(125, inbox.state.value.unreadFor(1L))
+        assertEquals(0, inbox.state.value.unreadFor(2L))
+        assertEquals(0, inbox.state.value.unreadFor(null))
     }
 
     @Test

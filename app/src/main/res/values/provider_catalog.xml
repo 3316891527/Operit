@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_stepfun">阶跃星辰（StepFun）</string>
+    <string name="provider_longcat">LongCat（美团）</string>
+    <string name="provider_groq">Groq</string>
+    <string name="provider_ollama_cloud">Ollama Cloud</string>
+</resources>

@@ -58,4 +58,9 @@
     <string name="data_backup_locked_chat">잠긴 채팅</string>
     <string name="data_backup_ungrouped">그룹화되지 않음</string>
     <string name="data_backup_memory_build_desc">%1$d 채팅이 선택되었습니다. 선택한 메시지에서 메모리가 추출되어 모델 사용이 발생할 수 있습니다.</string>
+    <string name="bw_configs">%1$d개 · 백업에 포함된 기능별 모델과 하위 에이전트 설정을 덮어씁니다</string>
+    <string name="backup_snapshot_models">모델, 기능별 할당 및 하위 에이전트 설정</string>
+    <string name="backup_section_restored">업데이트됨: %1$s</string>
+    <string name="backup_section_failed">저장 실패: %1$s</string>
+    <string name="backup_model_partial_failure">모델을 가져왔으나 일부 설정을 저장하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.</string>
 </resources>

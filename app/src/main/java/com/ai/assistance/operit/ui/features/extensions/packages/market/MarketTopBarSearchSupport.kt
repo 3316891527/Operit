@@ -48,6 +48,7 @@ fun BindMarketSearchToTopBar(
     onSearchQueryChanged: (String) -> Unit,
     @StringRes searchPlaceholderRes: Int,
     isSearching: Boolean = false,
+    leadingActions: @Composable () -> Unit = {},
     additionalActions: @Composable () -> Unit = {}
 ) {
     val setTopBarActions = LocalTopBarActions.current
@@ -59,6 +60,7 @@ fun BindMarketSearchToTopBar(
     val latestIsSearching = rememberUpdatedState(isSearching)
     val latestAppBarContentColor = rememberUpdatedState(appBarContentColor)
     val latestOnSearchQueryChanged = rememberUpdatedState(onSearchQueryChanged)
+    val latestLeadingActions = rememberUpdatedState(leadingActions)
     val latestAdditionalActions = rememberUpdatedState(additionalActions)
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
     val isSearchActive = enabled && (isSearchExpanded || searchQuery.isNotBlank())
@@ -96,6 +98,7 @@ fun BindMarketSearchToTopBar(
 
         setTopBarActions {
             if (!isSearchActive) {
+                latestLeadingActions.value()
                 IconButton(onClick = { isSearchExpanded = true }) {
                     Icon(
                         imageVector = Icons.Default.Search,

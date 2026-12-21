@@ -60,4 +60,9 @@
     <string name="data_backup_memory_window_hint">1 回に 8～48 件のメッセージを処理</string>
     <string name="data_backup_locked_chat">ロックされたチャット</string>
     <string name="data_backup_memory_build_desc">%1$d 件のチャットを選択しました。選択したメッセージから記憶を抽出します。モデルの利用量が発生する場合があります。</string>
+    <string name="bw_configs">%1$d 件 · バックアップに含まれる機能別モデルとサブエージェント設定を上書きします</string>
+    <string name="backup_snapshot_models">モデル、機能別の割り当て、サブエージェント設定</string>
+    <string name="backup_section_restored">更新済み：%1$s</string>
+    <string name="backup_section_failed">保存できませんでした：%1$s</string>
+    <string name="backup_model_partial_failure">モデルをインポートしました。一部の設定を保存できませんでした。空き容量を確認して再試行してください。</string>
 </resources>

@@ -36,11 +36,8 @@ internal data class MarketNotificationInboxState(
     val loadMoreFailed: Boolean = false,
 )
 
-internal fun marketNotificationBadgeText(count: Int): String? = when {
-    count <= 0 -> null
-    count > 99 -> "99+"
-    else -> count.toString()
-}
+internal fun MarketNotificationInboxState.unreadFor(id: Long?): Int =
+    if (id != null && accountId == id) unreadCount else 0
 
 // 账号观察和界面操作在主线程调度。每次切换账号都会使旧请求失效。
 internal class MarketNotificationInbox(

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.data.backup
 
+import androidx.datastore.preferences.PreferencesProto.PreferenceMap
+import androidx.datastore.preferences.PreferencesProto.Value
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -10,6 +12,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -126,6 +131,68 @@ class RawSnapshotArchiveTest {
 
         assertThrows(ZipException::class.java) { extract(archive, workDir) }
         assertFalse(File(workDir, "payload").exists())
+    }
+
+    private fun manifestV3(stores: List<String>, terminal: Boolean = false): String =
+        Json { encodeDefaults = true }.encodeToString(RawSnapshotBackupManager.Manifest(
+            formatVersion = 3, packageName = SOURCE_PACKAGE, createdAt = 1,
+            includes = if (terminal) listOf("payload/files/", "terminal.tar") else listOf("payload/files/"),
+            includeTerminalData = terminal, configurationFiles = stores,
+        ))
+
+    @Test
+    fun snapshotV3KeepsRawModelOverridesFunctionBindingsAndAgentPrompts() {
+        val source = "file:///old/theme.png"
+        fun store(key: String, text: String) = PreferenceMap.newBuilder()
+            .putPreferences(key, Value.newBuilder().setString(text).build()).build().toByteArray()
+        val entries = mapOf(
+            "payload/files/datastore/model_configs.preferences_pb" to store("config_one",
+                """{"id":"one","modelOverrides":{"shared":{"stream":false,"headers":{"X-Mode":null},"summary":true}}}"""),
+            "payload/files/datastore/functional_configs.preferences_pb" to store("function_config_mapping",
+                """{"CHAT":{"configId":"one","modelId":"shared","thinkingOptionId":"xhigh"}}"""),
+            "payload/files/datastore/subagent_configuration.preferences_pb" to store("configuration",
+                """{"presets":[{"systemPrompt":"$source"}]}"""),
+        )
+        val work = temporary.newFolder("v3")
+        val paths = entries.keys.toList()
+        val archive = snapshot("v3.zip", manifestV3(paths), entries)
+        val manifest = extract(archive, work)
+        assertFalse(manifest.hasTerminalArchive)
+        assertEquals(paths, manifest.configurationFiles)
+        assertEquals(paths, RawSnapshotBackupManager.storedConfigs(File(work, "payload/files")))
+        RawSnapshotBackupManager.rewriteResourceUrisInExtractedPreferences(work, listOf(
+            RawSnapshotResourceRestorePlan(source, archive, File(work, "image"), "file:///new/theme.png"),
+        ))
+        entries.forEach { (path, bytes) -> assertArrayEquals(bytes, File(work, path).readBytes()) }
+    }
+
+    @Test
+    fun v3RejectsMissingUndeclaredAndDuplicateConfigurationStores() {
+        val path = RawSnapshotBackupManager.FUNCTION_STORE
+        val stored = mapOf(path to byteArrayOf(1))
+        val invalid = listOf<Pair<String, Map<String, ByteArray>>>(
+            manifestV3(listOf(path)) to emptyMap(),
+            manifestV3(emptyList()) to stored,
+            manifestV3(listOf(path, path)) to stored,
+            manifestV3(listOf("payload/datastore/functional_configs.preferences_pb")) to emptyMap(),
+            manifestV3(emptyList()).replace("configurationFiles", "unknown") to emptyMap(),
+            manifestV3(emptyList()).replace("\"formatVersion\":3", "\"formatVersion\":4") to emptyMap(),
+            manifestV3(emptyList(), terminal = true) to emptyMap(),
+        )
+        invalid.forEachIndexed { index, (text, entries) ->
+            val archive = snapshot("invalid-$index.zip", text, entries)
+            assertThrows(IllegalArgumentException::class.java) { extract(archive, temporary.newFolder()) }
+        }
+    }
+
+    @Test
+    fun v3WithTerminalStillUsesSeparateTarAndAllowsUninitializedStores() {
+        val text = manifestV3(emptyList(), terminal = true)
+        val manifest = RawSnapshotBackupManager.readManifest(text.byteInputStream(), SOURCE_PACKAGE)
+        assertTrue(manifest.hasTerminalArchive)
+        assertEquals(emptyList<String>(), manifest.configurationFiles)
+        val archive = snapshot("no-stores.zip", manifestV3(emptyList()), emptyMap())
+        assertFalse(extract(archive, temporary.newFolder()).hasTerminalArchive)
     }
 
     private fun snapshot(name: String, manifest: String, entries: Map<String, ByteArray>): File {

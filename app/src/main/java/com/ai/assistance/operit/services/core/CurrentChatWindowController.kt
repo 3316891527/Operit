@@ -87,13 +87,8 @@ internal class CurrentChatWindowController {
 
     fun hasNewerDisplayHistoryNow(): Boolean = _hasNewerDisplayHistory.value
 
-    fun beginLoadingDisplayWindow(): Boolean {
-        if (_isLoadingDisplayWindow.value) {
-            return false
-        }
-        _isLoadingDisplayWindow.value = true
-        return true
-    }
+    // 两个方向和搜索定位共用同一个入口，检查和占用必须是同一次操作。
+    fun beginLoadingDisplayWindow(): Boolean = _isLoadingDisplayWindow.compareAndSet(false, true)
 
     fun finishLoadingDisplayWindowFailure() {
         _isLoadingDisplayWindow.value = false

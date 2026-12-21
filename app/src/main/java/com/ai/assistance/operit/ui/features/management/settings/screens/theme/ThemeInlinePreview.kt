@@ -2,8 +2,16 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme
 
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.NativeSidebarSample
 import com.ai.assistance.operit.ui.features.management.settings.screens.PersonalizationSettings
-import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageAcquisitionActions
-import com.ai.assistance.operit.ui.features.extensions.packages.screens.PackageListItemWithTag
+import androidx.compose.ui.text.style.TextOverflow
+import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
+import com.ai.assistance.operit.ui.features.extensions.packages.components.PackageTab
+import com.ai.assistance.operit.ui.features.extensions.packages.management.HubDivider
+import com.ai.assistance.operit.ui.features.extensions.packages.management.HubHeader
+import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageManagerTabs
+import com.ai.assistance.operit.ui.features.extensions.packages.management.PackageMarketButton
+import com.ai.assistance.operit.ui.features.extensions.packages.management.hubIcon
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.PluginListRow
+import com.ai.assistance.operit.ui.theme.glass.rememberGlassAppearance
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +77,11 @@ internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEd
     val height = when (block) {
         EditBlock.INPUT -> 158.dp
         EditBlock.INFO -> 252.dp
-        EditBlock.GLASS -> if (editor.region == GlassRegion.GLOBAL) 92.dp else 184.dp
+        EditBlock.GLASS -> when (editor.region) {
+            GlassRegion.GLOBAL -> 92.dp
+            GlassRegion.PACKAGE_CARDS -> 284.dp
+            else -> 184.dp
+        }
         EditBlock.FONT, EditBlock.IDENTITY, EditBlock.BACKGROUND -> 92.dp
         EditBlock.LAYOUT -> 210.dp
         else -> 146.dp
@@ -79,7 +91,10 @@ internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEd
         if (block == EditBlock.MESSAGE && blockOf(key) == EditBlock.MESSAGE) editor.user = key == "user_chat_style"
         else editor.go(blockOf(key), key)
     }
-    val sample = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(height)
+    // 磨砂参数面板本身已有外边距，给四个等宽标签留出实际可用宽度。
+    val packagePanel = block == EditBlock.GLASS && editor.region == GlassRegion.PACKAGE_CARDS
+    val inset = if (packagePanel && !floating) 0.dp else 16.dp
+    val sample = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp).height(height)
         .clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), shape)
     CompositionLocalProvider(LocalSampleJump provides go) {
         val theme = if (block == EditBlock.FONT) frame.theme.withBoolean("use_background_image", false) else frame.theme
@@ -201,7 +216,8 @@ internal fun SidebarScene() {
 
 @Composable
 internal fun SettingsScene(only: GlassRegion? = null) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val inset = if (only == GlassRegion.PACKAGE_CARDS) 0.dp else 16.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)) {
         if (only != GlassRegion.PACKAGE_CARDS) ReadOnlySample("glass_settings_cards", stringResource(R.string.theme_area_settings_card)) {
             PersonalizationSettings({}, {})
         }
@@ -209,15 +225,45 @@ internal fun SettingsScene(only: GlassRegion? = null) {
             "package_market_button_color" to stringResource(R.string.glass_market_button_color),
             "package_add_button_color" to stringResource(R.string.glass_add_button_color),
         )) {
-            Column {
-                PackageAcquisitionActions(R.string.package_market, R.string.package_add_dialog_title_package, {}, {})
-                Spacer(Modifier.height(12.dp))
-                PackageListItemWithTag(
-                    packageName = "Operit", toolPackage = null, isImported = true, categoryTag = null,
-                    category = "Other", categoryColor = MaterialTheme.colorScheme.primary,
-                    onPackageClick = {}, onToggleImport = {}, preview = true,
-                )
-            }
+            PackageManagerSample()
+        }
+    }
+}
+
+/** 顶栏只展示操作位置，不向宿主注册导航、搜索或菜单，也不读取已安装插件。 */
+@Composable
+private fun PackageManagerSample() {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(hubIcon("menu"), null, Modifier.size(19.dp), tint = colors.onSurface)
+            Text(stringResource(R.string.nav_packages), Modifier.weight(1f),
+                color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PackageMarketButton(Modifier.previewTarget("package_market_button_color")) {}
+            Icon(hubIcon("search"), null, Modifier.size(19.dp), tint = colors.onSurface)
+            Icon(hubIcon("ellipsis-vertical"), null, Modifier.size(19.dp), tint = colors.onSurface)
+        }
+        PackageManagerTabs(PackageTab.PLUGINS) {}
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            HubHeader(
+                title = R.string.installed, count = 8, enabled = 5,
+                action = R.string.package_add_dialog_title_plugin,
+                actionModifier = Modifier.previewTarget("package_add_button_color"),
+            ) {}
+            HubDivider()
+            PluginListRow(
+                title = "Operit", logoPainter = null, isEnabled = true,
+                glassEnabled = rememberGlassAppearance(GlassRegion.PACKAGE_CARDS).packageCards,
+                onClick = {},
+                version = {
+                    Text(stringResource(R.string.builtin), style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                actions = { ExtensionSwitch(checked = true, onCheckedChange = {}, hapticsEnabled = false) },
+            )
         }
     }
 }

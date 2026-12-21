@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.AuthoringSkill
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.authoringSkillSetup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -29,46 +32,67 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExtensionUpdateToolbar(manager: PackageManager, scope: ExtensionUpdateScope = ExtensionUpdateScope(), modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val updates by ExtensionUpdates.available.collectAsState()
     val checking by ExtensionUpdates.checking.collectAsState()
     val checked by ExtensionUpdates.checkedScopes.collectAsState()
     val updating by PackageUpdateState.updating.collectAsState()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val includeSkills = scope.builtInOnly && scope.type.isEmpty()
+    val skillChecking by AuthoringSkillUpdates.checking.collectAsState()
+    val skillUpdates by AuthoringSkillUpdates.available.collectAsState()
+    val installing by authoringSkillSetup.collectAsState()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (checked.any { (it.type.isEmpty() || it.type == scope.type) && (!it.builtInOnly || scope.builtInOnly) }) {
-            Text(stringResource(R.string.extension_updates_count, updates.values.count(scope::accepts)),
-                Modifier.widthIn(max = 80.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            val count = updates.values.count(scope::accepts) + (if (includeSkills) skillUpdates.size else 0)
+            Text(stringResource(R.string.extension_updates_count, count),
+                Modifier.widthIn(max = 48.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        FilledTonalButton(enabled = !checking && updating.isEmpty(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            onClick = { coroutineScope.launch {
-                val result = ExtensionUpdates.check(context, manager, scope) ?: return@launch
-                when {
-                    result.failures.isNotEmpty() -> OKToast.error(context,
-                        result.failures.joinToString("\n\n") { "${it.source}: ${it.reason}" }, OKToast.LENGTH_LONG).show()
-                    result.sources == 0 -> OKToast.info(context, R.string.extension_updates_no_sources, OKToast.LENGTH_LONG).show()
-                    result.updates == 0 -> OKToast.success(context, R.string.pkg_check_update_up_to_date).show()
-                    else -> OKToast.success(context, context.getString(R.string.extension_updates_count, result.updates), OKToast.LENGTH_LONG).show()
-                }
-            } }) {
-            if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Default.Refresh, null, Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        ExtensionCheckButton(checking || (includeSkills && skillChecking), updating.isEmpty() && (!includeSkills || installing == null)) {
+            val packages = ExtensionUpdates.check(context, manager, scope) ?: return@ExtensionCheckButton
+            if (!includeSkills) {
+                showUpdateSummary(context, packages)
+            } else {
+                val skills = AuthoringSkillUpdates.checkUpdates(context, AuthoringSkill.entries) ?: return@ExtensionCheckButton
+                showUpdateSummary(context, ExtensionUpdateCheckSummary(
+                    packages.sources + skills.sources, packages.updates + skills.updates, packages.failures + skills.failures,
+                ))
+            }
         }
     }
 }
 
-/** Installed rows keep the version and the update marker together, without a clipped description. */
+internal fun showUpdateSummary(context: Context, result: ExtensionUpdateCheckSummary, emptyMessage: Int = R.string.extension_updates_no_sources) {
+    when {
+        result.failures.isNotEmpty() -> OKToast.error(context,
+            result.failures.joinToString("\n\n") { "${it.source}: ${it.reason}" }, OKToast.LENGTH_LONG).show()
+        result.sources == 0 -> OKToast.info(context, emptyMessage, OKToast.LENGTH_LONG).show()
+        result.updates == 0 -> OKToast.success(context, R.string.pkg_check_update_up_to_date).show()
+        else -> OKToast.success(context, context.getString(R.string.extension_updates_count, result.updates), OKToast.LENGTH_LONG).show()
+    }
+}
+
 @Composable
-fun ExtensionListVersion(packageName: String, version: String, builtIn: Boolean = false) {
-    val updates by ExtensionUpdates.available.collectAsState()
+internal fun ExtensionCheckButton(checking: Boolean, enabled: Boolean, check: suspend () -> Unit) {
+    val scope = rememberCoroutineScope()
+    TextButton(enabled = !checking && enabled,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 6.dp),
+        onClick = { scope.launch { check() } }) {
+        if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        else Icon(Icons.Default.Refresh, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun rememberResourceVersion(packageName: String, needed: Boolean): String? {
     val context = LocalContext.current
     val revision by PackageUpdateState.revision.collectAsState()
-    val resourceVersion by produceState<String?>(null, packageName, builtIn, version, revision) {
+    val result by produceState<String?>(null, packageName, needed, revision) {
         value = null
-        if (builtIn && version.isBlank()) {
+        if (needed) {
             try {
                 value = withContext(Dispatchers.IO) {
                     val spec = BuiltInExtensionResources.specs(context).firstOrNull { packageName in it.extension!!.packageNames }
@@ -77,17 +101,35 @@ fun ExtensionListVersion(packageName: String, version: String, builtIn: Boolean 
                     else PackResources.installedSpec(context, spec.id)?.version
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { AppLogger.e("ExtensionVersion", "Could not read installed resource version: $packageName", error) }
+            catch (error: Exception) { AppLogger.e("ExtensionVersion", "无法读取已安装的资源版本：$packageName", error) }
         }
     }
+    return result
+}
+
+/** 列表只短显资源修订号，详情页使用同一来源读取完整值。 */
+@Composable
+fun ExtensionListVersion(packageName: String, version: String, builtIn: Boolean = false) {
+    val updates by ExtensionUpdates.available.collectAsState()
+    val context = LocalContext.current
+    val revision by PackageUpdateState.revision.collectAsState()
+    val source by produceState<Int?>(null, packageName, builtIn, revision) {
+        value = if (builtIn) R.string.builtin else withContext(Dispatchers.IO) {
+            val manager = PackageManager.getInstance(context, AIToolHandler.getInstance(context))
+            if (readMarketInstallMarkerForPackage(manager, packageName) != null) R.string.screen_title_market else R.string.hub_local
+        }
+    }
+    val resourceVersion = rememberResourceVersion(packageName, builtIn && version.isBlank())
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (builtIn) Text(stringResource(R.string.builtin), style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        source?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (version.isNotBlank() || resourceVersion != null) Text("·", color = MaterialTheme.colorScheme.outline)
+        }
         if (version.isNotBlank()) Text("v$version", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             modifier = Modifier.weight(1f, fill = false), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         resourceVersion?.let {
-            Text(stringResource(R.string.builtin_market_version, it), style = MaterialTheme.typography.labelSmall,
+            Text(stringResource(R.string.hub_resource_short, it.take(7)), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
         }
         if (packageName in updates) Text(stringResource(R.string.extension_new_version),
@@ -105,10 +147,11 @@ fun ExtensionUpdateAction(packageName: String, checked: Boolean, enabled: Boolea
     val checking by ExtensionUpdates.checking.collectAsState()
     val update = updates[packageName]
     val busy = packageName in updating
-    Column(horizontalAlignment = Alignment.End) {
-        // Keep the shared busy state visible through installation and runtime reload on both entry points.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // 更新与启用是独立操作，只有安装和重载中的包暂停切换。
         if (update != null || busy) {
-            FilledTonalButton(enabled = enabled && update != null && !busy && !checking, onClick = {
+            TextButton(enabled = enabled && update != null && !busy && !checking,
+                modifier = Modifier.widthIn(max = 90.dp), contentPadding = PaddingValues(horizontal = 4.dp), onClick = {
                 if (update != null) scope.launch {
                     try {
                         ExtensionUpdates.install(context, manager, packageName, update)
@@ -134,11 +177,10 @@ fun ExtensionUpdateAction(packageName: String, checked: Boolean, enabled: Boolea
                 Text(stringResource(if (busy) R.string.extension_updating else R.string.extension_update_now),
                     color = if (busy) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
             }
-        } else {
-            ExtensionSwitch(checked = checked, enabled = enabled && !busy, onCheckedChange = {
-                if (!PackageUpdateState.contains(packageName)) onToggle(it)
-            })
         }
+        ExtensionSwitch(checked = checked, enabled = enabled && !busy, onCheckedChange = {
+            if (!PackageUpdateState.contains(packageName)) onToggle(it)
+        })
     }
 }
 

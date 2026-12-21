@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_market_title">扩展市场</string>
+    <string name="hub_mcp_short">MCP</string>
+    <string name="hub_plugin_sort">插件排序</string>
+    <string name="hub_local">本地</string>
+    <string name="hub_resource_short">资源 %1$s</string>
+    <string name="hub_expand">展开全部</string>
+    <string name="hub_collapse">收起全部</string>
+    <string name="hub_auto">自动化</string>
+    <string name="hub_experimental">实验性</string>
+    <string name="hub_draw">绘图</string>
+    <string name="hub_imported_label">已导入</string>
+    <string name="hub_import_skill">导入技能</string>
+    <string name="hub_services">服务</string>
+    <string name="hub_add_service">添加服务</string>
+    <string name="hub_add_mcp">添加 MCP 服务</string>
+    <string name="hub_running">服务运行中</string>
+    <string name="hub_stopped">服务未启动</string>
+    <string name="hub_empty_mcp">还没有 MCP 服务</string>
+    <string name="hub_mcp_hint">从市场安装，或连接已有的远程服务。</string>
+    <string name="hub_repo">仓库</string>
+    <string name="hub_zip">ZIP</string>
+    <string name="hub_remote">远程</string>
+    <string name="hub_config">配置导入</string>
+    <string name="hub_manual">手动</string>
+    <string name="hub_editors">编辑精选</string>
+    <string name="hub_browse_categories">浏览分类</string>
+    <string name="hub_all_categories">全部分类</string>
+    <string name="hub_earlier">更早</string>
+    <string name="hub_load_more">加载更多</string>
+    <string name="hub_get">获取</string>
+    <string name="hub_incompatible">不兼容</string>
+    <string name="creator_connected">GitHub 已连接</string>
+    <string name="creator_artifact">脚本或工具包</string>
+    <string name="creator_local">从本地选择脚本或 .toolpkg 文件</string>
+    <string name="creator_skill_repo">从 GitHub 仓库导入技能</string>
+    <string name="creator_mcp">MCP 服务</string>
+    <string name="creator_mcp_repo">从 GitHub 仓库导入服务</string>
+    <string name="creator_all_status">全部状态</string>
+    <string name="creator_search">搜索名称或分类</string>
+    <string name="creator_revise">修改并重提</string>
+    <string name="creator_retry_filter">查看全部发布</string>
+    <string name="creator_logout">退出当前 GitHub 账户？</string>
+</resources>

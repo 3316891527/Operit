@@ -48,8 +48,6 @@ class ModelRequestOptionsTest {
     @Test fun onlyApplicableProviderOptionIsIncludedInThePreview() {
         assertFalse(mixed.enablePersistentClock)
         val options = mapOf(
-            ApiProviderType.OPENAI_RESPONSES to "persistentClock",
-            ApiProviderType.OPENAI_RESPONSES_GENERIC to "persistentClock",
             ApiProviderType.OPENAI_CODEX to "codexWebSearch",
             ApiProviderType.GOOGLE to "googleSearch",
             ApiProviderType.GEMINI_GENERIC to "googleSearch",

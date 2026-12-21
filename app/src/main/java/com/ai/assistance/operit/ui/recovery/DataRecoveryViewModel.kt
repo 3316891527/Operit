@@ -26,6 +26,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun snapshotConfigLabels(paths: List<String>): List<Int> = paths.map { path ->
+    when (path) {
+        RawSnapshotBackupManager.MODEL_STORE -> R.string.backup_model_config
+        RawSnapshotBackupManager.FUNCTION_STORE -> R.string.settings_functional_model
+        RawSnapshotBackupManager.SUBAGENT_STORE -> R.string.subagent_configuration_title
+        else -> error("Unknown snapshot configuration")
+    }
+}
+
 internal class DataRecoveryViewModel(
     private val context: Context,
     private val savedStateHandle: SavedStateHandle,
@@ -248,11 +257,16 @@ internal class DataRecoveryViewModel(
                     }
                 )
                 val databaseReport = RoomDatabaseHealthManager.inspect(context)
-                val notice = context.getString(
-                    R.string.backup_raw_snapshot_restore_result_message,
-                    restoreResult.restoredResourceCount,
-                    restoreResult.skippedResourceCount,
-                )
+                val notice = buildList {
+                    add(context.getString(
+                        R.string.backup_raw_snapshot_restore_result_message,
+                        restoreResult.restoredResourceCount,
+                        restoreResult.skippedResourceCount,
+                    ))
+                    snapshotConfigLabels(restoreResult.configurationFiles).forEach { label ->
+                        add(context.getString(R.string.backup_section_restored, context.getString(label)))
+                    }
+                }.joinToString("\n")
                 _state.value = _state.value.copy(
                     isRunning = false,
                     status = notice,

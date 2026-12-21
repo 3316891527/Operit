@@ -1,5 +1,14 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -18,30 +27,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +77,9 @@ data class MarketBrowseCardModel(
     val installProgress: MarketInstallProgress? = null,
     val showStats: Boolean = true,
     val versionLabel: String? = null,
+    val featured: Boolean = false,
+    val type: String = "",
+
 )
 
 sealed interface MarketBrowseActionState {
@@ -103,17 +105,12 @@ fun <T> MarketBrowseList(
     hasMore: Boolean,
     searchQuery: String,
     sortOption: MarketSortOption,
-    onSearchQueryChanged: (String) -> Unit,
-    onSortOptionChanged: (MarketSortOption) -> Unit,
-    featuredOnly: Boolean = false,
-    onFeaturedOnlyChanged: (Boolean) -> Unit = {},
+    featuredOnly: Boolean,
+    header: @Composable () -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
-    @StringRes searchPlaceholderRes: Int,
-    @StringRes headerTitleRes: Int,
     @StringRes emptySearchTitleRes: Int,
     @StringRes emptyDefaultTitleRes: Int,
-    sortOptions: List<MarketSortOption> = MarketSortOption.entries,
     itemKey: (T) -> Any,
     updatedAtSelector: (T) -> String,
     itemContent: @Composable (T) -> Unit,
@@ -121,173 +118,65 @@ fun <T> MarketBrowseList(
     initialFirstVisibleItemScrollOffset: Int = 0,
     onScrollPositionChanged: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
-    builtInType: String? = null,
-    onOpenBuiltInDetail: ((String) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = initialFirstVisibleItemIndex,
-        initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset
-    )
-    val pullToRefreshState = rememberPullToRefreshState()
-    val showInitialLoading = isLoading && items.isEmpty()
-    val builtInSelected = rememberSaveable { mutableStateOf(false) }
-    val lastLoadMoreIndex = remember { mutableStateOf(-1) }
-    val isRefreshing = isLoading && items.isNotEmpty() && searchQuery.isBlank()
-
-    LaunchedEffect(listState, items.size, searchQuery, hasMore, isLoadingMore) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .collect { lastVisibleIndex ->
-                if (builtInSelected.value || searchQuery.isNotBlank()) return@collect
-                val lastItemIndex = items.size - 1
-                if (hasMore && !isLoadingMore && items.isNotEmpty() && lastVisibleIndex >= (lastItemIndex - 2) && lastVisibleIndex != lastLoadMoreIndex.value) {
-                    lastLoadMoreIndex.value = lastVisibleIndex
-                    onLoadMore()
-                }
-            }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
+    val latestLoadMore by rememberUpdatedState(onLoadMore)
+    val latestPosition by rememberUpdatedState(onScrollPositionChanged)
+    var previousQuery by rememberSaveable { mutableStateOf(searchQuery) }
+    var previousSort by rememberSaveable { mutableStateOf(sortOption) }
+    var previousFeatured by rememberSaveable { mutableStateOf(featuredOnly) }
+    LaunchedEffect(searchQuery, sortOption, featuredOnly) {
+        if (previousQuery != searchQuery || previousSort != sortOption || previousFeatured != featuredOnly) {
+            listState.scrollToItem(0)
+            previousQuery = searchQuery
+            previousSort = sortOption
+            previousFeatured = featuredOnly
+        }
     }
-
+    LaunchedEffect(listState, items, hasMore, isLoading, isLoadingMore, searchQuery, featuredOnly) {
+        if (!hasMore || isLoading || isLoadingMore || searchQuery.isNotBlank() || featuredOnly || items.isEmpty()) return@LaunchedEffect
+        val tail = items.takeLast(3).map(itemKey).toSet()
+        snapshotFlow { marketNearEnd(tail, listState.layoutInfo.visibleItemsInfo.map { it.key }) }
+            .collect { if (it) latestLoadMore() }
+    }
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
-                onScrollPositionChanged(index, offset)
-            }
+            .collect { (index, offset) -> latestPosition(index, offset) }
     }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        MarketBrowseControls(
-            searchQuery = searchQuery,
-            onSearchQueryChanged = onSearchQueryChanged,
-            sortOption = sortOption,
-            onSortOptionChanged = onSortOptionChanged,
-            featuredOnly = featuredOnly,
-            onFeaturedOnlyChanged = { builtInSelected.value = false; onFeaturedOnlyChanged(it) },
-            showBuiltIn = builtInType != null && onOpenBuiltInDetail != null,
-            builtInSelected = builtInSelected.value,
-            onBuiltInChanged = { selected -> if (selected) onFeaturedOnlyChanged(false); builtInSelected.value = selected },
-            searchPlaceholderRes = searchPlaceholderRes,
-            sortOptions = sortOptions
-        )
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (builtInSelected.value && builtInType != null && onOpenBuiltInDetail != null) {
-                BuiltInMarketPanel(searchQuery, builtInType, onOpenBuiltInDetail)
-            } else if (showInitialLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+    val groups = remember(items, sortOption) {
+        if (sortOption == MarketSortOption.UPDATED) items.groupBy { resolveMarketUpdatedDateLabel(updatedAtSelector(it)) }
+        else emptyMap()
+    }
+    PullToRefreshBox(isRefreshing = isLoading && items.isNotEmpty(), onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            item(key = "market-header") { Column(Modifier.fillMaxWidth()) { header() } }
+            if (sortOption == MarketSortOption.UPDATED) {
+                groupedMarketItems(groups, itemKey, itemContent)
             } else {
-                val listContent: @Composable () -> Unit = {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = listState,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (sortOption == MarketSortOption.UPDATED) {
-                            groupedMarketItems(
-                                items = items,
-                                itemKey = itemKey,
-                                updatedAtSelector = updatedAtSelector,
-                                itemContent = itemContent
-                            )
-                        } else {
-                            items(items, key = itemKey) { item ->
-                                itemContent(item)
-                            }
-                        }
-
-                        if (isLoadingMore) {
-                            item {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                                }
-                            }
-                        }
-
-                        if (items.isEmpty() && !isLoading) {
-                            item {
-                                Card(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 16.dp),
-                                    colors =
-                                        CardDefaults.cardColors(
-                                            containerColor =
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                        )
-                                ) {
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(32.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Icon(
-                                            if (searchQuery.isNotBlank()) {
-                                                Icons.Default.SearchOff
-                                            } else {
-                                                Icons.Default.Store
-                                            },
-                                            contentDescription = null,
-                                            modifier = Modifier.size(48.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text =
-                                                stringResource(
-                                                    if (searchQuery.isNotBlank()) {
-                                                        emptySearchTitleRes
-                                                    } else {
-                                                        emptyDefaultTitleRes
-                                                    }
-                                                ),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text =
-                                                stringResource(
-                                                    if (searchQuery.isNotBlank()) {
-                                                        R.string.try_changing_keywords
-                                                    } else {
-                                                        R.string.refresh_or_try_again_later
-                                                    }
-                                                ),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                items(items, key = itemKey) { entry -> itemContent(entry) }
+            }
+            if (isLoadingMore || (isLoading && items.isEmpty())) {
+                item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(24.dp))
                     }
                 }
-
-                if (searchQuery.isBlank()) {
-                    PullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = onRefresh,
-                        modifier = Modifier.fillMaxSize(),
-                        state = pullToRefreshState,
-                        indicator = {
-                            PullToRefreshDefaults.Indicator(
-                                state = pullToRefreshState,
-                                isRefreshing = isRefreshing,
-                                modifier = Modifier.align(Alignment.TopCenter)
-                            )
-                        }
-                    ) {
-                        listContent()
+            } else {
+                if (items.isEmpty() && !isLoading) item(key = "empty") {
+                    Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(if (searchQuery.isNotBlank()) Icons.Default.SearchOff else Icons.Default.Store, null, Modifier.size(38.dp))
+                        Text(stringResource(if (searchQuery.isNotBlank()) emptySearchTitleRes else emptyDefaultTitleRes))
+                        Text(stringResource(if (searchQuery.isNotBlank()) R.string.try_changing_keywords else R.string.refresh_or_try_again_later),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
-                } else {
-                    listContent()
+                }
+                // 本地过滤可能令整页都不可见，保留手动翻页，不连续请求直到耗尽整个市场。
+                if (hasMore && !isLoading && (featuredOnly || searchQuery.isNotBlank() || items.isEmpty())) {
+                    item(key = "more") {
+                        TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.hub_load_more)) }
+                    }
                 }
             }
         }
@@ -295,16 +184,10 @@ fun <T> MarketBrowseList(
 }
 
 private fun <T> LazyListScope.groupedMarketItems(
-    items: List<T>,
+    groupedItems: Map<String, List<T>>,
     itemKey: (T) -> Any,
-    updatedAtSelector: (T) -> String,
-    itemContent: @Composable (T) -> Unit
+    itemContent: @Composable (T) -> Unit,
 ) {
-    val groupedItems =
-        items.groupBy { item ->
-            resolveMarketUpdatedDateLabel(updatedAtSelector(item))
-        }
-
     groupedItems.forEach { (dateLabel, groupItems) ->
         item(key = "date-header-$dateLabel") {
             MarketBrowseDateHeader(dateLabel = dateLabel)
@@ -317,19 +200,23 @@ private fun <T> LazyListScope.groupedMarketItems(
 
 @Composable
 private fun MarketBrowseDateHeader(dateLabel: String) {
-    Text(
-        text = dateLabel,
-        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    val today = LocalDate.now()
+    val label = when (dateLabel) {
+        today.toString() -> stringResource(R.string.token_insights_today)
+        today.minusDays(1).toString() -> stringResource(R.string.token_insights_yesterday)
+        "" -> stringResource(R.string.hub_earlier)
+        else -> dateLabel
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HubDivider(Modifier.weight(1f).padding(start = 10.dp))
+    }
 }
 
 private fun resolveMarketUpdatedDateLabel(rawUpdatedAt: String): String {
     val trimmed = rawUpdatedAt.trim()
     if (trimmed.isBlank()) {
-        return "更早"
+        return ""
     }
 
     parseMarketUpdatedDate(trimmed)?.let { date ->
@@ -367,7 +254,7 @@ fun MarketBrowseCard(
         }
     Column(modifier = modifier.fillMaxWidth().then(cardModifier)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -378,15 +265,13 @@ fun MarketBrowseCard(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = model.title,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(model.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (model.featured) Icon(hubIcon("star"), stringResource(R.string.market_filter_featured_only),
+                        Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
+                }
                 model.toolPkgApiVersion?.let { apiVersion ->
                     Text(
                         text = stringResource(R.string.pkg_toolpkg_api_version, apiVersion),
@@ -415,7 +300,8 @@ fun MarketBrowseCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
                 if (model.showStats) MarketBrowseMetaRow(
-                    ownerUsername = model.ownerUsername,
+                    ownerUsername = if (model.type.isBlank()) model.ownerUsername else
+                        listOf(stringResource(marketTypeLabel(model.type)), model.ownerUsername).filter { it.isNotBlank() }.joinToString(" · "),
                     downloads = model.downloads,
                     thumbsUpCount = model.thumbsUpCount,
                     heartCount = model.heartCount
@@ -436,6 +322,7 @@ fun MarketBrowseCard(
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
             )
         }
+        if (interactive) HubDivider(Modifier.padding(start = 58.dp))
     }
 }
 @Composable
@@ -533,103 +420,31 @@ private fun MarketBrowseInstallButton(
     state: MarketBrowseActionState,
     onClick: () -> Unit
 ) {
-    val ui = resolveMarketBrowseInstallButtonUi(state, MaterialTheme.colorScheme)
-
-    Surface(shape = CircleShape, color = ui.containerColor) {
-        IconButton(
-            onClick = {
-                if (ui.enabled) {
-                    onClick()
-                }
-            },
-            modifier = Modifier.size(34.dp)
-        ) {
-            if (ui.isLoading) {
-                val progress = ui.progress
-                if (progress != null) {
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = ui.contentColor
-                    )
-                } else {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = ui.contentColor
-                    )
-                }
-            } else {
-                Icon(
-                    imageVector = ui.icon,
-                    contentDescription = null,
-                    tint = ui.contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
+    val colors = MaterialTheme.colorScheme
+    val available = state == MarketBrowseActionState.Available || state == MarketBrowseActionState.Updatable
+    val label = when (state) {
+        MarketBrowseActionState.Available -> R.string.hub_get
+        MarketBrowseActionState.Updatable -> R.string.extension_update_now
+        MarketBrowseActionState.Installed -> R.string.installed
+        is MarketBrowseActionState.Unavailable -> if (state.kind == MarketUnavailableKind.Warning) R.string.hub_incompatible else R.string.status_unavailable
+        is MarketBrowseActionState.Installing -> null
+    }
+    val foreground = when {
+        available -> colors.primary
+        state is MarketBrowseActionState.Unavailable && state.kind == MarketUnavailableKind.Warning -> colors.error
+        else -> colors.onSurfaceVariant
+    }
+    Surface(shape = RoundedCornerShape(9.dp), color = if (available) colors.primary.copy(alpha = 0.14f) else Color.Transparent,
+        border = if (available) null else BorderStroke(0.6.dp, colors.outlineVariant)) {
+        Box(Modifier.widthIn(min = 58.dp, max = 98.dp).heightIn(min = 31.dp)
+            .then(if (available) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+            if (label != null) Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = foreground)
+            else {
+                val progress = (state as MarketBrowseActionState.Installing).progress
+                if (progress == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             }
         }
-    }
-}
-
-private data class MarketBrowseInstallButtonUi(
-    val containerColor: Color,
-    val contentColor: Color,
-    val enabled: Boolean,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val isLoading: Boolean = false,
-    val progress: Float? = null
-)
-
-private fun resolveMarketBrowseInstallButtonUi(
-    state: MarketBrowseActionState,
-    colorScheme: ColorScheme
-): MarketBrowseInstallButtonUi {
-    return when (state) {
-        MarketBrowseActionState.Available ->
-            MarketBrowseInstallButtonUi(
-                containerColor = colorScheme.primary,
-                contentColor = colorScheme.onPrimary,
-                enabled = true,
-                icon = Icons.Default.Download
-            )
-
-        MarketBrowseActionState.Updatable ->
-            MarketBrowseInstallButtonUi(
-                containerColor = colorScheme.primary,
-                contentColor = colorScheme.onPrimary,
-                enabled = true,
-                icon = Icons.Default.Update
-            )
-
-        MarketBrowseActionState.Installed ->
-            MarketBrowseInstallButtonUi(
-                containerColor = colorScheme.secondaryContainer,
-                contentColor = colorScheme.onSecondaryContainer,
-                enabled = false,
-                icon = Icons.Default.Check
-            )
-
-        is MarketBrowseActionState.Installing ->
-            MarketBrowseInstallButtonUi(
-                containerColor = colorScheme.primaryContainer,
-                contentColor = colorScheme.onPrimaryContainer,
-                enabled = false,
-                icon = Icons.Default.Download,
-                isLoading = true,
-                progress = state.progress
-            )
-
-        is MarketBrowseActionState.Unavailable ->
-            MarketBrowseInstallButtonUi(
-                containerColor = colorScheme.surfaceVariant,
-                contentColor = colorScheme.onSurfaceVariant,
-                enabled = false,
-                icon =
-                    when (state.kind) {
-                        MarketUnavailableKind.Info -> Icons.Default.Info
-                        MarketUnavailableKind.Warning -> Icons.Default.Warning
-                    }
-            )
     }
 }

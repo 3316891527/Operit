@@ -18,7 +18,6 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.resolveMa
 import com.ai.assistance.operit.ui.features.extensions.packages.market.toRankMetric
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +83,7 @@ class UnifiedMarketBrowseViewModel(
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
 
-    private val _hasMore = MutableStateFlow(true)
+    private val _hasMore = MutableStateFlow(false)
     val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
@@ -94,23 +93,23 @@ class UnifiedMarketBrowseViewModel(
     private val _localInstallStates = MutableStateFlow<Map<String, MarketLocalInstallState>>(emptyMap())
     val localInstallStates: StateFlow<Map<String, MarketLocalInstallState>> = _localInstallStates.asStateFlow()
     private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val _sortOption = MutableStateFlow(MarketSortOption.UPDATED)
-    val sortOption: StateFlow<MarketSortOption> = _sortOption.asStateFlow()
 
     private val _featuredOnly = MutableStateFlow(false)
-    val featuredOnly: StateFlow<Boolean> = _featuredOnly.asStateFlow()
 
     private val _entries = MutableStateFlow<List<MarketV2Entry>>(emptyList())
+    private val _manifestLoading = MutableStateFlow(false)
+    val manifestLoading = _manifestLoading.asStateFlow()
+    private val _complete = MutableStateFlow(false)
+    val complete = _complete.asStateFlow()
+    private var pageJob: Job? = null
     private val _categories = MutableStateFlow<List<MarketV2ManifestCategory>>(emptyList())
     val categories: StateFlow<List<MarketV2ManifestCategory>> = _categories.asStateFlow()
 
-    private val _listScrollIndex = MutableStateFlow(0)
-    val listScrollIndex: StateFlow<Int> = _listScrollIndex.asStateFlow()
-
-    private val _listScrollOffset = MutableStateFlow(0)
-    val listScrollOffset: StateFlow<Int> = _listScrollOffset.asStateFlow()
+    // 只在恢复列表时读取，滚动过程不触发整个市场页面重组。
+    var scrollPosition = 0 to 0
+        private set
 
     val entries: StateFlow<List<MarketV2Entry>> =
         combine(_entries, _searchQuery, _featuredOnly) { entries, query, featuredOnly ->
@@ -139,37 +138,50 @@ class UnifiedMarketBrowseViewModel(
     private var currentPage = 1
     private var totalPages = 1
     private var hasLoadedEntries = false
-    fun onSearchQueryChanged(query: String) {
+    /** 筛选条件来自市场页，切换范围只在排序已改变时重新取第一页。 */
+    fun browse(option: MarketSortOption, query: String, featured: Boolean) {
         _searchQuery.value = query
+        _featuredOnly.value = featured
+        if (option != _sortOption.value) {
+            _sortOption.value = option
+            scrollPosition = 0 to 0
+            loadEntries()
+        } else if (!hasLoadedEntries && !_isLoading.value) {
+            loadEntries()
+        }
     }
 
-    fun onSortOptionChanged(option: MarketSortOption) {
-        if (_sortOption.value == option) return
-        _sortOption.value = option
-        loadEntries()
-    }
-
-    fun onFeaturedOnlyChanged(enabled: Boolean) {
-        if (_featuredOnly.value == enabled) return
-        _featuredOnly.value = enabled
+    fun refreshInstalled() {
+        if (hasLoadedEntries && !(_isLoading.value || _isLoadingMore.value)) {
+            viewModelScope.launch { refreshLocalInstallStates(_entries.value) }
+        }
     }
 
     fun loadManifest() {
+        if (_manifestLoading.value) return
         viewModelScope.launch {
-            marketApiService.getManifest().fold(
-                onSuccess = { manifest ->
-                    _categories.value = manifest.categories.filter { it.id.isNotBlank() }
-                },
-                onFailure = { error ->
-                    _errorMessage.value = error.message ?: "Failed to load market manifest"
-                    AppLogger.e(TAG, "Failed to load market manifest", error)
-                }
-            )
+            _manifestLoading.value = true
+            try {
+                marketApiService.getManifest().fold(
+                    onSuccess = { manifest ->
+                        _categories.value = manifest.categories.filter { it.id.isNotBlank() }
+                    },
+                    onFailure = { error ->
+                        _errorMessage.value = error.message ?: "Failed to load market manifest"
+                        AppLogger.e(TAG, "Failed to load market manifest", error)
+                    }
+                )
+            } finally {
+                _manifestLoading.value = false
+            }
         }
     }
 
     fun loadEntries() {
-        viewModelScope.launch {
+        // 刷新和切换排序取消旧分页，避免迟到的响应混进新的结果集。
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            _complete.value = false
             _isLoading.value = true
             _isLoadingMore.value = false
             _hasMore.value = false
@@ -178,14 +190,17 @@ class UnifiedMarketBrowseViewModel(
             totalPages = 1
 
             try {
-                loadPage(page = 1).fold(
+                val result = loadPage(page = 1)
+                if (!isActive) return@launch
+                result.fold(
                     onSuccess = { page ->
                         currentPage = page.page
                         totalPages = page.totalPages.coerceAtLeast(1)
-                        val loadedEntries = page.items.map { it.entry }.orderedForCurrentSort()
+                        val loadedEntries = page.items.map { it.entry }.distinctBy { it.id }.orderedForCurrentSort()
                         _entries.value = loadedEntries
                         refreshLocalInstallStates(loadedEntries)
                         _hasMore.value = currentPage < totalPages
+                        _complete.value = currentPage == totalPages && loadedEntries.size == page.totalItems
                     },
                     onFailure = { error ->
                         _entries.value = emptyList()
@@ -195,31 +210,29 @@ class UnifiedMarketBrowseViewModel(
                     }
                 )
             } finally {
-                hasLoadedEntries = true
-                _isLoading.value = false
+                if (isActive) {
+                    hasLoadedEntries = true
+                    _isLoading.value = false
+                }
             }
         }
     }
 
-    fun loadEntriesIfNeeded() {
-        if (hasLoadedEntries || _isLoading.value) return
-        loadEntries()
-    }
-
     fun updateListScrollPosition(index: Int, offset: Int) {
-        _listScrollIndex.value = index
-        _listScrollOffset.value = offset
+        scrollPosition = index to offset
     }
 
     fun loadMoreEntries() {
-        if (_searchQuery.value.isNotBlank() || _isLoading.value || _isLoadingMore.value || !_hasMore.value) {
+        if (_isLoading.value || _isLoadingMore.value || !_hasMore.value) {
             return
         }
 
-        viewModelScope.launch {
+        pageJob = viewModelScope.launch {
             _isLoadingMore.value = true
             try {
-                loadPage(page = currentPage + 1).fold(
+                val result = loadPage(page = currentPage + 1)
+                if (!isActive) return@launch
+                result.fold(
                     onSuccess = { page ->
                         currentPage = page.page
                         totalPages = page.totalPages.coerceAtLeast(1)
@@ -230,6 +243,7 @@ class UnifiedMarketBrowseViewModel(
                         _entries.value = loadedEntries
                         refreshLocalInstallStates(loadedEntries)
                         _hasMore.value = currentPage < totalPages
+                        _complete.value = currentPage == totalPages && loadedEntries.size == page.totalItems
                     },
                     onFailure = { error ->
                         _hasMore.value = false
@@ -238,7 +252,7 @@ class UnifiedMarketBrowseViewModel(
                     }
                 )
             } finally {
-                _isLoadingMore.value = false
+                if (isActive) _isLoadingMore.value = false
             }
         }
     }
@@ -305,14 +319,10 @@ class UnifiedMarketBrowseViewModel(
             _localInstallStates.value = emptyMap()
             return
         }
-        _localInstallStates.value =
-            withContext(Dispatchers.IO) {
-                resolveMarketLocalInstallStates(
-                    context = context.applicationContext,
-                    packageManager = packageManager,
-                    entries = entries
-                )
-            }
+        val resolved = withContext(Dispatchers.IO) {
+            resolveMarketLocalInstallStates(context.applicationContext, packageManager, entries)
+        }
+        if (_entries.value == entries) _localInstallStates.value = resolved
     }
 
     class Factory(

@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.data.preferences
+import com.ai.assistance.operit.data.config.model.atBinding
+import com.ai.assistance.operit.data.config.model.withOverride
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -311,10 +313,12 @@ class ApiPreferences private constructor(private val context: Context) {
     val disableStreamOutputFlow: Flow<Boolean>
         get() {
             val modelManager = ModelConfigManager(context)
-            return FunctionalConfigManager(context).functionConfigMappingFlow
+            return FunctionalConfigManager(context).functionConfigMappingWithIndexFlow
                 .map { mapping -> mapping.getValue(FunctionType.CHAT) }
                 .distinctUntilChanged()
-                .flatMapLatest { configId -> modelManager.getModelConfigFlow(configId) }
+                .flatMapLatest { binding -> modelManager.getModelConfigFlow(binding.configId).map {
+                    it.atBinding(binding.modelIndex, binding.modelId)
+                } }
                 .map { config -> !config.enableStreamOutput }
                 .distinctUntilChanged()
         }
@@ -457,8 +461,11 @@ class ApiPreferences private constructor(private val context: Context) {
 
     // 通过旧聊天设置接口修改当前聊天绑定配置的流式选择
     suspend fun saveDisableStreamOutput(isDisabled: Boolean) {
-        val configId = FunctionalConfigManager(context).getConfigIdForFunction(FunctionType.CHAT)
-        ModelConfigManager(context).updateStreamOutput(configId, !isDisabled)
+        val binding = FunctionalConfigManager(context).getConfigMappingForFunction(FunctionType.CHAT)
+        ModelConfigManager(context).editChatRequest(binding) { source, model, d ->
+            if (d.stream == null) source.copy(enableStreamOutput = !isDisabled)
+            else source.withOverride(model, d.copy(stream = !isDisabled))
+        }
     }
 
     // Save Disable User Preference Description setting

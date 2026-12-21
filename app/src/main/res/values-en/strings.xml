@@ -5116,7 +5116,7 @@
     <string name="backup_memory_current_count">Currently %1$d memor(y/ies) and %2$d link(s).</string>
 
     <string name="backup_model_config">Model Configurations</string>
-    <string name="backup_model_config_subtitle">Back up and restore models, API keys, parameters and subagent settings</string>
+    <string name="backup_model_config_subtitle">Back up models, keys, parameters, function bindings and subagents</string>
     <string name="backup_model_config_current_count">Currently %1$d model configuration(s).</string>
 
     <string name="backup_exporting">Exporting %1$s...</string>
@@ -5205,14 +5205,8 @@
     <string name="backup_delete_result_success">Successfully cleared %1$d chat record(s)</string>
 
     <!-- Model Config Export Security Warning -->
-    <string name="backup_subagent_import_title">Restore subagents too?</string>
-    <string name="backup_subagent_import_detail">This backup has %1$d presets and %2$d model pool entries. Replacing overwrites all local subagent presets, models, prompts, auto-archive settings and limits. Empty lists clear the corresponding local entries.</string>
-    <string name="backup_subagent_keep">Import model configs only</string>
-    <string name="backup_subagent_replace">Import models and replace subagents</string>
-    <string name="backup_subagent_restored">%1$s. Subagent settings restored.</string>
-    <string name="backup_subagent_save_failed">Model configs imported, but subagent settings could not be saved. Check storage and retry.</string>
-    <string name="backup_model_config_warning_subagent">Subagent presets, model pool and prompts</string>
-    <string name="backup_model_config_export_failed">Export failed. Check model and subagent settings and available storage.</string>
+    <string name="backup_model_config_warning_subagent">Function bindings, subagent presets, model pool and prompts</string>
+    <string name="backup_model_config_export_failed">Export failed. Check models, function bindings, subagents and storage.</string>
     <string name="backup_model_config_warning_title">Security Notice</string>
     <string name="backup_model_config_warning_contains">This configuration file contains the following sensitive information:</string>
     <string name="backup_model_config_warning_api_key">API Keys</string>
@@ -7559,20 +7553,18 @@
         <item quantity="other">Delete %1$d selected messages? This cannot be undone.</item>
     </plurals>
 
-    <string name="quick_plugin_creator_title">Quickly Create Your Plugin</string>
-    <string name="quick_plugin_creator_desc">Cannot find the plugin you want in the built-in list or marketplace? Create your own.</string>
-    <string name="quick_plugin_creator_step1_title">1. Update or download the package creation Skill</string>
-    <string name="quick_plugin_creator_step1_desc">Install or update the package creation skill. Success is shown only after the complete documentation, type declarations, and examples are verified.</string>
-    <string name="quick_plugin_creator_run_setup">Install or update</string>
-    <string name="quick_plugin_creator_pull_skill_update">Pull Skill Updates</string>
-    <string name="quick_plugin_creator_setup_success">Package creation Skill installation or update completed</string>
-    <string name="quick_plugin_creator_step2_title">2. Enter requirements to start creating</string>
-    <string name="quick_plugin_creator_requirement_hint">For example: create a tool to batch organize images in the download directory and generate an index</string>
-    <string name="quick_plugin_creator_requirement_empty">Please enter the plugin requirements first</string>
+    <string name="authoring_plugin_success">Package creation Skill installation or update completed</string>
     <string name="mcp_plugin_comment_view_thread">View thread</string>
     <string name="mcp_plugin_user_comments">User comments</string>
 
-    <string name="quick_plugin_creator_setup_failed">Failed to install or update the Skill for package creation</string>
+    <string name="authoring_plugin_failed">Failed to install or update the Skill for package creation</string>
+    <string name="authoring_plugin_title">Plugin development guide</string>
+    <string name="authoring_plugin_description">Build scripts and ToolPkg plugins with type definitions, documentation and examples.</string>
+    <string name="authoring_theme_title">Theme creation guide</string>
+    <string name="authoring_theme_description">Start with a sample project, customize the appearance, write theme scripts and package .oktheme files.</string>
+    <string name="authoring_theme_success">Theme skill installed or updated</string>
+    <string name="authoring_theme_failed">Could not install or update the theme skill</string>
+    <string name="authoring_install_note">Installation and updates download files from GitHub. Manage the skill in Package manager → Skills. Updates replace the bundled guides and examples, so save your work separately.</string>
     <string name="pkg_toolpkg_workflow_templates">Workflow templates: %1$d</string>
     <string name="pkg_toolpkg_workspace_templates">Workspace templates: %1$d</string>
     <string name="pkg_toolpkg_registered_workflow_templates">Workflow templates</string>
@@ -7832,18 +7824,6 @@
     <string name="artifact_project_node_view_title">Node View</string>
     <string name="artifact_project_nodes_loading">Loading project nodes...</string>
     <string name="artifact_project_node_selection_hint">Click to select a node, click again to deselect.</string>
-    <string name="plugin_creation_fresh_task_line">Please activate the Operit Editor and use the sandbox package dev toolkit to develop a new sandbox package.</string>
-    <string name="plugin_creation_fresh_package_rule_line">First determine the new sandbox package ID, do not rename it later.</string>
-    <string name="plugin_creation_fresh_dev_directory_line">The development directory is fixed to Downloads/Operit/dev_package/your_determined_id. Development, installation, and testing are all done here.</string>
-    <string name="plugin_creation_continue_task_line">Please activate the Operit Editor, locate the sandbox package %1$s, and continue development and testing based on this version.</string>
-    <string name="plugin_creation_merge_task_line">Please activate the Operit Editor, locate the sandbox package %1$s, and perform merge development and testing based on this version.</string>
-    <string name="plugin_creation_existing_package_rule_line">Current sandbox package ID is %1$s. The package ID and plugin name must be kept; do not rename or create a new package.</string>
-    <string name="plugin_creation_existing_dev_directory_line">The development directory is fixed to Downloads/Operit/dev_package/%1$s. Development, installation, and testing are all done here.</string>
-    <string name="plugin_creation_update_sandbox_package_dev">First update SandboxPackage_DEV.</string>
-    <string name="plugin_creation_copy_types_to_dev_dir">Copy the types from skills to the development directory, overwriting existing files.</string>
-    <string name="plugin_creation_use_terminal_ts_js_hint">Use the terminal as much as possible, prioritize writing ts and js, then compile to final js. Refer to examples for tsconfig.</string>
-    <string name="plugin_creation_package_ts_hint">For ease of secondary development, the ts part and tsconfig must be included in the package.</string>
-    <string name="plugin_creation_requirement_label">Requirements:</string>
     <string name="skill_publish_login_required">You must log in with GitHub to publish a Skill.</string>
     <string name="skill_publish_failed_title">Skill publish failed</string>
     <string name="skill_update_login_required">You must log in with GitHub to update a Skill.</string>

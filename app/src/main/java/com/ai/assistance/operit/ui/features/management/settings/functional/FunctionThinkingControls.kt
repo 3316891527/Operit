@@ -20,7 +20,6 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.data.config.model.ModelConfigSummary
-import com.ai.assistance.operit.data.config.model.getModelByIndex
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 
 @Composable
@@ -31,7 +30,7 @@ internal fun FunctionThinkingControls(
     onThinkingChanged: (Boolean, String) -> Unit,
 ) {
     val config = currentConfig ?: return
-    val modelName = getModelByIndex(config.modelName, currentModelIndex).ifBlank { config.modelName }
+    val modelName = currentMapping.copy(modelIndex = currentModelIndex).resolveModelId(config.modelName)
     val mapping = ThinkingQualityMappingRegistry.resolve(
         providerTypeId = config.apiProviderTypeId,
         modelName = modelName,

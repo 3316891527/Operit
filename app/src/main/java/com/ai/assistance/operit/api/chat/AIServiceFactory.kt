@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat
+import com.ai.assistance.operit.data.config.model.forModel
 
 import com.ai.assistance.operit.api.chat.error.RequestFailureTrace
 import com.ai.assistance.operit.api.chat.error.RequestPhase
@@ -330,9 +331,10 @@ object AIServiceFactory {
         require(getModelList(config.modelName).isNotEmpty()) {
             context.getString(R.string.chat_model_configuration_missing_model)
         }
-        val rawService = buildService(config, modelConfigManager, context)
+        val effective = config.forModel(config.modelName)
+        val rawService = buildService(effective, modelConfigManager, context)
         return TokenTrackingAIService(
-            delegate = ConfiguredStreamingAIService(rawService, config.enableStreamOutput),
+            delegate = ConfiguredStreamingAIService(rawService, effective.enableStreamOutput),
             context = context,
             configId = config.id,
             effortForRequest = requestEffortSnapshot(config.apiProviderTypeId, config.modelName,
@@ -638,7 +640,7 @@ object AIServiceFactory {
                     thinkingOptionId = config.thinkingOptionId,
                 )
 
-            // 其他中文服务商，当前使用OpenAI Provider (大多数兼容OpenAI格式)
+            // 以下服务共用 Chat Completions 协议，思考规则由各自的供应商标识选择。
             ApiProviderType.BAIDU,
             ApiProviderType.XUNFEI,
             ApiProviderType.ZHIPU,
@@ -646,6 +648,10 @@ object AIServiceFactory {
             ApiProviderType.INFINIAI,
             ApiProviderType.ALIPAY_BAILING,
             ApiProviderType.PPINFRA,
+            ApiProviderType.STEPFUN,
+            ApiProviderType.LONGCAT,
+            ApiProviderType.GROQ,
+            ApiProviderType.OLLAMA_CLOUD,
             ApiProviderType.NOVITA,
             ApiProviderType.MINIMAX,
             ApiProviderType.OTHER ->

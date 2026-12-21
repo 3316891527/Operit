@@ -6,8 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path').posix;
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const source = fs.readFileSync(require('node:path').resolve(__dirname, '../../tools/sandboxpackage_dev_install_or_update.js'), 'utf8');
-const root = '/sdcard/Download/Operit/skills/SandboxPackage_DEV';
+const pluginSource = fs.readFileSync(require('node:path').resolve(__dirname, '../../tools/sandboxpackage_dev_install_or_update.js'), 'utf8');
+const themeSource = fs.readFileSync(require('node:path').resolve(__dirname, '../../app/src/main/assets/theme-dev/scripts/install_or_update.js'), 'utf8');
+const pluginRoot = '/sdcard/Download/Operit/skills/SandboxPackage_DEV';
+const themeRoot = '/sdcard/Download/Operit/skills/Operit_Theme_DEV';
+const themeRepo = '3316891527/OperitAI-Theme-Dev-Docs';
 const docsRelative = 'references/toolpkg_developer_documentation';
 const examplesPrefix = 'app/src/main/assets/packages/';
 const docsRevision = 'a'.repeat(40);
@@ -19,6 +22,8 @@ const blob = bytes => crypto.createHash('sha1').update(Buffer.from('blob ' + byt
 
 // 用内存文件系统和 ZIP 条目模拟 Java 桥，运行实际安装器验证快照和发布。
 async function install(options = {}) {
+  const root = options.theme ? themeRoot : pluginRoot;
+  const source = options.theme ? themeSource : pluginSource;
   const files = new Map();
   const directories = new Set(['/']);
   const downloads = [];
@@ -28,7 +33,9 @@ async function install(options = {}) {
     while (!directories.has(current)) { directories.add(current); current = path.dirname(current); }
   };
   const put = (name, content) => { mkdir(path.dirname(name)); files.set(name, Buffer.from(content)); };
-  if (!options.fresh) {
+  if (options.previous) {
+    for (const [name, bytes] of options.previous) put(name, bytes);
+  } else if (!options.fresh) {
     put(root + '/SKILL.md', 'previous-skill');
     put(root + '/scripts/custom.js', 'custom script');
     put(root + '/types/stale.d.ts', 'old types');
@@ -94,6 +101,17 @@ async function install(options = {}) {
     ['LICENSE', Buffer.from('license')], ['new_chapter/deep/topic.md', Buffer.from('完整中文正文😀\n')],
     ['new_chapter/images/icon.bin', Buffer.from([0, 128, 255, 10])]
   ]);
+  if (options.theme) {
+    docs.clear();
+    for (const name of ['README.md', 'index.md', 'NOTICE.md', 'LICENSE', 'COPYING',
+      'references/theme_authoring_guide.md', 'references/theme_script_api.md', 'references/capabilities.json',
+      'references/oktheme.d.ts', 'references/starter/manifest.json', 'references/starter/assets/main.js',
+      'references/starter/theme.json']) docs.set(name, Buffer.from(name));
+    docs.set('references/starter.oktheme', Buffer.from([80, 75, 3, 4, 255]));
+    const id = options.wrongIdentity ? 'Other' : 'Operit_Theme_DEV';
+    docs.set('SKILL.md', Buffer.from(`---\nname: ${id}\ndescription: 主题制作\n---\n`));
+    if (options.remoteInstaller) docs.set('scripts/install_or_update.js', Buffer.from('remote'));
+  }
   if (options.missingIndex) docs.delete('index.md');
   if (options.invalidPath) docs.set('../escape.md', Buffer.from('invalid'));
   const examples = new Map([
@@ -106,7 +124,11 @@ async function install(options = {}) {
     ['sandboxpackage-dev/types/index.d.ts', Buffer.from('export {};')],
     ['sandboxpackage-dev/types/core.d.ts', Buffer.from('export const value: number;')]
   ]);
-  const repositories = [
+  const themeArchive = 'https://codeload.github.com/' + themeRepo + '/zip/' + docsRevision;
+  assets.set('theme-dev/scripts/install_or_update.js', Buffer.from(themeSource));
+  const repositories = options.theme ? [
+    { name: themeRepo, prefix: '', revision: docsRevision, archiveRef: docsRevision, archiveUrl: themeArchive, files: docs }
+  ] : [
     { name: '3316891527/OperitAI-Toolpkg-Dev-Docs', prefix: '', revision: docsRevision,
       archiveRef: docsRevision, archiveUrl: docsArchiveUrl, files: docs },
     { name: '3316891527/Operit', prefix: examplesPrefix, revision: examplesRevision,
@@ -197,7 +219,7 @@ async function install(options = {}) {
       return { st_mode: options.symlink && name === root + '/scripts/custom.js' ? 0o120000 : 0 };
     } },
     'android.system.OsConstants': { S_ISLNK: mode => mode === 0o120000 },
-    'java.util.UUID': { randomUUID: () => 'fixture-install' },
+    'java.util.UUID': { randomUUID: () => options.previous ? 'fixture-update' : 'fixture-install' },
     'java.net.URL': Url,
     'java.io.BufferedInputStream': BufferedInputStream,
     'java.util.zip.ZipInputStream': ZipInputStream,
@@ -235,6 +257,18 @@ async function install(options = {}) {
         return { statusCode: 200, content: JSON.stringify(routes.get(url)) };
       } },
       Files: {
+        async read({ path: name, environment }) {
+          assert.equal(environment, 'android');
+          return { content: files.get(name).toString() };
+        },
+        async deleteFile(name, recursive, environment) {
+          assert.ok(name.startsWith('/sdcard/Download/Operit/.skill-install/Operit_Theme_DEV/'));
+          assert.equal(recursive, true);
+          assert.equal(environment, 'android');
+          for (const entry of files.keys()) if (entry.startsWith(name + '/')) files.delete(entry);
+          for (const entry of directories) if (entry === name || entry.startsWith(name + '/')) directories.delete(entry);
+          return { successful: true };
+        },
         async write(name, content) {
           if (options.manifestFailure) return { successful: false, details: 'disk full' };
           put(name, content);
@@ -250,8 +284,8 @@ async function install(options = {}) {
 
 function originalIsIntact(result) {
   assert.equal(result.value.success, false);
-  assert.equal(result.files.get(root + '/SKILL.md').toString(), 'previous-skill');
-  assert.equal(result.files.get(root + '/' + docsRelative + '/obsolete.md').toString(), 'old docs');
+  assert.equal(result.files.get(pluginRoot + '/SKILL.md').toString(), 'previous-skill');
+  assert.equal(result.files.get(pluginRoot + '/' + docsRelative + '/obsolete.md').toString(), 'old docs');
 }
 
 test('完整同步新增章节、二进制素材与仓库根文件，并保留自定义文件和原目录', async () => {
@@ -261,16 +295,16 @@ test('完整同步新增章节、二进制素材与仓库根文件，并保留�
   assert.equal(result.value.data.documentation_verified_count, 5);
   assert.equal(result.value.data.builtin_example_count, 2);
   assert.equal(result.value.data.type_count, 2);
-  assert.equal(result.files.get(root + '/scripts/custom.js').toString(), 'custom script');
-  assert.equal(result.files.has(root + '/types/stale.d.ts'), false);
-  assert.equal(result.files.has(root + '/references/SCRIPT_DEV_GUIDE.md'), false);
-  assert.equal(result.files.get(root + '/' + docsRelative + '/new_chapter/deep/topic.md').toString(), '完整中文正文😀\n');
-  assert.deepEqual(result.files.get(root + '/' + docsRelative + '/new_chapter/images/icon.bin'), Buffer.from([0, 128, 255, 10]));
+  assert.equal(result.files.get(pluginRoot + '/scripts/custom.js').toString(), 'custom script');
+  assert.equal(result.files.has(pluginRoot + '/types/stale.d.ts'), false);
+  assert.equal(result.files.has(pluginRoot + '/references/SCRIPT_DEV_GUIDE.md'), false);
+  assert.equal(result.files.get(pluginRoot + '/' + docsRelative + '/new_chapter/deep/topic.md').toString(), '完整中文正文😀\n');
+  assert.deepEqual(result.files.get(pluginRoot + '/' + docsRelative + '/new_chapter/images/icon.bin'), Buffer.from([0, 128, 255, 10]));
   assert.equal(result.files.get(result.value.data.backup_root + '/SKILL.md').toString(), 'previous-skill');
-  const manifest = JSON.parse(result.files.get(root + '/install-manifest.json'));
+  const manifest = JSON.parse(result.files.get(pluginRoot + '/install-manifest.json'));
   assert.equal(manifest.documentation_revision, docsRevision);
   assert.equal(manifest.example_revision, examplesRevision);
-  assert.equal(result.files.get(root + '/' + docsRelative + '/README.md').length, 0);
+  assert.equal(result.files.get(pluginRoot + '/' + docsRelative + '/README.md').length, 0);
   assert.deepEqual(result.downloads, [docsArchiveUrl, examplesArchiveUrl]);
 });
 
@@ -321,6 +355,40 @@ test('保留用户文件时通过文件状态拒绝符号链接', async () => {
   const result = await install({ symlink: true });
   originalIsIntact(result);
   assert.match(result.value.message, /Symbolic link is not supported/);
-  assert.equal(result.files.get(root + '/scripts/custom.js').toString(), 'custom script');
+  assert.equal(result.files.get(pluginRoot + '/scripts/custom.js').toString(), 'custom script');
 });
 test('缺少同版本内置资产时明确失败', async () => { const result = await install({ missingAsset: true }); originalIsIntact(result); assert.equal(result.downloads.length, 0); });
+
+test('主题首次安装只拉取指定提交的资料，安装器取自 APK，二次更新保留自定义文件与旧目录', async () => {
+  const first = await install({ theme: true, fresh: true });
+  assert.equal(first.value.success, true, first.value.message);
+  assert.equal(first.value.data.backup_root, null);
+  assert.equal(first.value.data.documentation_repository, themeRepo);
+  assert.equal(first.value.data.documentation_revision, docsRevision);
+  assert.equal(first.value.data.documentation_verified_count, 14);
+  assert.deepEqual(first.downloads, ['https://codeload.github.com/' + themeRepo + '/zip/' + docsRevision]);
+  assert.deepEqual(first.files.get(themeRoot + '/references/starter.oktheme'), Buffer.from([80, 75, 3, 4, 255]));
+  first.files.set(themeRoot + '/scripts/custom.js', Buffer.from('custom'));
+  first.files.set(themeRoot + '/scripts/install_or_update.js', Buffer.from('local edit'));
+  first.files.set(themeRoot + '/references/stale.md', Buffer.from('old'));
+  const next = await install({ theme: true, previous: first.files });
+  assert.equal(next.value.success, true, next.value.message);
+  assert.equal(next.files.get(themeRoot + '/scripts/install_or_update.js').toString(), themeSource);
+  assert.equal(next.files.get(themeRoot + '/scripts/custom.js').toString(), 'custom');
+  assert.equal(next.files.has(themeRoot + '/references/stale.md'), false);
+  assert.equal(next.files.get(next.value.data.backup_root + '/references/stale.md').toString(), 'old');
+  assert.equal(JSON.parse(next.files.get(themeRoot + '/install-manifest.json')).skill_name, 'Operit_Theme_DEV');
+});
+
+for (const flag of ['wrongIdentity', 'remoteInstaller', 'missingIndex', 'apiFailure', 'truncated', 'invalidPath',
+  'missingEntry', 'duplicateEntry', 'extraEntry', 'overlong', 'partial', 'corrupt', 'manifestFailure', 'failPublish', 'missingAsset']) {
+  test(`主题安装失败保留原目录并清理暂存：${flag}`, async () => {
+    const result = await install({ theme: true, [flag]: true });
+    assert.equal(result.value.success, false);
+    assert.equal(result.value.data.staging_root, null);
+    assert.equal(result.files.get(themeRoot + '/SKILL.md').toString(), 'previous-skill');
+    assert.equal(result.files.get(themeRoot + '/scripts/custom.js').toString(), 'custom script');
+    assert.equal([...result.files.keys()].some(name => name.includes('/.skill-install/')), false);
+    if (flag === 'remoteInstaller') assert.equal(result.downloads.length, 0);
+  });
+}

@@ -1,7 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import androidx.compose.foundation.background
+import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
-import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
@@ -25,8 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion
+import com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
@@ -75,10 +77,11 @@ fun PluginTabContent(
     pluginOrder: List<String> = emptyList(),
     onSavePluginOrder: (List<String>) -> Unit = {},
     sort: PluginSortSelection = PluginSortSelection(),
+    showReorder: Boolean = false,
+    dismissReorder: () -> Unit = {},
     activities: Map<String, PluginActivity> = emptyMap()
 ) {
     val glassEnabled = rememberGlassAppearance().packageCards
-    val useCustomColors = LocalThemePreferenceSnapshot.current.useCustomColors
     val orderedPluginList = remember(plugins, pluginOrder, sort, activities, enabledPackageNames) {
         sortPluginEntries(
             entries = plugins.map { (name, details) ->
@@ -96,6 +99,7 @@ fun PluginTabContent(
             customOrder = pluginOrder
         ).map { it.packageName }
     }
+    if (showReorder) HubOrderDialog(orderedPluginList, { plugins.getValue(it).displayName }, dismissReorder, onSavePluginOrder)
     var orderedItems by remember(orderedPluginList) { mutableStateOf(orderedPluginList) }
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -128,14 +132,14 @@ fun PluginTabContent(
                     else withContext(Dispatchers.IO) { loadPluginLogo(packageName) }
                 }
                 val logoPainter = if (details.isBuiltIn && details.logoResourceKey == null) {
-                    rememberBuiltInExtensionLogo(packageName, 32.dp)
+                    rememberBuiltInExtensionLogo(packageName, 36.dp)
                 } else {
                     rememberImageAssetPainter(
                         imageKey = "$packageName:${details.version}:${details.logoResourceKey}",
                         bytes = logo?.bytes,
                         mimeType = logo?.mimeType,
                         fileName = logo?.fileName,
-                        size = 32.dp
+                        size = 36.dp
                     )
                 }
                 ReorderableItem(
@@ -147,62 +151,17 @@ fun PluginTabContent(
                         fadeOutSpec = spring(stiffness = Spring.StiffnessMediumLow)
                     )
                 ) { isDragging ->
-                    Surface(
+                    PluginListRow(
+                        title = details.displayName,
+                        logoPainter = logoPainter,
+                        isEnabled = isEnabled,
+                        glassEnabled = glassEnabled,
+                        isDragging = isDragging,
+                        dragHandle = Modifier.longPressDraggableHandle(),
                         onClick = { onPluginClick(packageName) },
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(vertical = if (glassEnabled) 3.dp else 0.dp)
-                            .liquidGlass(glassEnabled, RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainer,
-                                region = GlassRegion.PACKAGE_CARDS,
-                            )
-                            .longPressDraggableHandle().then(
-                            if (isDragging) Modifier.shadow(8.dp, RoundedCornerShape(12.dp)) else Modifier
-                        ),
-                        shape = RoundedCornerShape(if (isDragging || glassEnabled) 12.dp else 0.dp),
-                        // 普通行透出页面底色，拖动时保留浮起反馈。
-                        color = if (isDragging && !glassEnabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier.size(36.dp).alpha(if (isEnabled) 1f else 0.55f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (logoPainter != null) {
-                                    Image(
-                                        painter = logoPainter,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                } else {
-                                    // 默认图标跟随已启用的定制主色，自带 Logo 与禁用透明度沿用原样。
-                                    Icon(
-                                        imageVector = Icons.Default.Apps,
-                                        contentDescription = null,
-                                        tint = if (useCustomColors) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = details.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionListVersion(
-                                    packageName, details.version, details.isBuiltIn)
-                            }
-                            com.ai.assistance.operit.ui.features.extensions.packages.market.ExtensionUpdateAction(packageName, isEnabled, onToggle = { onTogglePlugin(details, it) })
-                        }
-                    }
+                        version = { ExtensionListVersion(packageName, details.version, details.isBuiltIn) },
+                        actions = { ExtensionUpdateAction(packageName, isEnabled) { onTogglePlugin(details, it) } },
+                    )
                     if (index < orderedItems.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 54.dp),
@@ -215,6 +174,78 @@ fun PluginTabContent(
         }
         if (isLoading) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+        }
+    }
+}
+
+/** 预览与插件列表共用行布局；图标加载、更新和拖动只由正式列表提供。 */
+@Composable
+internal fun PluginListRow(
+    title: String,
+    logoPainter: Painter?,
+    isEnabled: Boolean,
+    glassEnabled: Boolean,
+    isDragging: Boolean = false,
+    dragHandle: Modifier = Modifier,
+    onClick: () -> Unit,
+    version: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    val useCustomColors = LocalThemePreferenceSnapshot.current.useCustomColors
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
+            .padding(vertical = if (glassEnabled) 3.dp else 0.dp)
+            .liquidGlass(glassEnabled, RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainer,
+                region = GlassRegion.PACKAGE_CARDS,
+            )
+            .then(dragHandle)
+            .then(if (isDragging) Modifier.shadow(8.dp, RoundedCornerShape(12.dp)) else Modifier),
+        shape = RoundedCornerShape(if (isDragging || glassEnabled) 12.dp else 0.dp),
+        // 普通行透出页面底色，拖动时保留浮起反馈。
+        color = if (isDragging && !glassEnabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp).alpha(if (isEnabled) 1f else 0.75f)
+                    .background(if (logoPainter == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else Color.Transparent, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (logoPainter != null) {
+                    Image(
+                        painter = logoPainter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(36.dp)
+                    )
+                } else {
+                    // 默认图标跟随定制主色，自带 Logo 保留原始配色。
+                    Icon(
+                        imageVector = hubIcon("puzzle"),
+                        contentDescription = null,
+                        tint = if (useCustomColors) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                version()
+            }
+            actions()
         }
     }
 }

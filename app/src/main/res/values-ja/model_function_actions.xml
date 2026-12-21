@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_follow_chat">会話モデルに合わせる</string>
+    <string name="mw_follow_chat_unavailable">先にメイン会話に有効なモデルを選択してください。</string>
+</resources>

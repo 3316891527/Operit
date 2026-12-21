@@ -49,6 +49,20 @@ interface MessageDao {
         upToTimestampInclusive: Long?,
     ): List<ChatMessagePageMetadata>
 
+    @Query(
+        "SELECT sender, timestamp FROM messages WHERE chatId = :chatId AND timestamp > :afterTimestampExclusive" +
+            " ORDER BY timestamp ASC LIMIT :limit"
+    )
+    suspend fun getPageMetadataAfter(
+        chatId: String,
+        afterTimestampExclusive: Long,
+        limit: Int,
+    ): List<ChatMessagePageMetadata>
+
+    /** 搜索结果已确定目标时间戳，定位时不再为整个会话生成预览和消息序号。 */
+    @Query("SELECT sender, timestamp FROM messages WHERE chatId = :chatId ORDER BY timestamp ASC")
+    suspend fun getLocatorPageMetadata(chatId: String): List<ChatMessagePageMetadata>
+
     /** 一次读取窗口两侧的分页状态，避免两次串行的数据库调用。 */
     @Query(
         """

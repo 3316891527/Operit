@@ -1,0 +1,21 @@
+<resources>
+    <string name="mo_defaults">구성 기본값</string>
+    <string name="mo_inherit">구성에서 상속</string>
+    <string name="mo_on">켜기</string>
+    <string name="mo_off">끄기</string>
+    <string name="mo_clock_icon">서버 시계</string>
+    <string name="mo_inherited">상속 · %1$s</string>
+    <string name="mo_restore">상속 복원</string>
+    <string name="mo_hide">이 모델만 끄기</string>
+    <string name="mo_reset">모델을 초기화할까요?</string>
+    <string name="mo_reset_hint">재정의, 추가 헤더와 전용 옵션을 지웁니다.</string>
+    <string name="mo_wallet">계정 잔액</string>
+    <string name="mo_protocol">조회 프로토콜</string>
+    <string name="mo_first_key">첫 번째 활성 키로만 조회하며 잔액은 합산하지 않습니다.</string>
+    <string name="mo_updated">업데이트 %1$s</string>
+    <string name="mo_no_key">활성 키 없음</string>
+    <string name="mo_pending">조회 전</string>
+    <string name="mo_failed">프로토콜과 키를 확인하세요</string>
+    <string name="mo_no_wallet">계정 잔액 정보 없음</string>
+    <string name="mo_query">잔액 조회</string>
+</resources>

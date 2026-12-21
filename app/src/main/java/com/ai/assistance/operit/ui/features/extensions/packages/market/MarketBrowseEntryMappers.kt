@@ -6,20 +6,6 @@ import com.ai.assistance.operit.data.api.MarketV2Entry
 val UnifiedMarketBrowseConfig =
     MarketBrowseSectionConfig(
         searchPlaceholderRes = R.string.artifact_market_search_placeholder,
-        headerTitleRes = R.string.available_artifacts_market,
-        emptySearchTitleRes = R.string.no_matching_artifacts_found,
-        emptyDefaultTitleRes = R.string.no_artifacts_available,
-        sortOptions = listOf(
-            MarketSortOption.UPDATED,
-            MarketSortOption.DOWNLOADS,
-            MarketSortOption.LIKES
-        )
-    )
-
-val UnifiedMarketCategoryConfig =
-    MarketBrowseSectionConfig(
-        searchPlaceholderRes = R.string.artifact_market_search_placeholder,
-        headerTitleRes = R.string.available_artifacts_market,
         emptySearchTitleRes = R.string.no_matching_artifacts_found,
         emptyDefaultTitleRes = R.string.no_artifacts_available,
         sortOptions = listOf(
@@ -42,6 +28,8 @@ fun MarketV2Entry.toUnifiedMarketBrowseEntry(
         model =
             MarketBrowseCardModel(
                 title = title,
+                type = type,
+                featured = featured,
                 description = detail.ifBlank { description }.truncateMarketBrowseDescription(),
                 logoUrl = logoUrl,
                 toolPkgApiVersion =

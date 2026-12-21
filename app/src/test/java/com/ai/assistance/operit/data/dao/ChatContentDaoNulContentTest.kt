@@ -10,6 +10,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.data.model.MessageVariantEntity
+import com.ai.assistance.operit.services.core.loadNextDisplayPage
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.runBlocking
@@ -267,6 +268,69 @@ class ChatContentDaoNulContentTest {
         assertEquals(variant, displayed.content)
         assertEquals(1, displayed.selectedVariantIndex)
         assertEquals(3, displayed.variantCount)
+    }
+
+    @Test
+    fun forwardWindowSkipsLongOffPageMessagesAndUnrelatedChats() = runBlocking {
+        val dao = database.messageDao()
+        database.chatDao().insertChat(ChatEntity(id = "other-chat", title = "其他会话"))
+        insertMessage(4L, 0, "其他会话", targetChatId = "other-chat")
+        insertMessage(1L, 0, "上一页末尾")
+        for (index in 1..81) {
+            // 页外故意缺少选中候选，若整批解码，读取页面就会失败。
+            insertMessage(
+                timestamp = 1L + index, orderIndex = index,
+                content = if (index == 12) "工具结果".repeat(30_000) else "记录$index",
+                sender = if (index % 2 == 1) "user" else "ai",
+                selectedVariantIndex = if (index == 12) 1 else 0,
+            )
+        }
+        val rows = dao.getPageMetadataAfter(chatId, 1L, 80)
+        assertEquals((2L..81L).toList(), rows.map { it.timestamp })
+        assertEquals((1L..82L).toList(), dao.getLocatorPageMetadata(chatId).map { it.timestamp })
+        val page = loadNextDisplayPage(rows) { start, end ->
+            chatContentDao.getDisplayMessagesForChatWindow(chatId, start, end)
+        }
+        assertEquals((2L..11L).toList(), page.map { it.timestamp })
+        assertEquals("记录10", page.last().content)
+        assertEquals(MessageWindowBounds(true, true), dao.getMessageWindowBounds(chatId, 2L, 11L))
+    }
+
+    @Test
+    fun displayWindowKeepsSelectedVariantAndBaseMetadataWithLongMixedText() = runBlocking {
+        val longText = "A\u0000中🙂".repeat(30_000)
+        val dao = database.messageDao()
+        dao.insertMessage(MessageEntity(
+            chatId = chatId, sender = "ai", sections = encodeSections(longText), searchText = longText,
+            timestamp = 2L, orderIndex = 1, selectedVariantIndex = 2, roleName = "原始角色", isFavorite = true,
+        ))
+        insertMessage(1L, 0, "原文\u0000保留", sender = "user")
+        for (index in 1..2) {
+            val value = if (index == 1) "未选中" else "ASCII" + longText + "尾部"
+            val sections = MessageSectionStorage.encode(listOf(
+                MessageSection.Text(value.take(5)), MessageSection.Text(value.drop(5)),
+            ))
+            database.messageVariantDao().insertVariant(MessageVariantEntity(
+                chatId = chatId, messageTimestamp = 2L, variantIndex = index, sections = sections,
+                searchText = value, provider = "provider-$index", modelName = "model-$index", inputTokens = 12L,
+            ))
+        }
+        val displayed = chatContentDao.getDisplayMessagesForChatWindow(chatId, 1L, 2L)
+        assertEquals(chatContentDao.getRuntimeMessagesForChatWindow(chatId, 1L, 2L).toChatMessages(), displayed)
+        assertEquals(3, displayed.last().variantCount)
+        assertEquals("ASCII" + longText + "尾部", displayed.last().content)
+        assertEquals("原始角色", displayed.last().roleName)
+        assertEquals(true, displayed.last().isFavorite)
+    }
+
+    @Test
+    fun displayWindowStillReadsLegacyTextAcrossChunkBoundaries() = runBlocking {
+        val text = "旧消息\u0000🙂".repeat(20_000)
+        database.messageDao().insertMessage(MessageEntity(
+            chatId = chatId, timestamp = 3L, orderIndex = 0, sender = "user", sections = "[]", searchText = text,
+        ))
+        assertEquals(text, chatContentDao.getDisplayMessagesForChatWindow(chatId, 3L, 3L).single().content)
+        assertEquals(emptyList<ChatMessage>(), chatContentDao.getDisplayMessagesForChatWindow(chatId, 4L, 8L))
     }
 
     @Test

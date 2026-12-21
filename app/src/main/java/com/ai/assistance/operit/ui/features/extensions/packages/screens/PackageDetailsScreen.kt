@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.ui.features.extensions.packages.market.rememberResourceVersion
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.compose.foundation.rememberScrollState
@@ -264,6 +265,7 @@ internal fun PackageDetailsScreen(
     val resolvedAuthors = (details?.author ?: metaPackage?.author.orEmpty()).map(String::trim).filter(String::isNotBlank)
     val resolvedDescription = if (isToolPkgContainer && details != null) details.description else packageDescription
     val version = if (isToolPkgContainer) details?.version.orEmpty() else metaPackage?.version.orEmpty()
+    val resourceVersion = rememberResourceVersion(packageName, hasBuiltInLogoSource && version.isBlank())
     val typeLabel = stringResource(if (isToolPkgContainer) R.string.nav_group_plugins else R.string.packages)
     val enabledLabel = stringResource(if (isContainerEnabled) R.string.extension_detail_enabled else R.string.extension_detail_disabled)
     var origin by remember(packageName) { mutableStateOf<InstalledExtensionOrigin?>(null) }
@@ -358,6 +360,12 @@ internal fun PackageDetailsScreen(
                     add(ExtensionDetailStat(stringResource(R.string.extension_detail_tools), resolvedPackage?.tools?.size?.toString() ?: "…"))
                 }
             })
+            resourceVersion?.let { fullVersion ->
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(stringResource(R.string.builtin_market_version, fullVersion),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (resolvedDescription.isNotBlank()) {
                 ExtensionDetailDescription(stringResource(R.string.extension_detail_brief), resolvedDescription,
                     stateKey = "$packageName:description", previewLines = 4, markdown = true)

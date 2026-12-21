@@ -17,7 +17,6 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +48,6 @@ import com.ai.assistance.operit.ui.features.extensions.packages.screens.marketCa
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.toArtifactPublishClusterContext
 import com.ai.assistance.operit.ui.features.extensions.packages.market.ArtifactPublishClusterContext
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketStatsType
-import com.ai.assistance.operit.ui.features.extensions.packages.market.PluginCreationIntent
 import com.ai.assistance.operit.ui.features.management.databackup.DataAndBackupScreen
 import com.ai.assistance.operit.ui.features.management.settings.screens.GlobalDisplaySettingsScreen
 import com.ai.assistance.operit.ui.features.management.performance.PerformanceMonitorScreen
@@ -85,7 +83,6 @@ import com.ai.assistance.operit.ui.features.management.settings.speech.stt.Speec
 import com.ai.assistance.operit.ui.features.management.update.screens.UpdateScreen
 import com.ai.assistance.operit.ui.features.automation.workflow.screens.WorkflowListScreen
 import com.ai.assistance.operit.ui.features.automation.workflow.screens.WorkflowDetailScreen
-import com.ai.assistance.operit.ui.main.PendingChatDraftHandler
 import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
 
 // 路由配置类
@@ -208,17 +205,13 @@ sealed class Screen(
                 onError: (String) -> Unit,
                 onGestureConsumed: (Boolean) -> Unit
         ) {
-            val context = LocalContext.current
             PackageManagerScreen(
-                onNavigateToMCPMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
-                onNavigateToSkillMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
-                onNavigateToArtifactMarket = { navigateTo(Market(MarketHomeTab.ALL)) },
+                onNavigateToMCPMarket = { navigateTo(Market(MarketHomeTab.MCP)) },
+                onNavigateToSkillMarket = { navigateTo(Market(MarketHomeTab.SKILL)) },
+                onNavigateToScriptMarket = { navigateTo(Market(MarketHomeTab.SCRIPT)) },
+                onNavigateToArtifactMarket = { navigateTo(Market(MarketHomeTab.PACKAGE)) },
                 onOpenMarketDetail = { entry ->
                     navigateTo(MarketEntryDetail(entry = entry))
-                },
-                onStartPluginCreation = { intent ->
-                    PendingChatDraftHandler.setPendingDraft(intent.toPrompt(context))
-                    navigateTo(AiChat)
                 },
                 onOpenPackageDetail = { packageName, title ->
                     navigateTo(PackageDetail(packageName, title))
@@ -252,8 +245,8 @@ sealed class Screen(
         override fun getTitle(): String = title
     }
 
-    data class Market(val initialTab: MarketHomeTab = MarketHomeTab.ALL) :
-            Screen(navItem = NavItem.Packages, titleRes = R.string.screen_title_market) {
+    data class Market(val initialTab: MarketHomeTab = MarketHomeTab.ALL, val chooseCategory: Boolean = false) :
+            Screen(navItem = NavItem.Packages, titleRes = R.string.hub_market_title) {
         @Composable
         override fun Content(
                 navController: NavController,
@@ -267,22 +260,10 @@ sealed class Screen(
             UnifiedMarketScreen(
                 initialTab = initialTab,
                 onNavigateToBuiltInDetail = { navigateTo(BuiltInMarketDetail(it)) },
-                onNavigateToArtifactPublish = { navigateTo(ArtifactPublish) },
-                onNavigateToRepoPublish = { type -> navigateTo(RepoPublish(type)) },
-                onNavigateToGitHubAccount = { navigateTo(GitHubAccount) },
-                onNavigateToEditArtifact = { issue -> navigateTo(ArtifactEdit(issue)) },
-                onNavigateToEditRepo = { type, issue -> navigateTo(RepoEdit(type, issue)) },
-                onNavigateToPublishArtifactVersion = { issue, canEditEntry ->
-                    navigateTo(ArtifactContinuePublish(issue.toArtifactPublishClusterContext(canEditEntry)))
-                },
-                onNavigateToPublishRepoVersion = { type, issue, canEditEntry ->
-                    navigateTo(RepoPublishVersion(type, issue, canEditEntry))
-                },
+                onNavigateToCreator = { navigateTo(MarketManage) },
+                onPickCategory = if (chooseCategory) ({ id -> navigateTo(MarketCategory(id)) }) else null,
                 onNavigateToDetail = { issue ->
                     navigateTo(MarketEntryDetail(issue))
-                },
-                onNavigateToCategory = { categoryId ->
-                    navigateTo(MarketCategory(categoryId))
                 },
                 onNavigateToNotifications = {
                     navigateTo(MarketNotifications)

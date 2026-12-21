@@ -22,7 +22,7 @@ internal val ThemeStudioPagePreviewTargets: Map<String, StudioPagePreviewTarget>
     "page.packages" to StudioPagePreviewTarget.Page(Screen.Packages),
     "page.packageDetail" to StudioPagePreviewTarget.Choose(Screen.Packages),
     "page.market" to StudioPagePreviewTarget.Page(Screen.Market()),
-    "page.marketCategory" to StudioPagePreviewTarget.Choose(Screen.Market()),
+    "page.marketCategory" to StudioPagePreviewTarget.Choose(Screen.Market(chooseCategory = true)),
     "page.marketNotifications" to StudioPagePreviewTarget.Page(Screen.MarketNotifications),
     "page.builtInMarketDetail" to StudioPagePreviewTarget.Choose(Screen.Market()),
     "page.marketEntryDetail" to StudioPagePreviewTarget.Choose(Screen.Market()),

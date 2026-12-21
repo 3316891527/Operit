@@ -58,4 +58,9 @@
     <string name="data_backup_locked_chat">chat blocat</string>
     <string name="data_backup_ungrouped">Nu sunt grupate</string>
     <string name="data_backup_memory_build_desc">%1$d chaturi selectate. Amintirile vor fi extrase din mesajele selectate, ceea ce poate duce la utilizarea modelului.</string>
+    <string name="bw_configs">%1$d configurații · Importul înlocuiește asocierile funcțiilor și setările subagenților incluse</string>
+    <string name="backup_snapshot_models">Modele, asocieri de funcții și setări pentru subagenți</string>
+    <string name="backup_section_restored">Actualizat: %1$s</string>
+    <string name="backup_section_failed">Salvare eșuată: %1$s</string>
+    <string name="backup_model_partial_failure">Modelele au fost importate. Unele setări nu au fost salvate. Verifică spațiul de stocare și reîncearcă.</string>
 </resources>

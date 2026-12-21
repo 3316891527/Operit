@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_follow_chat">跟随对话模型</string>
+    <string name="mw_follow_chat_unavailable">请先为主对话选择有效的模型。</string>
+</resources>

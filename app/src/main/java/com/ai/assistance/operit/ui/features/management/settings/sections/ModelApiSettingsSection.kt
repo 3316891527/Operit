@@ -1,4 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
+import com.ai.assistance.operit.data.config.model.capabilityMask
+import com.ai.assistance.operit.data.config.model.modelCapabilityMasks
+import com.ai.assistance.operit.data.config.model.onTargetEdited
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
@@ -109,6 +112,8 @@ internal fun providerRegionWarningType(providerType: ApiProviderType?): Provider
         ApiProviderType.GOOGLE,
         ApiProviderType.ANTIGRAVITY,
         ApiProviderType.ANTHROPIC,
+        ApiProviderType.GROQ,
+        ApiProviderType.OLLAMA_CLOUD,
         ApiProviderType.MISTRAL,
         ApiProviderType.NVIDIA,
         ApiProviderType.NOUS_PORTAL -> ProviderRegionWarningType.OVERSEAS
@@ -135,6 +140,8 @@ fun ModelApiSettingsSection(
         onGroupClick: () -> Unit,
         modelSettingsContent: @Composable () -> Unit,
         modelUsage: Map<String, List<String>>,
+        openModel: (String) -> Unit,
+        walletContent: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -239,7 +246,6 @@ fun ModelApiSettingsSection(
     // Google Search Grounding 配置状态 (仅Gemini)
     var enableGoogleSearchInput by remember(config.id) { mutableStateOf(config.enableGoogleSearch) }
 
-    var enablePersistentClockInput by remember(config.id) { mutableStateOf(config.enablePersistentClock) }
     var enableCodexWebSearchInput by remember(config.id) {
         mutableStateOf(config.enableCodexWebSearch)
     }
@@ -269,7 +275,6 @@ fun ModelApiSettingsSection(
         val enableDirectVideoProcessing: Boolean,
         val enableGoogleSearch: Boolean,
         val enableCodexWebSearch: Boolean,
-        val enablePersistentClock: Boolean,
         val enableClaude1hPromptCache: Boolean,
         val enableToolCall: Boolean,
         val enableStreamOutput: Boolean,
@@ -292,7 +297,6 @@ fun ModelApiSettingsSection(
             enableDirectVideoProcessing = enableDirectVideoProcessingInput,
             enableGoogleSearch = enableGoogleSearchInput,
             enableCodexWebSearch = enableCodexWebSearchInput,
-            enablePersistentClock = enablePersistentClockInput,
             enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
             enableToolCall = enableToolCallInput,
             enableStreamOutput = enableStreamOutputInput,
@@ -331,7 +335,6 @@ fun ModelApiSettingsSection(
                     enableStreamOutput = state.enableStreamOutput,
                     expectedProviderId = savedProviderId,
                     expectedEndpoint = lastSaved.apiEndpoint,
-                    enablePersistentClock = state.enablePersistentClock,
                     providerSwitchSource = if (savedProviderId.equals(state.providerTypeId, ignoreCase = true)) null
                         else checkNotNull(source),
                     modelOrder = state.modelOrder,
@@ -384,7 +387,6 @@ fun ModelApiSettingsSection(
                 .filter(String::isNotBlank).map { it to it }
     }.orEmpty()
     fun updateEndpoint(endpoint: String) {
-        if (endpoint != apiEndpointInput) enablePersistentClockInput = false
         apiEndpointInput = endpoint
     }
     LaunchedEffect(config.id, selectedProviderTypeId) {
@@ -394,7 +396,6 @@ fun ModelApiSettingsSection(
     var showApiProviderDialog by remember(config.id) { mutableStateOf(false) }
     fun changeProvider(providerId: String) {
         switchSource = config
-        enablePersistentClockInput = false
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         selectedProviderTypeId = providerId
         apiEndpointInput = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
@@ -482,6 +483,7 @@ fun ModelApiSettingsSection(
         )
     }
     if (providerSaved) keyPoolContent()
+    if (targetSaved && !isEmbeddedLocalProvider && providerRequiresApiKey) walletContent()
     regionWarningType?.let { warningType ->
         Text(
             text = stringResource(warningType.messageResource()),
@@ -590,12 +592,32 @@ fun ModelApiSettingsSection(
         Text(stringResource(R.string.model_link_no_models), Modifier.padding(vertical = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    // 详情页立即反映正在编辑的默认值，不等待防抖保存；切换连接后不显示旧目标的专属能力。
+    val requestDraft = remember(config, buildAutoSaveState()) {
+        config.copy(
+            apiProviderType = selectedApiProvider ?: ApiProviderType.OTHER,
+            apiProviderTypeId = selectedProviderTypeId,
+            apiEndpoint = apiEndpointInput,
+            enableStreamOutput = enableStreamOutputInput,
+            enableToolCall = enableToolCallInput,
+            enableDirectImageProcessing = enableDirectImageProcessingInput,
+            enableDirectAudioProcessing = enableDirectAudioProcessingInput,
+            enableDirectVideoProcessing = enableDirectVideoProcessingInput,
+            enableGoogleSearch = enableGoogleSearchInput,
+            enableCodexWebSearch = enableCodexWebSearchInput,
+            enableClaude1hPromptCache = enableClaude1hPromptCacheInput,
+        ).onTargetEdited(config)
+    }
+    val defaults = requestDraft.capabilityMask()
+    val overrides = remember(requestDraft) { requestDraft.modelCapabilityMasks() }
     modelNames.forEachIndexed { index, model ->
         if (index > 0) HorizontalDivider(thickness = .6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .56f))
-        WorkspaceModelRow(name = model, usage = modelUsage[model].orEmpty())
+        WorkspaceModelRow(name = model, usage = modelUsage[model].orEmpty(), capabilities = overrides[model] ?: defaults) {
+            if (providerSaved) openModel(model)
+        }
     }
     ModelDetailDivider()
-    WorkspaceSectionLabel(text = stringResource(R.string.model_link_model_settings))
+    WorkspaceSectionLabel(text = stringResource(R.string.mo_defaults))
     if (providerSaved) modelSettingsContent()
     ModelDetailDivider()
     ModelRequestCapabilities(
@@ -623,10 +645,6 @@ fun ModelApiSettingsSection(
                 capability, stringResource(R.string.enable_claude_1h_prompt_cache),
                 stringResource(R.string.enable_claude_1h_prompt_cache_desc), enableClaude1hPromptCacheInput,
             ) { enableClaude1hPromptCacheInput = it }
-            ProviderCapability.PERSISTENT_CLOCK -> if (targetSaved) ProviderCapabilitySwitch(
-                capability, stringResource(R.string.model_link_persistent_clock),
-                stringResource(R.string.model_link_persistent_clock_desc), enablePersistentClockInput,
-            ) { enablePersistentClockInput = it } else null
             null -> null
         },
     )
@@ -1136,6 +1154,10 @@ internal fun getBuiltInProviderDisplayName(provider: ApiProviderType, context: a
         ApiProviderType.PPINFRA -> context.getString(R.string.provider_ppinfra)
         ApiProviderType.NOVITA -> context.getString(R.string.provider_novita)
         ApiProviderType.MINIMAX -> context.getString(R.string.provider_minimax)
+        ApiProviderType.STEPFUN -> context.getString(R.string.provider_stepfun)
+        ApiProviderType.LONGCAT -> context.getString(R.string.provider_longcat)
+        ApiProviderType.GROQ -> context.getString(R.string.provider_groq)
+        ApiProviderType.OLLAMA_CLOUD -> context.getString(R.string.provider_ollama_cloud)
         ApiProviderType.OTHER -> context.getString(R.string.provider_other)
     }
 }

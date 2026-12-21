@@ -1,7 +1,7 @@
 # 实现与依据
 ## 数据读取
 
-`ChatHistoryDelegate` 原来为了划分展示页，先读取并还原最多 80 条完整消息，再截取一至两页。改为 `MessageDao` 只查询发送者与时间戳，沿用五条用户或总结消息触发分页的规则；确定首屏或更早页的范围后，才由 `loadChatMessagesWindow` 还原范围内正文及候选，避免页外长工具结果的 JSON 解码。向更新消息翻页仍使用原有入口。
+`ChatHistoryDelegate` 原来为了划分展示页，先读取并还原最多 80 条完整消息，再截取一至两页。改为 `MessageDao` 只查询发送者与时间戳，沿用五条用户或总结消息触发分页的规则；确定首屏或更早页的范围后，才由 `loadChatMessagesWindow` 还原范围内正文及候选，避免页外长工具结果的 JSON 解码。此阶段向更新消息翻页仍使用原有入口，后续改动见[双向翻页的内存峰值](03-bidirectional-paging.md)。
 
 
 `MessageSectionStorage.decodeStored` 对当前 JSON 数组先构建完整 `JsonElement` 树，再转换成 sections 对象。改为直接反序列化规范数组；已有开发版 envelope 和旧文本继续使用原有读取路径。目标是减少长工具结果加载时的中间对象。

@@ -1,0 +1,21 @@
+<resources>
+    <string name="mo_defaults">Lalai profil</string>
+    <string name="mo_inherit">Warisi profil</string>
+    <string name="mo_on">Hidupkan</string>
+    <string name="mo_off">Matikan</string>
+    <string name="mo_clock_icon">Jam pelayan</string>
+    <string name="mo_inherited">Diwarisi · %1$s</string>
+    <string name="mo_restore">Pulihkan warisan</string>
+    <string name="mo_hide">Matikan untuk model ini</string>
+    <string name="mo_reset">Tetapkan semula model?</string>
+    <string name="mo_reset_hint">Padam perubahan, pengepala baharu dan pilihan khas.</string>
+    <string name="mo_wallet">Baki akaun</string>
+    <string name="mo_protocol">Protokol</string>
+    <string name="mo_first_key">Hanya kunci aktif pertama, baki tidak dijumlahkan.</string>
+    <string name="mo_updated">Dikemas kini %1$s</string>
+    <string name="mo_no_key">Tiada kunci aktif</string>
+    <string name="mo_pending">Belum disemak</string>
+    <string name="mo_failed">Semak protokol dan kunci</string>
+    <string name="mo_no_wallet">Baki tidak diberikan</string>
+    <string name="mo_query">Semak baki</string>
+</resources>

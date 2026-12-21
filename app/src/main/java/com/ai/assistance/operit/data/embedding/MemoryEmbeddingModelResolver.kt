@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.data.embedding
+import com.ai.assistance.operit.data.config.model.forModel
 
 import android.content.Context
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyFormatValidator
@@ -31,7 +32,7 @@ internal fun selectMemoryEmbeddingModel(config: ModelConfigData, modelIndex: Int
         return config.copy(modelName = "")
     }
     require(modelIndex in names.indices) { "记忆向量模型索引越界：$modelIndex" }
-    return config.copy(modelName = names[modelIndex])
+    return config.forModel(names[modelIndex])
 }
 
 fun ModelConfigData?.isEmbeddingReady(): Boolean {
