@@ -5,6 +5,8 @@ import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Transaction
 import com.ai.assistance.operit.data.chat.serialization.MemoryMessageProjection
+import com.ai.assistance.operit.data.chat.serialization.MessageSectionStorage
+import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.MessageVariantEntity
 import kotlinx.coroutines.currentCoroutineContext
@@ -575,6 +577,44 @@ abstract class ChatContentDao {
         id: Long, startByte: Long, byteCount: Int,
     ): ByteArray?
 
+    /**
+     * 展示窗口只需要最终消息。逐行还原并释放临时正文，不让整页原始 JSON、搜索文本和渲染结果同时驻留。
+     * 候选数量和选中版本在同一事务内读取。运行时上下文及备份仍使用各自的原始数据入口。
+     */
+    @Transaction
+    open suspend fun getDisplayMessagesForChatWindow(
+        chatId: String,
+        startTimestampInclusive: Long,
+        endTimestampInclusive: Long,
+    ): List<ChatMessage> {
+        val rows = queryMessagesForChatWindowAsc(chatId, startTimestampInclusive, endTimestampInclusive)
+        if (rows.isEmpty()) return emptyList()
+        val counts = queryVariantCountsForMessageRange(chatId, startTimestampInclusive, endTimestampInclusive)
+            .associate { it.messageTimestamp to it.variantCount }
+        val selected = if (rows.any { it.message.selectedVariantIndex != 0 }) {
+            querySelectedVariantsForMessageRange(chatId, startTimestampInclusive, endTimestampInclusive)
+                .associateBy { it.variant.messageTimestamp to it.variant.variantIndex }
+        } else {
+            emptyMap()
+        }
+        return rows.map { row ->
+            currentCoroutineContext().ensureActive()
+            val message = row.message
+            val count = (counts[message.timestamp] ?: 0) + 1
+            if (message.selectedVariantIndex == 0) {
+                val sections = MessageSectionStorage.decodeWithLegacyText(readSections(row)) { readSearchText(row) }
+                message.toChatMessageWithSections(sections, count)
+            } else {
+                // 查询投影里的基础行只含元数据，正文列为空；不为即将被候选替换的原文拼接大字符串。
+                val selectedRow = selected.getValue(message.timestamp to message.selectedVariantIndex)
+                val sections = MessageSectionStorage.decodeWithLegacyText(readSections(selectedRow)) {
+                    readSearchText(selectedRow)
+                }
+                selectedRow.variant.applySectionsTo(message.toChatMessageWithSections(emptyList()), count, sections)
+            }
+        }
+    }
+
     /** 事务内读取基础消息、候选数量及选中正文，确保切换候选不会拼出混合快照。 */
     @Transaction
     open suspend fun getRuntimeMessagesForChatWindow(
@@ -610,29 +650,35 @@ abstract class ChatContentDao {
     private suspend fun materializeMessages(rows: List<MessageContentRow>): List<MessageEntity> =
         rows.map { materializeMessage(it) }
 
-    private suspend fun materializeMessage(row: MessageContentRow): MessageEntity {
-        val sections = readUtf8Content(row.sectionsByteCount, row.sectionsBytes, "messages.sections:${row.message.messageId}") { start, count ->
+    private suspend fun materializeMessage(row: MessageContentRow): MessageEntity =
+        row.message.copy(sections = readSections(row), searchText = readSearchText(row))
+
+    private suspend fun readSections(row: MessageContentRow): String =
+        readUtf8Content(row.sectionsByteCount, row.sectionsBytes, "messages.sections:${row.message.messageId}") { start, count ->
             queryMessageContentChunk(row.message.messageId, start, count)
         }
-        val searchText = readUtf8Content(row.searchTextByteCount, row.searchTextBytes, "messages.searchText:${row.message.messageId}") { start, count ->
+
+    private suspend fun readSearchText(row: MessageContentRow): String =
+        readUtf8Content(row.searchTextByteCount, row.searchTextBytes, "messages.searchText:${row.message.messageId}") { start, count ->
             queryMessageSearchTextChunk(row.message.messageId, start, count)
         }
-        return row.message.copy(sections = sections, searchText = searchText)
-    }
 
     private suspend fun materializeVariants(
         rows: List<MessageVariantContentRow>
     ): List<MessageVariantEntity> = rows.map { materializeVariant(it) }
 
-    private suspend fun materializeVariant(row: MessageVariantContentRow): MessageVariantEntity {
-        val sections = readUtf8Content(row.sectionsByteCount, row.sectionsBytes, "message_variants.sections:${row.variant.variantId}") { start, count ->
+    private suspend fun materializeVariant(row: MessageVariantContentRow): MessageVariantEntity =
+        row.variant.copy(sections = readSections(row), searchText = readSearchText(row))
+
+    private suspend fun readSections(row: MessageVariantContentRow): String =
+        readUtf8Content(row.sectionsByteCount, row.sectionsBytes, "message_variants.sections:${row.variant.variantId}") { start, count ->
             queryMessageVariantContentChunk(row.variant.variantId, start, count)
         }
-        val searchText = readUtf8Content(row.searchTextByteCount, row.searchTextBytes, "message_variants.searchText:${row.variant.variantId}") { start, count ->
+
+    private suspend fun readSearchText(row: MessageVariantContentRow): String =
+        readUtf8Content(row.searchTextByteCount, row.searchTextBytes, "message_variants.searchText:${row.variant.variantId}") { start, count ->
             queryVariantSearchTextChunk(row.variant.variantId, start, count)
         }
-        return row.variant.copy(sections = sections, searchText = searchText)
-    }
 
     /** 先拼接完整字节再解码，允许一个汉字或表情跨越分块边界。 */
     private suspend fun readUtf8Content(
