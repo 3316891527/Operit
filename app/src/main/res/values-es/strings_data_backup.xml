@@ -58,4 +58,9 @@
     <string name="data_backup_locked_chat">chat bloqueado</string>
     <string name="data_backup_ungrouped">No agrupado</string>
     <string name="data_backup_memory_build_desc">Chats %1$d seleccionados. Se extraerán recuerdos de mensajes seleccionados, lo que posiblemente resulte en el uso del modelo.</string>
+    <string name="bw_configs">%1$d configuraciones · Se reemplazarán las asignaciones de funciones y los ajustes de subagentes incluidos</string>
+    <string name="backup_snapshot_models">Modelos, asignaciones de funciones y subagentes</string>
+    <string name="backup_section_restored">Actualizado: %1$s</string>
+    <string name="backup_section_failed">No se pudo guardar: %1$s</string>
+    <string name="backup_model_partial_failure">Modelos importados. Algunos ajustes no se guardaron. Revisa el almacenamiento e inténtalo de nuevo.</string>
 </resources>

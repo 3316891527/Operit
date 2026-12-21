@@ -60,6 +60,7 @@ object RawSnapshotBackupManager {
     private const val TAG = "RawSnapshotBackup"
     private const val LEGACY_FORMAT_VERSION = 1
     private const val TERMINAL_FORMAT_VERSION = 2
+    internal const val CONFIG_FORMAT_VERSION = 3
     private const val ZIP_PREFIX = "operit_raw_snapshot_"
 
     private const val ENTRY_MANIFEST = "manifest.json"
@@ -73,6 +74,16 @@ object RawSnapshotBackupManager {
     private const val ENTRY_SHARED_PREFS = "payload/shared_prefs/"
     private const val ENTRY_DATASTORE = "payload/datastore/"
     private const val ENTRY_DATABASES = "payload/databases/"
+
+    // Android Preferences DataStore 实际位于 files/datastore，而非 dataDir/datastore。
+    internal const val MODEL_STORE = "${ENTRY_FILES}datastore/model_configs.preferences_pb"
+    internal const val FUNCTION_STORE = "${ENTRY_FILES}datastore/functional_configs.preferences_pb"
+    internal const val SUBAGENT_STORE = "${ENTRY_FILES}datastore/subagent_configuration.preferences_pb"
+    private val configStores = listOf(MODEL_STORE, FUNCTION_STORE, SUBAGENT_STORE)
+
+    internal fun storedConfigs(filesDir: File): List<String> = configStores.filter { path ->
+        File(filesDir, path.removePrefix(ENTRY_FILES)).isFile
+    }
 
     private val terminalTopLevelDirNames = RawSnapshotTerminalArchive.directoryNames
     private val terminalLocalStateNames = RawSnapshotTerminalArchive.localStateNames
@@ -115,8 +126,18 @@ object RawSnapshotBackupManager {
         val includeTerminalData: Boolean = true,
         val includeLogs: Boolean = true,
         val resources: List<ResourceMapping> = emptyList(),
+        val configurationFiles: List<String>? = null,
     ) {
-        internal val hasTerminalArchive: Boolean get() = formatVersion == TERMINAL_FORMAT_VERSION
+        internal val hasTerminalArchive: Boolean
+            get() = formatVersion == TERMINAL_FORMAT_VERSION ||
+                (formatVersion == CONFIG_FORMAT_VERSION && includeTerminalData)
+
+        internal fun verifyConfigStores(entries: Set<String>) {
+            if (formatVersion != CONFIG_FORMAT_VERSION) return
+            require(configurationFiles == configStores.filter { it in entries }) {
+                "Snapshot configuration files do not match the manifest"
+            }
+        }
     }
 
     data class PreparedImageResource(
@@ -137,6 +158,7 @@ object RawSnapshotBackupManager {
     data class RestoreResult(
         val restoredResourceCount: Int,
         val skippedResourceCount: Int,
+        val configurationFiles: List<String> = emptyList(),
     )
 
     private data class RestoreLocation(
@@ -254,7 +276,8 @@ object RawSnapshotBackupManager {
                 RawSnapshotResourceLayout.ROOT,
             )
             val manifest = Manifest(
-                formatVersion = if (options.includeTerminalData) TERMINAL_FORMAT_VERSION else LEGACY_FORMAT_VERSION,
+                formatVersion = CONFIG_FORMAT_VERSION,
+                configurationFiles = storedConfigs(context.filesDir),
                 packageName = context.packageName,
                 createdAt = System.currentTimeMillis(),
                 includes = if (options.includeTerminalData) includes + ENTRY_TERMINAL else includes,
@@ -328,7 +351,7 @@ object RawSnapshotBackupManager {
                     }
                     withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 0)) }
                     val filesMs = measureTimeMillis {
-                        addDirToZip(
+                        val entries = addDirToZip(
                             zos = zos,
                             dir = context.filesDir,
                             entryPrefix = ENTRY_FILES,
@@ -344,6 +367,8 @@ object RawSnapshotBackupManager {
                                 }
                             }
                         )
+                        // 存储在归档期间新增或消失时，不发布与清单不符的文件。
+                        manifest.verifyConfigStores(entries)
                     }
                     withContext(Dispatchers.Main) { onProgress?.invoke(ExportProgressInfo(ExportProgress.ZIPPING_FILES, 100)) }
                     AppLogger.i(TAG, "export add files done in ${filesMs}ms (excludedTopLevel=${excludedNames.size})")
@@ -570,6 +595,7 @@ object RawSnapshotBackupManager {
                     withContext(Dispatchers.Main) { onProgress?.invoke(RestoreProgress.FINALIZING) }
                     AppLogger.i(TAG, "restore done: ${manifest.packageName}")
                     RestoreResult(
+                        configurationFiles = storedConfigs(filesPayloadDir),
                         restoredResourceCount = resourceCopyResult.restoredCount,
                         skippedResourceCount = resourcePlanResult.skippedCount + resourceCopyResult.skippedCount,
                     )
@@ -596,11 +622,22 @@ object RawSnapshotBackupManager {
     internal fun readManifest(input: InputStream, targetPackageName: String): Manifest {
         val bytes = input.readBytesSafely(MAX_MANIFEST_BYTES)
         val manifest = json.decodeFromString<Manifest>(bytes.toString(Charsets.UTF_8))
-        require(manifest.formatVersion in setOf(LEGACY_FORMAT_VERSION, TERMINAL_FORMAT_VERSION)) {
+        require(manifest.formatVersion in LEGACY_FORMAT_VERSION..CONFIG_FORMAT_VERSION) {
             "Unsupported backup version: ${manifest.formatVersion}"
         }
         require(manifest.packageName == targetPackageName || isSupportedSnapshotPackageName(manifest.packageName)) {
             "Backup package mismatch: ${manifest.packageName}"
+        }
+        if (manifest.formatVersion == CONFIG_FORMAT_VERSION) {
+            val stores = requireNotNull(manifest.configurationFiles)
+            require(stores == configStores.filter { it in stores } && ENTRY_FILES in manifest.includes) {
+                "Invalid snapshot configuration inventory"
+            }
+            require(manifest.includeTerminalData == (ENTRY_TERMINAL in manifest.includes)) {
+                "Invalid snapshot terminal scope"
+            }
+        } else {
+            require(manifest.configurationFiles == null)
         }
         if (manifest.hasTerminalArchive) {
             require(manifest.includeTerminalData && ENTRY_TERMINAL in manifest.includes) {
@@ -661,6 +698,7 @@ object RawSnapshotBackupManager {
             }
         }
 
+        verified.verifyConfigStores(entries)
         // 空范围在已发布的 ZIP 中没有条目，存在的应用数据根则必须是目录。
         for (name in listOf("files", "external_files", "shared_prefs", "datastore", "databases")) {
             val root = payloadRoot.resolve(name)
@@ -705,8 +743,8 @@ object RawSnapshotBackupManager {
         pruneUnreferencedThemeMedia: Boolean = false,
         totalFiles: Int = 0,
         onPercentChanged: ((Int) -> Unit)? = null
-    ) {
-        if (!dir.exists() || !dir.isDirectory) return
+    ): Set<String> {
+        if (!dir.exists() || !dir.isDirectory) return emptySet()
 
         val baseCanonical = dir.canonicalFile
         val buffer = ByteArray(64 * 1024)
@@ -768,6 +806,7 @@ object RawSnapshotBackupManager {
                 }
             }
         }
+        return writtenEntryNames
     }
 
     private fun prepareImageResources(
@@ -1025,7 +1064,7 @@ object RawSnapshotBackupManager {
         return file.path == root.path || file.path.startsWith(root.path + File.separator)
     }
 
-    private fun rewriteResourceUrisInExtractedPreferences(
+    internal fun rewriteResourceUrisInExtractedPreferences(
         workDir: File,
         resourceRestorePlans: List<RawSnapshotResourceRestorePlan>,
     ) {
@@ -1038,9 +1077,12 @@ object RawSnapshotBackupManager {
 
         var changedFiles = 0
         RawSnapshotMediaRestore.preferenceFiles(workDir).forEach { file ->
+            // 模型级请求头、提示词和功能绑定不是主题媒体引用，必须保留原始字节。
+            if (relativePathFrom(workDir, file) in configStores) return@forEach
             if (rewritePreferenceFile(file, replacements)) changedFiles++
         }
 
+        if (changedFiles == 0) return
         AppLogger.i(
             TAG,
             "rewrite resource URI references done (mappings=${replacements.size}, files=$changedFiles)"
