@@ -16,26 +16,25 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-internal const val QUICK_PLUGIN_CREATOR_INSTALL_ASSET = "sandboxpackage-dev/scripts/install_or_update.js"
-internal const val QUICK_PLUGIN_CREATOR_INSTALL_WAIT_MS = 600_000L
+internal const val AUTHORING_SKILL_INSTALL_WAIT_MS = 600_000L
 
 /** 安装是宿主内部操作，沿用结构化命令，不再依赖包中已移除的枚举工具。 */
-internal fun quickPluginCreatorSetupTool(scriptPath: String, skill: AuthoringSkill = AuthoringSkill.PLUGIN): AITool {
+internal fun authoringSkillSetupTool(scriptPath: String, skill: AuthoringSkill): AITool {
     val body = buildJsonObject {
         put("source_path", scriptPath)
         put("script_label", "${skill.id} installer")
-        put("wait_ms", QUICK_PLUGIN_CREATOR_INSTALL_WAIT_MS)
+        put("wait_ms", AUTHORING_SKILL_INSTALL_WAIT_MS)
     }
     val args = buildJsonArray { add("script"); add("run"); add(body.toString()) }
     return AITool(PlatformCommandExecutor.TOOL_NAME, listOf(ToolParameter("args", args.toString())))
 }
 
 /** 脚本完成不等于安装完成；失败回执、缺失回执和未校验的资料均不能显示成功。 */
-internal fun quickPluginCreatorSetupResult(
+internal fun authoringSkillSetupResult(
     result: ToolResult,
     successMessage: String,
     failureMessage: String,
-    skill: AuthoringSkill = AuthoringSkill.PLUGIN,
+    skill: AuthoringSkill,
 ): ToolResult {
     fun failure(message: String) = result.copy(success = false, error = message)
     if (!result.success) return result

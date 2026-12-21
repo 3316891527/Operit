@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,26 +40,52 @@ internal data class AuthoringSkillItem(
     val description: String,
     val installed: Boolean,
     val action: MarketBrowseActionState,
-    val install: () -> Unit,
+    val onAction: () -> Unit,
 )
+
+internal fun authoringSkillAction(
+    installed: SkillInstallStamp?,
+    updateFor: SkillInstallStamp?,
+): MarketBrowseActionState = when {
+    installed == null -> MarketBrowseActionState.Available
+    installed == updateFor -> MarketBrowseActionState.Updatable
+    else -> MarketBrowseActionState.Installed
+}
+
+@Composable
+internal fun AuthoringSkillCheckButton(modifier: Modifier = Modifier) {
+    val app = LocalContext.current.applicationContext
+    val checking by AuthoringSkillUpdates.checking.collectAsState()
+    val installing by authoringSkillSetup.collectAsState()
+    Box(modifier) {
+        ExtensionCheckButton(checking, installing == null) {
+            AuthoringSkillUpdates.checkUpdates(app, AuthoringSkill.entries)?.let { showUpdateSummary(app, it, R.string.no_skills_available) }
+        }
+    }
+}
 
 // 安装任务属于页面，不属于可能滚出可见区域的单个列表项。
 @Composable
-internal fun rememberAuthoringSkills(type: String, query: String): List<AuthoringSkillItem> {
+internal fun rememberAuthoringSkills(type: String, query: String, only: AuthoringSkill? = null): List<AuthoringSkillItem> {
     if (type.isNotEmpty() && type != "skill") return emptyList()
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val active = LocalIsCurrentScreen.current
     val running by authoringSkillSetup.collectAsState()
-    var installed by remember { mutableStateOf<Set<String>?>(null) }
-    LaunchedEffect(active, running) {
-        if (!active || running != null) return@LaunchedEffect
+    val updates by AuthoringSkillUpdates.available.collectAsState()
+    val checking by AuthoringSkillUpdates.checking.collectAsState()
+    val guides = remember(only) { AuthoringSkill.entries.filter { only == null || only == it } }
+    var installed by remember(only) { mutableStateOf<Map<AuthoringSkill, SkillInstallStamp?>?>(null) }
+    LaunchedEffect(active, running, guides, checking) {
+        if (!active || running != null || checking) return@LaunchedEffect
         try {
             installed = withContext(Dispatchers.IO) {
                 val manager = SkillManager.getInstance(app)
-                AuthoringSkill.entries.mapNotNull { skill ->
-                    skill.id.takeIf { manager.installedNameInDirectory(it) == it }
-                }.toSet()
+                guides.associateWith { skill ->
+                    val local = AuthoringSkillUpdates.installed(manager, skill)
+                    if (local == null) AuthoringSkillUpdates.clear(skill)
+                    local
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -68,19 +96,27 @@ internal fun rememberAuthoringSkills(type: String, query: String): List<Authorin
         }
     }
     val items = mutableListOf<AuthoringSkillItem>()
-    for (skill in AuthoringSkill.entries) {
+    for (skill in guides) {
         val title = stringResource(skill.title)
         val description = stringResource(skill.description)
         if (!skill.matches(type, query, title, description)) continue
-        val present = installed?.contains(skill.id) == true
+        val local = installed?.get(skill)
+        val present = local != null
         val action = when {
             running == skill -> MarketBrowseActionState.Installing()
-            running != null || installed == null -> MarketBrowseActionState.Unavailable()
-            present -> MarketBrowseActionState.Updatable
-            else -> MarketBrowseActionState.Available
+            installed == null -> MarketBrowseActionState.Unavailable()
+            running != null || checking -> if (present) MarketBrowseActionState.Installed else MarketBrowseActionState.Unavailable()
+            else -> authoringSkillAction(local, updates[skill])
         }
         items += AuthoringSkillItem(skill, title, description, present, action) {
-            scope.launch(Dispatchers.IO) { installAndNotify(app, skill) }
+            when (action) {
+                MarketBrowseActionState.Available, MarketBrowseActionState.Updatable ->
+                    scope.launch(Dispatchers.IO) { installAndNotify(app, skill) }
+                MarketBrowseActionState.Installed -> if (!checking && running == null) scope.launch {
+                    AuthoringSkillUpdates.checkUpdates(app, listOf(skill))?.let { showUpdateSummary(app, it, R.string.no_skills_available) }
+                }
+                else -> Unit
+            }
         }
     }
     return items
@@ -101,22 +137,25 @@ internal fun LazyListScope.authoringSkillItems(skills: List<AuthoringSkillItem>,
             model = MarketBrowseCardModel(
                 title = item.title, description = item.description,
                 versionLabel = listOfNotNull(stringResource(R.string.builtin), stringResource(R.string.market_tab_skill),
-                    if (item.installed) stringResource(R.string.installed) else null).joinToString(" · "),
+                    if (item.action == MarketBrowseActionState.Updatable) stringResource(R.string.installed) else null).joinToString(" · "),
                 actionState = item.action, showStats = false,
             ),
             logoPainter = rememberImageAssetPainter(item.skill.logo, 48.dp),
             onViewDetails = { onOpenDetail(item.skill.route) },
-            onInstall = item.install,
+            onInstall = item.onAction,
         )
     }
 }
 
 @Composable
 internal fun AuthoringSkillDetail(skill: AuthoringSkill) {
-    val model = rememberAuthoringSkills("skill", "").first { it.skill == skill }
+    val model = rememberAuthoringSkills("skill", "", skill).single()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val busy = model.action is MarketBrowseActionState.Installing
+    val checking by AuthoringSkillUpdates.checking.collectAsState()
+    val running by authoringSkillSetup.collectAsState()
+    val canCheck = model.action == MarketBrowseActionState.Installed
     BindUnifiedMarketDetailTopBarTitle(model.title, visible = true)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -131,11 +170,14 @@ internal fun AuthoringSkillDetail(skill: AuthoringSkill) {
                 primaryAction = UnifiedMarketDetailAction(
                     label = stringResource(when {
                         busy -> R.string.extension_updating
-                        model.installed -> R.string.extension_update_now
+                        model.action == MarketBrowseActionState.Updatable -> R.string.extension_update_now
+                        canCheck && checking -> R.string.checking_updates
+                        canCheck -> R.string.pkg_check_update
                         else -> R.string.extension_install
                     }),
-                    enabled = !busy && model.action !is MarketBrowseActionState.Unavailable,
-                    isLoading = busy, icon = Icons.Default.Download, onClick = model.install,
+                    enabled = !checking && running == null && model.action !is MarketBrowseActionState.Unavailable,
+                    isLoading = busy || (checking && canCheck),
+                    icon = if (canCheck) Icons.Default.Refresh else Icons.Default.Download, onClick = model.onAction,
                 ),
                 secondaryAction = UnifiedMarketDetailAction(
                     label = "GitHub", icon = Icons.AutoMirrored.Filled.OpenInNew,

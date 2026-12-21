@@ -9,7 +9,7 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
-class QuickPluginCreatorSetupContractTest {
+class AuthoringSkillSetupContractTest {
     private fun execution(receipt: JsonElement?, success: Boolean = true, error: String? = null) = ToolResult(
         "execute_sandbox_script_direct", true,
         SandboxScriptExecutionResultData(success, "/test/install.js", "script", startedAtMs = 0, finishedAtMs = 1,
@@ -24,11 +24,11 @@ class QuickPluginCreatorSetupContractTest {
             put("installation_verified", complete)
         }
     }
-    private fun normalize(result: ToolResult) = quickPluginCreatorSetupResult(result, "已安装", "安装失败")
+    private fun normalize(result: ToolResult) = authoringSkillSetupResult(result, "已安装", "安装失败", AuthoringSkill.PLUGIN)
 
     @Test fun commandUsesCurrentHostRouteAndPreservesTheWholeSourcePath() {
         val path = "/sdcard/Download/含 空格/脚本\".js"
-        val tool = quickPluginCreatorSetupTool(path)
+        val tool = authoringSkillSetupTool(path, AuthoringSkill.PLUGIN)
         assertEquals("execute_cli_command", tool.name)
         val request = PlatformCommandRegistry.parse(PlatformCommandRegistry.parseArgsJson(tool.parameters.single().value))
             as PlatformCommandRequest.Invoke
@@ -85,7 +85,7 @@ class QuickPluginCreatorSetupContractTest {
         assertEquals("theme-dev/scripts/install_or_update.js", theme.installer)
         assertEquals("sandboxpackage-dev/scripts/install_or_update.js", AuthoringSkill.PLUGIN.installer)
         val path = "/private/cache/${theme.installer}"
-        val tool = quickPluginCreatorSetupTool(path, theme)
+        val tool = authoringSkillSetupTool(path, theme)
         val request = PlatformCommandRegistry.parse(PlatformCommandRegistry.parseArgsJson(tool.parameters.single().value))
             as PlatformCommandRequest.Invoke
         assertEquals("execute_sandbox_script_direct", request.toolName)
@@ -108,7 +108,7 @@ class QuickPluginCreatorSetupContractTest {
                     put("installation_verified", true)
                 }
             })
-        fun accept(result: ToolResult) = quickPluginCreatorSetupResult(result, "完成", "失败", theme).success
+        fun accept(result: ToolResult) = authoringSkillSetupResult(result, "完成", "失败", theme).success
         assertTrue(accept(resultFor()))
         assertFalse(accept(resultFor(repo = AuthoringSkill.PLUGIN.repository)))
         assertFalse(accept(resultFor(revision = "main")))

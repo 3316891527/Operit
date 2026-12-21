@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.AuthoringSkill
+import com.ai.assistance.operit.ui.features.extensions.packages.screens.authoringSkillSetup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -29,36 +32,57 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExtensionUpdateToolbar(manager: PackageManager, scope: ExtensionUpdateScope = ExtensionUpdateScope(), modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val updates by ExtensionUpdates.available.collectAsState()
     val checking by ExtensionUpdates.checking.collectAsState()
     val checked by ExtensionUpdates.checkedScopes.collectAsState()
     val updating by PackageUpdateState.updating.collectAsState()
+    val includeSkills = scope.builtInOnly && scope.type.isEmpty()
+    val skillChecking by AuthoringSkillUpdates.checking.collectAsState()
+    val skillUpdates by AuthoringSkillUpdates.available.collectAsState()
+    val installing by authoringSkillSetup.collectAsState()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (checked.any { (it.type.isEmpty() || it.type == scope.type) && (!it.builtInOnly || scope.builtInOnly) }) {
-            Text(stringResource(R.string.extension_updates_count, updates.values.count(scope::accepts)),
+            val count = updates.values.count(scope::accepts) + (if (includeSkills) skillUpdates.size else 0)
+            Text(stringResource(R.string.extension_updates_count, count),
                 Modifier.widthIn(max = 48.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        TextButton(enabled = !checking && updating.isEmpty(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 6.dp),
-            onClick = { coroutineScope.launch {
-                val result = ExtensionUpdates.check(context, manager, scope) ?: return@launch
-                when {
-                    result.failures.isNotEmpty() -> OKToast.error(context,
-                        result.failures.joinToString("\n\n") { "${it.source}: ${it.reason}" }, OKToast.LENGTH_LONG).show()
-                    result.sources == 0 -> OKToast.info(context, R.string.extension_updates_no_sources, OKToast.LENGTH_LONG).show()
-                    result.updates == 0 -> OKToast.success(context, R.string.pkg_check_update_up_to_date).show()
-                    else -> OKToast.success(context, context.getString(R.string.extension_updates_count, result.updates), OKToast.LENGTH_LONG).show()
-                }
-            } }) {
-            if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Default.Refresh, null, Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        ExtensionCheckButton(checking || (includeSkills && skillChecking), updating.isEmpty() && (!includeSkills || installing == null)) {
+            val packages = ExtensionUpdates.check(context, manager, scope) ?: return@ExtensionCheckButton
+            if (!includeSkills) {
+                showUpdateSummary(context, packages)
+            } else {
+                val skills = AuthoringSkillUpdates.checkUpdates(context, AuthoringSkill.entries) ?: return@ExtensionCheckButton
+                showUpdateSummary(context, ExtensionUpdateCheckSummary(
+                    packages.sources + skills.sources, packages.updates + skills.updates, packages.failures + skills.failures,
+                ))
+            }
         }
+    }
+}
+
+internal fun showUpdateSummary(context: Context, result: ExtensionUpdateCheckSummary, emptyMessage: Int = R.string.extension_updates_no_sources) {
+    when {
+        result.failures.isNotEmpty() -> OKToast.error(context,
+            result.failures.joinToString("\n\n") { "${it.source}: ${it.reason}" }, OKToast.LENGTH_LONG).show()
+        result.sources == 0 -> OKToast.info(context, emptyMessage, OKToast.LENGTH_LONG).show()
+        result.updates == 0 -> OKToast.success(context, R.string.pkg_check_update_up_to_date).show()
+        else -> OKToast.success(context, context.getString(R.string.extension_updates_count, result.updates), OKToast.LENGTH_LONG).show()
+    }
+}
+
+@Composable
+internal fun ExtensionCheckButton(checking: Boolean, enabled: Boolean, check: suspend () -> Unit) {
+    val scope = rememberCoroutineScope()
+    TextButton(enabled = !checking && enabled,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 6.dp),
+        onClick = { scope.launch { check() } }) {
+        if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        else Icon(Icons.Default.Refresh, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

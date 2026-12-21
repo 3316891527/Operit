@@ -6328,18 +6328,10 @@
     <string name="share_preview_include_background">Sertakan latar belakang</string>
     <string name="share_preview_border_width">Bingkai: %1$.1f dp</string>
 
-    <string name="quick_plugin_creator_title">Buat Plugin Anda dengan Cepat</string>
-    <string name="quick_plugin_creator_desc">Tidak menemukan plugin yang diinginkan di bawaan atau pasar? Buat sendiri yang Anda inginkan!</string>
-    <string name="quick_plugin_creator_step1_title">1. Perbarui atau unduh paket untuk membuat Skill</string>
-    <string name="quick_plugin_creator_step1_desc">Instal atau perbarui keterampilan pembuatan paket. Berhasil hanya ditampilkan setelah dokumentasi lengkap, deklarasi tipe, dan contoh diverifikasi.</string>
-    <string name="quick_plugin_creator_run_setup">Instal atau perbarui</string>
-    <string name="quick_plugin_creator_setup_success">Instalasi atau pembaruan Skill pembuatan paket selesai</string>
-    <string name="quick_plugin_creator_step2_title">2. Masukkan kebutuhan untuk mulai membuat</string>
-    <string name="quick_plugin_creator_requirement_hint">Contoh: buat alat yang dapat mengatur gambar di direktori unduhan secara massal dan menghasilkan indeks</string>
-    <string name="quick_plugin_creator_requirement_empty">Silakan masukkan kebutuhan plugin terlebih dahulu</string>
+    <string name="authoring_plugin_success">Instalasi atau pembaruan Skill pembuatan paket selesai</string>
     <string name="mcp_plugin_comment_view_thread">Lihat lantai</string>
     <string name="mcp_plugin_user_comments">Komentar pengguna</string>
-    <string name="quick_plugin_creator_setup_failed">Pembuatan Skill plugin gagal dipasang atau diperbarui</string>
+    <string name="authoring_plugin_failed">Pembuatan Skill plugin gagal dipasang atau diperbarui</string>
     <string name="authoring_plugin_title">Panduan pengembangan plugin</string>
     <string name="authoring_plugin_description">Buat skrip dan plugin ToolPkg dengan definisi tipe, dokumentasi, dan contoh.</string>
     <string name="authoring_theme_title">Panduan pembuatan tema</string>
@@ -6369,7 +6361,6 @@
     <string name="web_session_dialog_title_confirm">Konfirmasi Halaman</string>
     <string name="web_session_dialog_title_prompt">Input Halaman</string>
     <string name="web_session_dialog_empty_message">(Pesan Kosong)</string>
-    <string name="quick_plugin_creator_pull_skill_update">Ambil Pembaruan Skill</string>
     <string name="speech_services_tts_type_vits">VITS/Piper TTS (Lokal)</string>
     <string name="speech_services_vits_config">Konfigurasi VITS/Piper TTS</string>
     <string name="speech_services_vits_package_path">Path Paket VITS/Piper</string>
@@ -6704,18 +6695,6 @@
     <string name="artifact_project_node_view_title">Lihat Node</string>
     <string name="artifact_project_nodes_loading">Memuat node proyek...</string>
     <string name="artifact_project_node_selection_hint">Klik node untuk memilih, klik lagi untuk membatalkan.</string>
-    <string name="plugin_creation_fresh_task_line">Silakan aktifkan operit editor, dan gunakan paket sandbox untuk mengembangkan paket sandbox baru dengan dev toolkit.</string>
-    <string name="plugin_creation_fresh_package_rule_line">Tentukan id paket sandbox baru terlebih dahulu, jangan ganti nama nanti.</string>
-    <string name="plugin_creation_fresh_dev_directory_line">Direktori pengembangan tetap di Unduhan ponsel/Operit/dev_package/id yang Anda tentukan. Pengembangan, instalasi, dan pengujian hanya dilakukan di sini.</string>
-    <string name="plugin_creation_continue_task_line">Silakan aktifkan operit editor, cari lokasi paket sandbox %1$s, lanjutkan pengembangan dan pengujian berdasarkan versi ini.</string>
-    <string name="plugin_creation_merge_task_line">Silakan aktifkan operit editor, cari lokasi paket sandbox %1$s, lakukan pengembangan gabungan dan pengujian berdasarkan versi ini.</string>
-    <string name="plugin_creation_existing_package_rule_line">Id paket sandbox saat ini adalah %1$s. Id paket dan nama plugin harus tetap digunakan, jangan ganti nama atau buat paket baru.</string>
-    <string name="plugin_creation_existing_dev_directory_line">Direktori pengembangan tetap di Unduhan ponsel/Operit/dev_package/%1$s. Pengembangan, instalasi, dan pengujian hanya dilakukan di sini.</string>
-    <string name="plugin_creation_update_sandbox_package_dev">Perbarui SandboxPackage_DEV terlebih dahulu.</string>
-    <string name="plugin_creation_copy_types_to_dev_dir">Salin types dari skills ke direktori pengembangan dengan menimpa.</string>
-    <string name="plugin_creation_use_terminal_ts_js_hint">Gunakan terminal sebisa mungkin, prioritaskan menulis ts dan js, lalu kompilasi ke js akhir. tsconfig lihat contoh.</string>
-    <string name="plugin_creation_package_ts_hint">Untuk memudahkan pengembangan ulang, saat mengemas perlu menyertakan bagian ts dan tsconfig.</string>
-    <string name="plugin_creation_requirement_label">Kebutuhan:</string>
     <string name="skill_publish_login_required">Harus login GitHub untuk menerbitkan Skill.</string>
     <string name="skill_publish_failed_title">Penerbitan Skill Gagal</string>
     <string name="skill_update_login_required">Harus login GitHub untuk memperbarui Skill.</string>

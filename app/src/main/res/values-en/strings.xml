@@ -7559,20 +7559,11 @@
         <item quantity="other">Delete %1$d selected messages? This cannot be undone.</item>
     </plurals>
 
-    <string name="quick_plugin_creator_title">Quickly Create Your Plugin</string>
-    <string name="quick_plugin_creator_desc">Cannot find the plugin you want in the built-in list or marketplace? Create your own.</string>
-    <string name="quick_plugin_creator_step1_title">1. Update or download the package creation Skill</string>
-    <string name="quick_plugin_creator_step1_desc">Install or update the package creation skill. Success is shown only after the complete documentation, type declarations, and examples are verified.</string>
-    <string name="quick_plugin_creator_run_setup">Install or update</string>
-    <string name="quick_plugin_creator_pull_skill_update">Pull Skill Updates</string>
-    <string name="quick_plugin_creator_setup_success">Package creation Skill installation or update completed</string>
-    <string name="quick_plugin_creator_step2_title">2. Enter requirements to start creating</string>
-    <string name="quick_plugin_creator_requirement_hint">For example: create a tool to batch organize images in the download directory and generate an index</string>
-    <string name="quick_plugin_creator_requirement_empty">Please enter the plugin requirements first</string>
+    <string name="authoring_plugin_success">Package creation Skill installation or update completed</string>
     <string name="mcp_plugin_comment_view_thread">View thread</string>
     <string name="mcp_plugin_user_comments">User comments</string>
 
-    <string name="quick_plugin_creator_setup_failed">Failed to install or update the Skill for package creation</string>
+    <string name="authoring_plugin_failed">Failed to install or update the Skill for package creation</string>
     <string name="authoring_plugin_title">Plugin development guide</string>
     <string name="authoring_plugin_description">Build scripts and ToolPkg plugins with type definitions, documentation and examples.</string>
     <string name="authoring_theme_title">Theme creation guide</string>
@@ -7839,18 +7830,6 @@
     <string name="artifact_project_node_view_title">Node View</string>
     <string name="artifact_project_nodes_loading">Loading project nodes...</string>
     <string name="artifact_project_node_selection_hint">Click to select a node, click again to deselect.</string>
-    <string name="plugin_creation_fresh_task_line">Please activate the Operit Editor and use the sandbox package dev toolkit to develop a new sandbox package.</string>
-    <string name="plugin_creation_fresh_package_rule_line">First determine the new sandbox package ID, do not rename it later.</string>
-    <string name="plugin_creation_fresh_dev_directory_line">The development directory is fixed to Downloads/Operit/dev_package/your_determined_id. Development, installation, and testing are all done here.</string>
-    <string name="plugin_creation_continue_task_line">Please activate the Operit Editor, locate the sandbox package %1$s, and continue development and testing based on this version.</string>
-    <string name="plugin_creation_merge_task_line">Please activate the Operit Editor, locate the sandbox package %1$s, and perform merge development and testing based on this version.</string>
-    <string name="plugin_creation_existing_package_rule_line">Current sandbox package ID is %1$s. The package ID and plugin name must be kept; do not rename or create a new package.</string>
-    <string name="plugin_creation_existing_dev_directory_line">The development directory is fixed to Downloads/Operit/dev_package/%1$s. Development, installation, and testing are all done here.</string>
-    <string name="plugin_creation_update_sandbox_package_dev">First update SandboxPackage_DEV.</string>
-    <string name="plugin_creation_copy_types_to_dev_dir">Copy the types from skills to the development directory, overwriting existing files.</string>
-    <string name="plugin_creation_use_terminal_ts_js_hint">Use the terminal as much as possible, prioritize writing ts and js, then compile to final js. Refer to examples for tsconfig.</string>
-    <string name="plugin_creation_package_ts_hint">For ease of secondary development, the ts part and tsconfig must be included in the package.</string>
-    <string name="plugin_creation_requirement_label">Requirements:</string>
     <string name="skill_publish_login_required">You must log in with GitHub to publish a Skill.</string>
     <string name="skill_publish_failed_title">Skill publish failed</string>
     <string name="skill_update_login_required">You must log in with GitHub to update a Skill.</string>

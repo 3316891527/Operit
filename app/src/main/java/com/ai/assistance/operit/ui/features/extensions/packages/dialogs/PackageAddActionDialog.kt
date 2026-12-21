@@ -18,7 +18,6 @@ fun PackageAddActionDialog(
     onImport: () -> Unit,
     onImportBuiltIn: () -> Unit,
     onCreateTemplate: (PackageTemplateKind) -> Unit,
-    onQuickCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     HubDialog(stringResource(if (isPluginTab) R.string.package_add_dialog_title_plugin else R.string.package_add_dialog_title_package), onDismiss) {
@@ -36,9 +35,6 @@ fun PackageAddActionDialog(
         if (isPluginTab) {
             HubChoice(stringResource(R.string.package_add_create_ts_plugin), Icons.Default.DataObject,
                 detail = stringResource(R.string.package_add_create_ts_plugin_hint)) { onCreateTemplate(PackageTemplateKind.PLUGIN_TS) }
-        } else {
-            HubChoice(stringResource(R.string.quick_plugin_creator_title), hubIcon("sparkles"),
-                detail = stringResource(R.string.quick_plugin_creator_desc), onClick = onQuickCreate)
         }
     }
 }

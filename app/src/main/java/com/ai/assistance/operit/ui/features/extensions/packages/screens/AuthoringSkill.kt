@@ -16,9 +16,9 @@ internal enum class AuthoringSkill(
 ) {
     PLUGIN(
         "SandboxPackage_DEV", "3316891527/OperitAI-Toolpkg-Dev-Docs",
-        QUICK_PLUGIN_CREATOR_INSTALL_ASSET, "authoring-skills/plugin-dev.svg",
+        "sandboxpackage-dev/scripts/install_or_update.js", "authoring-skills/plugin-dev.svg",
         R.string.authoring_plugin_title, R.string.authoring_plugin_description,
-        R.string.quick_plugin_creator_setup_success, R.string.quick_plugin_creator_setup_failed,
+        R.string.authoring_plugin_success, R.string.authoring_plugin_failed,
     ),
     THEME(
         "Operit_Theme_DEV", "3316891527/OperitAI-Theme-Dev-Docs",

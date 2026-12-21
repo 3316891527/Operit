@@ -6167,18 +6167,10 @@
     <string name="share_preview_include_background">Incluir plano de fundo</string>
     <string name="share_preview_border_width">Borda: %1$.1f dp</string>
 
-    <string name="quick_plugin_creator_title">Crie seu plugin rapidamente</string>
-    <string name="quick_plugin_creator_desc">Não encontrou o plugin que deseja no sistema ou na loja? Crie o seu próprio!</string>
-    <string name="quick_plugin_creator_step1_title">1. Atualize ou baixe o pacote para criar a Skill</string>
-    <string name="quick_plugin_creator_step1_desc">Instale ou atualize a habilidade de criação de pacotes. O sucesso só é exibido após verificar toda a documentação, as declarações de tipos e os exemplos.</string>
-    <string name="quick_plugin_creator_run_setup">Instalar ou atualizar</string>
-    <string name="quick_plugin_creator_setup_success">Instalação ou atualização da Skill de criação de pacotes concluída</string>
-    <string name="quick_plugin_creator_step2_title">2. Insira os requisitos para começar a criar</string>
-    <string name="quick_plugin_creator_requirement_hint">Exemplo: crie uma ferramenta para organizar em lote imagens do diretório de download e gerar um índice</string>
-    <string name="quick_plugin_creator_requirement_empty">Insira primeiro os requisitos do plugin</string>
+    <string name="authoring_plugin_success">Instalação ou atualização da Skill de criação de pacotes concluída</string>
     <string name="mcp_plugin_comment_view_thread">Ver andar</string>
     <string name="mcp_plugin_user_comments">Comentários do usuário</string>
-    <string name="quick_plugin_creator_setup_failed">Falha na instalação ou atualização do Skill de criação de pacote</string>
+    <string name="authoring_plugin_failed">Falha na instalação ou atualização do Skill de criação de pacote</string>
     <string name="authoring_plugin_title">Guia de desenvolvimento de plugins</string>
     <string name="authoring_plugin_description">Crie scripts e plugins ToolPkg com definições de tipos, documentação e exemplos.</string>
     <string name="authoring_theme_title">Guia de criação de temas</string>
@@ -6208,7 +6200,6 @@
     <string name="web_session_dialog_title_confirm">Confirmação da página</string>
     <string name="web_session_dialog_title_prompt">Entrada da página</string>
     <string name="web_session_dialog_empty_message">(mensagem vazia)</string>
-    <string name="quick_plugin_creator_pull_skill_update">Puxar atualização de Skill</string>
     <string name="speech_services_tts_type_vits">VITS/Piper TTS (local)</string>
     <string name="speech_services_vits_config">Configuração VITS/Piper TTS</string>
     <string name="speech_services_vits_package_path">Caminho do pacote VITS/Piper</string>
@@ -6544,18 +6535,6 @@
     <string name="artifact_project_node_view_title">Visualização de nó</string>
     <string name="artifact_project_nodes_loading">Carregando nós do projeto...</string>
     <string name="artifact_project_node_selection_hint">Clique no nó para selecionar, clique novamente para cancelar.</string>
-    <string name="plugin_creation_fresh_task_line">Ative o operit editor e use o kit de desenvolvimento sandbox para desenvolver um novo pacote sandbox.</string>
-    <string name="plugin_creation_fresh_package_rule_line">Primeiro, determine o ID do novo pacote sandbox e não o renomeie depois.</string>
-    <string name="plugin_creation_fresh_dev_directory_line">O diretório de desenvolvimento é fixo em Download/Operit/dev_package/ID definido. Desenvolvimento, instalação e teste são feitos apenas aqui.</string>
-    <string name="plugin_creation_continue_task_line">Ative o operit editor, localize o pacote sandbox %1$s e continue o desenvolvimento e teste com base nesta versão.</string>
-    <string name="plugin_creation_merge_task_line">Ative o operit editor, localize o pacote sandbox %1$s e faça o desenvolvimento de mesclagem e teste com base nesta versão.</string>
-    <string name="plugin_creation_existing_package_rule_line">O ID do pacote sandbox atual é %1$s. O ID do pacote e o nome do plugin devem ser mantidos, não renomeie nem crie um novo pacote.</string>
-    <string name="plugin_creation_existing_dev_directory_line">O diretório de desenvolvimento é fixo em Download/Operit/dev_package/%1$s. Desenvolvimento, instalação e teste são feitos apenas aqui.</string>
-    <string name="plugin_creation_update_sandbox_package_dev">Primeiro, atualize o SandboxPackage_DEV.</string>
-    <string name="plugin_creation_copy_types_to_dev_dir">Copie os types de skills para o diretório de desenvolvimento, substituindo os existentes.</string>
-    <string name="plugin_creation_use_terminal_ts_js_hint">Use o terminal sempre que possível, priorize escrever ts e js, depois compile para o js final. Consulte os exemplos para tsconfig.</string>
-    <string name="plugin_creation_package_ts_hint">Para facilitar o desenvolvimento secundário, o empacotamento deve incluir a parte ts e o tsconfig.</string>
-    <string name="plugin_creation_requirement_label">Requisito:</string>
     <string name="skill_publish_login_required">É necessário fazer login no GitHub para publicar a Skill.</string>
     <string name="skill_publish_failed_title">Falha ao publicar a Skill</string>
     <string name="skill_update_login_required">É necessário fazer login no GitHub para atualizar a Skill.</string>

@@ -31,10 +31,15 @@ import kotlinx.coroutines.withContext
 internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (String) -> Unit) {
     val skills = rememberAuthoringSkills(type, query)
     if (type == "skill") {
-        // 技能不是离线资源包，不访问插件目录，也不显示资源包的更新检查。
-        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (skills.isEmpty()) item { Text(stringResource(R.string.no_matching_skills_found), Modifier.padding(16.dp)) }
-            authoringSkillItems(skills, onOpenDetail)
+        // 技能检查只访问资料仓库，不加载插件目录或离线资源清单。
+        Column(Modifier.fillMaxSize()) {
+            if (skills.any { it.installed }) {
+                AuthoringSkillCheckButton(Modifier.align(Alignment.End).padding(horizontal = 16.dp))
+            }
+            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (skills.isEmpty()) item { Text(stringResource(R.string.no_matching_skills_found), Modifier.padding(16.dp)) }
+                authoringSkillItems(skills, onOpenDetail)
+            }
         }
         return
     }

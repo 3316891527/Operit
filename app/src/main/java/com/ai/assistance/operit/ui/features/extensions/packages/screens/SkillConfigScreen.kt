@@ -82,6 +82,9 @@ import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
 import com.ai.assistance.operit.data.skill.SkillRepository
 import com.ai.assistance.operit.ui.common.displays.MarkdownTextComposable
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketUpdateCheckButton
+import com.ai.assistance.operit.ui.features.extensions.packages.market.AuthoringSkillUpdates
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseActionState
+import com.ai.assistance.operit.ui.features.extensions.packages.market.rememberAuthoringSkills
 import com.ai.assistance.operit.ui.features.extensions.packages.market.readMarketInstallMarkerForSkill
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -174,7 +177,15 @@ fun SkillConfigScreen(
     val active = LocalIsCurrentScreen.current
     val installing by authoringSkillSetup.collectAsState()
     LaunchedEffect(active, installing) {
-        if (active && installing == null) refreshSkills()
+        if (!active || installing != null) return@LaunchedEffect
+        refreshSkills()
+        // 在列表刷新结束后读取已打开的开发技能，避免和技能扫描同时改写索引。
+        val selected = selectedSkill ?: return@LaunchedEffect
+        if (selected.authoringGuide() == null) return@LaunchedEffect
+        val detail = withContext(Dispatchers.IO) {
+            buildSkillDetailDialogData(selected, skillRepository.readSkillContent(selected.name).orEmpty())
+        }
+        if (selectedSkill == selected) selectedSkillDetail = detail
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -679,6 +690,7 @@ fun SkillConfigScreen(
                 scope.launch {
                     val ok = skillRepository.deleteSkill(skillName)
                     if (ok) {
+                        skill.authoringGuide()?.let(AuthoringSkillUpdates::clear)
                         refreshSkills()
                         OKToast.success(context, context.getString(R.string.skillmgr_deleted, skillName), OKToast.LENGTH_SHORT).show()
                     } else {
@@ -791,6 +803,9 @@ private fun buildSkillDetailDialogData(
     )
 }
 
+private fun SkillPackage.authoringGuide(): AuthoringSkill? =
+    AuthoringSkill.entries.firstOrNull { it.id == name && it.id == directory.name }
+
 @Composable
 private fun SkillDetailDialog(
     skill: SkillPackage,
@@ -800,6 +815,9 @@ private fun SkillDetailDialog(
     onDelete: () -> Unit,
     onOpenMarketDetail: (MarketV2Entry) -> Unit
 ) {
+    val guide = skill.authoringGuide()
+    val installing by authoringSkillSetup.collectAsState()
+    val checking by AuthoringSkillUpdates.checking.collectAsState()
     var showSkillMarkdown by remember(skill.directory.absolutePath) { mutableStateOf(false) }
 
     AlertDialog(
@@ -918,11 +936,27 @@ private fun SkillDetailDialog(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                MarketUpdateCheckButton(
-                    markerProvider = { readMarketInstallMarkerForSkill(skill.directory) },
-                    onOpenMarketDetail = onOpenMarketDetail
-                )
-                TextButton(onClick = onDelete) {
+                if (guide == null) {
+                    MarketUpdateCheckButton(
+                        markerProvider = { readMarketInstallMarkerForSkill(skill.directory) },
+                        onOpenMarketDetail = onOpenMarketDetail
+                    )
+                } else {
+                    val item = rememberAuthoringSkills("skill", "", guide).single()
+                    val update = item.action == MarketBrowseActionState.Updatable
+                    TextButton(
+                        enabled = installing == null && !checking && (update || item.action == MarketBrowseActionState.Installed),
+                        onClick = item.onAction,
+                    ) {
+                        Text(stringResource(when {
+                            installing == guide -> R.string.extension_updating
+                            checking -> R.string.checking_updates
+                            update -> R.string.extension_update_now
+                            else -> R.string.pkg_check_update
+                        }))
+                    }
+                }
+                TextButton(onClick = onDelete, enabled = guide == null || (installing != guide && !checking)) {
                     Text(text = stringResource(R.string.skillmgr_delete))
                 }
             }
@@ -1021,7 +1055,7 @@ private fun SkillListItem(
                 .padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val guide = AuthoringSkill.entries.firstOrNull { it.id == skill.name && it.id == skill.directory.name }
+            val guide = skill.authoringGuide()
             if (guide != null) {
                 ExtensionTitleLogo(skill.name, rememberImageAssetPainter(guide.logo, 41.dp), 41.dp,
                     MaterialTheme.typography.titleMedium, enabled = visibleToAi)

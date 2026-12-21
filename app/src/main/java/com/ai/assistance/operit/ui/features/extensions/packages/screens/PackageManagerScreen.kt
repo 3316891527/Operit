@@ -31,16 +31,13 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgMarketOrigin
 import com.ai.assistance.operit.data.preferences.EnvPreferences
 import com.ai.assistance.operit.data.preferences.ApiPreferences
 import com.ai.assistance.operit.data.skill.SkillRepository
-import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
 import com.ai.assistance.operit.ui.features.extensions.packages.components.PackageTab
 import com.ai.assistance.operit.ui.features.extensions.packages.dialogs.PackageAddActionDialog
 import com.ai.assistance.operit.ui.features.extensions.packages.dialogs.BuiltInResourceImportDialog
 import com.ai.assistance.operit.ui.features.extensions.packages.dialogs.PackageTemplateIdentityDialog
-import com.ai.assistance.operit.ui.features.extensions.packages.dialogs.QuickPluginCreatorDialog
 import com.ai.assistance.operit.ui.features.extensions.packages.market.BindMarketSearchToTopBar
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
-import com.ai.assistance.operit.ui.features.extensions.packages.market.PluginCreationIntent
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -76,33 +73,6 @@ private data class PackageManagerSnapshot(
     val packageLoadErrorInfos: List<PackageManager.PackageLoadErrorInfo>
 )
 
-private suspend fun runQuickPluginCreatorSetupAndPublishResult(
-    context: android.content.Context,
-    toolHandler: AIToolHandler,
-    onRunningChange: (Boolean) -> Unit,
-    onResult: (ToolResult?) -> Unit,
-    onMessage: suspend (String, Boolean) -> Unit
-) {
-    onRunningChange(true)
-    onResult(null)
-    val result =
-        withContext(Dispatchers.IO) {
-            runQuickPluginCreatorSetup(
-                context = context,
-                toolHandler = toolHandler
-            )
-        }
-    onResult(result)
-    onRunningChange(false)
-    onMessage(
-        if (result.success) {
-            result.result.toString()
-        } else {
-            result.error ?: context.getString(R.string.quick_plugin_creator_setup_failed)
-        }, result.success
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PackageManagerScreen(
@@ -110,7 +80,6 @@ fun PackageManagerScreen(
     onNavigateToSkillMarket: () -> Unit = {},
     onNavigateToArtifactMarket: () -> Unit = {},
     onNavigateToScriptMarket: () -> Unit = {},
-    onStartPluginCreation: (PluginCreationIntent) -> Unit = {},
     onOpenPackageDetail: (String, String) -> Unit = { _, _ -> },
     onOpenMarketDetail: (MarketV2Entry) -> Unit = {},
 ) {
@@ -202,10 +171,6 @@ fun PackageManagerScreen(
     var marketOriginImportNotice by remember { mutableStateOf<ToolPkgMarketOrigin?>(null) }
     var pluginOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var skillOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    var showQuickPluginCreatorDialog by remember { mutableStateOf(false) }
-    var quickPluginRequirement by rememberSaveable { mutableStateOf("") }
-    var quickPluginSetupRunning by remember { mutableStateOf(false) }
-    var quickPluginSetupResult by remember { mutableStateOf<ToolResult?>(null) }
     var showPackageAddActionDialog by remember { mutableStateOf(false) }
     var builtInImportIsPlugin by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pendingTemplateKind by remember { mutableStateOf<PackageTemplateKind?>(null) }
@@ -883,7 +848,6 @@ fun PackageManagerScreen(
 
             if (showPackageAddActionDialog) {
                 PackageAddActionDialog(
-                    onQuickCreate = { showPackageAddActionDialog = false; showQuickPluginCreatorDialog = true },
                     isPluginTab = selectedTab == PackageTab.PLUGINS,
                     onImport = {
                         showPackageAddActionDialog = false
@@ -1009,41 +973,7 @@ fun PackageManagerScreen(
                 )
             }
 
-            if (showQuickPluginCreatorDialog) {
-                val activeSetup by authoringSkillSetup.collectAsState()
-                QuickPluginCreatorDialog(
-                    requirement = quickPluginRequirement,
-                    onRequirementChange = { quickPluginRequirement = it },
-                    setupRunning = quickPluginSetupRunning || activeSetup != null,
-                    setupResult = quickPluginSetupResult,
-                    onRunSetup = {
-                        scope.launch {
-                            runQuickPluginCreatorSetupAndPublishResult(
-                                context = context,
-                                toolHandler = toolHandler,
-                                onRunningChange = { quickPluginSetupRunning = it },
-                                onResult = { quickPluginSetupResult = it },
-                                onMessage = { message, success ->
-                                    OKToast.typed(context, message, if (success) OKToast.Kind.Success else OKToast.Kind.Error, OKToast.LENGTH_SHORT).show()
-                                }
-                            )
-                        }
-                    },
-                    onDismiss = { showQuickPluginCreatorDialog = false },
-                    onConfirm = {
-                        val requirement = quickPluginRequirement.trim()
-                        if (requirement.isBlank()) {
-                            scope.launch {
-                                OKToast.warning(context, context.getString(R.string.quick_plugin_creator_requirement_empty), OKToast.LENGTH_SHORT).show()
-                            }
-                        } else {
-                            showQuickPluginCreatorDialog = false
-                            quickPluginRequirement = ""
-                            onStartPluginCreation(PluginCreationIntent.Fresh(requirement))
-                        }
-                    }
-                )
-            }
+
         }
     }
 }
