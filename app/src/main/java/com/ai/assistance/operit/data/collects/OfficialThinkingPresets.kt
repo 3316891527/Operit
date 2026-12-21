@@ -141,6 +141,8 @@ internal object OfficialThinkingPresets {
                 enable = listOf(action(GEMINI_THOUGHTS, true)),
             ))
         }
+        // Helium 的 minimal 是近似关闭的独立档位，不是禁用思考。
+        addLevels("helium", "Gemini Helium", listOf("gemini-helium"), listOf("minimal") + extraEfforts)
         addLevels("4-neon-hydrogen", "Gemini 4 Neon / Hydrogen", listOf("gemini-4-(neon|hydrogen)"), extraEfforts)
         // 2.5 Pro 和 3.7 Flash 的 Google 直连别名已指向 3.8 Flash。
         addLevels("standard-levels", "Gemini 4 Carbon / Argon · Gemini Flash / Pro · LOW–HIGH", listOf("gemini-4-(carbon|argon)", "gemini-3[.](7|8)-flash", "gemini-2[.]5-pro", "gemini-3[.]1-pro-preview(?:-customtools)?"), baseEfforts)

@@ -14,6 +14,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MessageSectionStorageTest {
+    @Test fun displayDecodingOnlyRequestsSearchTextForLegacyRows() {
+        val content = listOf(MessageSection.Text("结构化正文"))
+        val restored = MessageSectionStorage.decodeWithLegacyText(MessageSectionStorage.encode(content)) {
+            error("结构化正文不能再拼接搜索索引")
+        }
+        assertEquals(content, restored)
+        for (stored in listOf("", "[]", "[")) {
+            var calls = 0
+            val legacy = MessageSectionStorage.decodeWithLegacyText(stored) {
+                calls++
+                "旧消息"
+            }
+            assertEquals(listOf(MessageSection.Text("旧消息")), legacy)
+            assertEquals(1, calls)
+        }
+    }
+
     @Test fun encode_writesReadableSectionsArray() {
         val message = ChatMessage(sender = "ai", content = sample())
         val entity = MessageEntity.fromChatMessage("chat", message, orderIndex = 0)

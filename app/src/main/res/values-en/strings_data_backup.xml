@@ -80,7 +80,11 @@
     <string name="bw_cards">%1$d cards</string>
     <string name="bw_chats">%1$d chats</string>
     <string name="bw_memories">%1$d entries · %2$d links</string>
-    <string name="bw_configs">%1$d configs</string>
+    <string name="bw_configs">%1$d configs · Import replaces included function bindings and subagent settings</string>
+    <string name="backup_snapshot_models">Models, function bindings and subagent settings</string>
+    <string name="backup_section_restored">Updated: %1$s</string>
+    <string name="backup_section_failed">Could not save: %1$s</string>
+    <string name="backup_model_partial_failure">Models imported. Some settings could not be saved. Check storage and retry.</string>
     <string name="bw_theme">Style and assets</string>
     <string name="bw_last">Last backup</string>
     <string name="bw_now">Back up now</string>

@@ -151,7 +151,11 @@ object ApiProviderConfigs {
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.MISTRAL,
-            defaultApiEndpoint = "https://codestral.mistral.ai/v1/chat/completions"
+            defaultApiEndpoint = "https://codestral.mistral.ai/v1/chat/completions",
+            endpointOptions = listOf(
+                ProviderEndpointOption("https://codestral.mistral.ai/v1/chat/completions", "Codestral"),
+                ProviderEndpointOption("https://api.mistral.ai/v1/chat/completions", "Mistral API"),
+            ),
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.SILICONFLOW,
@@ -260,6 +264,28 @@ object ApiProviderConfigs {
                     label = "International (minimax.io)"
                 )
             )
+        ),
+        ProviderApiConfig(
+            providerType = ApiProviderType.STEPFUN,
+            defaultApiEndpoint = "https://api.stepfun.com/step_plan/v1/chat/completions",
+            endpointOptions = listOf(
+                ProviderEndpointOption("https://api.stepfun.com/step_plan/v1/chat/completions", "Step Plan · China"),
+                ProviderEndpointOption("https://api.stepfun.com/v1/chat/completions", "Pay as you go · China"),
+                ProviderEndpointOption("https://api.stepfun.ai/step_plan/v1/chat/completions", "Step Plan · International"),
+                ProviderEndpointOption("https://api.stepfun.ai/v1/chat/completions", "Pay as you go · International"),
+            ),
+        ),
+        ProviderApiConfig(
+            providerType = ApiProviderType.LONGCAT,
+            defaultApiEndpoint = "https://api.longcat.chat/openai/v1/chat/completions",
+        ),
+        ProviderApiConfig(
+            providerType = ApiProviderType.GROQ,
+            defaultApiEndpoint = "https://api.groq.com/openai/v1/chat/completions",
+        ),
+        ProviderApiConfig(
+            providerType = ApiProviderType.OLLAMA_CLOUD,
+            defaultApiEndpoint = "https://ollama.com/v1/chat/completions",
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.OTHER,

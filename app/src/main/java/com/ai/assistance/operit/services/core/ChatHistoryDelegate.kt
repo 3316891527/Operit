@@ -257,37 +257,18 @@ class ChatHistoryDelegate(
         )
     }
 
-    private suspend fun collectNewerDisplayPagesAfter(
+    private suspend fun collectNewerDisplayPageAfter(
         chatId: String,
         afterTimestampExclusive: Long,
-        pageCount: Int,
     ): List<ChatMessage> {
-        val collectedMessagesAsc = mutableListOf<ChatMessage>()
-        var nextAfterTimestampExclusive = afterTimestampExclusive
-
-        while (true) {
-            val batch =
-                chatHistoryManager.loadChatMessagesAscAfter(
-                    chatId = chatId,
-                    afterTimestampExclusive = nextAfterTimestampExclusive,
-                    limit = DISPLAY_WINDOW_QUERY_BATCH_SIZE,
-                )
-            if (batch.isEmpty()) {
-                break
-            }
-
-            collectedMessagesAsc += batch
-            if (countDisplayPages(collectedMessagesAsc) >= pageCount) {
-                return takeOldestDisplayPages(collectedMessagesAsc, pageCount)
-            }
-
-            nextAfterTimestampExclusive = batch.lastOrNull()?.timestamp ?: break
-            if (batch.size < DISPLAY_WINDOW_QUERY_BATCH_SIZE) {
-                break
-            }
+        // 80 行只是划页用的轻量元数据，不能先解码整批长消息和所有候选再截取第一页。
+        val metadata = chatHistoryManager.loadChatMessagePageMetadataAfter(
+            chatId, afterTimestampExclusive, DISPLAY_WINDOW_QUERY_BATCH_SIZE,
+        )
+        if (_currentChatId.value != chatId) return emptyList()
+        return loadNextDisplayPage(metadata) { start, end ->
+            chatHistoryManager.loadChatMessagesWindow(chatId, start, end)
         }
-
-        return takeOldestDisplayPages(collectedMessagesAsc, pageCount)
     }
 
     private suspend fun loadLatestCurrentChatDisplayWindow(
@@ -404,8 +385,9 @@ class ChatHistoryDelegate(
             return false
         }
         return try {
-            val locatorEntries = chatHistoryManager.loadChatMessageLocatorPreviews(chatId)
-            val pageRanges = resolveDisplayPageRanges(locatorEntries)
+            val metadata = chatHistoryManager.loadLocatorPageMetadata(chatId)
+            if (_currentChatId.value != chatId) return false
+            val pageRanges = resolveDisplayPageRangesFromMetadata(metadata)
             val targetPageIndex =
                 pageRanges.indexOfFirst { range ->
                     targetTimestamp in range.startTimestampInclusive..range.endTimestampInclusive
@@ -500,10 +482,9 @@ class ChatHistoryDelegate(
             val newerPage =
                 currentChatWindow.currentDisplayEndTimestamp()?.let { displayEndTimestamp ->
                     if (currentChatWindow.hasPersistedNewerHistoryNow()) {
-                        collectNewerDisplayPagesAfter(
+                        collectNewerDisplayPageAfter(
                             chatId = chatId,
                             afterTimestampExclusive = displayEndTimestamp,
-                            pageCount = 1,
                         )
                     } else {
                         emptyList()

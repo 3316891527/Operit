@@ -12,7 +12,17 @@
 
 内置模板按提供商、模型 ID 和端点匹配。`modelId` 精确匹配整个标识，可用于带命名空间的模型。`endpointSuffix` 与模型条件同时成立时规则才会生效。规则可通过 `alternativeMatches` 增加一组或多组条件。每组独立判断型号、域名和路径，符合任意一整组条件即可命中同一条规则。模板记录核对时的公开能力，实际账号可调用的型号和档位由服务端决定。[官方目录与请求契约](../../TODO/feat/provider-thinking-parameters/01_official_contracts.md)
 
-升级时会刷新与旧内置模板完全一致的规则列表，保留仍有效的已选档位。手工规则、规则顺序和显式空列表继续按现有配置使用。
+升级后，缺少的内置预设会追加到非空列表末尾，已有规则的顺序不变。以后内置预设变化时，只原位更新仍与上次同步内容一致的规则。自建、修改过或停用的规则保持不变，删除的预设不会再自动添加，清空的列表保持为空。仍可通过「从预设添加」主动恢复规则。
+
+旧版没有记录删除操作，首次同步或导入没有同步记录的旧备份时，非空列表中曾删除的预设可能恢复一次。同步记录随配置复制和备份。切换供应商会使用新供应商的预设；仅更换同一供应商的端点不会恢复已删除的规则。
+
+## 新供应商和思考预设
+
+阶跃星辰、LongCat、Groq 和 Ollama Cloud 使用独立的供应商配置。阶跃星辰默认使用国内 Step Plan，按量账号请选择对应的按量地址。Ollama Cloud 使用云端密钥，与本机 Ollama 分开。选择 Mistral 5 时使用「Mistral API」地址，原有 Codestral 连接不会自动切换。
+
+Gemini Helium 使用五档 `MINIMAL` 至 `XHIGH`，Mistral 5 Nano 和 Flash 使用 `low / high / max`，Step 5 使用五档 `low` 至 `max`。LongCat 只提供思考开关。完整逐型号说明见[供应商目录和模型档位](../../TODO/feat/provider-thinking-parameters/05_provider_levels.md)。
+
+模型配置从版本 10 升到 11 时，对所有供应商启用[思考预设增量同步](../../TODO/feat/provider-thinking-parameters/06_incremental_sync.md)。新规则追加后，已有的高优先级规则仍可能先命中。可在「匹配规则」查看实际命中项。
 
 ## Terra 和 Luna
 

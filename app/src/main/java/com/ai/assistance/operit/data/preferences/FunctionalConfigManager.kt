@@ -222,6 +222,12 @@ class FunctionalConfigManager(
         }
     }
 
+    // 备份中保存的是来源配置的精确绑定。不能从本机旧列表重新推断型号，或让旧索引替代显式 ID。
+    internal suspend fun replaceFromBackup(mapping: Map<String, FunctionConfigMapping>) {
+        val bindings = mapping.mapKeys { FunctionType.valueOf(it.key) }
+        configDataStore.edit { writeFunctionConfigMapping(it, bindings) }
+    }
+
     // 获取指定功能的配置ID
     suspend fun getConfigIdForFunction(functionType: FunctionType): String {
         val mapping = functionConfigMappingFlow.first()

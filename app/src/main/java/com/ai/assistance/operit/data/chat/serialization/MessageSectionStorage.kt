@@ -39,15 +39,20 @@ object MessageSectionStorage {
         return if (section.matchesContent(range)) section.copy(content = "") else section
     }
 
-    fun decode(stored: String, legacyContent: String = ""): List<MessageSection> {
+    fun decode(stored: String, legacyContent: String = ""): List<MessageSection> =
+        decodeWithLegacyText(stored) { legacyContent }
+
+    // 正常的结构化消息不需要拼接整份搜索索引。仅在原有旧文本分支真正使用时读取。
+    internal inline fun decodeWithLegacyText(stored: String, readLegacyText: () -> String): List<MessageSection> {
         if (stored.isNotEmpty()) {
             val decoded = try {
                 decodeStored(stored)
             } catch (_: Exception) {
                 null
             }
-            if (decoded != null && (decoded.isNotEmpty() || legacyContent.isEmpty())) return restoreToolResultContent(decoded)
+            if (!decoded.isNullOrEmpty()) return restoreToolResultContent(decoded)
         }
+        val legacyContent = readLegacyText()
         if (legacyContent.isEmpty()) return emptyList()
         return try {
             decodeLegacy(legacyContent)

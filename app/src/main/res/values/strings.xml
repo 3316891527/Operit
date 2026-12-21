@@ -5628,7 +5628,7 @@
     <string name="backup_memory_current_count">当前共有 %1$d 条记忆和 %2$d 个链接。</string>
 
     <string name="backup_model_config">模型配置</string>
-    <string name="backup_model_config_subtitle">备份与恢复模型、密钥、参数和子代理配置</string>
+    <string name="backup_model_config_subtitle">备份与恢复模型、密钥、参数、功能绑定和子代理配置</string>
     <string name="backup_model_config_current_count">当前共有 %1$d 个模型配置。</string>
 
     <string name="backup_exporting">正在导出%1$s...</string>
@@ -5806,14 +5806,8 @@
     <string name="backup_delete_confirm_message">删除所有聊天记录将无法恢复。建议在执行此操作前先导出备份。\n\n确定要删除吗？</string>
     <string name="backup_delete_result_success">成功清除 %1$d 条聊天记录</string>
     <!-- 模型配置导出安全警告 -->
-    <string name="backup_subagent_import_title">同时恢复子代理配置？</string>
-    <string name="backup_subagent_import_detail">备份包含 %1$d 个预设和 %2$d 个模型池条目。替换会覆盖本机全部子代理预设、模型池、提示词、自动归档和运行限制，空列表也会清空本机对应内容。</string>
-    <string name="backup_subagent_keep">仅导入模型配置</string>
-    <string name="backup_subagent_replace">导入模型并替换子代理配置</string>
-    <string name="backup_subagent_restored">%1$s；已恢复子代理配置</string>
-    <string name="backup_subagent_save_failed">模型配置已导入，但子代理配置保存失败。请检查存储空间后重试。</string>
-    <string name="backup_model_config_warning_subagent">子代理预设、模型池和提示词</string>
-    <string name="backup_model_config_export_failed">导出失败，请检查模型和子代理配置及可用存储空间。</string>
+    <string name="backup_model_config_warning_subagent">功能模型绑定、子代理预设、模型池和提示词</string>
+    <string name="backup_model_config_export_failed">导出失败，请检查模型、功能绑定、子代理配置及可用存储空间。</string>
     <string name="backup_model_config_warning_title">安全提示</string>
     <string name="backup_model_config_warning_contains">该配置文件包含以下敏感信息：</string>
     <string name="backup_model_config_warning_api_key">API 密钥</string>

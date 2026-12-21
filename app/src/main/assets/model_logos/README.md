@@ -7,3 +7,5 @@
 品牌原有单色标识继续保持单色。`ProviderLogoLoader` 的彩色素材集合声明哪些标识保留原色，其余标识由主题前景色绘制。新增或替换素材时同步更新该策略，避免彩色图案被整图染色。现有 INFINIAI 和 IFLOW 的紫色 PNG 保留。Antigravity 上游彩色 SVG 含 AndroidSVG 1.4 不支持的 filter，本轮保留原单色素材。
 
 通用 `ImageAssetLoader` 不读取本目录的品牌颜色策略，插件、远程资源和 Linux 素材均按其内容原色显示。
+
+STEPFUN、LONGCAT、GROQ 和 OLLAMA_CLOUD 使用与二代相同的单色 SVG，随主题前景色着色。素材来自 magpie，[来源和 MIT 授权](THIRD_PARTY_LICENSES.txt)随包分发。
