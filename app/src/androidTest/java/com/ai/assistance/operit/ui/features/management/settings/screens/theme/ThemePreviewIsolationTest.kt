@@ -13,6 +13,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.platform.LocalContext
+import com.ai.assistance.operit.R
+import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
@@ -64,6 +67,42 @@ class ThemePreviewIsolationTest {
         compose.runOnIdle {
             assertEquals(listOf("saved", 1f, true, false), results.getValue("saved").take(4))
             assertEquals(listOf("draft", 4f, true, true, Color.White, Color.White, true), results.getValue("draft"))
+        }
+    }
+
+    @Test fun packagePreviewPlacesTabsBetweenTheTwoIndependentColorTargets() {
+        val values = ThemePreferenceValues.defaultVisual().withBoolean("glass_package_cards", false)
+        val jumps = mutableListOf<String>()
+        val jump: (String) -> Unit = { jumps.add(it) }
+        lateinit var context: android.content.Context
+        compose.setContent {
+            val current = LocalContext.current
+            SideEffect { context = current }
+            CompositionLocalProvider(
+                LocalSampleJump provides jump,
+                LocalThemePreferenceSnapshot provides ThemePreferenceSnapshot("test", values = values),
+            ) {
+                ThemePreviewFrame(values, Modifier.size(320.dp, 340.dp), "Operit", ChatLayoutSettings()) {
+                    SettingsScene(only = GlassRegion.PACKAGE_CARDS)
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun label(id: Int) = compose.onNodeWithText(context.getString(id), useUnmergedTree = true)
+        val market = label(R.string.screen_title_market).assertIsDisplayed()
+        val add = label(R.string.package_add_dialog_title_plugin).assertIsDisplayed()
+        val tabs = listOf(R.string.nav_group_plugins, R.string.packages, R.string.package_tab_skills, R.string.hub_mcp_short)
+        tabs.forEach { id ->
+            val tab = label(id).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(market.getUnclippedBoundsInRoot().bottom <= tab.top)
+            assertTrue(tab.bottom <= add.getUnclippedBoundsInRoot().top)
+        }
+        // 用真实触点穿过只读遮罩，不能直接调用按钮自身的语义点击。
+        market.performTouchInput { click(center) }
+        add.performTouchInput { click(center) }
+        compose.onNodeWithText("Operit", useUnmergedTree = true).performTouchInput { click(center) }
+        compose.runOnIdle {
+            assertEquals(listOf("package_market_button_color", "package_add_button_color", "glass_package_cards"), jumps)
         }
     }
 

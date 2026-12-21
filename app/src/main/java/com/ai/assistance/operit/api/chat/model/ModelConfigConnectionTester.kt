@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat.model
+import com.ai.assistance.operit.data.config.model.forModel
 
 import android.content.Context
 import com.ai.assistance.operit.data.config.model.ApiProviderType
@@ -132,7 +133,7 @@ object ModelConfigConnectionTester {
     ): ModelConnectionTestReport {
         val actualModelIndex = getValidModelIndex(config.modelName, requestedModelIndex)
         val testedModelName = getModelByIndex(config.modelName, actualModelIndex)
-        val configForTest = config.copy(modelName = testedModelName)
+        val configForTest = config.forModel(testedModelName)
         val plan = configForTest.connectionTestPlan()
         val items = mutableListOf<ModelConnectionTestItem>()
 
@@ -145,7 +146,7 @@ object ModelConfigConnectionTester {
         onActiveServiceChanged(service)
 
         try {
-            val parameters = modelConfigManager.getModelParametersForConfig(configForTest.id)
+            val parameters = modelConfigManager.getModelParametersForSnapshot(configForTest)
             val testThinking = resolveConnectionTestThinking(configForTest, testedModelName)
             // Codex 后端只接受流式请求，普通对话、工具调用与媒体探测统一使用此模式。
             val probeStream = configForTest.apiProviderType == ApiProviderType.OPENAI_CODEX

@@ -57,8 +57,16 @@ internal fun buildModelConfigPreview(config: ModelConfigData): String {
                 ProviderCapability.CODEX_SEARCH -> put("codexWebSearch", config.enableCodexWebSearch)
                 ProviderCapability.GOOGLE_SEARCH -> put("googleSearch", config.enableGoogleSearch)
                 ProviderCapability.CLAUDE_CACHE -> put("claude1hPromptCache", config.enableClaude1hPromptCache)
-                ProviderCapability.PERSISTENT_CLOCK -> put("persistentClock", config.enablePersistentClock)
                 null -> Unit
+            }
+        }
+        putJsonObject("modelOverrides") {
+            config.modelOverrides.forEach { (model, item) ->
+                putJsonObject(model) {
+                    item.forEach { (field, value) ->
+                        if (field == "headers") put("headerCount", value.jsonObject.size) else put(field, value)
+                    }
+                }
             }
         }
         putJsonObject("parameters") {

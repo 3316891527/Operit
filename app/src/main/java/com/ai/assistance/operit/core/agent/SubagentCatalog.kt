@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.core.agent
+import com.ai.assistance.operit.data.config.model.forModel
 
 import android.content.Context
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityControl
@@ -25,7 +26,7 @@ class SubagentCatalog(context: Context) {
         requireNotNull(entry) { "This model is not enabled in the subagent model pool" }
         val config = models.requireModelConfig(entry.configId)
         require(entry.modelName in getModelList(config.modelName)) { "The selected model is no longer present in its profile" }
-        return ResolvedSubagentModel(entry, config)
+        return ResolvedSubagentModel(entry, config.forModel(entry.modelName))
     }
 
     suspend fun describe(): String {
@@ -37,7 +38,7 @@ class SubagentCatalog(context: Context) {
             if (!entry.enabled) continue
             val summary = summaries[entry.configId] ?: continue
             if (entry.modelName !in getModelList(summary.modelName)) continue
-            availableModels += ResolvedSubagentModel(entry, models.requireModelConfig(entry.configId))
+            availableModels += ResolvedSubagentModel(entry, models.requireModelConfig(entry.configId).forModel(entry.modelName))
         }
         val body = buildJsonObject {
             put("selection_policy", "Choose a preset and an allowed model independently. Use the supplied capability descriptions and limitations, not prior knowledge of model names. Never invent model quality, speed, price or capabilities. Explain missing configuration instead of selecting a model outside this pool.")

@@ -1,7 +1,5 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens.market.viewmodel
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
-
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -11,17 +9,23 @@ import com.ai.assistance.operit.data.api.MarketStatsApiService
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.api.MarketV2PublisherEntrySummary
 import com.ai.assistance.operit.data.preferences.GitHubAuthPreferences
+import com.ai.assistance.operit.data.preferences.GitHubUser
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.ui.features.extensions.packages.market.CreatorPublication
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketStatsType
 import com.ai.assistance.operit.util.logging.AppLogger
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -41,205 +45,131 @@ enum class UnifiedMarketManageKind(val types: Set<String>) {
     MCP(setOf(MarketStatsType.MCP.wireValue))
 }
 
+/** 账号和记录一次性切换，避免新账号的头像与旧账号的列表同时出现。 */
+internal data class CreatorWorkspace(
+    val user: GitHubUser?,
+    val entries: List<MarketV2PublisherEntrySummary>? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val errorMessage: String? = null,
+)
+
 class UnifiedMarketManageViewModel(
     private val context: Context,
     private val kind: UnifiedMarketManageKind
 ) : ViewModel() {
     private val marketStatsApiService = MarketStatsApiService()
     private val githubAuth = GitHubAuthPreferences.getInstance(context)
+    private val _workspace = MutableStateFlow<CreatorWorkspace?>(null)
+    internal val workspace = _workspace.asStateFlow()
+    private var request: Job? = null
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _isRefreshing = MutableStateFlow(false)
-    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
-
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    private val _entries = MutableStateFlow<List<MarketV2PublisherEntrySummary>>(emptyList())
-    val entries: StateFlow<List<MarketV2PublisherEntrySummary>> = _entries.asStateFlow()
-
-    private val _hasLoaded = MutableStateFlow(false)
-    val hasLoaded: StateFlow<Boolean> = _hasLoaded.asStateFlow()
-    private var entriesLoadJob: Job? = null
-
-    val isLoggedIn: StateFlow<Boolean> =
-        githubAuth.isLoggedInFlow.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
-
-    fun loadEntries(refresh: Boolean = false) {
-        if (entriesLoadJob?.isActive == true || _isLoading.value || _isRefreshing.value) return
-        if (!refresh && _hasLoaded.value) return
-        entriesLoadJob = viewModelScope.launch {
-            if (!githubAuth.isLoggedIn()) return@launch
-            if (refresh) _isRefreshing.value = true else _isLoading.value = true
-            _errorMessage.value = null
-            try {
-                if (githubAuth.getCurrentUserInfo() == null) {
-                    _errorMessage.value = context.getString(R.string.skillmarket_unable_get_user_info)
-                    return@launch
+    init {
+        viewModelScope.launch {
+            githubAuth.signedInUserIdFlow.combine(githubAuth.userInfoFlow) { id, user ->
+                user?.takeIf { it.id == id }
+            }.distinctUntilChanged().collect { user ->
+                val current = _workspace.value
+                if (current != null && current.user?.id == user?.id) {
+                    _workspace.value = current.copy(user = user)
+                } else {
+                    request?.cancel()
+                    request = null
+                    _workspace.value = CreatorWorkspace(user)
                 }
-                val loaded = withContext(Dispatchers.IO) {
+            }
+        }
+    }
+
+    internal fun loadEntries(refresh: Boolean = false) {
+        if (!refresh && _workspace.value?.entries != null) return
+        runRequest(
+            refresh = refresh,
+            fetch = {
+                withContext(Dispatchers.IO) {
                     kind.types
                         .flatMap { type -> marketStatsApiService.getUserPublishedEntries(type).getOrThrow() }
                         .filter { entry -> entry.type.lowercase() in kind.types }
                         .distinctBy { it.id }
                         .sortedByDescending { it.updatedAt }
                 }
-                _entries.value = loaded
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _errorMessage.value = e.message ?: context.getString(R.string.market_error_load_failed)
-                AppLogger.e(TAG, "Failed to load managed market entries", e)
-            } finally {
-                // Logout cancels this request; only the active account may update loading flags.
-                if (isActive) {
-                    _hasLoaded.value = true
-                    _isRefreshing.value = false
-                    _isLoading.value = false
-                }
+            },
+            onLoaded = { entries -> _workspace.update { it?.copy(entries = entries) } },
+        )
+    }
+
+    internal fun openEntryDetail(entry: MarketV2PublisherEntrySummary, onLoaded: (MarketV2Entry) -> Unit) {
+        if (!CreatorPublication(entry).published) return
+        runRequest(entry, fetch = { marketStatsApiService.getEntry(entry.id).getOrThrow() }) { detail ->
+            if (detail == null) {
+                _workspace.update { it?.copy(errorMessage = context.getString(R.string.market_error_load_failed)) }
+            } else {
+                onLoaded(detail)
             }
         }
     }
 
-    fun reset() {
-        entriesLoadJob?.cancel()
-        entriesLoadJob = null
-        _entries.value = emptyList()
-        _hasLoaded.value = false
-        _errorMessage.value = null
-        _isRefreshing.value = false
-        _isLoading.value = false
-    }
-
-    fun clearError() {
-        _errorMessage.value = null
-    }
-
-    fun openEntryDetail(
-        entry: MarketV2PublisherEntrySummary,
-        onLoaded: (MarketV2Entry) -> Unit
-    ) {
-        viewModelScope.launch {
-            if (entry.id.isBlank()) {
-                _errorMessage.value = context.getString(R.string.skillmarket_remove_failed, "entry not found")
-                return@launch
-            }
-
-            _isLoading.value = true
-            _errorMessage.value = null
-            try {
-                val fullEntry =
-                    withContext(Dispatchers.IO) {
-                        marketStatsApiService.getEntry(entry.id).getOrThrow()
-                    }
-                if (fullEntry == null) {
-                    _errorMessage.value = context.getString(R.string.skillmarket_remove_failed, "entry not found")
-                    return@launch
-                }
-                onLoaded(fullEntry)
-            } catch (e: Exception) {
-                _errorMessage.value = e.message ?: context.getString(R.string.market_error_load_failed)
-                AppLogger.e(TAG, "Failed to load full managed market entry ${entry.id}", e)
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
-    fun withdrawEntry(entry: MarketV2PublisherEntrySummary) {
-        updateEntryState(
-            entry = entry,
-            stateCode = "withdrawn",
-            action = { marketStatsApiService.withdrawEntry(entry.id) },
-            successMessage = context.getString(R.string.market_manage_removed, entry.title)
-        )
-    }
-
-    fun openEntryForRevision(
-        entry: MarketV2PublisherEntrySummary,
-        onLoaded: (MarketV2Entry) -> Unit
-    ) {
-        AppLogger.i(
-            TAG,
-            "revision_gate click entryId=${entry.id} stateCode=${entry.stateCode} " +
-                "updatedAt=${entry.updatedAt} next=getMyEntryDetail"
-        )
+    internal fun openEntryForRevision(entry: MarketV2PublisherEntrySummary, onLoaded: (MarketV2Entry) -> Unit) {
+        if (!CreatorPublication(entry).canRevise) return
         openOwnedEntryDetail(entry, onLoaded)
     }
 
-    fun openOwnedEntryDetail(
-        entry: MarketV2PublisherEntrySummary,
-        onLoaded: (MarketV2Entry) -> Unit
-    ) {
-        viewModelScope.launch {
-            if (!githubAuth.isLoggedIn()) {
-                _errorMessage.value = context.getString(R.string.skillmarket_github_login_required)
-                return@launch
-            }
-            if (entry.id.isBlank()) {
-                _errorMessage.value = context.getString(R.string.skillmarket_remove_failed, "entry not found")
-                return@launch
-            }
+    internal fun openOwnedEntryDetail(entry: MarketV2PublisherEntrySummary, onLoaded: (MarketV2Entry) -> Unit) {
+        val publication = CreatorPublication(entry)
+        if (!publication.canRevise && !publication.canResume) return
+        runRequest(entry, fetch = { marketStatsApiService.getMyEntryDetail(entry.id).getOrThrow() }, onLoaded = onLoaded)
+    }
 
-            _isLoading.value = true
-            _errorMessage.value = null
-            try {
-                val fullEntry =
-                    withContext(Dispatchers.IO) {
-                        marketStatsApiService.getMyEntryDetail(entry.id).getOrThrow()
-                    }
-                onLoaded(fullEntry)
-            } catch (e: Exception) {
-                _errorMessage.value = e.message ?: context.getString(R.string.market_error_load_failed)
-                AppLogger.e(TAG, "Failed to load owner detail for managed market entry ${entry.id}", e)
-            } finally {
-                _isLoading.value = false
+    internal fun withdrawEntry(entry: MarketV2PublisherEntrySummary) {
+        if (!CreatorPublication(entry).canRemove) return
+        runRequest(entry, failure = R.string.market_error_action_failed,
+            fetch = { marketStatsApiService.withdrawEntry(entry.id).getOrThrow() }) {
+            _workspace.update { current ->
+                current?.copy(entries = current.entries?.map { existing ->
+                    if (existing.id == entry.id) existing.copy(stateCode = "withdrawn") else existing
+                })
             }
+            OKToast.success(context, context.getString(R.string.market_manage_removed, entry.title), OKToast.LENGTH_SHORT).show()
         }
     }
 
-    private fun updateEntryState(
-        entry: MarketV2PublisherEntrySummary,
-        stateCode: String,
-        action: suspend () -> Result<MarketV2Entry>,
-        successMessage: String
+    // 刷新、详情与移除串行执行，避免迟到的列表覆盖本机刚完成的移除。换号后旧请求不得跳转或写回。
+    private fun <T> runRequest(
+        entry: MarketV2PublisherEntrySummary? = null,
+        refresh: Boolean = false,
+        failure: Int = R.string.market_error_load_failed,
+        fetch: suspend () -> T,
+        onLoaded: (T) -> Unit,
     ) {
-        viewModelScope.launch {
-            if (!githubAuth.isLoggedIn()) {
-                _errorMessage.value = context.getString(R.string.skillmarket_github_login_required)
-                return@launch
-            }
-            if (entry.id.isBlank()) {
-                _errorMessage.value = context.getString(R.string.skillmarket_remove_failed, "entry not found")
-                return@launch
-            }
-
-            _isLoading.value = true
-            _errorMessage.value = null
+        val current = _workspace.value ?: return
+        val accountId = current.user?.id ?: return
+        if (entry != null && current.entries?.contains(entry) != true) return
+        if (request?.isActive == true) {
+            // 返回时自动刷新不能吞掉用户对现有卡片的点击。主动操作优先，重复点击不重复发请求。
+            if (!current.isRefreshing || entry == null) return
+            request?.cancel()
+        }
+        request = viewModelScope.launch {
+            _workspace.update { it?.copy(isLoading = !refresh, isRefreshing = refresh, errorMessage = null) }
             try {
-                action().fold(
-                    onSuccess = {
-                        _entries.value =
-                            _entries.value.map { existing ->
-                                if (existing.id == entry.id) existing.copy(stateCode = stateCode) else existing
-                            }
-                        OKToast.success(context, successMessage, OKToast.LENGTH_SHORT).show()
-                    },
-                    onFailure = { error ->
-                        _errorMessage.value = error.message ?: context.getString(R.string.market_error_action_failed)
-                    }
-                )
+                if (githubAuth.signedInUserIdFlow.first() != accountId) return@launch
+                if (entry != null && entry.id.isBlank()) {
+                    _workspace.update { it?.copy(errorMessage = context.getString(failure)) }
+                    return@launch
+                }
+                val result = fetch()
+                ensureActive()
+                if (githubAuth.signedInUserIdFlow.first() == accountId) onLoaded(result)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: context.getString(R.string.market_error_action_failed)
-                AppLogger.e(TAG, "Failed to update managed market entry", e)
+                ensureActive()
+                _workspace.update { it?.copy(errorMessage = e.message ?: context.getString(failure)) }
+                AppLogger.e(TAG, "创作者中心请求失败", e)
             } finally {
-                _isLoading.value = false
+                if (isActive) {
+                    _workspace.update { it?.copy(isLoading = false, isRefreshing = false) }
+                }
             }
         }
     }

@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat.provider.openai
+import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.PersistentReasoning
 
 import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.ClockCompatibility
 import com.ai.assistance.operit.api.chat.protocol.openai.responses.astra.ClockProtocolStore
@@ -63,6 +64,7 @@ import org.json.JSONObject
 internal class OpenAIRequestExecutor(
     private val calls: ProviderCallState,
     private val clockProfileId: String?,
+    private val thinkingConfigurations: String,
     private val useResponsesApi: Boolean,
     private val apiEndpoint: String,
     private val apiKeyProvider: ApiKeyProvider,
@@ -79,6 +81,10 @@ internal class OpenAIRequestExecutor(
     private val prepareMediaForRequestHook: suspend (Context, List<PromptTurn>) -> Unit,
     private val streamProcessor: OpenAIStreamProcessor,
 ) {
+
+    private val supportsClock by lazy {
+        useResponsesApi && PersistentReasoning.supportsClock(providerType.name, modelName, apiEndpoint, thinkingConfigurations)
+    }
 
     fun applyAuthenticationHeaders(
         builder: Request.Builder,
@@ -367,18 +373,18 @@ internal class OpenAIRequestExecutor(
                 val requestTraceId = "llm_${attemptNumber}_${UUID.randomUUID().toString().substring(0, 8)}"
                 // 每个常规尝试只选钥一次，协议记录必须对应此刻实际使用的凭据。
                 val currentApiKey = apiKeyProvider.getApiKey().trim()
-                val astraBody = (requestBody as? StreamingJsonRequestBody)?.takeIf {
-                    useResponsesApi && AstraMedia.matches(modelName) && ClockCompatibility.isPersistent(it.root)
+                val persistentBody = (requestBody as? StreamingJsonRequestBody)?.takeIf {
+                    useResponsesApi && ClockCompatibility.isPersistent(it.root) && supportsClock
                 }
-                val route = astraBody?.let {
+                val route = persistentBody?.let {
                     ClockProtocolStore.key(clockProfileId.orEmpty(), providerType.name, apiEndpoint, modelName,
                         currentApiKey, ClockCompatibility.hasClock(it.root), customHeaders)
                 }
                 val records = if (route != null && clockProfileId != null) ClockProtocolStore.local(context) else null
                 val revision = if (route != null) records?.revision(route) else null
                 val cached = route != null && records?.lookup(route) == true
-                if (astraBody != null && (cached || route == switchedRoute)) {
-                    ClockCompatibility.useCodex(astraBody.root)
+                if (persistentBody != null && (cached || route == switchedRoute)) {
+                    ClockCompatibility.useCodex(persistentBody.root)
                 }
                 val (request, clientVideo) = createRequest(currentApiKey, requestBody, requestTraceId, stream, attemptNumber)
                 checkCancellation(context)
@@ -409,8 +415,8 @@ internal class OpenAIRequestExecutor(
                     var response = execute()
                     try {
                         // 只处理首个请求的参数拒绝。复用已上传的媒体和本次密钥，不消耗普通重试次数。
-                        if (switchedRoute == null && !cached && astraBody != null && response.code == 400 &&
-                            ClockCompatibility.switchIfRejected(astraBody.root, response.code, response.peekBody(8192L).string())
+                        if (switchedRoute == null && !cached && persistentBody != null && response.code == 400 &&
+                            ClockCompatibility.switchIfRejected(persistentBody.root, response.code, response.peekBody(8192L).string())
                         ) {
                             response.close()
                             calls.activeResponse = null
@@ -420,7 +426,7 @@ internal class OpenAIRequestExecutor(
                             switchedRoute = checkNotNull(route)
                             onNonFatalError(context.getString(R.string.astra_switch_request_protocol))
                             // 旧请求体缓存了字节长度，切换协议后重新计长。
-                            val nextBody = StreamingJsonRequestBody(astraBody.root, astraBody.contentType())
+                            val nextBody = StreamingJsonRequestBody(persistentBody.root, persistentBody.contentType())
                             val next = request.newBuilder().removeHeader("Content-Length").post(nextBody).build()
                             tracedRequest = RequestFailureTrace.attach(next, requestTraceId)
                             emitter.failureTrace = tracedRequest.tag(RequestFailureTrace::class.java)

@@ -86,7 +86,6 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.hub.Workspace
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.mentions.MentionSuggestionPanel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.*
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import com.ai.assistance.operit.ui.main.PendingChatDraftHandler
 import com.ai.assistance.operit.ui.main.screens.GestureStateHolder
 import com.ai.assistance.operit.ui.main.SharedFileHandler
 import java.io.File
@@ -379,16 +378,6 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
         onClearSharedText = SharedFileHandler::clearSharedText,
         onShowMessage = { message, kind -> OKToast.typed(context, message, kind).show() }
     )
-
-    val pendingChatDraft by PendingChatDraftHandler.pendingDraft.collectAsState()
-    LaunchedEffect(pendingChatDraft, isCurrentScreen) {
-        if (!isCurrentScreen) return@LaunchedEffect
-        val draft = pendingChatDraft?.trim().orEmpty()
-        if (draft.isBlank()) return@LaunchedEffect
-
-        actualViewModel.createNewChatWithDraft(draft)
-        PendingChatDraftHandler.clearPendingDraft()
-    }
 
     // 添加WebView刷新相关状态
     val webViewRefreshCounter by actualViewModel.webViewRefreshCounter.collectAsState()

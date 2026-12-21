@@ -84,7 +84,10 @@ internal fun WorkspaceLine(label: String, value: String, icon: ImageVector? = nu
 }
 
 @Composable
-internal fun WorkspaceModelRow(name: String, usage: List<String>, branch: Boolean = false, last: Boolean = false) {
+internal fun WorkspaceModelRow(
+    name: String, usage: List<String>, capabilities: Int,
+    branch: Boolean = false, last: Boolean = false, onClick: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.outlineVariant
     val active = usage.firstOrNull() == stringResource(R.string.mw_chat)
@@ -99,11 +102,14 @@ internal fun WorkspaceModelRow(name: String, usage: List<String>, branch: Boolea
         drawPath(path, line, style = Stroke(.8.dp.toPx()))
         if (!last) drawLine(line, Offset(x, y - r), Offset(x, size.height), .8.dp.toPx())
     }.padding(start = 41.dp) else Modifier
-    Row(stem.fillMaxWidth().heightIn(min = if (branch) 42.dp else 46.dp).padding(vertical = 6.dp),
+    Row(stem.fillMaxWidth().clickable(onClick = onClick).heightIn(min = if (branch) 42.dp else 46.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!branch) Icon(Icons.Outlined.Inventory2, null, Modifier.size(16.dp), tint = muted)
-        Text(name, Modifier.weight(1f), fontSize = if (branch) 13.5.sp else 14.sp,
-            fontWeight = if (branch) FontWeight.Normal else FontWeight.Medium)
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = if (branch) 13.5.sp else 14.sp,
+                fontWeight = if (branch) FontWeight.Normal else FontWeight.Medium)
+            ModelCapabilityIcons(capabilities)
+        }
         if (usage.isEmpty()) {
             Text(stringResource(R.string.mw_free), color = muted, fontSize = 12.sp)
         } else {
@@ -115,5 +121,6 @@ internal fun WorkspaceModelRow(name: String, usage: List<String>, branch: Boolea
                     fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        Icon(Icons.Default.ChevronRight, null, Modifier.size(15.dp), tint = muted)
     }
 }

@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat.provider.openai.astra
+import com.ai.assistance.operit.api.chat.model.astra63Model
 
 import java.io.IOException
 import java.util.Base64
@@ -18,10 +19,9 @@ import org.json.JSONObject
 
 /** 仅处理 Astra Responses，上传和引用共用本次尝试已经选定的端点与请求头。 */
 internal object AstraMedia {
-    private val model = Regex("""gpt-6\.3-astra(?:-\d{4}-\d{2}-\d{2})?""", RegexOption.IGNORE_CASE)
     private const val INLINE_LIMIT = 50 * 1024 * 1024
 
-    fun matches(name: String) = model.matches(name.substringAfterLast('/'))
+    fun matches(name: String) = astra63Model.matches(name.trim().trimEnd('/').substringAfterLast('/'))
 
     internal class FilesNotFound : IOException("Astra Files 上传失败：HTTP 404")
 

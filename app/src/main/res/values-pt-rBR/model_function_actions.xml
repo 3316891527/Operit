@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_follow_chat">Usar modelo do chat</string>
+    <string name="mw_follow_chat_unavailable">Selecione primeiro um modelo válido para o chat principal.</string>
+</resources>

@@ -1,4 +1,6 @@
 package com.ai.assistance.operit.api.chat.runtime
+import com.ai.assistance.operit.data.config.model.atBinding
+import com.ai.assistance.operit.data.config.model.forModel
 
 import android.content.Context
 import com.ai.assistance.operit.api.chat.decorator.FunctionalThinkingAIService
@@ -12,7 +14,6 @@ import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.config.model.ModelParameter
-import com.ai.assistance.operit.data.config.model.getModelByIndex
 import com.ai.assistance.operit.data.config.model.getValidModelIndex
 import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
@@ -54,6 +55,7 @@ class MultiServiceManager(
         val service: AIService,
         val modelConfig: ModelConfigData,
         val modelIndex: Int,
+        val requestConfig: ModelConfigData,
         var activeLeases: Int = 0,
         var retired: Boolean = false,
         var released: Boolean = false
@@ -137,7 +139,7 @@ class MultiServiceManager(
         return ServiceLease(
             closeAction = { releaseLease(managedService) },
             service = managedService.service,
-            modelConfig = managedService.modelConfig,
+            modelConfig = managedService.requestConfig,
             modelParameters = modelParameters
         )
     }
@@ -158,7 +160,7 @@ class MultiServiceManager(
         return ServiceLease(
             closeAction = { releaseLease(managedService) },
             service = managedService.service,
-            modelConfig = managedService.modelConfig,
+            modelConfig = managedService.requestConfig,
             modelParameters = modelParameters
         )
     }
@@ -171,10 +173,11 @@ class MultiServiceManager(
         require(modelIndex >= 0) { "The selected model no longer exists in this profile" }
         val parameters = modelConfigManager.getModelParametersForSnapshot(config)
         return serviceMutex.withLock {
-            val service = createServiceFromConfig(config, modelIndex)
-            val managed = ManagedService(service, config, modelIndex, activeLeases = 1, retired = true)
+            val requestConfig = config.forModel(modelName)
+            val service = createServiceFromConfig(requestConfig)
+            val managed = ManagedService(service, config, modelIndex, requestConfig, activeLeases = 1, retired = true)
             retiredServices.add(managed)
-            ServiceLease({ releaseLease(managed) }, service, config, parameters)
+            ServiceLease({ releaseLease(managed) }, service, requestConfig, parameters)
         }
     }
 
@@ -194,7 +197,8 @@ class MultiServiceManager(
             retireManagedServiceLocked(it)
         }
 
-        val rawService = createServiceFromConfig(config, modelIndex)
+        val requestConfig = config.atBinding(modelIndex)
+        val rawService = createServiceFromConfig(requestConfig)
         // 对话继续由输入栏逐次控制；其他生成类功能使用各自的思考映射。
         val service = if (functionType == FunctionType.CHAT || functionType == FunctionType.MEMORY_EMBEDDING) {
             rawService
@@ -204,6 +208,7 @@ class MultiServiceManager(
         val managedService = ManagedService(
             service = service,
             modelConfig = config,
+            requestConfig = requestConfig,
             modelIndex = modelIndex
         )
         serviceInstances[functionType] = managedService
@@ -237,10 +242,12 @@ class MultiServiceManager(
             customServiceInstances.remove(cacheKey)
             retireManagedServiceLocked(it)
         }
-        val service = createServiceFromConfig(config, normalizedIndex)
+        val requestConfig = config.atBinding(normalizedIndex)
+        val service = createServiceFromConfig(requestConfig)
         val managedService = ManagedService(
             service = service,
             modelConfig = config,
+            requestConfig = requestConfig,
             modelIndex = normalizedIndex
         )
         customServiceInstances[cacheKey] = managedService
@@ -389,27 +396,9 @@ class MultiServiceManager(
         }
     }
 
-    /** 根据配置创建AIService实例 */
-    private suspend fun createServiceFromConfig(config: ModelConfigData, modelIndex: Int): AIService {
-        // 使用公共函数计算有效索引
-        val actualIndex = getValidModelIndex(config.modelName, modelIndex)
-        
-        // 记录越界警告
-        if (actualIndex != modelIndex && modelIndex != 0) {
-            val modelList = config.modelName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            AppLogger.w(TAG, "模型索引 $modelIndex 超出范围(0-${modelList.size - 1})，自动使用第一个模型")
-        }
-        
-        // 根据实际索引选择具体模型
-        val selectedModelName = getModelByIndex(config.modelName, actualIndex)
-        
-        // 创建一个临时配置，使用选中的模型名称
-        val configWithSelectedModel = config.copy(modelName = selectedModelName)
-        
-        AppLogger.d(TAG, "创建服务: 原始模型='${config.modelName}', 选中模型='$selectedModelName' (请求索引=$modelIndex, 实际索引=$actualIndex)")
-
-        val rawService = serviceFactory(configWithSelectedModel, modelConfigManager, context)
-
+    // 服务和租约共享同一份已选型号的快照，缓存失效比较仍使用整份原配置。
+    private suspend fun createServiceFromConfig(config: ModelConfigData): AIService {
+        val rawService = serviceFactory(config, modelConfigManager, context)
         val requestLimitPerMinute = config.requestLimitPerMinute.coerceAtLeast(0)
         val maxConcurrentRequests = config.maxConcurrentRequests.coerceAtLeast(0)
 
@@ -465,7 +454,7 @@ class MultiServiceManager(
     suspend fun getModelConfigForFunction(functionType: FunctionType): ModelConfigData {
         ensureInitialized()
         val configMapping = functionalConfigManager.getConfigMappingForFunction(functionType)
-        return modelConfigManager.getModelConfigFlow(configMapping.configId).first()
+        return modelConfigManager.getModelConfigFlow(configMapping.configId).first().let { it.forModel(configMapping.resolveModelId(it.modelName)) }
     }
 
     /** 获取指定配置ID的模型配置 */
@@ -492,21 +481,21 @@ class MultiServiceManager(
         val config = modelConfigManager.getModelConfigFlow(configMapping.configId).first()
         
         // 检查模型配置是否启用了直接图片处理
-        return config.enableDirectImageProcessing
+        return config.forModel(configMapping.resolveModelId(config.modelName)).enableDirectImageProcessing
     }
 
     suspend fun hasAudioRecognitionConfigured(): Boolean {
         ensureInitialized()
         val configMapping = functionalConfigManager.getConfigMappingForFunction(FunctionType.AUDIO_RECOGNITION)
         val config = modelConfigManager.getModelConfigFlow(configMapping.configId).first()
-        return config.enableDirectAudioProcessing
+        return config.forModel(configMapping.resolveModelId(config.modelName)).enableDirectAudioProcessing
     }
 
     suspend fun hasVideoRecognitionConfigured(): Boolean {
         ensureInitialized()
         val configMapping = functionalConfigManager.getConfigMappingForFunction(FunctionType.VIDEO_RECOGNITION)
         val config = modelConfigManager.getModelConfigFlow(configMapping.configId).first()
-        return config.enableDirectVideoProcessing
+        return config.forModel(configMapping.resolveModelId(config.modelName)).enableDirectVideoProcessing
     }
 
 }

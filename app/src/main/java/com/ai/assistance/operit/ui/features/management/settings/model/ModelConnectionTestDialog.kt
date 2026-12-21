@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
+import com.ai.assistance.operit.data.config.model.atBinding
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -103,11 +104,10 @@ internal fun ConnectionAction(
                     val binding = activeBinding()
                     val saved = manager.requireModelConfig(binding.configId)
                     ensureActive()
-                    progress = ConnectionTestProgress(saved)
                     val index = requireNotNull(saved.connectionTargetIndex(binding)) {
                         context.getString(R.string.model_probe_choose_chat)
                     }
-                    progress = progress.copy(targetModel = getModelByIndex(saved.modelName, index))
+                    progress = ConnectionTestProgress(saved.atBinding(index)).copy(targetModel = getModelByIndex(saved.modelName, index))
                     val report = ModelConfigConnectionTester.runWithProgress(
                         context, manager, saved, requestedModelIndex = index,
                         onActiveServiceChanged = { service = it },

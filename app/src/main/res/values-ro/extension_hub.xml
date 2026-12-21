@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_market_title">Piață de extensii</string>
+    <string name="hub_mcp_short">MCP</string>
+    <string name="hub_plugin_sort">Sortare module</string>
+    <string name="hub_local">Local</string>
+    <string name="hub_resource_short">Pachet %1$s</string>
+    <string name="hub_expand">Extinde tot</string>
+    <string name="hub_collapse">Restrânge tot</string>
+    <string name="hub_auto">Automatizare</string>
+    <string name="hub_experimental">Experimental</string>
+    <string name="hub_draw">Desen</string>
+    <string name="hub_imported_label">Importate</string>
+    <string name="hub_import_skill">Importă abilitate</string>
+    <string name="hub_services">Servicii</string>
+    <string name="hub_add_service">Adaugă serviciu</string>
+    <string name="hub_add_mcp">Adaugă serviciu MCP</string>
+    <string name="hub_running">Servicii active</string>
+    <string name="hub_stopped">Servicii oprite</string>
+    <string name="hub_empty_mcp">Niciun serviciu MCP</string>
+    <string name="hub_mcp_hint">Instalează din piață sau conectează un serviciu la distanță.</string>
+    <string name="hub_repo">Depozit</string>
+    <string name="hub_zip">ZIP</string>
+    <string name="hub_remote">La distanță</string>
+    <string name="hub_config">Config.</string>
+    <string name="hub_manual">Manual</string>
+    <string name="hub_editors">Recomandate</string>
+    <string name="hub_browse_categories">Explorează categoriile</string>
+    <string name="hub_all_categories">Toate categoriile</string>
+    <string name="hub_earlier">Mai vechi</string>
+    <string name="hub_load_more">Încarcă mai multe</string>
+    <string name="hub_get">Obține</string>
+    <string name="hub_incompatible">Incompatibil</string>
+    <string name="creator_connected">GitHub conectat</string>
+    <string name="creator_artifact">Script sau pachet de instrumente</string>
+    <string name="creator_local">Alege un script sau un fișier .toolpkg local</string>
+    <string name="creator_skill_repo">Importă o abilitate dintr-un depozit GitHub</string>
+    <string name="creator_mcp">Server MCP</string>
+    <string name="creator_mcp_repo">Importă un server dintr-un depozit GitHub</string>
+    <string name="creator_all_status">Toate stările</string>
+    <string name="creator_search">Caută după titlu sau categorie</string>
+    <string name="creator_revise">Modifică și retrimite</string>
+    <string name="creator_retry_filter">Vezi toate publicările</string>
+    <string name="creator_logout">Te deconectezi de la acest cont GitHub?</string>
+</resources>

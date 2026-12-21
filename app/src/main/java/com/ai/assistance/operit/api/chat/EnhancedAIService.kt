@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.api.chat
+import com.ai.assistance.operit.data.config.model.atBinding
 
 import com.ai.assistance.operit.core.agent.SubagentContextHistory
 import com.ai.assistance.operit.core.agent.selectSubagentThinking
@@ -735,7 +736,8 @@ class EnhancedAIService private constructor(context: Context) {
         val config = getModelConfigForFunction(
             functionType = functionType,
             chatModelConfigIdOverride = chatModelConfigIdOverride,
-            chatModelIndexOverride = chatModelIndexOverride
+            chatModelIndexOverride = chatModelIndexOverride,
+            chatModelIdOverride = chatModelIdOverride,
         )
         return Pair("$provider/${config.name}", modelName)
     }
@@ -743,12 +745,13 @@ class EnhancedAIService private constructor(context: Context) {
     suspend fun getModelConfigForFunction(
         functionType: FunctionType,
         chatModelConfigIdOverride: String? = null,
-        chatModelIndexOverride: Int? = null
+        chatModelIndexOverride: Int? = null,
+        chatModelIdOverride: String? = null,
     ): ModelConfigData {
         ensureInitialized()
         val overrideConfigId = chatModelConfigIdOverride?.takeIf { it.isNotBlank() }
         return if (functionType == FunctionType.CHAT && overrideConfigId != null) {
-            multiServiceManager.getModelConfigForConfig(overrideConfigId)
+            multiServiceManager.getModelConfigForConfig(overrideConfigId).atBinding(chatModelIndexOverride ?: 0, chatModelIdOverride)
         } else {
             multiServiceManager.getModelConfigForFunction(functionType)
         }
@@ -882,13 +885,15 @@ class EnhancedAIService private constructor(context: Context) {
         chatModelIndexOverride: Int? = null,
         memorySpaceIdOverride: String? = null,
         stream: Boolean = true,
-        publishEstimate: Boolean = true
+        publishEstimate: Boolean = true,
+        chatModelIdOverride: String? = null,
     ): RequestWindowSnapshot {
         val modelConfig =
             getModelConfigForFunction(
                 functionType = functionType,
                 chatModelConfigIdOverride = chatModelConfigIdOverride,
-                chatModelIndexOverride = chatModelIndexOverride
+                chatModelIndexOverride = chatModelIndexOverride,
+                chatModelIdOverride = chatModelIdOverride,
             )
         val preparedHistory =
             prepareConversationHistory(
@@ -922,7 +927,8 @@ class EnhancedAIService private constructor(context: Context) {
             getAIServiceForFunction(
                 functionType = functionType,
                 chatModelConfigIdOverride = chatModelConfigIdOverride,
-                chatModelIndexOverride = chatModelIndexOverride
+                chatModelIndexOverride = chatModelIndexOverride,
+                chatModelIdOverride = chatModelIdOverride,
             )
         val availableTools =
             getAvailableToolsForFunction(

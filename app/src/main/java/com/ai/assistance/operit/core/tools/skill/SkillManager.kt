@@ -27,11 +27,11 @@ class SkillManager private constructor(private val context: Context) {
     private val availableSkills = mutableMapOf<String, SkillPackage>()
     private val skillLoadErrors = mutableMapOf<String, String>()
 
-    private fun getSkillsRootDir(): File {
+    private fun getSkillsRootDir(create: Boolean = true): File {
         val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         val operitDir = File(downloadsDir, "Operit")
         val skillsDir = File(operitDir, "skills")
-        if (!skillsDir.exists()) {
+        if (create && !skillsDir.exists()) {
             skillsDir.mkdirs()
         }
         return skillsDir
@@ -62,9 +62,7 @@ class SkillManager private constructor(private val context: Context) {
         for (child in children) {
             if (!child.isDirectory) continue
 
-            val skillFile = File(child, "SKILL.md").let { primary ->
-                if (primary.exists()) primary else File(child, "skill.md")
-            }
+            val skillFile = skillFileIn(child)
 
             if (!skillFile.exists() || !skillFile.isFile) {
                 skillLoadErrors[child.name] = context.getString(
@@ -103,6 +101,20 @@ class SkillManager private constructor(private val context: Context) {
                 )
             }
         }
+    }
+
+    // 内置技能只读取指定目录的元数据，不刷新或改写全局扫描结果。
+    internal fun installedNameInDirectory(directoryName: String): String? {
+        require(directoryName.isNotBlank() && directoryName !in setOf(".", "..") && File(directoryName).name == directoryName)
+        val directory = File(getSkillsRootDir(create = false), directoryName)
+        val skillFile = skillFileIn(directory)
+        if (!skillFile.isFile) return null
+        return parseSkillMetadata(skillFile).first
+    }
+
+    private fun skillFileIn(directory: File): File {
+        val primary = File(directory, "SKILL.md")
+        return if (primary.exists()) primary else File(directory, "skill.md")
     }
 
     private fun parseSkillMetadata(skillFile: File): Pair<String, String> {

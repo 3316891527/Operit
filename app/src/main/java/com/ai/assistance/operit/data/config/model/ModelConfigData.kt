@@ -290,12 +290,17 @@ data class ModelConfigData(
         internal val enablePersistentClock: Boolean = false,
         // 只随配置保存和备份，不参与请求参数或规则编辑器的 JSON。
         internal val thinkingPresetHistory: JsonObject? = null,
+        // 用原始模型 ID 保留差异，不以列表索引或名称别名作为持久化键。
+        internal val modelOverrides: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap(),
+        internal val walletProtocol: String = "",
+
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()
 
     internal val hasProviderCredentials: Boolean
-        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders))
+        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders)) ||
+            modelOverrides.values.any { "headers" in it }
 
     internal val usesApiKeyPool: Boolean
         get() = apiKeys.size > 1
@@ -375,7 +380,11 @@ data class ModelConfigSummary(
         val thinkingConfigurations: String = "[]",
         val thinkingOptionId: String = "",
         val modelIndex: Int = 0,
-        // 目录只需知道是否存在记录和展示顺序，不携带任何密钥内容。
+        // 目录只保留展示所需的状态，不携带任何密钥或请求头内容。
+        @kotlinx.serialization.Transient internal val walletIdentity: String? = null,
+        @kotlinx.serialization.Transient internal val walletReadingId: String? = null,
+        @kotlinx.serialization.Transient internal val defaultCapabilities: Int = 0,
+        @kotlinx.serialization.Transient internal val modelCapabilities: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
         @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
 )

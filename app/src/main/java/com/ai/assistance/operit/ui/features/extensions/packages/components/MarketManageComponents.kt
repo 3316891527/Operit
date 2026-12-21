@@ -1,65 +1,50 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.components.CustomScaffold
-import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketReviewReason
+import com.ai.assistance.operit.ui.features.extensions.packages.management.HubDivider
+import com.ai.assistance.operit.ui.features.extensions.packages.management.hubIcon
+import com.ai.assistance.operit.ui.features.extensions.packages.market.CreatorPublication
+import com.ai.assistance.operit.ui.features.extensions.packages.market.CreatorStatus
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketReviewState
 import com.ai.assistance.operit.ui.features.extensions.packages.market.labelResId
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MarketManageScaffold(
+internal fun MarketManageScaffold(
+    state: LazyListState,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
-    embedded: Boolean = false,
+    embedded: Boolean,
     content: LazyListScope.() -> Unit,
 ) {
     val body: @Composable (PaddingValues) -> Unit = { paddingValues ->
@@ -68,322 +53,192 @@ fun MarketManageScaffold(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(paddingValues),
         ) {
-            // Account, publish actions and records share one scroller, including on small screens.
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+                state = state, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
         }
     }
-    if (embedded) {
-        body(PaddingValues(0.dp))
-    } else {
-        CustomScaffold { body(it) }
-    }
+    if (embedded) body(PaddingValues(0.dp)) else CustomScaffold { body(it) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MarketManageItemCard(
-    title: String,
+internal fun MarketManageItemCard(
+    publication: CreatorPublication,
     description: String,
-    modifier: Modifier = Modifier,
-    showActions: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    leadingContent: @Composable RowScope.() -> Unit = {},
-    headerContent: @Composable RowScope.() -> Unit = {},
-    supportingContent: @Composable ColumnScope.() -> Unit = {},
-    actions: @Composable RowScope.() -> Unit
+    icon: String,
+    onOpen: () -> Unit,
+    onReview: () -> Unit,
+    onEdit: () -> Unit,
+    onVersion: () -> Unit,
+    onRevise: () -> Unit,
+    onRemove: () -> Unit,
 ) {
-    val clickableModifier =
-        if (onClick != null) {
-            modifier.clickable(onClick = onClick)
-        } else {
-            modifier
+    val colors = MaterialTheme.colorScheme
+    val entry = publication.entry
+    val review = publication.review
+    val feedback = buildList {
+        if (review.reasons.isNotEmpty()) {
+            add(review.reasons.map { stringResource(it.labelResId()) }.joinToString(" · "))
         }
-
-    Box(modifier = clickableModifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, content = leadingContent)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        headerContent()
+        entry.reviewDetail?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+    }.joinToString("\n")
+    CreatorPanel {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
+            .padding(start = 14.dp, end = 14.dp, top = 15.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(40.dp).background(colors.primaryContainer, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(hubIcon(icon), null, Modifier.size(21.dp), tint = colors.onPrimaryContainer)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Top) {
+                    Text(entry.title, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (publication.published) {
+                        CreatorBlueBadge(stringResource(R.string.published),
+                            Modifier.widthIn(max = 112.dp).testTag("creator-published"), checked = true)
+                    } else {
+                        Icon(hubIcon("chevron-right"), null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                     }
                 }
+                Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
-
-            if (description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                content = supportingContent
-            )
-
-            if (showActions) {
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    actions()
+        }
+        Column(Modifier.fillMaxWidth().clickable(role = Role.Button,
+            onClickLabel = stringResource(R.string.market_manage_review_dialog_title), onClick = onReview)
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+            MarketManageReviewFlow(publication)
+            if (feedback.isNotBlank()) {
+                val attention = publication.canRevise || review.state == MarketReviewState.REJECTED
+                val tint = if (attention) colors.error else colors.onSurfaceVariant
+                val bg = tint.copy(alpha = 0.09f).compositeOver(colors.surfaceContainer)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(10.dp)).padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(hubIcon("message-square-text"), null, Modifier.size(15.dp), tint = tint)
+                    Text(feedback, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = tint,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Icon(hubIcon("chevron-right"), null, Modifier.size(14.dp), tint = tint)
                 }
             }
         }
+        if (publication.canPublishVersion || publication.canRevise || publication.canRemove ||
+            publication.status == CreatorStatus.PENDING) {
+            HubDivider(Modifier.padding(horizontal = 14.dp))
+            CreatorActions(publication, onEdit, onVersion, onRevise, onRemove, onReview)
+        }
     }
 }
 
+/** 文本与节点共用等宽列；布局方向变化时连接线也随进度方向翻转。 */
 @Composable
-fun MarketManageLabelChip(
-    text: String,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+internal fun MarketManageReviewFlow(publication: CreatorPublication) {
+    val colors = MaterialTheme.colorScheme
+    val status = publication.status
+    val review = publication.review.state
+    val approved = review == MarketReviewState.APPROVED
+    val middle = when (review) {
+        MarketReviewState.APPROVED -> colors.primary
+        MarketReviewState.PENDING -> colors.tertiary
+        MarketReviewState.CHANGES_REQUESTED, MarketReviewState.REJECTED -> colors.error
+        MarketReviewState.WITHDRAWN -> colors.onSurfaceVariant
     }
-}
-
-@Composable
-fun MarketManageReviewFlow(
-    reviewState: MarketReviewState,
-    isOpen: Boolean,
-    listingState: String,
-    modifier: Modifier = Modifier,
-) {
-    val submittedColor = MaterialTheme.colorScheme.primary
-    val reviewColor = marketReviewFlowColor(reviewState)
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
-    val isPendingListing = listingState == "pending_listing"
-    val publicationActive = reviewState == MarketReviewState.APPROVED && isOpen && !isPendingListing
-    val publicationColor = if (publicationActive) submittedColor else MaterialTheme.colorScheme.outline
-    val publicationLabel = when {
-        publicationActive -> stringResource(R.string.published)
-        reviewState == MarketReviewState.APPROVED -> stringResource(R.string.market_review_step_scheduled)
-        else -> stringResource(R.string.market_review_step_unlisted)
+    val last = when (status) {
+        CreatorStatus.PUBLISHED -> R.string.published
+        CreatorStatus.SCHEDULED -> R.string.market_review_step_scheduled
+        else -> R.string.market_review_step_unlisted
     }
-    val firstConnector = if (reviewState == MarketReviewState.APPROVED) submittedColor else trackColor
-    val secondConnector = if (publicationActive) submittedColor else trackColor
-
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
-            val points = listOf(1f / 6f, 0.5f, 5f / 6f).map { Offset(size.width * it, size.height / 2f) }
-            val radius = 5.dp.toPx()
-            // Lines stretch between node centres; drawing them first keeps the nodes clearly visible.
-            val nodeInset = Offset(radius, 0f)
-            drawLine(firstConnector, points[0] + nodeInset, points[1] - nodeInset, strokeWidth = 2.dp.toPx())
-            drawLine(secondConnector, points[1] + nodeInset, points[2] - nodeInset, strokeWidth = 2.dp.toPx())
-            drawCircle(submittedColor, radius, points[0])
-            drawCircle(reviewColor, radius, points[1])
-            if (publicationActive) {
-                drawCircle(publicationColor, radius, points[2])
-            } else {
-                drawCircle(publicationColor, radius, points[2], style = Stroke(width = 2.dp.toPx()))
+    val label = if (publication.canRevise) R.string.market_creator_needs_changes else review.labelResId()
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+                val space = size.width / 3f
+                val gap = 11.dp.toPx()
+                for (i in 0..1) {
+                    val start = center.x + (i - 1) * space * direction
+                    val completed = if (i == 0) approved else publication.published
+                    drawLine(
+                        if (completed) colors.primary.copy(alpha = 0.64f) else colors.outlineVariant,
+                        Offset(start + gap * direction, center.y), Offset(start + (space - gap) * direction, center.y),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = if (completed) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                StepMarker(true, "check", colors.primary)
+                StepMarker(approved, status.icon, middle)
+                StepMarker(publication.published, "circle", colors.outline)
             }
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            listOf(
-                stringResource(R.string.market_review_step_submitted) to submittedColor,
-                stringResource(reviewState.labelResId()) to reviewColor,
-                publicationLabel to publicationColor,
-            ).forEach { (label, color) ->
-                Text(
-                    text = label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = color,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
+            listOf(R.string.market_review_step_submitted to colors.primary, label to middle,
+                last to if (publication.published) colors.primary else colors.onSurfaceVariant).forEach { (res, tint) ->
+                Text(stringResource(res), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                    color = tint, textAlign = TextAlign.Center)
             }
         }
     }
 }
 
 @Composable
-private fun marketReviewFlowColor(reviewState: MarketReviewState): Color {
-    return when (reviewState) {
-        MarketReviewState.PENDING -> MaterialTheme.colorScheme.tertiary
-        MarketReviewState.APPROVED -> MaterialTheme.colorScheme.primary
-        MarketReviewState.CHANGES_REQUESTED -> MaterialTheme.colorScheme.secondary
-        MarketReviewState.REJECTED -> MaterialTheme.colorScheme.error
-        MarketReviewState.WITHDRAWN -> MaterialTheme.colorScheme.outline
-    }
-}
-
-@Composable
-fun MarketManageReviewStatusChip(
-    reviewState: MarketReviewState,
-    modifier: Modifier = Modifier
-) {
-    val label =
-        stringResource(reviewState.labelResId())
-    val containerColor =
-        when (reviewState) {
-            MarketReviewState.PENDING -> MaterialTheme.colorScheme.tertiaryContainer
-            MarketReviewState.APPROVED -> MaterialTheme.colorScheme.secondaryContainer
-            MarketReviewState.CHANGES_REQUESTED -> MaterialTheme.colorScheme.primaryContainer
-            MarketReviewState.REJECTED -> MaterialTheme.colorScheme.errorContainer
-            MarketReviewState.WITHDRAWN -> MaterialTheme.colorScheme.surfaceVariant
+private fun RowScope.StepMarker(complete: Boolean, icon: String, color: Color) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        if (complete) {
+            Box(Modifier.size(15.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(hubIcon("check"), null, Modifier.size(11.dp), tint = colors.onPrimary)
+            }
+        } else {
+            Icon(hubIcon(icon), null, Modifier.size(16.dp), tint = color)
         }
-    val contentColor =
-        when (reviewState) {
-            MarketReviewState.PENDING -> MaterialTheme.colorScheme.onTertiaryContainer
-            MarketReviewState.APPROVED -> MaterialTheme.colorScheme.onSecondaryContainer
-            MarketReviewState.CHANGES_REQUESTED -> MaterialTheme.colorScheme.onPrimaryContainer
-            MarketReviewState.REJECTED -> MaterialTheme.colorScheme.onErrorContainer
-            MarketReviewState.WITHDRAWN -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+}
+
+/** 移除始终单独靠末端，窄屏或长译文仅让常用操作换行，不把它们折进菜单。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CreatorActions(
+    publication: CreatorPublication, onEdit: () -> Unit, onVersion: () -> Unit, onRevise: () -> Unit,
+    onRemove: () -> Unit, onReview: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (publication.canEdit) CreatorAction(R.string.edit, "pencil", onEdit)
+            if (publication.canPublishVersion) CreatorAction(R.string.market_publish_new_version, "upload", onVersion, primary = true)
+            if (publication.canRevise) CreatorAction(R.string.creator_revise, "send", onRevise, primary = true)
+            if (publication.status == CreatorStatus.PENDING) CreatorAction(R.string.market_manage_review_dialog_title, "clock-3", onReview)
         }
-
-    MarketManageLabelChip(
-        text = label,
-        containerColor = containerColor,
-        contentColor = contentColor,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun MarketManageReviewReasonChip(
-    reason: MarketReviewReason,
-    modifier: Modifier = Modifier
-) {
-    val label =
-        stringResource(reason.labelResId())
-
-    MarketManageLabelChip(
-        text = label,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun RowScope.MarketManageSecondaryActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (publication.canRemove) {
+            CreatorAction(R.string.remove, "trash-2", onRemove, Modifier.widthIn(max = 108.dp), tint = colors.error)
+        }
     }
 }
 
 @Composable
-fun RowScope.MarketManageDangerActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit
+private fun CreatorAction(
+    label: Int, icon: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    primary: Boolean = false, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.error
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.error,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-fun RowScope.MarketManageVersionActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-    }
-}
-
-@Composable
-fun RowScope.MarketManagePrimaryActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val colors = MaterialTheme.colorScheme
+    val ink = if (primary) colors.primary else tint
+    val base = colors.surfaceContainer.copy(alpha = 1f)
+    val fill = if (primary) colors.primary.copy(alpha = 0.13f).compositeOver(base) else base
+    Surface(onClick = onClick, modifier = modifier.testTag("creator-action-$icon"), shape = RoundedCornerShape(10.dp),
+        color = fill, contentColor = ink) {
+        Row(Modifier.heightIn(min = 34.dp).padding(horizontal = if (primary) 10.dp else 7.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(hubIcon(icon), null, Modifier.size(15.dp))
+            Text(stringResource(label), color = ink, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

@@ -10,7 +10,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -152,10 +153,22 @@ private fun GridCell(label: String, selected: Boolean, modifier: Modifier, check
         .background(if (selected) colors.primary.copy(alpha = 0.09f) else colors.surfaceContainerLow)
         .border(1.dp, if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.45f), shape)
         .then(action).padding(horizontal = 5.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (selected && check) Icon(Icons.Default.Check, null, Modifier.size(13.dp), tint = colors.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                color = if (selected) colors.primary else colors.onSurfaceVariant)
+        val textColor = if (selected) colors.primary else colors.onSurfaceVariant
+        if (check) {
+            // 两种状态占用同样的空间，选择与取消时长标签不重新换行。
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center, color = textColor)
+                Icon(
+                    if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (selected) colors.primary else colors.outline,
+                )
+            }
+        } else {
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = textColor)
         }
         if (custom) Box(Modifier.align(Alignment.TopEnd).size(5.dp).background(colors.primary, CircleShape))
     }

@@ -292,6 +292,36 @@ class FunctionalConfigManager(
         }
     }
 
+    /** 一次性复制全局主对话的模型绑定，不改变向量模型和各功能的思考偏好。 */
+    internal suspend fun assignOtherFunctionsToChatModel(
+        modelConfigManager: ModelConfigManager = ModelConfigManager(context),
+    ): Boolean {
+        var assigned = false
+        configDataStore.edit { preferences ->
+            val mapping = readFunctionConfigMapping(preferences)
+            val chat = mapping.getValue(FunctionType.CHAT)
+            if (chat.configId.isBlank()) return@edit
+            val profile = try {
+                modelConfigManager.requireModelConfig(chat.configId)
+            } catch (_: IllegalArgumentException) {
+                return@edit
+            }
+            // 显式模型 ID 必须仍存在。只有旧绑定没有模型 ID 时才读取原始列表中的索引。
+            val models = getModelList(profile.modelName)
+            val index = chat.modelId?.let(models::indexOf) ?: chat.modelIndex
+            val modelId = models.getOrNull(index) ?: return@edit
+            val updated = mapping.mapValues { (function, binding) ->
+                when (function) {
+                    FunctionType.CHAT, FunctionType.MEMORY_EMBEDDING -> binding
+                    else -> binding.copy(configId = chat.configId, modelIndex = index, modelId = modelId)
+                }
+            }
+            if (updated != mapping) writeFunctionConfigMapping(preferences, updated)
+            assigned = true
+        }
+        return assigned
+    }
+
     // 重置指定功能的配置为默认
     suspend fun resetFunctionConfig(functionType: FunctionType) {
         setConfigForFunction(functionType, if (functionType == FunctionType.MEMORY_EMBEDDING) "" else DEFAULT_CONFIG_ID)

@@ -814,25 +814,6 @@ class ChatViewModel(context: Context) : ViewModel() {
         )
     }
 
-    fun createNewChatWithDraft(draft: String) {
-        val trimmedDraft = draft.trim()
-        if (trimmedDraft.isBlank()) return
-
-        viewModelScope.launch {
-            val previousChatId = chatHistoryDelegate.currentChatId.value
-            chatHistoryDelegate.createNewChat()
-            chatHistoryDelegate.currentChatId
-                .filter { chatId -> chatId != null && chatId != previousChatId }
-                .first()
-            messageProcessingDelegate.updateUserMessage(
-                TextFieldValue(
-                    text = trimmedDraft,
-                    selection = TextRange(trimmedDraft.length)
-                )
-            )
-        }
-    }
-
     fun switchChat(chatId: String) {
         // 切换对话后取消旧对话的页面打开任务，避免更新错误的工作区。
         cancelWorkspaceOpen()

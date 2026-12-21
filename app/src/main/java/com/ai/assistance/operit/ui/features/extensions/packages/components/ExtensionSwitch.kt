@@ -17,8 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
@@ -32,6 +33,7 @@ internal fun ExtensionSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
+    hapticsEnabled: Boolean = true,
 ) {
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
@@ -39,6 +41,7 @@ internal fun ExtensionSwitch(
         label = "extensionSwitch",
     )
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val track = lerp(colors.surfaceContainerHighest, colors.primary, progress)
     val thumb = lerp(colors.outline, colors.onPrimary, progress)
@@ -48,21 +51,21 @@ internal fun ExtensionSwitch(
             // The larger touch target must not paint a rectangular press indication around the track.
             .toggleable(value = checked, enabled = enabled, role = Role.Switch,
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
-                onValueChange = onCheckedChange)
+                onValueChange = { value ->
+                    // 只响应用户切换，读入已保存状态或重组时不震动。
+                    if (enabled && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onCheckedChange(value)
+                })
             .then(if (compact) Modifier else Modifier.minimumInteractiveComponentSize()),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(width = 52.dp, height = 32.dp)) {
+        Canvas(Modifier.size(width = 39.dp, height = 23.dp)) {
             val radius = CornerRadius(size.height / 2)
             drawRoundRect(track.copy(alpha = alpha), cornerRadius = radius)
-            drawRoundRect(colors.outline.copy(alpha = (1f - progress) * alpha),
-                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-                size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-                cornerRadius = radius, style = Stroke(width = 2.dp.toPx()))
-            val height = 20.dp.toPx()
-            val width = height + 8.dp.toPx() * (4f * progress * (1f - progress))
+            val height = 17.dp.toPx()
+            val width = height + 5.dp.toPx() * (4f * progress * (1f - progress))
             val travel = if (rtl) 1f - progress else progress
-            val center = 16.dp.toPx() + 20.dp.toPx() * travel
+            val center = 11.5.dp.toPx() + 16.dp.toPx() * travel
             drawRoundRect(thumb.copy(alpha = alpha),
                 topLeft = Offset(center - width / 2, (size.height - height) / 2),
                 size = Size(width, height), cornerRadius = CornerRadius(height / 2))

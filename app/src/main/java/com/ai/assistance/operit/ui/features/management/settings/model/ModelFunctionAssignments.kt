@@ -47,19 +47,50 @@ internal fun ModelFunctionAssignments(
     var editingFunction by remember { mutableStateOf<FunctionType?>(null) }
     var preferences by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
-    var resetting by remember { mutableStateOf(false) }
+    var savingAssignments by remember { mutableStateOf(false) }
+    fun saveAssignments(action: suspend () -> Unit) {
+        if (savingAssignments) return
+        savingAssignments = true
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("ModelFunctionAssignments", "保存批量功能配置失败：${e.javaClass.simpleName}")
+                OKToast.error(context, R.string.save_failed, OKToast.LENGTH_SHORT).show()
+            } finally {
+                savingAssignments = false
+            }
+        }
+    }
     val group = selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { WorkspaceGroupButton(group, onGroup) }
         Text(stringResource(R.string.mw_candidates, selection.availableConfigs.sumOf { it.workspaceModels().size }),
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(enabled = !savingAssignments, onClick = {
+            saveAssignments {
+                if (functionalManager.assignOtherFunctionsToChatModel()) {
+                    OKToast.success(context, R.string.save_successful).show()
+                } else {
+                    OKToast.warning(context, R.string.mw_follow_chat_unavailable).show()
+                }
+            }
+        }) {
+            Icon(Icons.Default.Link, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.mw_follow_chat))
+        }
+    }
     FunctionType.values().forEach { function ->
         val mapping = mappings[function]
         val config = selection.visibleBinding(mapping)
         WorkspaceDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clickable { preferences = false; editingFunction = function }
+            Row(Modifier.weight(1f).clickable(enabled = !savingAssignments) { preferences = false; editingFunction = function }
                 .heightIn(min = 62.dp).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(functionIcon(function), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -75,7 +106,7 @@ internal fun ModelFunctionAssignments(
                 else Icon(if (mapping?.configId.isNullOrEmpty()) Icons.Default.Add else Icons.Default.Folder,
                     null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { preferences = true; editingFunction = function }) {
+            IconButton(enabled = !savingAssignments, onClick = { preferences = true; editingFunction = function }) {
                 Icon(Icons.Default.MoreHoriz, stringResource(R.string.model_workspace_more_actions), Modifier.size(19.dp))
             }
         }
@@ -85,30 +116,22 @@ internal fun ModelFunctionAssignments(
     WorkspaceDivider()
     WorkspaceLine(stringResource(R.string.subagent_model_pool), stringResource(R.string.mw_models, agentCount),
         Icons.Default.AccountTree, onOpenSubagentModels)
-    TextButton(onClick = { showReset = true }) { Text(stringResource(R.string.reset_all_functions_to_default)) }
+    TextButton(enabled = !savingAssignments, onClick = { showReset = true }) {
+        Text(stringResource(R.string.reset_all_functions_to_default))
+    }
     editingFunction?.let { function ->
         val mapping = mappings[function] ?: return@let
         ModelFunctionAssignmentDialog(function, selection, mapping, preferences, saveCoordinator, onGroup) { editingFunction = null }
     }
     if (showReset) {
-        val dismiss = { if (!resetting) showReset = false }
+        val dismiss = { if (!savingAssignments) showReset = false }
         ModelWorkspaceDialog(stringResource(R.string.reset_all_functions_to_default), dismiss) {
             Text(stringResource(R.string.mw_reset_note))
-            WorkspaceConfirm(!resetting, dismiss, stringResource(R.string.confirm)) {
-                resetting = true
-                scope.launch {
-                    try {
-                        functionalManager.resetAllFunctionConfigs()
-                        EnhancedAIService.refreshAllServices(context)
-                        showReset = false
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.e("ModelFunctionAssignments", "重置功能配置失败", e)
-                        OKToast.error(context, R.string.save_failed, OKToast.LENGTH_SHORT).show()
-                    } finally {
-                        resetting = false
-                    }
+            WorkspaceConfirm(!savingAssignments, dismiss, stringResource(R.string.confirm)) {
+                saveAssignments {
+                    functionalManager.resetAllFunctionConfigs()
+                    EnhancedAIService.refreshAllServices(context)
+                    showReset = false
                 }
             }
         }
