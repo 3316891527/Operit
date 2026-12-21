@@ -3167,19 +3167,15 @@ class ChatHistoryManager private constructor(private val context: Context) {
         return withContext(Dispatchers.IO) {
             try {
                 val startedAt = SystemClock.elapsedRealtime()
-                // 共用事务快照，保留候选数量并仅读取选中候选正文。
-                val snapshot = chatContentDao.getRuntimeMessagesForChatWindow(
+                val messages = chatContentDao.getDisplayMessagesForChatWindow(
                     chatId = chatId,
                     startTimestampInclusive = startTimestampInclusive,
                     endTimestampInclusive = endTimestampInclusive,
                 )
-                val readAt = SystemClock.elapsedRealtime()
-                val messages = snapshot.toChatMessages()
                 AppLogger.d(
                     TAG,
-                    "【会话加载】显示窗口读取=${readAt - startedAt}ms，" +
-                        "解码=${SystemClock.elapsedRealtime() - readAt}ms，消息=${messages.size}，" +
-                        "选中候选=${snapshot.selectedVariants.size}",
+                    "【会话加载】显示窗口读取及解码=${SystemClock.elapsedRealtime() - startedAt}ms，" +
+                        "消息=${messages.size}，选中候选=${messages.count { it.selectedVariantIndex != 0 }}",
                 )
                 messages
             } catch (e: Exception) {
@@ -3267,6 +3263,15 @@ class ChatHistoryManager private constructor(private val context: Context) {
     ): MessageWindowBounds = withContext(Dispatchers.IO) {
         messageDao.getMessageWindowBounds(chatId, startTimestampInclusive, endTimestampInclusive)
     }
+
+    internal suspend fun loadChatMessagePageMetadataAfter(
+        chatId: String,
+        afterTimestampExclusive: Long,
+        limit: Int,
+    ): List<ChatMessagePageMetadata> = messageDao.getPageMetadataAfter(chatId, afterTimestampExclusive, limit)
+
+    internal suspend fun loadLocatorPageMetadata(chatId: String): List<ChatMessagePageMetadata> =
+        messageDao.getLocatorPageMetadata(chatId)
 
     suspend fun loadChatMessagePageMetadataDesc(
         chatId: String,

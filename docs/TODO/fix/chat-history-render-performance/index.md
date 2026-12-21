@@ -18,6 +18,7 @@ status: implemented-user-verified
 
 - [实现与依据](01-implementation.md)
 - [完整回归清单](02-regression.md)
+- [后续修复：搜索定位后双向翻页的内存峰值，待设备验收](03-bidirectional-paging.md)
 
 ## 嵌套内联解析缓存
 

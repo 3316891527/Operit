@@ -43,15 +43,18 @@ data class MessageEntity(
         val isFavorite: Boolean = false,
 ) {
     /** 转换为ChatMessage对象（供UI层使用） */
-    fun toChatMessage(): ChatMessage {
-        val parsed = MessageSectionStorage.decode(sections, searchText)
-        return ChatMessage(
+    fun toChatMessage(): ChatMessage =
+        toChatMessageWithSections(MessageSectionStorage.decode(sections, searchText))
+
+    internal fun toChatMessageWithSections(parsed: List<MessageSection>, variantCount: Int = 1): ChatMessage =
+        ChatMessage(
             sender = sender,
             content = MessageSectionCodec.render(parsed),
             sections = parsed,
             timestamp = timestamp,
             roleName = roleName,
             selectedVariantIndex = selectedVariantIndex,
+            variantCount = variantCount,
             provider = provider,
             modelName = modelName,
             inputTokens = inputTokens,
@@ -66,7 +69,6 @@ data class MessageEntity(
                     .getOrDefault(ChatMessageDisplayMode.NORMAL),
             isFavorite = isFavorite,
         )
-    }
 
     companion object {
         /** 从ChatMessage创建MessageEntity */

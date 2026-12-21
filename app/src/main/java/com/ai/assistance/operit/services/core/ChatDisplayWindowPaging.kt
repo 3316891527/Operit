@@ -54,6 +54,15 @@ internal fun resolveDisplayPageRangesFromMetadata(
     triggerMessagesPerPage = DISPLAY_PAGE_TRIGGER_COUNT,
 )
 
+/** 向更新方向只取紧邻窗口的一页。仍从批次末尾划页，保持总结和不足五轮的首段边界。 */
+internal suspend fun loadNextDisplayPage(
+    metadata: List<ChatMessagePageMetadata>,
+    readWindow: suspend (Long, Long) -> List<ChatMessage>,
+): List<ChatMessage> {
+    val page = resolveDisplayPageRangesFromMetadata(metadata).firstOrNull() ?: return emptyList()
+    return readWindow(page.startTimestampInclusive, page.endTimestampInclusive)
+}
+
 internal fun takeNewestDisplayPages(
     messages: List<ChatMessage>,
     pageCount: Int,
