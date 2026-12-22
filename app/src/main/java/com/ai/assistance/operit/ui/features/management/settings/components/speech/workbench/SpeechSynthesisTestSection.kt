@@ -4,6 +4,9 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -11,7 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,6 +36,7 @@ import kotlinx.coroutines.withContext
 import com.ai.assistance.operit.api.speech.runtime.SpeechServiceDisposal
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 private class SynthesisTestState {
@@ -60,9 +67,34 @@ private class SynthesisTestState {
     }
 }
 
+/** 只在聚焦或键盘展开时请求一次。短屏容不下整张卡片时交给输入框保证光标可见。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SpeechPreviewImeEffect(
+    listState: LazyListState,
+    requester: BringIntoViewRequester,
+    cardHeight: Int,
+    ime: WindowInsets = WindowInsets.ime,
+    target: WindowInsets = WindowInsets.imeAnimationTarget,
+) {
+    val density = LocalDensity.current
+    val latestHeight by rememberUpdatedState(cardHeight)
+    LaunchedEffect(listState, requester, density, ime, target) {
+        snapshotFlow {
+            val bottom = ime.getBottom(density)
+            bottom > 0 && bottom == target.getBottom(density)
+        }.collectLatest { expanded ->
+            if (!expanded) return@collectLatest
+            // 等待最终窗口尺寸参与测量，不绑定特定输入法的动画时长。
+            withFrameNanos { }
+            if (latestHeight in 1..listState.layoutInfo.viewportSize.height) requester.bringIntoView()
+        }
+    }
+}
+
 /** 试听拥有独立实例，配置变化、切换标签、离页和退到后台均结束本次播放。 */
 @Composable
-internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft) {
+internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft, listState: LazyListState) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isCurrentScreen = LocalIsCurrentScreen.current
@@ -85,9 +117,17 @@ internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft) {
             state.release()
         }
     }
-    SpeechWorkbenchCard {
+    val preview = remember { BringIntoViewRequester() }
+    var cardHeight by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf(false) }
+    if (isCurrentScreen && editing) SpeechPreviewImeEffect(listState, preview, cardHeight)
+    SpeechWorkbenchCard(Modifier.bringIntoViewRequester(preview).onSizeChanged { cardHeight = it.height }) {
         Text(stringResource(R.string.speech_workbench_preview_title), style = MaterialTheme.typography.titleSmall)
-        SpeechWorkbenchField(stringResource(R.string.tts_input_text), text, { text = it }, multiline = true)
+        SpeechWorkbenchField(
+            stringResource(R.string.tts_input_text), text, { text = it },
+            modifier = Modifier.onFocusChanged { editing = it.hasFocus },
+            multiline = true,
+        )
         Text(
             stringResource(when {
                 state.preparing -> R.string.speech_workbench_preparing
