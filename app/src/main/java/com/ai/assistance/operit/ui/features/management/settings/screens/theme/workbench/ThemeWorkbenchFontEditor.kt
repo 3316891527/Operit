@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,7 +61,7 @@ internal fun ThemeWorkbenchFontEditor(
     scale: Float? = null,
     onScaleChange: ((Float) -> Unit)? = null,
 ) {
-    val session = com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalSliderEditor.current?.session
+    val session = com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalThemeFieldEditor.current?.session
     val context = LocalContext.current
     val inherited = MaterialTheme.typography.bodyMedium.fontFamily
     val family =
@@ -159,7 +160,7 @@ internal fun ThemeWorkbenchFontEditor(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            ThemeWorkbenchSlider(
+            WorkbenchSlider(
                 scale,
                 onValueChange = onScaleChange,
                 valueRange = 0.8f..1.5f,
