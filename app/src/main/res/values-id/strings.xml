@@ -82,6 +82,11 @@
     <string name="colorpicker_apply">Terapkan</string>
     <string name="colorpicker_apply_rgb">Terapkan RGB</string>
     <string name="colorpicker_apply_hsv">Terapkan HSV</string>
+    <string name="picker_hue">Rona</string>
+    <string name="picker_saturation">Saturasi</string>
+    <string name="picker_value">Kecerahan</string>
+    <string name="picker_opacity">Opasitas</string>
+    <string name="picker_presets">Prasetel</string>
     <string name="colorpicker_recently_used">Baru digunakan</string>
     <string name="colorpicker_recommended">Warna yang direkomendasikan</string>
     <string name="colorpicker_confirm">Konfirmasi</string>

@@ -61,6 +61,7 @@ internal fun OKTextField(
     shape: Shape = OKTextFieldDefaults.shape,
     colors: TextFieldColors = OKTextFieldDefaults.colors(),
     textStroke: ResolvedThemeTextStroke? = LocalThemeTextStroke.current,
+    contentPadding: PaddingValues = OKTextFieldDefaults.padding,
 ) {
     OKTextFieldDecoration(
         modifier = modifier, enabled = enabled, isError = isError,
@@ -82,7 +83,7 @@ internal fun OKTextField(
                     interactionSource = source, isError = isError, label = label,
                     placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
                     prefix = prefix, suffix = suffix, supportingText = supportingText, colors = colors,
-                    contentPadding = OKTextFieldDefaults.padding, container = container,
+                    contentPadding = contentPadding, container = container,
                 )
             },
         )

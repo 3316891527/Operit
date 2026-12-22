@@ -1,44 +1,34 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
 import com.ai.assistance.operit.ui.theme.script.ThemeGif
-import com.ai.assistance.operit.ui.components.textfield.OKTextField
+import com.ai.assistance.operit.ui.features.management.settings.components.picker.ColorEditorDialog
+import com.ai.assistance.operit.ui.features.management.settings.components.picker.ColorEditorState
+import com.ai.assistance.operit.ui.features.management.settings.components.picker.pickerPresets
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptImage
 import java.util.Locale
 import kotlin.math.floor
@@ -82,6 +72,11 @@ internal fun StudioColorHead() {
     }
 }
 
+// 保留制作器原有的纸色、墨色和透明色快捷选择。
+private val studioPresets = pickerPresets.take(14) + listOf(
+    0xFFFFFFFF.toInt(), 0xFFFAF2E1.toInt(), 0xFF556A53.toInt(), 0xFFE2D6EE.toInt(), 0xFF000000.toInt(), 0,
+)
+
 @Composable
 internal fun StudioColorPicker(
     state: ThemeStudioState?,
@@ -92,78 +87,18 @@ internal fun StudioColorPicker(
     onClose: () -> Unit,
     allowInherit: Boolean = true,
 ) {
-    val start = remember { initial?.let(android.graphics.Color::parseColor) ?: seed.toArgb() }
-    val initialHsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start, it) } }
-    var hue by remember { mutableStateOf(initialHsv[0]) }
-    var saturation by remember { mutableStateOf(initialHsv[1]) }
-    var brightness by remember { mutableStateOf(initialHsv[2]) }
-    var alpha by remember { mutableStateOf(android.graphics.Color.alpha(start).toFloat()) }
-    var hex by remember { mutableStateOf(studioHex(start)) }
-    var channels by remember { mutableStateOf(listOf(android.graphics.Color.red(start), android.graphics.Color.green(start), android.graphics.Color.blue(start), android.graphics.Color.alpha(start)).map(Int::toString)) }
-    var invalid by remember { mutableStateOf(false) }
+    val start = remember(initial, seed) { initial?.let(android.graphics.Color::parseColor) ?: seed.toArgb() }
+    val editor = remember(start) { ColorEditorState(start) }
     var chooseSample by remember { mutableStateOf(false) }
     var sample by remember { mutableStateOf<String?>(null) }
-    fun current() = android.graphics.Color.HSVToColor(alpha.roundToInt().coerceIn(0, 255), floatArrayOf(hue, saturation, brightness))
-    fun syncInputs() {
-        val value = current(); hex = studioHex(value)
-        channels = listOf(android.graphics.Color.red(value), android.graphics.Color.green(value), android.graphics.Color.blue(value), android.graphics.Color.alpha(value)).map(Int::toString)
-        invalid = false
-    }
-    fun setColor(value: Int, hexInput: String? = null, channelInput: List<String>? = null) {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(value, hsv)
-        hue = hsv[0]; saturation = hsv[1]; brightness = hsv[2]; alpha = android.graphics.Color.alpha(value).toFloat()
-        syncInputs()
-        if (hexInput != null) hex = hexInput
-        if (channelInput != null) channels = channelInput
-    }
-    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
-        Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Canvas(Modifier.fillMaxWidth().height(170.dp).pointerInput(hue) {
-                awaitEachGesture {
-                    fun update(position: Offset) { saturation = (position.x / size.width).coerceIn(0f, 1f); brightness = 1f - (position.y / size.height).coerceIn(0f, 1f); syncInputs() }
-                    val down = awaitFirstDown(); down.consume(); update(down.position)
-                    drag(down.id) { change -> change.consume(); update(change.position) }
-                }
-            }) {
-                drawRect(Color.hsv(hue, 1f, 1f)); drawRect(Brush.horizontalGradient(listOf(Color.White, Color.Transparent))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-                drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(saturation * size.width, (1f - brightness) * size.height), style = Stroke(2.dp.toPx()))
-            }
-            Text(stringResource(R.string.studio_hue), style = MaterialTheme.typography.labelSmall)
-            WorkbenchSlider(hue, { hue = it; syncInputs() }, valueRange = 0f..359.9f)
-            Text(stringResource(R.string.studio_alpha), style = MaterialTheme.typography.labelSmall)
-            WorkbenchSlider(alpha, { alpha = it; syncInputs() }, valueRange = 0f..255f)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioColorChip(Color(start)); Text("→"); StudioColorChip(Color(current()))
-                OKTextField(hex, { value ->
-                    hex = value
-                    invalid = !Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?").matches(value)
-                    if (!invalid) setColor(android.graphics.Color.parseColor(value), hexInput = value)
-                }, singleLine = true, isError = invalid, label = { Text("ARGB") }, modifier = Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("R", "G", "B", "A").forEachIndexed { index, label ->
-                    OKTextField(channels[index], { value ->
-                        channels = channels.mapIndexed { i, old -> if (i == index) value else old }
-                        val values = channels.map(String::toIntOrNull)
-                        invalid = values.any { it == null || it !in 0..255 }
-                        if (!invalid) setColor(android.graphics.Color.argb(requireNotNull(values[3]), requireNotNull(values[0]), requireNotNull(values[1]), requireNotNull(values[2])), channelInput = channels)
-                    }, label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Color.White, Color(0xFFFAF2E1), Color(0xFF556A53), Color(0xFFE2D6EE), Color.Black, Color.Transparent).forEach { color -> Box(Modifier.clickable { setColor(color.toArgb()) }) { StudioColorChip(color) } }
-            }
-            if (state != null) TextButton(onClick = { chooseSample = true }) { Text(stringResource(R.string.studio_sample_image)) }
-        }
-    }, confirmButton = { Button(onClick = { onChange(studioHex(current())); onClose() }, enabled = !invalid) { Text(stringResource(R.string.studio_apply_color)) } }, dismissButton = {
-        Row {
-            if (allowInherit) TextButton(onClick = { onChange(null); onClose() }) { Text(stringResource(R.string.studio_inherit)) }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.studio_cancel)) }
-        }
-    })
+    ColorEditorDialog(
+        title = title, editor = editor, presets = studioPresets, onDismiss = onClose,
+        onSave = { color -> onChange(studioHex(color)); onClose() },
+        onInherit = if (allowInherit) ({ onChange(null); onClose() }) else null,
+        onSample = if (state != null) ({ chooseSample = true }) else null,
+    )
     if (chooseSample && state != null) StudioAssetPicker(state, fontsOnly = false, title = stringResource(R.string.studio_sample_image), onClose = { chooseSample = false }, onChoose = { id -> chooseSample = false; sample = id })
-    if (state != null) sample?.let { id -> StudioImageSampler(state.images.getValue(id), onClose = { sample = null }, onPicked = { value -> setColor(value); sample = null }) }
+    if (state != null) sample?.let { id -> StudioImageSampler(state.images.getValue(id), onClose = { sample = null }, onPicked = { value -> editor.pickArgb(value); sample = null }) }
 }
 
 @Composable

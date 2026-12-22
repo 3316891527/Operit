@@ -137,17 +137,3 @@ fun ColorSelectionItem(
         )
     }
 }
-
-/**
- * A preset color item for the color picker
- */
-@Composable
-fun PresetColorItem(color: Color, onSelect: (Color) -> Unit) {
-    Box(
-        modifier = Modifier.size(32.dp)
-            .clip(CircleShape)
-            .background(color)
-            .border(1.dp, Color.White, CircleShape)
-            .clickable { onSelect(color) }
-    )
-} 

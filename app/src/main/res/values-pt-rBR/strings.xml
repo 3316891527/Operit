@@ -89,6 +89,11 @@
     <string name="colorpicker_apply">aplicativo</string>
     <string name="colorpicker_apply_rgb">Aplicar RGB</string>
     <string name="colorpicker_apply_hsv">Aplicar HSV</string>
+    <string name="picker_hue">Matiz</string>
+    <string name="picker_saturation">Saturação</string>
+    <string name="picker_value">Valor</string>
+    <string name="picker_opacity">Opacidade</string>
+    <string name="picker_presets">Predefinições</string>
     <string name="colorpicker_recently_used">Usado recentemente</string>
     <string name="colorpicker_recommended">Cores recomendadas</string>
     <string name="colorpicker_confirm">Claro</string>

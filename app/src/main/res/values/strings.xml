@@ -101,6 +101,11 @@
     <string name="colorpicker_apply">应用</string>
     <string name="colorpicker_apply_rgb">应用 RGB</string>
     <string name="colorpicker_apply_hsv">应用 HSV</string>
+    <string name="picker_hue">色相</string>
+    <string name="picker_saturation">饱和度</string>
+    <string name="picker_value">明度</string>
+    <string name="picker_opacity">不透明度</string>
+    <string name="picker_presets">预设</string>
     <string name="colorpicker_recently_used">最近使用</string>
     <string name="colorpicker_recommended">推荐颜色</string>
     <string name="colorpicker_confirm">确定</string>
