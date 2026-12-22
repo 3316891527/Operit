@@ -80,8 +80,7 @@
     <string name="bw_cards">%1$d 张</string>
     <string name="bw_chats">%1$d 条</string>
     <string name="bw_memories">%1$d 条 · %2$d 个关联</string>
-    <string name="bw_configs">%1$d 项 · 导入将覆盖备份中的功能绑定和子代理设置</string>
-    <string name="backup_snapshot_models">模型、功能绑定和子代理配置</string>
+    <string name="bw_configs">%1$d 项</string>
     <string name="backup_section_restored">已更新%1$s</string>
     <string name="backup_section_failed">%1$s保存失败</string>
     <string name="backup_model_partial_failure">模型已导入，部分设置保存失败。请检查存储空间后重试。</string>

@@ -896,7 +896,6 @@ internal fun ChatBackupSettingsScreen(
             title = { Text(stringResource(R.string.data_backup_snapshot_export_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(R.string.backup_snapshot_models), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.backup_raw_snapshot_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

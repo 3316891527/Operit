@@ -58,8 +58,7 @@
     <string name="data_backup_locked_chat">bate-papo bloqueado</string>
     <string name="data_backup_ungrouped">Não agrupado</string>
     <string name="data_backup_memory_build_desc">Bate-papos %1$d selecionados. As memórias serão extraídas das mensagens selecionadas, possivelmente resultando no uso do modelo.</string>
-    <string name="bw_configs">%1$d configurações · A importação substitui os vínculos de funções e os ajustes de subagentes incluídos</string>
-    <string name="backup_snapshot_models">Modelos, vínculos de funções e ajustes de subagentes</string>
+    <string name="bw_configs">%1$d itens</string>
     <string name="backup_section_restored">Atualizado: %1$s</string>
     <string name="backup_section_failed">Falha ao salvar: %1$s</string>
     <string name="backup_model_partial_failure">Modelos importados. Alguns ajustes não foram salvos. Confira o armazenamento e tente novamente.</string>
