@@ -12,7 +12,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -30,7 +30,7 @@ internal fun WorkspaceArchivePasswordDialog(
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.workspace_archive_password)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.workspace_archive_read_password_hint), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(value, onValueChange, Modifier.fillMaxWidth(), singleLine = true,
+            OKTextField(value, onValueChange, Modifier.fillMaxWidth(), singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), isError = error != null, enabled = !busy)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },

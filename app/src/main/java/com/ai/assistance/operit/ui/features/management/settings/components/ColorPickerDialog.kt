@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -350,7 +350,7 @@ fun ColorPickerDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = hexInput,
                                         onValueChange = { hexInput = it.uppercase() },
                                         label = { Text("HEX") },
@@ -388,7 +388,7 @@ fun ColorPickerDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = rgbR,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) rgbR = it },
                                             label = { Text("R") },
@@ -397,7 +397,7 @@ fun ColorPickerDialog(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = rgbG,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) rgbG = it },
                                             label = { Text("G") },
@@ -406,7 +406,7 @@ fun ColorPickerDialog(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = rgbB,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) rgbB = it },
                                             label = { Text("B") },
@@ -430,7 +430,7 @@ fun ColorPickerDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = hsvH,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) hsvH = it },
                                             label = { Text("H") },
@@ -439,7 +439,7 @@ fun ColorPickerDialog(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = hsvS,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) hsvS = it },
                                             label = { Text("S%") },
@@ -448,7 +448,7 @@ fun ColorPickerDialog(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        OutlinedTextField(
+                                        OKTextField(
                                             value = hsvV,
                                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) hsvV = it },
                                             label = { Text("V%") },

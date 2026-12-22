@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -325,7 +325,7 @@ private fun StudioTargetPicker(state: ThemeStudioState, onClose: () -> Unit) {
     val labels = ThemeStudioRootTargets.associateWith { it.label() }
     val matches = ThemeStudioRootTargets.filter { query.isBlank() || labels.getValue(it).contains(query, true) || it.id.contains(query, true) }
     StudioFullSheet(stringResource(R.string.studio_select_component), onClose) {
-        OutlinedTextField(query, { query = it }, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(stringResource(R.string.studio_search_components)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(12.dp))
+        OKTextField(query, { query = it }, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(stringResource(R.string.studio_search_components)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(12.dp))
         Row(Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(StudioPanel).verticalScroll(rememberScrollState())) {
                 TextButton(onClick = { selectedGroup = null }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.studio_all), color = if (selectedGroup == null) StudioAccent else MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -356,12 +356,12 @@ private fun StudioProjectInfo(state: ThemeStudioState, onClose: () -> Unit) {
     var info by remember { mutableStateOf(state.bundle.manifest.studio) }
     StudioFullSheet(stringResource(R.string.studio_project_info), onClose) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { OutlinedTextField(info.name, { info = info.copy(name = it) }, label = { Text(stringResource(R.string.studio_project_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            item { OutlinedTextField(info.id, { info = info.copy(id = it) }, label = { Text(stringResource(R.string.studio_project_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            item { OutlinedTextField(info.author, { info = info.copy(author = it) }, label = { Text(stringResource(R.string.studio_author)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            item { OutlinedTextField(info.version, { info = info.copy(version = it) }, label = { Text(stringResource(R.string.studio_version)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            item { OutlinedTextField(info.description, { info = info.copy(description = it) }, label = { Text(stringResource(R.string.studio_description)) }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
-            item { OutlinedTextField(info.license, { info = info.copy(license = it) }, label = { Text(stringResource(R.string.studio_license)) }, minLines = 4, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.name, { info = info.copy(name = it) }, label = { Text(stringResource(R.string.studio_project_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.id, { info = info.copy(id = it) }, label = { Text(stringResource(R.string.studio_project_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.author, { info = info.copy(author = it) }, label = { Text(stringResource(R.string.studio_author)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.version, { info = info.copy(version = it) }, label = { Text(stringResource(R.string.studio_version)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.description, { info = info.copy(description = it) }, label = { Text(stringResource(R.string.studio_description)) }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
+            item { OKTextField(info.license, { info = info.copy(license = it) }, label = { Text(stringResource(R.string.studio_license)) }, minLines = 4, modifier = Modifier.fillMaxWidth()) }
             item { StudioHint(stringResource(R.string.studio_info_hint)) }
         }
         state.error?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }

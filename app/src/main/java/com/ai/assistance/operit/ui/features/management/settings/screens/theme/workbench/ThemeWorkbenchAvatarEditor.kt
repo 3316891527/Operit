@@ -27,7 +27,7 @@ import com.ai.assistance.operit.ui.features.management.settings.screens.theme.Th
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeSampleAnchor
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -131,7 +131,7 @@ internal fun ThemeWorkbenchAvatarEditor(
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        OKTextField(
             globalUserNameInput,
             onGlobalUserNameInputChange,
             Modifier.fillMaxWidth(),

@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.automation.workflow.components
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -375,7 +375,7 @@ private fun ConnectionConditionDialog(
                     Text(stringResource(R.string.workflow_connection_condition_custom))
                 }
 
-                OutlinedTextField(
+                OKTextField(
                     value = custom,
                     onValueChange = { custom = it },
                     enabled = mode == ConnectionConditionMode.CUSTOM,

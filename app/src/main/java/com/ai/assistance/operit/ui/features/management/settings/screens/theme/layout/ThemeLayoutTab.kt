@@ -26,7 +26,7 @@ import com.ai.assistance.operit.ui.features.management.settings.screens.theme.wo
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -258,7 +258,7 @@ private fun ThemeLayoutNumberDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(field.description), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
+                OKTextField(
                     value = text,
                     onValueChange = {
                         text = it

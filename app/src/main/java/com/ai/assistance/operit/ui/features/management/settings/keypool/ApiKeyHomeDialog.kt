@@ -47,7 +47,7 @@ import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorks
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -296,7 +296,7 @@ private fun ApiKeyTestProgress(state: ApiKeyPoolTestState, starting: Boolean) {
 
 @Composable
 internal fun ApiKeyFilterField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedTextField(
+    OKTextField(
         value = value, onValueChange = onValueChange, modifier = modifier.fillMaxWidth(), enabled = enabled,
         label = { Text(stringResource(R.string.model_keys_filter)) }, singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(18.dp)) }, shape = RoundedCornerShape(9.dp),

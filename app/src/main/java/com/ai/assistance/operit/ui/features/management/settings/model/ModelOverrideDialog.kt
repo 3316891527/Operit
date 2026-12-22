@@ -39,7 +39,7 @@ import com.ai.assistance.operit.data.config.model.withOverride
 import com.ai.assistance.operit.ui.features.management.settings.contextsummary.formatSummaryNumber
 import com.ai.assistance.operit.ui.features.management.settings.contextsummary.summaryThresholdPercent
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 private enum class Item(val title: Int) {
@@ -168,7 +168,7 @@ internal fun ModelOverrideDialog(
                     Item.MAX -> value?.takeIf { draft.context == null || it >= requireNotNull(draft.context) }
                     else -> null
                 }
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, isError = parsed == null,
+                OKTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, isError = parsed == null,
                     label = { Text(stringResource(item.title) + when (item) {
                         Item.RATIO -> " (%)"
                         Item.MESSAGES -> " (1–${ModelConfigDefaults.MAX_SUMMARY_MESSAGE_COUNT_THRESHOLD})"
@@ -262,9 +262,9 @@ private fun OverrideHeaders(source: ModelConfigData, values: Map<String, String?
     val done: () -> Unit = { editing = null }
     val rest = values.filterKeys { !it.equals(name, true) }
     ModelWorkspaceDialog(if (name.isEmpty()) stringResource(R.string.headers_add_header) else name, close, onBack = done) {
-        if (name.isEmpty()) OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), singleLine = true,
+        if (name.isEmpty()) OKTextField(key, { key = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.headers_key_label)) })
-        OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
+        OKTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.headers_value_label)) })
         if (existing != null) TextButton(onClick = { set(rest); done() }) {
             Text(stringResource(if (name in base) R.string.mo_restore else R.string.delete))

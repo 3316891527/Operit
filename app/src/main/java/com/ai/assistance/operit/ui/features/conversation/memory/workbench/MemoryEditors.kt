@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.memory.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -55,8 +55,8 @@ internal fun MemoryEditor(
             }) { Text(stringResource(R.string.memory_save)) }
         }
     }) {
-        OutlinedTextField(title, { title = it; invalid = false }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_title)) }, maxLines = 3, enabled = !busy)
-        OutlinedTextField(content, { content = it; invalid = false }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_content)) }, minLines = 4, maxLines = 9, enabled = !busy && memory?.isDocumentNode != true)
+        OKTextField(title, { title = it; invalid = false }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_title)) }, maxLines = 3, enabled = !busy)
+        OKTextField(content, { content = it; invalid = false }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_content)) }, minLines = 4, maxLines = 9, enabled = !busy && memory?.isDocumentNode != true)
         if (memory?.isDocumentNode == true) Text(stringResource(R.string.memory_workbench_document_readonly), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val paths = (allFolderPaths + folder).filter { it.isNotBlank() && it != uncategorized }.distinct()
         MemoryPicker(
@@ -74,10 +74,10 @@ internal fun MemoryEditor(
                 })
             }
         }
-        OutlinedTextField(pendingTag, { pendingTag = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.memory_add_tag_hint)) }, singleLine = true, enabled = !busy,
+        OKTextField(pendingTag, { pendingTag = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.memory_add_tag_hint)) }, singleLine = true, enabled = !busy,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addTag() }),
             trailingIcon = { IconButton(onClick = { addTag() }, enabled = !busy) { Icon(Icons.Default.Add, stringResource(R.string.memory_workbench_tag_add)) } })
-        OutlinedTextField(source, { source = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_source)) }, singleLine = true, enabled = !busy)
+        OKTextField(source, { source = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_source)) }, singleLine = true, enabled = !busy)
         MemoryValueSlider(stringResource(R.string.memory_credibility), credibility, { credibility = it }, enabled = !busy)
         MemoryValueSlider(stringResource(R.string.memory_importance), importance, { importance = it }, enabled = !busy)
         if (memory != null) {
@@ -123,7 +123,7 @@ internal fun MemoryLinkEditor(graph: Graph, initialIds: List<String>, busy: Bool
             dialogTitle = stringResource(R.string.memory_workbench_select_target),
         ) { to = it; localError = null }
         MemoryValueSlider(stringResource(R.string.memory_weight), weight, { weight = it }, enabled = !busy)
-        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_description)) }, minLines = 3, maxLines = 6, enabled = !busy)
+        OKTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_description)) }, minLines = 3, maxLines = 6, enabled = !busy)
         localError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
     }
@@ -147,7 +147,7 @@ internal fun MemoryEdgeEditor(edge: Edge, graph: Graph, busy: Boolean, error: St
         EdgeEndpoints(edge, graph)
         RelationPicker(type, enabled = !busy) { type = it; duplicate = false }
         MemoryValueSlider(stringResource(R.string.memory_weight), weight, { weight = it }, max(1f, edge.weight), enabled = !busy)
-        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_description)) }, minLines = 3, maxLines = 6, enabled = !busy)
+        OKTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.memory_description)) }, minLines = 3, maxLines = 6, enabled = !busy)
         if (duplicate) Text(stringResource(R.string.memory_workbench_duplicate_link), color = MaterialTheme.colorScheme.error)
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
     }

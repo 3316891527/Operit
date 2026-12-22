@@ -41,7 +41,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
@@ -1362,7 +1362,7 @@ internal fun TokenStatsSettingsCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                             )
-                            OutlinedTextField(
+                            OKTextField(
                                 value = rateInput,
                                 onValueChange = { rateInput = it },
                                 singleLine = true,

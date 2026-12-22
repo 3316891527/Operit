@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.history.folders
 
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -372,7 +372,7 @@ fun FolderChatHistoryPanel(
                 )
                 Spacer(Modifier.width(48.dp))
             }
-            if (showSearch) OutlinedTextField(searchQuery, onSearchQueryChange, singleLine = true,
+            if (showSearch) OKTextField(searchQuery, onSearchQueryChange, singleLine = true,
                 placeholder = { Text(stringResource(R.string.search_chat_history_hint)) },
                 leadingIcon = { if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, null) },
                 trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchQueryChange("") }) {

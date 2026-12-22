@@ -51,7 +51,7 @@ import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.util.UUID
 
@@ -149,12 +149,12 @@ internal fun ApiKeyEditorDialog(
         title = stringResource(if (entry == null) R.string.add_api_key else R.string.edit_api_key),
         onDismiss = onDismiss, onBack = onBack,
     ) {
-        OutlinedTextField(
+        OKTextField(
             value = name, onValueChange = { name = it.take(40) }, modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.model_keys_name)) }, singleLine = true, shape = RoundedCornerShape(9.dp),
         )
         if (entry != null) KeyNote(stringResource(R.string.model_keys_current, maskApiKey(entry.key)))
-        OutlinedTextField(
+        OKTextField(
             value = replacement, onValueChange = { replacement = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(if (entry == null) R.string.model_keys_title else R.string.model_keys_replace)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

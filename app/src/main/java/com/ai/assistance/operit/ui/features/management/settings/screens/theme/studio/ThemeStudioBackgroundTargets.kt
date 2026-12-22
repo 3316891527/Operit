@@ -9,7 +9,7 @@ import com.ai.assistance.operit.data.theme.script.CHAT_PAGE_BACKGROUND_ID
 import com.ai.assistance.operit.ui.components.ActionSheetItem
 import com.ai.assistance.operit.ui.components.menu.WorkbenchDropdownMenu
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 
 @Composable
 internal fun StudioBackgroundTargetPicker(state: ThemeStudioState) {
@@ -19,7 +19,7 @@ internal fun StudioBackgroundTargetPicker(state: ThemeStudioState) {
         Box {
             TextButton(onClick = { expanded = true }) { Text(state.target.label()) }
             WorkbenchDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                OutlinedTextField(query, { query = it }, singleLine = true,
+                OKTextField(query, { query = it }, singleLine = true,
                     placeholder = { Text(stringResource(R.string.studio_search_targets)) })
                 ThemeStudioTargets.filter { it.isBackground }.forEach { target ->
                     val label = target.label()

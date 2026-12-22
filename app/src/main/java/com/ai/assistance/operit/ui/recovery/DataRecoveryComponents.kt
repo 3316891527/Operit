@@ -49,7 +49,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -323,7 +323,7 @@ internal fun RecoverySqlCard(
             AssistChip({ viewModel.setSqlText(DataRecoveryViewModel.SAFE_VARIANTS_QUERY) }, { Text(stringResource(R.string.data_recovery_variants_size)) }, enabled = !busy)
             AssistChip({ viewModel.setSqlText(DataRecoveryViewModel.SAFE_CHATS_QUERY) }, { Text(stringResource(R.string.data_recovery_chats_fields)) }, enabled = !busy)
         }
-        OutlinedTextField(
+        OKTextField(
             value = state.sqlText,
             onValueChange = viewModel::setSqlText,
             modifier = Modifier.fillMaxWidth(),

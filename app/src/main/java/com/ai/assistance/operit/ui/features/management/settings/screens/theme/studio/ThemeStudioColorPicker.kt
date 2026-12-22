@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
 import com.ai.assistance.operit.ui.theme.script.ThemeGif
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -135,7 +135,7 @@ internal fun StudioColorPicker(
             WorkbenchSlider(alpha, { alpha = it; syncInputs() }, valueRange = 0f..255f)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StudioColorChip(Color(start)); Text("→"); StudioColorChip(Color(current()))
-                OutlinedTextField(hex, { value ->
+                OKTextField(hex, { value ->
                     hex = value
                     invalid = !Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?").matches(value)
                     if (!invalid) setColor(android.graphics.Color.parseColor(value), hexInput = value)
@@ -143,7 +143,7 @@ internal fun StudioColorPicker(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("R", "G", "B", "A").forEachIndexed { index, label ->
-                    OutlinedTextField(channels[index], { value ->
+                    OKTextField(channels[index], { value ->
                         channels = channels.mapIndexed { i, old -> if (i == index) value else old }
                         val values = channels.map(String::toIntOrNull)
                         invalid = values.any { it == null || it !in 0..255 }

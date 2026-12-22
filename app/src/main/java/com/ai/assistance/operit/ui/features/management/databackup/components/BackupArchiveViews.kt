@@ -36,7 +36,7 @@ import com.ai.assistance.operit.data.backup.*
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -287,7 +287,7 @@ internal fun ArchivePage(index: ArchiveIndex, scanning: Boolean, databaseOnly: B
             ArchiveTotals(index.files)
             if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (index.incomplete) BackupCaption(stringResource(R.string.bw_incomplete))
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
+            OKTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                 placeholder = { BackupCaption(stringResource(R.string.bw_search)) },
                 leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {

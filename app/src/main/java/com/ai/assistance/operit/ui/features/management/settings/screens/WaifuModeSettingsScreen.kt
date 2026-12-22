@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.management.settings.screens
 
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -431,7 +431,7 @@ fun WaifuModeSettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedTextField(
+                        OKTextField(
                             value = customPromptText,
                             onValueChange = { newText ->
                                 customPromptText = newText
@@ -600,7 +600,7 @@ fun WaifuModeSettingsScreen(
                             
                             var promptText by remember { mutableStateOf(selfiePrompt) }
                             
-                            OutlinedTextField(
+                            OKTextField(
                                 value = promptText,
                                 onValueChange = { newText ->
                                     promptText = newText

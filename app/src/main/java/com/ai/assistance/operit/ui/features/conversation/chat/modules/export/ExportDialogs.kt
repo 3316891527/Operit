@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.export
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -143,7 +143,7 @@ fun AndroidExportDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = packageName,
                         onValueChange = { 
                             // 只允许小写字母、数字和点号
@@ -180,7 +180,7 @@ fun AndroidExportDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = appName,
                         onValueChange = { appName = it },
                         label = { Text(context.getString(R.string.app_name_label)) },
@@ -267,7 +267,7 @@ fun AndroidExportDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = versionName,
                         onValueChange = { 
                             val newValue = it.filter { c -> c.isDigit() || c == '.' || c == '-' }
@@ -290,7 +290,7 @@ fun AndroidExportDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = versionCode,
                         onValueChange = { versionCode = it.filter { c -> c.isDigit() } },
                         label = { Text(context.getString(R.string.version_code)) },
@@ -380,7 +380,7 @@ fun WindowsExportDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = appName,
                         onValueChange = { appName = it },
                         label = { Text(context.getString(R.string.app_name)) },

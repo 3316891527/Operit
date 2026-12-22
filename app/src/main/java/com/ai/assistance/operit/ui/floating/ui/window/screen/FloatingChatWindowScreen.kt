@@ -4,7 +4,7 @@ import com.ai.assistance.operit.ui.common.markdown.responseProcessKey
 import com.ai.assistance.operit.ui.common.markdown.LocalResponseProcessId
 import com.ai.assistance.operit.ui.common.markdown.LocalResponseProcessChatId
 import androidx.compose.runtime.CompositionLocalProvider
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.annotation.SuppressLint
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -1038,7 +1038,7 @@ private fun ColumnScope.InputTextField(
             .fillMaxSize()
             .weight(1f)
     ) {
-        OutlinedTextField(
+        OKTextField(
             value = floatContext.userMessage,
             onValueChange = { floatContext.userMessage = it },
             placeholder = { Text(stringResource(R.string.floating_enter_your_question)) },

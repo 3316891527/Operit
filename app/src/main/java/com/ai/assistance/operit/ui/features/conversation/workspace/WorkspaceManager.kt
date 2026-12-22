@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace
 
 import androidx.compose.material.icons.automirrored.filled.Toc
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -988,7 +988,7 @@ fun WorkspaceManager(
                 title = { Text(context.getString(R.string.workspace_rename_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = renameWorkspaceInput,
                             onValueChange = {
                                 renameWorkspaceInput = it

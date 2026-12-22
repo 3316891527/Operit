@@ -16,7 +16,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.*
 import com.ai.assistance.operit.data.theme.script.authoring.*
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 
 /** 查询直接读取当前安装包的目标与模型；系统限制与字段合法性分别说明。 */
 @Composable
@@ -62,7 +62,7 @@ internal fun StudioSourceCapabilities(viewport: ThemeScriptViewport, onDismiss: 
                 Text(stringResource(R.string.studio_capability_limits, ThemeScriptContract.MAX_ASSETS, ThemeScriptContract.MAX_SOURCE_BYTES / 1024, ThemeScriptContract.MAX_RESULT_BYTES / 1024, ThemeScriptContract.MAX_JSON_DEPTH), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.studio_capability_viewport, viewport.widthDp, viewport.heightDp, viewport.widthSizeClass, viewport.density, viewport.fontScale), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.studio_capability_scope), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.studio_capability_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("theme-capability-search"))
+                OKTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.studio_capability_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("theme-capability-search"))
                 LazyColumn(Modifier.weight(1f, fill = false).testTag("theme-capability-results")) {
                     if (filtered.isEmpty()) item { Text(stringResource(R.string.studio_source_no_candidates)) }
                     items(filtered, key = { it.id }) { row ->
