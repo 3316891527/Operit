@@ -3,7 +3,6 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.cla
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -86,7 +85,7 @@ internal fun ClassicPanelDialog(
     }
 }
 
-/** 目录浏览完全局限在面板中，展开配置、切换组和滚动都不会提交模型。 */
+/** 和智能体模式共用当前组的可用配置，展开配置不提交模型。 */
 @Composable
 internal fun ClassicModelSelector(
     selection: ModelConfigSelection,
@@ -94,50 +93,25 @@ internal fun ClassicModelSelector(
     modelLabel: String,
     bound: Boolean,
     onSelect: (FunctionConfigMapping) -> Unit,
-    onInfo: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val active = selection.allConfigs.firstOrNull { it.id == current.configId }
-    val ungrouped = stringResource(R.string.ungrouped)
-    val groups: List<Pair<String?, String>> = selection.groups.map { it.id to it.name } + (null to ungrouped)
-    var groupId by remember(active?.id, active?.groupId) {
-        mutableStateOf(if (active == null) selection.selectedGroupId else active.groupId)
-    }
-    val configs = remember(selection, groupId) { selection.allConfigs.filter { it.groupId == groupId } }
-    var expanded by remember(groupId, active?.id) { mutableStateOf(active?.takeIf { it.groupId == groupId }?.id) }
-    val caption = listOfNotNull(
-        active?.let { config -> groups.firstOrNull { it.first == config.groupId }?.second },
-        active?.name, modelLabel,
-    ).joinToString(" / ")
-    Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.model_config_current_selection, caption), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                stringResource(if (bound) R.string.character_card_chat_model_fixed_config else R.string.character_card_chat_model_follow_global),
-                fontSize = 11.sp, color = colors.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onInfo) { Icon(Icons.Default.Info, stringResource(R.string.model_config), Modifier.size(18.dp)) }
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp))
-            .background(colors.surfaceContainer).horizontalScroll(rememberScrollState()).padding(4.dp),
-    ) {
-        groups.forEach { (id, label) ->
-            val selected = groupId == id
-            Text(
-                label, fontSize = 13.sp, color = if (selected) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.clip(RoundedCornerShape(11.dp))
-                    .background(if (selected) colors.surface else colors.surfaceContainer)
-                    .selectable(selected, role = Role.Tab) { groupId = id }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
+    val configs = selection.availableConfigs
+    val groupId = selection.selectedGroupId
+    val groupName = selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
+    val active = configs.firstOrNull { it.id == current.configId }
+    var expanded by remember(groupId, active?.id) { mutableStateOf(active?.id) }
+    val caption = listOfNotNull(groupName, active?.name, modelLabel).joinToString(" / ")
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+        Text(stringResource(R.string.model_config_current_selection, caption), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            stringResource(if (bound) R.string.character_card_chat_model_fixed_config else R.string.character_card_chat_model_follow_global),
+            fontSize = 11.sp, color = colors.onSurfaceVariant,
+        )
     }
     if (configs.isEmpty()) {
         Text(
-            stringResource(R.string.model_config_group_empty, groups.firstOrNull { it.first == groupId }?.second.orEmpty()),
+            stringResource(R.string.model_config_group_empty, groupName),
             modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
         )
     }

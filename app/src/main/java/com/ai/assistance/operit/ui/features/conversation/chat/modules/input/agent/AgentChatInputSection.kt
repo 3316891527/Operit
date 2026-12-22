@@ -169,6 +169,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.comm
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.PendingMessageQueuePanel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
@@ -2182,7 +2183,6 @@ internal fun AgentExtraSettingsPopup(
 
     var showMemoryDropdown by remember { mutableStateOf(false) }
     var showToolPermissionDropdown by remember { mutableStateOf(false) }
-    var showPluginDropdown by remember { mutableStateOf(false) }
     var showToolPromptManagerDialog by remember { mutableStateOf(false) }
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
@@ -2198,9 +2198,7 @@ internal fun AgentExtraSettingsPopup(
         )
     }
     val inputMenuTogglesBySlot = inputMenuToggles.groupBy { toggle -> InputMenuToggleSlots.normalize(toggle.slot) }
-    val defaultInputMenuToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.DEFAULT].orEmpty()
-    val pluginInputMenuToggles =
-        inputMenuTogglesBySlot[InputMenuToggleSlots.GENERAL].orEmpty() + defaultInputMenuToggles
+    val pluginInputMenuToggles = inputMenuTogglesBySlot.pluginMenuItems()
     val scope = rememberCoroutineScope()
 
     val buildMemoryAutoSaveDetail: suspend () -> String = {
@@ -2327,17 +2325,20 @@ internal fun AgentExtraSettingsPopup(
                         },
                     )
 
-                    AgentPluginSettingsGroupItem(
-                        toggles = pluginInputMenuToggles,
-                        expanded = showPluginDropdown,
-                        onExpandedChange = { showPluginDropdown = it },
-                        onToggleInfoClick = { title, description -> infoPopupContent = title to description },
-                        onInfoClick = {
-                            infoPopupContent =
-                                context.getString(R.string.agent_menu_plugins) to
-                                    context.getString(R.string.manage_packages)
-                        },
-                    )
+                    if (pluginInputMenuToggles.isNotEmpty()) {
+                        var showPluginDropdown by remember { mutableStateOf(false) }
+                        AgentPluginSettingsGroupItem(
+                            toggles = pluginInputMenuToggles,
+                            expanded = showPluginDropdown,
+                            onExpandedChange = { showPluginDropdown = it },
+                            onToggleInfoClick = { title, description -> infoPopupContent = title to description },
+                            onInfoClick = {
+                                infoPopupContent =
+                                    context.getString(R.string.agent_menu_plugins) to
+                                        context.getString(R.string.manage_packages)
+                            },
+                        )
+                    }
                 }
             }
             ToolPromptManagerDialog(

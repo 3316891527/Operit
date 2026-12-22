@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
 
+import com.ai.assistance.operit.api.speech.stt.LiveDictation
+import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
+import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
+import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
+import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -134,25 +140,85 @@ class ClassicChatAndroidTest {
         compose.runOnIdle { assertEquals(listOf("model", "usage", "settings"), taps) }
     }
 
-    @Test fun browsingOtherGroupEmptyAndSingleModelConfigsDoesNotCommit() {
+    @Test fun onlyCurrentGroupIsSelectableAndExpansionNeverCommits() {
         val selections = mutableListOf<FunctionConfigMapping>()
         val catalog = ModelConfigSelection(
             groups = listOf(ModelConfigGroup("a", "A"), ModelConfigGroup("b", "B")), selectedGroupId = "a",
             allConfigs = listOf(
                 ModelConfigSummary("first", "First", "a", "Shared"),
-                ModelConfigSummary("empty", "Empty", "b", ""),
-                ModelConfigSummary("next", "Next", "b", "Shared"),
+                ModelConfigSummary("empty", "Empty", "a", ""),
+                ModelConfigSummary("next", "Next", "a", "Shared"),
+                ModelConfigSummary("other", "Hidden", "b", "Secret"),
+                ModelConfigSummary("loose", "Loose", null, "Other"),
             ),
         )
         render {
             ClassicModelSelector(catalog, FunctionConfigMapping("first", 0), "Shared", false,
-                onSelect = { selections.add(it) }, onInfo = {})
+                onSelect = { selections.add(it) })
         }
-        compose.onNodeWithText("B").performClick()
+        compose.onNodeWithText("B").assertDoesNotExist()
+        compose.onNodeWithText("Hidden").assertDoesNotExist()
+        compose.onNodeWithText("Loose").assertDoesNotExist()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithContentDescription(context.getString(R.string.model_config)).assertDoesNotExist()
         compose.onNodeWithText("Empty").performClick()
         compose.onNodeWithText("Next").performClick()
         compose.runOnIdle { assertTrue(selections.isEmpty()) }
         compose.onNodeWithText("Shared").performClick()
         compose.runOnIdle { assertEquals(listOf(FunctionConfigMapping("next", 0, modelId = "Shared")), selections) }
+    }
+
+    @Test fun microphoneStaysInsideFocusedEditorAndSecondTapEndsDictation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val active = mutableStateOf<LiveDictation?>(null)
+        val text = mutableStateOf(TextFieldValue("原文"))
+        val panel = MutableStateFlow(false)
+        render {
+            ClassicChatInputContent(
+                runtime = ChatInputRuntime(0L, 128f, "Operit", {}, {}, {}),
+                dictation = ClassicDictation(active.value, { active.value = LiveDictation() }, { active.value = null }),
+                userMessage = text.value, onUserMessageChange = { text.value = it },
+                onSendMessage = { error("不应自动发送") }, onContinueGeneration = {},
+                continueGenerationEnabled = false, onQueueMessage = {}, onCancelMessage = {}, isLoading = false,
+                onTakePhoto = {}, externalAttachmentPanelState = panel, onAttachmentPanelStateChange = { panel.value = it },
+            )
+        }
+        val editor = compose.onNode(hasSetTextAction())
+        editor.performClick().assertIsFocused()
+        compose.onNodeWithContentDescription(context.getString(R.string.voice_message_transcribe)).performClick()
+        editor.assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithText(context.getString(R.string.voice_message_recording)).assertDoesNotExist()
+        compose.runOnIdle {
+            requireNotNull(active.value).level.value = .6f
+            text.value = TextFieldValue("原文和听写")
+        }
+        editor.assertTextContains("原文和听写")
+        compose.onNodeWithContentDescription(context.getString(R.string.voice_message_done)).performClick()
+        compose.runOnIdle { assertTrue(requireNotNull(active.value).stopping.value) }
+    }
+
+    @Test fun classicEditorObservesThemePlaceholderChangesAndReset() {
+        val hint = mutableStateOf<String?>(null)
+        val panel = MutableStateFlow(false)
+        val default = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.classic_message_hint)
+        render {
+            val appearance = ThemeScriptAppearance(1, surfaces = mapOf("input" to ThemeScriptSurface(placeholder = hint.value)))
+            CompositionLocalProvider(LocalThemeScriptState provides ThemeScriptState.Ready(appearance, emptyMap(), ThemeTextDecorators.Empty)) {
+                ClassicChatInputContent(
+                    runtime = ChatInputRuntime(0L, 128f, "Operit", {}, {}, {}),
+                    userMessage = TextFieldValue(), onUserMessageChange = {}, onSendMessage = {}, onContinueGeneration = {},
+                    continueGenerationEnabled = false, onQueueMessage = {}, onCancelMessage = {}, isLoading = false,
+                    onTakePhoto = {}, externalAttachmentPanelState = panel, onAttachmentPanelStateChange = { panel.value = it },
+                )
+            }
+        }
+        compose.onNodeWithText(default, useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { hint.value = "想聊点什么？" }
+        compose.onNodeWithText("想聊点什么？", useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { hint.value = "" }
+        compose.onNodeWithText("想聊点什么？", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(default, useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { hint.value = null }
+        compose.onNodeWithText(default, useUnmergedTree = true).assertIsDisplayed()
     }
 }

@@ -42,7 +42,7 @@ import com.ai.assistance.operit.ui.theme.script.themeScriptBorder
 import com.ai.assistance.operit.ui.theme.script.ThemeInteractionScope
 import com.ai.assistance.operit.ui.theme.script.themeSurface
 import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
-import androidx.compose.material.icons.filled.Mic
+import com.ai.assistance.operit.api.speech.stt.LiveDictation
 import com.ai.assistance.operit.core.chat.voice.canStartVoiceMessage
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 import androidx.compose.foundation.background
@@ -322,7 +322,8 @@ internal fun ClassicChatInputContent(
     val canSendMessage = hasDraftText || attachments.isNotEmpty()
     val showQueueAction = isProcessing && canSendMessage
     val showCancelAction = isProcessing && !showQueueAction
-    val showVoiceRecordAction = onRecordVoiceMessage != null &&
+    val finishingDictation = dictation?.session?.stopping?.collectAsState()?.value == true
+    val showVoiceRecordAction = dictation?.active != true && onRecordVoiceMessage != null &&
         canStartVoiceMessage(userMessage.text, attachments.size, isProcessing, replyToMessage != null)
 
 
@@ -351,7 +352,8 @@ internal fun ClassicChatInputContent(
         keyboard?.hide()
     }
     fun handleEnterSendAction() {
-        if (!canSendMessage) return
+        if (!canSendMessage || finishingDictation) return
+        dictation?.detach?.invoke()
         if (showQueueAction) {
             onQueueMessage()
             onAttachmentPanelStateChange(false)
@@ -597,79 +599,82 @@ internal fun ClassicChatInputContent(
                 }
             }
 
-            if (dictation?.active == true) {
-                DictationControls(dictation)
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ComposerMenuButton(
-                        menu = ComposerMenu.Attachment,
-                        motion = attachmentMenu,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        onClick = {
-                            holdMode = false
-                            if (!attachmentMenu.expanded) hideKeyboard()
-                            onAttachmentPanelStateChange(!attachmentMenu.expanded)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ComposerMenuButton(
+                    menu = ComposerMenu.Attachment,
+                    motion = attachmentMenu,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    onClick = {
+                        holdMode = false
+                        dictation?.detach?.invoke()
+                        if (!attachmentMenu.expanded) hideKeyboard()
+                        onAttachmentPanelStateChange(!attachmentMenu.expanded)
+                    },
+                    classic = true,
+                )
+                val classicInputEnabled = !isProcessing || allowTextInputWhileProcessing
+                if (holdMode) {
+                    val classicInputShape = themeScriptShape("input", RoundedCornerShape(17.dp))
+                    val fieldFill = themeScriptFill("input", MaterialTheme.colorScheme.onSurface.copy(alpha = .055f))
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 44.dp).clip(classicInputShape).background(fieldFill)
+                            .voiceMessageHoldGesture(showVoiceRecordAction, slideUpCancels = true) { onRecordVoiceMessage?.invoke() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.floating_hold_to_speak), fontWeight = FontWeight.Medium)
+                    }
+                } else {
+                    ClassicEditor(
+                        value = userMessage, enabled = classicInputEnabled,
+                        onChange = { edited ->
+                            if (edited.annotatedString != userMessage.annotatedString || edited.selection != userMessage.selection) {
+                                dictation?.detach?.invoke()
+                            }
+                            onUserMessageChange(edited)
                         },
-                        classic = true,
+                        workspace = isWorkspaceOpen, enterToSend = enableEnterToSend, onSend = ::handleEnterSendAction,
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged {
+                            if (it.isFocused && attachmentExpanded) onAttachmentPanelStateChange(false)
+                        },
+                        onFullScreen = { dictation?.detach?.invoke(); showFullscreenInput.value = true },
+                        session = dictation?.session,
+                        onDictate = {
+                            onAttachmentPanelStateChange(false)
+                            dictation?.start?.invoke()
+                        },
                     )
-                    val classicInputEnabled = !isProcessing || allowTextInputWhileProcessing
-                    if (holdMode) {
-                        val classicInputShape = themeScriptShape("input", RoundedCornerShape(17.dp))
-                        val fieldFill = themeScriptFill("input", MaterialTheme.colorScheme.onSurface.copy(alpha = .055f))
-                        Box(
-                            Modifier.weight(1f).heightIn(min = 44.dp).clip(classicInputShape).background(fieldFill)
-                                .voiceMessageHoldGesture(showVoiceRecordAction, slideUpCancels = true) { onRecordVoiceMessage?.invoke() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(stringResource(R.string.floating_hold_to_speak), fontWeight = FontWeight.Medium)
-                        }
-                    } else {
-                        ClassicEditor(
-                            value = userMessage, onChange = onUserMessageChange, enabled = classicInputEnabled,
-                            workspace = isWorkspaceOpen, enterToSend = enableEnterToSend, onSend = ::handleEnterSendAction,
-                            modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged {
-                                if (it.isFocused && attachmentExpanded) onAttachmentPanelStateChange(false)
-                            },
-                            onFullScreen = { showFullscreenInput.value = true },
-                            onDictate = {
-                                hideKeyboard()
-                                onAttachmentPanelStateChange(false)
-                                dictation?.start?.invoke()
-                            },
-                        )
-                    }
-                    if (holdMode) {
-                        IconButton(
-                            onClick = { holdMode = false; restoreKeyboard = true }, modifier = Modifier.size(44.dp),
-                        ) { Icon(Icons.Default.Keyboard, stringResource(R.string.input_text)) }
-                    } else {
-                        ClassicPrimaryButton(
-                            action = when {
-                                showCancelAction -> ClassicAction.Stop
-                                showQueueAction -> ClassicAction.Queue
-                                showVoiceRecordAction -> ClassicAction.Voice
-                                else -> ClassicAction.Send
-                            },
-                            enabled = isProcessing || canSendMessage || showVoiceRecordAction,
-                            overLimit = isOverTokenLimit,
-                            onHold = { onRecordVoiceMessage?.invoke() },
-                            onClick = {
-                                when {
-                                    showCancelAction -> onCancelMessage()
-                                    showVoiceRecordAction -> {
-                                        hideKeyboard()
-                                        onAttachmentPanelStateChange(false)
-                                        holdMode = true
-                                    }
-                                    else -> handleEnterSendAction()
+                }
+                if (holdMode) {
+                    IconButton(
+                        onClick = { holdMode = false; restoreKeyboard = true }, modifier = Modifier.size(44.dp),
+                    ) { Icon(Icons.Default.Keyboard, stringResource(R.string.input_text)) }
+                } else {
+                    ClassicPrimaryButton(
+                        action = when {
+                            showCancelAction -> ClassicAction.Stop
+                            showQueueAction -> ClassicAction.Queue
+                            showVoiceRecordAction -> ClassicAction.Voice
+                            else -> ClassicAction.Send
+                        },
+                        enabled = showCancelAction || (!finishingDictation && (canSendMessage || showVoiceRecordAction)),
+                        overLimit = isOverTokenLimit,
+                        onHold = { onRecordVoiceMessage?.invoke() },
+                        onClick = {
+                            when {
+                                showCancelAction -> onCancelMessage()
+                                showVoiceRecordAction -> {
+                                    hideKeyboard()
+                                    onAttachmentPanelStateChange(false)
+                                    holdMode = true
                                 }
-                            },
-                        )
-                    }
+                                else -> handleEnterSendAction()
+                            }
+                        },
+                    )
                 }
             }
             if (isOverTokenLimit && canSendMessage && !showQueueAction) {
@@ -731,6 +736,7 @@ private fun ClassicEditor(
     onSend: () -> Unit,
     modifier: Modifier,
     onFullScreen: () -> Unit,
+    session: LiveDictation?,
     onDictate: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -792,12 +798,10 @@ private fun ClassicEditor(
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onDictate, enabled = enabled,
+                    DictationMicrophone(
+                        session = session, onStart = onDictate, enabled = enabled,
                         modifier = Modifier.align(Alignment.BottomEnd).size(actionWidth, if (multiline) 34.dp else 44.dp),
-                    ) {
-                        Icon(Icons.Default.Mic, stringResource(R.string.voice_message_transcribe), Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-                    }
+                    )
                 }
             },
         )

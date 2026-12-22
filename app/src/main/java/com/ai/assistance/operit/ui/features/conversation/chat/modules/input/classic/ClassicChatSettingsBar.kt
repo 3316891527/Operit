@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.*
@@ -73,6 +72,7 @@ import com.ai.assistance.operit.ui.common.icons.MaterialIconNameResolver
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
@@ -135,7 +135,6 @@ internal fun ClassicChatSettingsBar(
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showMemorySection by remember { mutableStateOf(false) }
     var showToolsSection by remember { mutableStateOf(false) }
-    var showPluginsSection by remember { mutableStateOf(false) }
     var showMemoryDropdown by remember { mutableStateOf(false) }
     var showToolPromptManagerDialog by remember { mutableStateOf(false) }
     var showCharacterCardBindingSwitchConfirm by remember { mutableStateOf(false) }
@@ -154,7 +153,6 @@ internal fun ClassicChatSettingsBar(
             functionalConfigManager.functionConfigMappingWithIndexFlow.collectAsState(initial = emptyMap())
     val configSelection by
             modelConfigManager.configSelectionFlow.collectAsState(initial = ModelConfigSelection())
-    val configSummaries = configSelection.allConfigs
     val currentConfigMapping =
             configMappingWithIndex[FunctionType.CHAT] ?: FunctionConfigMapping(FunctionalConfigManager.DEFAULT_CONFIG_ID, 0)
     val isModelSelectionLockedByCharacterCard = !characterCardBoundChatModelConfigId.isNullOrBlank()
@@ -203,13 +201,10 @@ internal fun ClassicChatSettingsBar(
         )
     }
     val inputMenuTogglesBySlot = inputMenuToggles.groupBy { InputMenuToggleSlots.normalize(it.slot) }
-    val defaultInputMenuToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.DEFAULT].orEmpty()
-    val generalInputMenuToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.GENERAL].orEmpty()
-    val pluginToggleCount = generalInputMenuToggles.size + defaultInputMenuToggles.size
-    val pluginEnabledCount = (generalInputMenuToggles + defaultInputMenuToggles).count { it.isChecked }
+    val pluginToggles = inputMenuTogglesBySlot.pluginMenuItems()
     val currentProfileName =
         preferenceProfiles.find { it.id == effectiveCurrentProfileId }?.name ?: stringResource(R.string.not_selected)
-    val currentConfig = configSummaries.find { it.id == effectiveCurrentConfigMapping.configId }
+    val currentConfig = configSelection.availableConfigs.find { it.id == effectiveCurrentConfigMapping.configId }
     val currentModelName = remember(currentConfig?.modelName, effectiveCurrentConfigMapping) {
         val models = getModelList(currentConfig?.modelName.orEmpty())
         models.getOrNull(effectiveCurrentConfigMapping.classicModelIndex(models)).orEmpty()
@@ -305,7 +300,6 @@ internal fun ClassicChatSettingsBar(
             onUsage = { focus.clearFocus(); keyboard?.hide(); showContextUsageDialog = true },
             onSettings = { if (menuMotion.isSettled && panel == null) open(ClassicPanel.Settings) },
             settingsEnabled = panel == null && menuMotion.isSettled,
-            settingsProgress = { menuMotion.buttonProgress.value },
         ),
     )
     panel?.let { page ->
@@ -442,30 +436,24 @@ internal fun ClassicChatSettingsBar(
                         )
                     }
                 }
-                ClassicSettingsFoldSection(
-                    title = stringResource(R.string.agent_menu_plugins),
-                    value = "$pluginEnabledCount/$pluginToggleCount",
-                    icon = Icons.Outlined.Hub,
-                    expanded = showPluginsSection,
-                    onExpandedChange = { showPluginsSection = it }
-                ) {
-                    generalInputMenuToggles.forEach { toggle ->
-                        InputMenuToggleSettingItem(
-                            toggle = toggle,
-                            onInfoClick = { title, description ->
-                                infoPopupContent = title to description
-                                panel = null
-                            }
-                        )
-                    }
-                    defaultInputMenuToggles.forEach { toggle ->
-                        InputMenuToggleSettingItem(
-                            toggle = toggle,
-                            onInfoClick = { title, description ->
-                                infoPopupContent = title to description
-                                panel = null
-                            }
-                        )
+                if (pluginToggles.isNotEmpty()) {
+                    var expanded by remember { mutableStateOf(false) }
+                    ClassicSettingsFoldSection(
+                        title = stringResource(R.string.agent_menu_plugins),
+                        value = "${pluginToggles.count { it.isChecked }}/${pluginToggles.size}",
+                        icon = Icons.Outlined.Hub,
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                    ) {
+                        pluginToggles.forEach { toggle ->
+                            InputMenuToggleSettingItem(
+                                toggle = toggle,
+                                onInfoClick = { title, description ->
+                                    infoPopupContent = title to description
+                                    panel = null
+                                },
+                            )
+                        }
                     }
                 }
             } else {
@@ -473,10 +461,6 @@ internal fun ClassicChatSettingsBar(
                     selection = configSelection, current = effectiveCurrentConfigMapping,
                     modelLabel = modelLabel, bound = isModelSelectionLockedByCharacterCard,
                     onSelect = onSelectModel,
-                    onInfo = {
-                        infoPopupContent = context.getString(R.string.model_config) to context.getString(R.string.model_config_desc)
-                        panel = null
-                    },
                 )
                 inputMenuTogglesBySlot[InputMenuToggleSlots.MODEL].orEmpty().forEach { toggle ->
                     InputMenuToggleSettingItem(
@@ -526,7 +510,8 @@ internal fun ClassicChatSettingsBar(
         visible = showCharacterCardBindingSwitchConfirm,
         onConfirm = {
             val selection = pendingCharacterCardModelSelection
-            if (selection == null) {
+            if (selection == null || configSelection.availableConfigs.none { it.id == selection.configId }) {
+                pendingCharacterCardModelSelection = null
                 showCharacterCardBindingSwitchConfirm = false
                 return@CharacterCardModelBindingSwitchConfirmDialog
             }

@@ -42,7 +42,11 @@ internal class VoiceMessageRecorder(private val context: Context) {
     fun finish() { stopRequested = true }
 
     @SuppressLint("MissingPermission")
-    suspend fun record(stopOnSilence: Boolean = true, onFrame: (Float, Long) -> Unit): RecordedVoiceMessage = withContext(Dispatchers.IO) {
+    suspend fun record(
+        stopOnSilence: Boolean = true,
+        onPcmFrame: ((ShortArray, Boolean) -> Unit)? = null,
+        onFrame: (Float, Long) -> Unit,
+    ): RecordedVoiceMessage = withContext(Dispatchers.IO) {
         check(!cancelled)
         val directory = OperitPaths.cleanOnExitDir()
         check(directory.isDirectory || directory.mkdirs()) { context.getString(R.string.voice_message_record_failed) }
@@ -91,7 +95,10 @@ internal class VoiceMessageRecorder(private val context: Context) {
                         samples += frame.size
                         val level = (sqrt(sum / frame.size) * 8).toFloat().coerceIn(0f, 1f)
                         levels.add(level)
-                        gate.observe(vad.isSpeech(frame), SystemClock.elapsedRealtime())
+                        val speech = vad.isSpeech(frame)
+                        gate.observe(speech, SystemClock.elapsedRealtime())
+                        // 复用当前麦克风和语音检测；回调同步消费，下一帧会覆盖缓冲。
+                        onPcmFrame?.invoke(frame, speech)
                         withContext(Dispatchers.Main.immediate) { onFrame(level, samples * 1000 / SAMPLE_RATE) }
                         filled = 0
                     }

@@ -1,5 +1,4 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
-import androidx.compose.ui.graphics.graphicsLayer
 import com.ai.assistance.operit.ui.theme.previewTarget
 
 import androidx.compose.foundation.background
@@ -43,7 +42,6 @@ internal data class ClassicHeader(
     val onUsage: () -> Unit,
     val onSettings: () -> Unit,
     val settingsEnabled: Boolean = true,
-    val settingsProgress: () -> Float = { 0f },
 )
 
 @Composable
@@ -142,7 +140,7 @@ private fun UsageCapsule(state: ClassicHeader, ink: Color, compact: Boolean, mod
             .clickable(enabled = state.settingsEnabled, role = Role.Button, onClick = state.onSettings), contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Outlined.Tune, stringResource(R.string.settings_options),
-                Modifier.size(18.dp).graphicsLayer { rotationZ = 90f * state.settingsProgress() }, tint = ink,
+                Modifier.size(18.dp), tint = ink,
             )
         }
     }
