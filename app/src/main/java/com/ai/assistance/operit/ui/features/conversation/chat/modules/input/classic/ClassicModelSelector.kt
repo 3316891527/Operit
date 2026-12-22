@@ -54,31 +54,32 @@ internal fun ClassicPanelDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // 只收紧经典设置。模型选择页保留长名称和思考滑轨需要的宽度。
-        val compact = page == ClassicPanel.Settings
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (compact) Alignment.TopEnd else Alignment.TopCenter) {
+        // 顶栏模型入口居中，设置内切换子页时保持同一宽度和右侧锚点。
+        val alignment = if (page == ClassicPanel.Model) Alignment.TopCenter else Alignment.TopEnd
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = alignment) {
             Box(Modifier.matchParentSize().clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose,
             ))
             Surface(
                 modifier = Modifier.padding(horizontal = 12.dp).padding(top = minOf(top + 6.dp, maxHeight / 5), bottom = 12.dp)
-                    .widthIn(max = if (compact) 312.dp else 430.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(if (compact) 18.dp else 22.dp), shadowElevation = 8.dp,
+                    .widthIn(max = 312.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp), shadowElevation = 8.dp,
             ) {
-                Column(Modifier.padding(if (compact) 8.dp else 10.dp)) {
+                Column(Modifier.padding(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (page == ClassicPanel.SettingsModel) {
-                            IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(19.dp))
                             }
                         }
                         Text(
                             stringResource(if (page == ClassicPanel.Settings) R.string.classic_chat_settings else R.string.classic_chat_model),
-                            modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f).padding(start = if (page == ClassicPanel.SettingsModel) 0.dp else 8.dp),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(onClick = onClose, modifier = if (compact) Modifier.size(40.dp) else Modifier) {
-                            Icon(Icons.Default.Close, stringResource(R.string.close), if (compact) Modifier.size(19.dp) else Modifier)
+                        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Close, stringResource(R.string.close), Modifier.size(19.dp))
                         }
                     }
                     key(page) {
@@ -108,11 +109,14 @@ internal fun ClassicModelSelector(
     val active = configs.firstOrNull { it.id == current.configId }
     var expanded by remember(groupId, active?.id) { mutableStateOf(active?.id) }
     val caption = listOfNotNull(groupName, active?.name, modelLabel).joinToString(" / ")
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
-        Text(stringResource(R.string.model_config_current_selection, caption), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        Text(
+            stringResource(R.string.model_config_current_selection, caption), fontSize = 13.sp, lineHeight = 18.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
         Text(
             stringResource(if (bound) R.string.character_card_chat_model_fixed_config else R.string.character_card_chat_model_follow_global),
-            fontSize = 11.sp, color = colors.onSurfaceVariant,
+            fontSize = 11.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant,
         )
     }
     if (configs.isEmpty()) {
@@ -125,7 +129,7 @@ internal fun ClassicModelSelector(
         val modelsByConfig = remember(configs) { configs.associate { it.id to getModelList(it.modelName) } }
         val listState = rememberLazyListState(configs.indexOfFirst { it.id == active?.id }.coerceAtLeast(0))
         LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 252.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow),
+            Modifier.fillMaxWidth().heightIn(max = 216.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerLow),
             state = listState,
         ) {
             configs.forEach { config ->
@@ -137,8 +141,7 @@ internal fun ClassicModelSelector(
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             tick()
                             expanded = if (isOpen) null else config.id
-                        }
-                            .padding(horizontal = 12.dp, vertical = 13.dp),
+                        }.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         rememberProviderLogoPainter(config.apiProviderTypeId, 18.dp)?.let { Image(it, null, Modifier.size(18.dp)) }
@@ -166,11 +169,11 @@ internal fun ClassicModelSelector(
                                     tick()
                                     onSelect(FunctionConfigMapping(config.id, index, modelId = model))
                                 }
-                            }.padding(start = 38.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+                            }.heightIn(min = 40.dp).padding(start = 32.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                model, Modifier.weight(1f), themeTarget = "chat.modelName", fontSize = 13.sp,
+                                model, Modifier.weight(1f), themeTarget = "chat.modelName", fontSize = 13.sp, lineHeight = 18.sp,
                                 color = if (selected) colors.primary else colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                             if (selected) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = colors.primary)

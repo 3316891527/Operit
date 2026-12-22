@@ -11,10 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -76,6 +79,7 @@ internal fun ThinkingQualitySlider(
     onValueChange: (String) -> Unit,
     onInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
+    labelAboveTrack: Boolean = false,
 ) {
     // 关闭是 UI 自己的 stop，厂商映射中的真实 option 仍保持原顺序和原 ID。
     val stops = when (mapping.control) {
@@ -179,12 +183,7 @@ internal fun ThinkingQualitySlider(
         0f
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val caption: @Composable RowScope.() -> Unit = {
         Box(
             modifier = Modifier
                 .size(20.dp)
@@ -200,7 +199,8 @@ internal fun ThinkingQualitySlider(
         }
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = "$label:",
+            text = if (labelAboveTrack) label else "$label:",
+            modifier = if (labelAboveTrack) Modifier.weight(1f) else Modifier,
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = MaterialTheme.typography.bodySmall.fontSize,
             maxLines = 1,
@@ -217,7 +217,8 @@ internal fun ThinkingQualitySlider(
             textAlign = TextAlign.Start,
             modifier = Modifier.widthIn(max = 64.dp),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+    }
+    val track: @Composable (Modifier) -> Unit = { trackModifier ->
         ThinkingQualityTrack(
             progress = sliderPosition / lastIndex.toFloat(),
             selectedIndex = currentIndex,
@@ -231,8 +232,22 @@ internal fun ThinkingQualitySlider(
             onPositionCommit = ::commitSliderPosition,
             onPositionCancel = ::cancelSliderPosition,
             accessibilityDescription = "$label: ${selectedStop.displayLabel}",
-            modifier = Modifier.weight(1f),
+            modifier = trackModifier,
         )
+    }
+    if (labelAboveTrack) {
+        // 经典弹窗较窄，档位名称和滑轨分行，避免多档时触点过密。
+        Column(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = caption)
+            Spacer(Modifier.height(6.dp))
+            track(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            caption()
+            Spacer(Modifier.width(6.dp))
+            track(Modifier.weight(1f))
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
 
+import com.ai.assistance.operit.api.chat.model.ThinkingQualityMapping
 import com.ai.assistance.operit.api.speech.stt.LiveDictation
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
@@ -7,6 +8,8 @@ import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputRuntime
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.ClassicHeader
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.MainChatControlsContent
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceHubPage
@@ -140,6 +144,44 @@ class ClassicChatAndroidTest {
         compose.onNodeWithTag("classic.usage").performClick()
         compose.onNodeWithTag("classic.settings").performClick()
         compose.runOnIdle { assertEquals(listOf("model", "usage", "settings"), taps) }
+    }
+
+    @Test fun bothModelEntrancesKeepTheCompactSettingsWidth() {
+        val page = mutableStateOf(ClassicPanel.Settings)
+        render {
+            ClassicPanelDialog(page.value, 0.dp, onBack = {}, onClose = {}) {
+                Box(Modifier.fillMaxWidth().height(8.dp).testTag("panel-body"))
+            }
+        }
+        fun bounds() = compose.onNodeWithTag("panel-body").getUnclippedBoundsInRoot()
+        val settings = bounds()
+        // 弹窗最大宽度 312 dp，内容左右各有 8 dp 内边距；小屏可以继续缩小。
+        assertTrue(settings.width.value in 1f..297f)
+        compose.runOnIdle { page.value = ClassicPanel.SettingsModel }
+        val nested = bounds()
+        assertEquals(settings.width.value, nested.width.value, 1f)
+        assertEquals(settings.right.value, nested.right.value, 1f)
+        compose.runOnIdle { page.value = ClassicPanel.Model }
+        assertEquals(settings.width.value, bounds().width.value, 1f)
+    }
+
+    @Test fun narrowModelPanelLeavesTheFullRowForThinkingGestures() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val off = context.getString(R.string.thinking_type_off)
+        render {
+            Box(Modifier.width(240.dp).testTag("thinking-area")) {
+                ThinkingQualitySlider(
+                    label = "Reasoning", mapping = ThinkingQualityMapping.toggleOnly("thinking"),
+                    enabled = false, onEnabledChange = {}, value = "", onValueChange = {},
+                    onInfoClick = {}, labelAboveTrack = true,
+                )
+            }
+        }
+        val area = compose.onNodeWithTag("thinking-area").getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("Reasoning").getUnclippedBoundsInRoot()
+        val track = compose.onNodeWithContentDescription("Reasoning: $off").getUnclippedBoundsInRoot()
+        assertTrue(label.bottom <= track.top)
+        assertEquals(area.width.value, track.width.value, 1f)
     }
 
     @Test fun onlyCurrentGroupIsSelectableAndExpansionNeverCommits() {

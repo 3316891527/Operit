@@ -846,6 +846,7 @@ private fun ThinkingSettingsItem(
                 value = thinkingOptionId,
                 onValueChange = onThinkingOptionIdChange,
                 onInfoClick = onThinkingQualityInfoClick,
+                labelAboveTrack = true,
             )
         }
 
