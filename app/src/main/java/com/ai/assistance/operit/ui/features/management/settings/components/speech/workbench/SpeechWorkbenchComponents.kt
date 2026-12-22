@@ -258,6 +258,10 @@ internal fun SpeechChoicePanel(
 
 internal fun VoiceServiceType.titleRes(): Int = when (this) {
     VoiceServiceType.SIMPLE_TTS -> R.string.speech_services_tts_type_simple
+    VoiceServiceType.ELEVENLABS_TTS -> R.string.partner_elevenlabs_tts
+    VoiceServiceType.DEEPGRAM_TTS -> R.string.partner_deepgram_tts
+    VoiceServiceType.AZURE_TTS -> R.string.partner_azure_tts
+    VoiceServiceType.INWORLD_TTS -> R.string.partner_inworld_tts
     VoiceServiceType.HTTP_TTS -> R.string.speech_services_tts_type_http
     VoiceServiceType.OPENAI_WS_TTS -> R.string.speech_services_tts_type_openai_ws
     VoiceServiceType.SILICONFLOW_TTS -> R.string.speech_services_tts_type_siliconflow

@@ -27,6 +27,10 @@ object TtsServiceFactory {
         VITS_TTS,
         /** 从离线资源安装目录读取 Sherpa ONNX 合成模型。 */
         SHERPA_ONNX_TTS,
+        ELEVENLABS_TTS,
+        DEEPGRAM_TTS,
+        AZURE_TTS,
+        INWORLD_TTS,
     }
 
     /**
@@ -49,6 +53,11 @@ object TtsServiceFactory {
         profile: SpeechServiceProfilesPreferences.TtsProfile,
     ): TtsService {
         return when (profile.serviceType) {
+            VoiceServiceType.ELEVENLABS_TTS,
+            VoiceServiceType.DEEPGRAM_TTS,
+            VoiceServiceType.AZURE_TTS,
+            VoiceServiceType.INWORLD_TTS,
+            -> com.ai.assistance.operit.api.speech.tts.provider.remote.PartnerVoiceProvider(context.applicationContext, profile)
             VoiceServiceType.SIMPLE_TTS -> {
                 SimpleVoiceProvider(
                     context = context,

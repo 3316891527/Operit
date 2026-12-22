@@ -10,6 +10,10 @@ internal fun TtsProfileDraft.adjustmentControls(): TtsAdjustmentControls = when 
     VoiceServiceType.SHERPA_ONNX_TTS,
     VoiceServiceType.DOUBAO_TTS,
     VoiceServiceType.MIMO_TTS -> TtsAdjustmentControls(rate = true, pitch = true)
+    VoiceServiceType.ELEVENLABS_TTS,
+    VoiceServiceType.AZURE_TTS,
+    VoiceServiceType.DEEPGRAM_TTS -> TtsAdjustmentControls(rate = false, pitch = false)
+    VoiceServiceType.INWORLD_TTS,
     VoiceServiceType.OPENAI_TTS,
     VoiceServiceType.OPENAI_WS_TTS,
     VoiceServiceType.SILICONFLOW_TTS,

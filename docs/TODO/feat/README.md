@@ -5,6 +5,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [云端朗读适配契约](verified-speech-providers/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)
 
 - [数据与备份工作区](data-backup-workspace/index.md)
