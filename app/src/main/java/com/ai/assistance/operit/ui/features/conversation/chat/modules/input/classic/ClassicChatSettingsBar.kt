@@ -503,7 +503,6 @@ internal fun ClassicChatSettingsBar(
             showMemoryDropdown = false
             showMemorySection = false
             showToolsSection = false
-            showPluginsSection = false
         }
     }
     CharacterCardModelBindingSwitchConfirmDialog(
