@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
 import com.ai.assistance.operit.data.config.model.ModelConfigGroup
 import com.ai.assistance.operit.data.config.model.ModelConfigSelection
@@ -42,6 +44,43 @@ class ClassicChatAndroidTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalThemePreferenceSnapshot provides snapshot, content = content)
             }
+        }
+    }
+
+    @Test fun fullscreenFollowsRenderedLinesAndSharesTheMicrophoneColumn() {
+        val panel = MutableStateFlow(false)
+        val draft = mutableStateOf(TextFieldValue())
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        render {
+            Box(Modifier.width(320.dp)) {
+                ClassicChatInputContent(
+                    runtime = ChatInputRuntime(0L, 128f, "Operit", {}, {}, {}),
+                    userMessage = draft.value, onUserMessageChange = { draft.value = it },
+                    onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {},
+                    continueGenerationEnabled = false, onQueueMessage = {}, onCancelMessage = {}, isLoading = false,
+                    onTakePhoto = {}, externalAttachmentPanelState = panel, onAttachmentPanelStateChange = { panel.value = it },
+                )
+            }
+        }
+        val full = compose.onNodeWithContentDescription(context.getString(R.string.chat_fullscreen_input), useUnmergedTree = true)
+        val mic = compose.onNodeWithContentDescription(context.getString(R.string.voice_message_transcribe), useUnmergedTree = true)
+        val card = compose.onNodeWithTag("classic.composer")
+        full.assertDoesNotExist()
+        mic.assertIsDisplayed()
+        compose.runOnIdle { draft.value = TextFieldValue("好") }
+        full.assertDoesNotExist()
+        val height = card.fetchSemanticsNode().boundsInRoot.height
+        val columnX = mic.fetchSemanticsNode().boundsInRoot.center.x
+        for (text in listOf("好\n", "第一行\n第二行", "自动换行".repeat(12))) {
+            compose.runOnIdle { draft.value = TextFieldValue(text) }
+            val top = full.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val bottom = mic.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(columnX, top.center.x, 1f)
+            assertEquals(columnX, bottom.center.x, 1f)
+            assertTrue(top.bottom <= bottom.top)
+            compose.runOnIdle { draft.value = TextFieldValue("好") }
+            full.assertDoesNotExist()
+            assertEquals(height, card.fetchSemanticsNode().boundsInRoot.height, 1f)
         }
     }
 

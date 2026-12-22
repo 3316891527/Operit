@@ -735,6 +735,8 @@ private fun ClassicEditor(
 ) {
     val colors = MaterialTheme.colorScheme
     val style = TextStyle(fontSize = 16.sp, lineHeight = 23.sp)
+    var multiline by remember { mutableStateOf(false) }
+    val actionWidth = 36.dp
     ThemeInteractionScope("input", interactionSource = null, enabled = enabled) { interaction ->
         val shape = themeScriptShape("input", RoundedCornerShape(17.dp))
         val border = themeScriptBorder("input", null)
@@ -753,18 +755,23 @@ private fun ClassicEditor(
             cursorBrush = SolidColor(colors.primary),
             visualTransformation = rememberMentionVisualTransformation(style),
             maxLines = 5, minLines = 1,
+            onTextLayout = { multiline = it.lineCount > 1 },
             keyboardOptions = KeyboardOptions(imeAction = if (enterToSend) ImeAction.Send else ImeAction.Default),
             keyboardActions = if (enterToSend) KeyboardActions(onSend = { onSend() }) else KeyboardActions(),
             textStroke = themeTextStroke("input", "composer"),
             decorationBox = { innerTextField ->
-                Row(
+                Box(
                     Modifier.fillMaxWidth().clip(shape).background(fill, shape)
                         .then(if (border == null) Modifier else Modifier.border(border, shape))
                         .themeScriptDecoration("input", enabled = enabled, drawFill = false, drawStroke = false, originalShape = shape)
                         .padding(start = 14.dp, end = 4.dp),
-                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    Box(Modifier.weight(1f).heightIn(min = 44.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    // 两种状态都只预留一列，避免全屏按钮出现后挤窄正文、删回单行时无法收起。
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = if (multiline) 70.dp else 44.dp)
+                            .padding(end = actionWidth, top = 10.dp, bottom = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         if (value.text.isEmpty()) {
                             Text(
                                 themeScriptInputPlaceholder(stringResource(if (workspace) R.string.input_question_with_workspace else R.string.classic_message_hint)),
@@ -774,13 +781,21 @@ private fun ClassicEditor(
                         }
                         innerTextField()
                     }
-                    if (value.text.isNotEmpty()) {
-                        IconButton(actionId = "composer.fullscreen", onClick = onFullScreen, modifier = Modifier.width(32.dp).height(44.dp)) {
-                            ThemeScriptIcon("composer.fullscreen", Icons.Default.Fullscreen, stringResource(R.string.chat_fullscreen_input),
-                                modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                    if (multiline) {
+                        IconButton(
+                            actionId = "composer.fullscreen", onClick = onFullScreen,
+                            modifier = Modifier.align(Alignment.TopEnd).size(actionWidth, 34.dp),
+                        ) {
+                            ThemeScriptIcon(
+                                "composer.fullscreen", Icons.Default.Fullscreen, stringResource(R.string.chat_fullscreen_input),
+                                modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant,
+                            )
                         }
                     }
-                    IconButton(onClick = onDictate, enabled = enabled, modifier = Modifier.width(36.dp).height(44.dp)) {
+                    IconButton(
+                        onClick = onDictate, enabled = enabled,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(actionWidth, if (multiline) 34.dp else 44.dp),
+                    ) {
                         Icon(Icons.Default.Mic, stringResource(R.string.voice_message_transcribe), Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                     }
                 }

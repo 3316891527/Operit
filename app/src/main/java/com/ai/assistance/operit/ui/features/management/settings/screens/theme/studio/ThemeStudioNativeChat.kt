@@ -113,8 +113,13 @@ internal fun NativeMessageSample(
 internal fun StudioNativeInput(state: ThemeStudioState) {
     // 编辑输入区域时展示真实占位符，避免固定样例文字遮住变化。
     val text = TextFieldValue(
-        if (state.target.id in setOf("input", "composer.stop", "composer.microphone")) ""
-        else stringResource(R.string.studio_preview_input)
+        when {
+            state.target.id in setOf("input", "composer.stop", "composer.microphone") -> ""
+            // 预览全屏按钮时提供真实换行，宽屏下也走正式输入框的多行布局。
+            state.target.id == "composer.fullscreen" && LocalThemePreferenceSnapshot.current.inputStyle == "classic" ->
+                stringResource(R.string.studio_preview_user_message) + "\n"
+            else -> stringResource(R.string.studio_preview_input)
+        }
     )
     val processing = state.target.id in setOf("composer.stop", "composer.queue")
     NativeInputSample(text, processing)
