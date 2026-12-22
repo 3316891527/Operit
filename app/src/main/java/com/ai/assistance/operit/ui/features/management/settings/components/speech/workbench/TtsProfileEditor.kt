@@ -27,15 +27,15 @@ import com.ai.assistance.operit.data.preferences.SpeechServicesPreferences.TtsHt
 import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
-import com.ai.assistance.operit.api.speech.tts.DoubaoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.DoubaoVoiceProvider
 import com.ai.assistance.operit.api.speech.tts.HttpTtsResponsePipelineStep
-import com.ai.assistance.operit.api.speech.tts.MimoVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.OpenAIRealtimeVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.OpenAIVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.SiliconFlowVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.SimpleVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.MimoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIRealtimeVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.SiliconFlowVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.local.SimpleVoiceProvider
 import com.ai.assistance.operit.api.speech.tts.TtsService
-import com.ai.assistance.operit.api.speech.tts.VoiceListFetcher
+import com.ai.assistance.operit.api.speech.tts.catalog.VoiceListFetcher
 
 @Composable
 internal fun TtsProfileEditor(draft: TtsProfileDraft, onChange: (TtsProfileDraft) -> Unit) {

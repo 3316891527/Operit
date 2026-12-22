@@ -1,4 +1,8 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.provider.remote
+
+import com.ai.assistance.operit.api.speech.tts.QueuedTtsPlayback
+import com.ai.assistance.operit.api.speech.tts.TtsException
+import com.ai.assistance.operit.api.speech.tts.TtsService
 
 import com.ai.assistance.operit.api.speech.tts.prefetch.PrefetchingTtsService
 import com.ai.assistance.operit.api.speech.tts.prefetch.executeTtsRequest

@@ -1,4 +1,6 @@
-package com.ai.assistance.operit.api.speech.stt
+package com.ai.assistance.operit.api.speech.stt.provider.remote
+
+import com.ai.assistance.operit.api.speech.stt.SttService
 
 import android.annotation.SuppressLint
 import com.ai.assistance.operit.api.speech.stt.http.awaitSttBody

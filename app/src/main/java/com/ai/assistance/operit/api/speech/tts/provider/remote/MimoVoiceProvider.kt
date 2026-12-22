@@ -1,4 +1,8 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.provider.remote
+
+import com.ai.assistance.operit.api.speech.tts.HttpTtsResponsePipelineStep
+import com.ai.assistance.operit.api.speech.tts.TtsException
+import com.ai.assistance.operit.api.speech.tts.TtsService
 
 import com.ai.assistance.operit.api.speech.tts.prefetch.PrefetchingTtsService
 import android.content.Context
@@ -6,24 +10,32 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.SpeechServicesPreferences
 import kotlinx.coroutines.flow.Flow
 
-class MiniMaxVoiceProvider(
+class MimoVoiceProvider(
     private val context: Context,
     private val config: SpeechServicesPreferences.TtsHttpConfig
 ) : PrefetchingTtsService {
 
     companion object {
-        const val DEFAULT_ENDPOINT_URL = "https://api.minimaxi.com/v1/t2a_v2"
-        const val DEFAULT_MODEL_NAME = "speech-2.8-hd"
-        const val DEFAULT_VOICE_ID = "male-qn-qingse"
+        const val DEFAULT_ENDPOINT_URL = "https://api.xiaomimimo.com/v1/chat/completions"
+        const val DEFAULT_MODEL_NAME = "mimo-v2.5-tts"
+        const val DEFAULT_VOICE_ID = "mimo_default"
 
         val AVAILABLE_VOICES =
             listOf(
                 TtsService.Voice(
                     id = DEFAULT_VOICE_ID,
-                    name = DEFAULT_VOICE_ID,
-                    locale = "zh-CN",
-                    gender = "MALE"
-                )
+                    name = "MiMo Default",
+                    locale = "multi",
+                    gender = "NEUTRAL"
+                ),
+                TtsService.Voice(id = "冰糖", name = "冰糖", locale = "zh-CN", gender = "FEMALE"),
+                TtsService.Voice(id = "茉莉", name = "茉莉", locale = "zh-CN", gender = "FEMALE"),
+                TtsService.Voice(id = "苏打", name = "苏打", locale = "zh-CN", gender = "MALE"),
+                TtsService.Voice(id = "白桦", name = "白桦", locale = "zh-CN", gender = "MALE"),
+                TtsService.Voice(id = "Mia", name = "Mia", locale = "en-US", gender = "FEMALE"),
+                TtsService.Voice(id = "Chloe", name = "Chloe", locale = "en-US", gender = "FEMALE"),
+                TtsService.Voice(id = "Milo", name = "Milo", locale = "en-US", gender = "MALE"),
+                TtsService.Voice(id = "Dean", name = "Dean", locale = "en-US", gender = "MALE")
             )
 
         private val DEFAULT_RESPONSE_PIPELINE =
@@ -31,9 +43,9 @@ class MiniMaxVoiceProvider(
                 HttpTtsResponsePipelineStep(type = HttpTtsResponsePipelineStep.TYPE_PARSE_JSON),
                 HttpTtsResponsePipelineStep(
                     type = HttpTtsResponsePipelineStep.TYPE_PICK,
-                    path = "data.audio"
+                    path = "choices[0].message.audio.data"
                 ),
-                HttpTtsResponsePipelineStep(type = HttpTtsResponsePipelineStep.TYPE_HTTP_GET)
+                HttpTtsResponsePipelineStep(type = HttpTtsResponsePipelineStep.TYPE_BASE64_DECODE)
             )
     }
 
@@ -51,7 +63,7 @@ class MiniMaxVoiceProvider(
 
     override suspend fun initialize(): Boolean {
         if (config.apiKey.isBlank()) {
-            throw TtsException(context.getString(R.string.minimax_tts_error_api_key_not_set))
+            throw TtsException(context.getString(R.string.mimo_tts_error_api_key_not_set))
         }
 
         delegate.setConfiguration(buildHttpConfig())
@@ -66,7 +78,7 @@ class MiniMaxVoiceProvider(
         extraParams: Map<String, String>
     ): Boolean {
         if (config.apiKey.isBlank()) {
-            throw TtsException(context.getString(R.string.minimax_tts_error_api_key_not_set))
+            throw TtsException(context.getString(R.string.mimo_tts_error_api_key_not_set))
         }
 
         delegate.setConfiguration(buildHttpConfig())
@@ -111,29 +123,28 @@ class MiniMaxVoiceProvider(
     private fun buildHttpConfig(): SpeechServicesPreferences.TtsHttpConfig {
         return SpeechServicesPreferences.TtsHttpConfig(
             urlTemplate = config.urlTemplate.ifBlank { DEFAULT_ENDPOINT_URL },
-            apiKey = config.apiKey.trim(),
-            headers = config.headers,
+            apiKey = "",
+            headers = config.headers + mapOf("api-key" to config.apiKey.trim()),
             httpMethod = "POST",
             requestBody =
                 """
                 {
                   "model": "{model}",
-                  "text": "{text}",
-                  "stream": false,
-                  "output_format": "url",
-                  "voice_setting": {
-                    "voice_id": "{voice_id}",
-                    "speed": {rate},
-                    "vol": 1,
-                    "pitch": 0
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": "请自然朗读。语速设置：{rate}x，音高设置：{pitch}x。"
+                    },
+                    {
+                      "role": "assistant",
+                      "content": "{text}"
+                    }
+                  ],
+                  "audio": {
+                    "format": "wav",
+                    "voice": "{voice_id}"
                   },
-                  "audio_setting": {
-                    "sample_rate": 32000,
-                    "bitrate": 128000,
-                    "format": "mp3",
-                    "channel": 1
-                  },
-                  "subtitle_enable": false
+                  "stream": false
                 }
                 """.trimIndent(),
             contentType = "application/json",

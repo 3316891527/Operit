@@ -1,4 +1,7 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.provider.remote
+
+import com.ai.assistance.operit.api.speech.tts.HttpTtsResponsePipelineStep
+import com.ai.assistance.operit.api.speech.tts.TtsService
 
 import android.content.Context
 import com.ai.assistance.operit.data.preferences.SpeechServicesPreferences
