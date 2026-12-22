@@ -49,6 +49,8 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         val pitch: Float,
         val createdAt: Long,
         val updatedAt: Long,
+        // 名称只用于展示。按规则顺序保留同表达式的不同名称，旧配置不需要迁移。
+        val cleanerNames: List<String> = emptyList(),
     )
 
     @Serializable
@@ -197,10 +199,13 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
     /**
      * Creates a TTS profile from an optional existing profile and makes it active.
      */
-    suspend fun createTtsProfile(name: String, template: TtsProfile? = null): TtsProfile {
+    suspend fun createTtsProfile(name: String, template: TtsProfile? = null): TtsProfile =
+        addTtsProfile(name, template ?: getCurrentTtsProfile(), activate = true)
+
+    internal suspend fun addTtsProfile(name: String, template: TtsProfile, activate: Boolean): TtsProfile {
         val normalizedName = requireProfileName(name)
         val now = System.currentTimeMillis()
-        val profile = (template ?: getCurrentTtsProfile()).copy(
+        val profile = template.copy(
             id = UUID.randomUUID().toString(),
             name = normalizedName,
             createdAt = now,
@@ -209,9 +214,9 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         dataStore.edit { preferences ->
             val profiles = decodeTtsProfiles(preferences[TTS_PROFILES]) + profile
             preferences[TTS_PROFILES] = json.encodeToString(profiles)
-            preferences[CURRENT_TTS_PROFILE_ID] = profile.id
+            if (activate) preferences[CURRENT_TTS_PROFILE_ID] = profile.id
         }
-        projectTtsProfile(profile)
+        if (activate) projectTtsProfile(profile)
         return profile
     }
 
@@ -222,6 +227,8 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         val normalized = profile.copy(
             name = requireProfileName(profile.name),
             cleanerRegexs = profile.cleanerRegexs.filter(String::isNotBlank),
+            cleanerNames = profile.cleanerRegexs.indices.filter { profile.cleanerRegexs[it].isNotBlank() }
+                .map { profile.cleanerNames.getOrNull(it).orEmpty() }.dropLastWhile(String::isBlank),
             speechRate = requirePositive(profile.speechRate, "TTS speech rate"),
             pitch = requirePositive(profile.pitch, "TTS pitch"),
             updatedAt = System.currentTimeMillis(),
@@ -245,10 +252,13 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
     /**
      * Creates an STT profile from an optional existing profile and makes it active.
      */
-    suspend fun createSttProfile(name: String, template: SttProfile? = null): SttProfile {
+    suspend fun createSttProfile(name: String, template: SttProfile? = null): SttProfile =
+        addSttProfile(name, template ?: getCurrentSttProfile(), activate = true)
+
+    internal suspend fun addSttProfile(name: String, template: SttProfile, activate: Boolean): SttProfile {
         val normalizedName = requireProfileName(name)
         val now = System.currentTimeMillis()
-        val profile = (template ?: getCurrentSttProfile()).copy(
+        val profile = template.copy(
             id = UUID.randomUUID().toString(),
             name = normalizedName,
             createdAt = now,
@@ -257,9 +267,9 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         dataStore.edit { preferences ->
             val profiles = decodeSttProfiles(preferences[STT_PROFILES]) + profile
             preferences[STT_PROFILES] = json.encodeToString(profiles)
-            preferences[CURRENT_STT_PROFILE_ID] = profile.id
+            if (activate) preferences[CURRENT_STT_PROFILE_ID] = profile.id
         }
-        projectSttProfile(profile)
+        if (activate) projectSttProfile(profile)
         return profile
     }
 

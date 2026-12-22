@@ -1,8 +1,8 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech
 
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
@@ -28,138 +28,75 @@ import kotlinx.coroutines.launch
 
 /** 录制三次个人唤醒样本，全部完成后保存为现有模板格式。 */
 @Composable
-internal fun PersonalWakeEnrollmentDialog(wakePrefs: WakeWordPreferences, onDismiss: () -> Unit) {
+internal fun PersonalWakeEnrollmentDialog(wakePrefs: WakeWordPreferences, onDismiss: () -> Unit, phrase: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var step1 by remember { mutableStateOf<FloatArray?>(null) }
-    var step2 by remember { mutableStateOf<FloatArray?>(null) }
-    var step3 by remember { mutableStateOf<FloatArray?>(null) }
-    var recordingStep by remember { mutableStateOf(0) }
+    val samples = remember { mutableStateListOf<FloatArray>() }
+    var recording by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var recordingJob by remember { mutableStateOf<Job?>(null) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) recordingJob?.cancel()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) job?.cancel() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer); job?.cancel() }
     }
-
-    SpeechWorkbenchSheet(
-        title = stringResource(R.string.voice_wakeup_personal_config_dialog_title),
-        onDismiss = onDismiss,
-        dismissEnabled = recordingStep == 0 && !saving,
-    ) {
-        Text(
-            text = stringResource(R.string.voice_wakeup_personal_config_dialog_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        @Composable
-        fun stepRow(index: Int, value: FloatArray?, onRecord: () -> Unit) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.voice_wakeup_personal_config_step, index),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                val busy = recordingStep == index
-                val label =
-                    when {
-                        busy -> stringResource(R.string.voice_wakeup_personal_config_recording)
-                        value != null -> stringResource(R.string.voice_wakeup_personal_config_record_done)
-                        else -> stringResource(R.string.voice_wakeup_personal_config_record)
+    SpeechWorkbenchSheet(stringResource(R.string.sv_enroll), onDismiss, dismissEnabled = !saving) {
+        Text(stringResource(R.string.sv_read_phrase, phrase), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.sv_samples, samples.size), style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { index ->
+                val tint = if (index < samples.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    if (recording && index == samples.size) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val step = size.width / 16f
+                        repeat(16) { i ->
+                            val half = size.height * (.09f + .27f * kotlin.math.abs(kotlin.math.sin(i * .85f)))
+                            val x = step * (i + .5f)
+                            drawLine(tint, androidx.compose.ui.geometry.Offset(x, center.y - half),
+                                androidx.compose.ui.geometry.Offset(x, center.y + half), step * .38f, androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
                     }
-                FilledTonalButton(
-                    onClick = onRecord,
-                    enabled = recordingStep == 0 && !saving,
-                ) {
-                    Text(text = label)
                 }
             }
         }
-
-        stepRow(1, step1) {
-            recordingStep = 1
-            recordingJob = scope.launch {
-                try {
-                    val feat = PersonalWakeEnrollment.recordOneTemplate(context)
-                    if (feat != null) step1 = feat
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    AppLogger.e("PersonalWakeEnrollment", "录制个人唤醒模板失败", error)
-                    OKToast.error(context, context.getString(R.string.recognition_error, error.message.orEmpty()), OKToast.LENGTH_SHORT).show()
-                } finally {
-                    recordingStep = 0
+        Button(enabled = !recording && !saving, modifier = Modifier.fillMaxWidth(), onClick = {
+            if (samples.size < 3) {
+                recording = true
+                job = scope.launch {
+                    try {
+                        val sample = PersonalWakeEnrollment.recordOneTemplate(context)
+                        if (sample != null) samples.add(sample)
+                        else OKToast.warning(context, context.getString(R.string.voice_message_no_speech)).show()
+                    } catch (cancel: CancellationException) { throw cancel }
+                    catch (error: Exception) {
+                        AppLogger.e("PersonalWakeEnrollment", "录制唤醒模板失败", error)
+                        OKToast.error(context, context.getString(R.string.recognition_error, error.message.orEmpty())).show()
+                    } finally { recording = false }
                 }
-            }
-        }
-        stepRow(2, step2) {
-            recordingStep = 2
-            recordingJob = scope.launch {
-                try {
-                    val feat = PersonalWakeEnrollment.recordOneTemplate(context)
-                    if (feat != null) step2 = feat
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    AppLogger.e("PersonalWakeEnrollment", "录制个人唤醒模板失败", error)
-                    OKToast.error(context, context.getString(R.string.recognition_error, error.message.orEmpty()), OKToast.LENGTH_SHORT).show()
-                } finally {
-                    recordingStep = 0
-                }
-            }
-        }
-        stepRow(3, step3) {
-            recordingStep = 3
-            recordingJob = scope.launch {
-                try {
-                    val feat = PersonalWakeEnrollment.recordOneTemplate(context)
-                    if (feat != null) step3 = feat
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    AppLogger.e("PersonalWakeEnrollment", "录制个人唤醒模板失败", error)
-                    OKToast.error(context, context.getString(R.string.recognition_error, error.message.orEmpty()), OKToast.LENGTH_SHORT).show()
-                } finally {
-                    recordingStep = 0
-                }
-            }
-        }
-        val canSave = step1 != null && step2 != null && step3 != null && recordingStep == 0 && !saving
-        Button(
-            enabled = canSave,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                if (!canSave) return@Button
+            } else {
                 saving = true
                 scope.launch {
                     try {
-                        val templates = listOf(step1!!, step2!!, step3!!).map { features ->
-                            WakeWordPreferences.PersonalWakeTemplate(features = features.toList())
-                        }
-                        wakePrefs.savePersonalWakeTemplates(templates)
+                        wakePrefs.savePersonalWakeTemplates(samples.map { WakeWordPreferences.PersonalWakeTemplate(features = it.toList()) })
                         onDismiss()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        AppLogger.e("PersonalWakeEnrollment", "保存个人唤醒模板失败", error)
-                        OKToast.error(context, context.getString(R.string.recognition_error, error.message.orEmpty()), OKToast.LENGTH_SHORT).show()
-                    } finally {
-                        saving = false
-                    }
+                    } catch (cancel: CancellationException) { throw cancel }
+                    catch (error: Exception) {
+                        AppLogger.e("PersonalWakeEnrollment", "保存唤醒模板失败", error)
+                        OKToast.error(context, context.getString(R.string.speech_workbench_save_error, error.message.orEmpty())).show()
+                    } finally { saving = false }
                 }
             }
-        ) {
-            Text(text = stringResource(R.string.voice_wakeup_personal_config_save))
+        }) {
+            Text(when {
+                recording -> stringResource(R.string.voice_wakeup_personal_config_recording)
+                samples.size == 3 -> stringResource(R.string.save)
+                else -> stringResource(R.string.sv_record_step, samples.size + 1)
+            })
         }
-
+        if (samples.isNotEmpty() && !saving && !recording) TextButton(onClick = { samples.removeAt(samples.lastIndex) }) {
+            Text(stringResource(R.string.sv_retake))
+        }
     }
 }

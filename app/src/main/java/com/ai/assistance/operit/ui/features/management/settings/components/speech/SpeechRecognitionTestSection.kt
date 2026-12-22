@@ -1,7 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
@@ -13,12 +12,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,11 +43,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechChoice
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechChoicePanel
-import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechWorkbenchCard
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechWorkbenchRow
 
 private class RecognitionTestState {
     var service: SttService? by mutableStateOf(null)
+    var level by mutableFloatStateOf(0f)
     var initialized by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var changing by mutableStateOf(false)
@@ -83,6 +79,17 @@ fun SpeechRecognitionTestSection(
     httpConfig: SttHttpConfig,
     modifier: Modifier = Modifier,
 ) {
+    SpeechRecognitionPreview(profileId, serviceType, httpConfig, modifier, compact = false)
+}
+
+@Composable
+internal fun SpeechRecognitionPreview(
+    profileId: String,
+    serviceType: SttServiceFactory.SpeechServiceType,
+    httpConfig: SttHttpConfig,
+    modifier: Modifier = Modifier,
+    compact: Boolean,
+) {
     val context = LocalContext.current
     val isCurrentScreen = LocalIsCurrentScreen.current
     val scope = rememberCoroutineScope()
@@ -107,6 +114,7 @@ fun SpeechRecognitionTestSection(
                 state.error = context.getString(R.string.engine_init_failed, serviceType.name)
                 return@LaunchedEffect
             }
+            launch { service.volumeLevelFlow.collect { state.level = it } }
             state.languages = service.getSupportedLanguages()
             if (state.languages.isNotEmpty() && state.language !in state.languages) {
                 state.language = state.languages.first()
@@ -178,31 +186,25 @@ fun SpeechRecognitionTestSection(
     }
 
     var languagePanel by remember(state) { mutableStateOf(false) }
-    SpeechWorkbenchCard(modifier) {
-        Text(stringResource(R.string.speech_workbench_stt_preview_title), style = MaterialTheme.typography.titleSmall)
-        Text(
-            stringResource(R.string.speech_services_test_stt_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(modifier) {
         if (!hasPermission) {
             Text(stringResource(R.string.microphone_permission_required), style = MaterialTheme.typography.bodyMedium)
             FilledTonalButton(onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
                 Text(stringResource(R.string.request_microphone_permission))
             }
         } else {
-            SpeechWorkbenchRow(
+            if (!compact) SpeechWorkbenchRow(
                 title = stringResource(R.string.recognition_language),
                 value = state.language,
                 onClick = { languagePanel = true },
                 enabled = state.initialized && !state.busy && !state.changing,
             )
             val recording = state.ownsRecording && state.busy
-            Button(
-                modifier = Modifier.fillMaxWidth(),
+            SpeechTransport(
+                mic = true, active = recording, level = state.level, modifier = Modifier.fillMaxWidth(),
                 enabled = state.initialized && !state.changing && (!state.busy || state.ownsRecording),
                 onClick = {
-                    val service = state.service ?: return@Button
+                    val service = state.service ?: return@SpeechTransport
                     if (recording) {
                         state.changing = true
                         state.commandJob = scope.launch {
@@ -221,7 +223,7 @@ fun SpeechRecognitionTestSection(
                     } else {
                         if (service.isRecognizing || service.currentState == SttService.RecognitionState.PREPARING || service.currentState == SttService.RecognitionState.PROCESSING) {
                             state.error = context.getString(R.string.speech_services_test_stt_busy)
-                            return@Button
+                            return@SpeechTransport
                         }
                         state.error = null
                         state.text = ""
@@ -246,43 +248,15 @@ fun SpeechRecognitionTestSection(
                         }
                     }
                 },
-            ) {
-                Icon(if (recording) Icons.Default.Stop else Icons.Default.Mic, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (recording) R.string.stop_recognition else R.string.start_recognition))
-            }
-            Text(
-                text = when {
-                    state.busy && !state.ownsRecording -> stringResource(R.string.speech_services_test_stt_busy)
-                    state.busy -> stringResource(R.string.recognizing)
-                    state.initialized -> stringResource(R.string.speech_engine_initialized)
-                    else -> stringResource(R.string.speech_engine_not_initialized)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state.busy && !state.ownsRecording) Text(stringResource(R.string.speech_services_test_stt_busy), style = MaterialTheme.typography.bodySmall)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.recognition_result), modifier = Modifier.weight(1f))
-            IconButton(enabled = state.text.isNotBlank(), onClick = {
+        if (state.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+            SelectionContainer(Modifier.weight(1f)) { Text(state.text, style = MaterialTheme.typography.bodyMedium) }
+            IconButton(onClick = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("recognized_text", state.text))
-            }) {
-                Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_text))
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(10.dp),
-        ) {
-            SelectionContainer {
-                Text(
-                    text = state.text.ifBlank { stringResource(R.string.speech_recognition_result_placeholder) },
-                    modifier = Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            }) { Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_text), Modifier.size(18.dp)) }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }

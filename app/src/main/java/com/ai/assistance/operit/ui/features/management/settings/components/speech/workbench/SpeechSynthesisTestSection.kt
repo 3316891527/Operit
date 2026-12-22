@@ -1,23 +1,26 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
-
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.ui.Alignment
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
+import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
+
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,7 +39,6 @@ import kotlinx.coroutines.withContext
 import com.ai.assistance.operit.api.speech.runtime.SpeechServiceDisposal
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 private class SynthesisTestState {
@@ -94,13 +96,13 @@ internal fun SpeechPreviewImeEffect(
 
 /** 试听拥有独立实例，配置变化、切换标签、离页和退到后台均结束本次播放。 */
 @Composable
-internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft, listState: LazyListState) {
+internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft, compact: Boolean = false) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isCurrentScreen = LocalIsCurrentScreen.current
     val scope = rememberCoroutineScope()
     val defaultText = stringResource(R.string.speech_workbench_sample_text)
-    var text by rememberSaveable { mutableStateOf(defaultText) }
+    var text by rememberSaveable(draft.profile.id) { mutableStateOf(defaultText) }
     val state = remember(draft) { SynthesisTestState() }
     val service = state.service
     LaunchedEffect(service) {
@@ -117,83 +119,92 @@ internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft, listState: LazyL
             state.release()
         }
     }
-    val preview = remember { BringIntoViewRequester() }
-    var cardHeight by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
-    if (isCurrentScreen && editing) SpeechPreviewImeEffect(listState, preview, cardHeight)
-    SpeechWorkbenchCard(Modifier.bringIntoViewRequester(preview).onSizeChanged { cardHeight = it.height }) {
-        Text(stringResource(R.string.speech_workbench_preview_title), style = MaterialTheme.typography.titleSmall)
-        SpeechWorkbenchField(
-            stringResource(R.string.tts_input_text), text, { text = it },
-            modifier = Modifier.onFocusChanged { editing = it.hasFocus },
-            multiline = true,
-        )
-        Text(
-            stringResource(when {
-                state.preparing -> R.string.speech_workbench_preparing
-                state.speaking -> R.string.tts_playing
-                else -> R.string.speech_workbench_preview_hint
-            }),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        val active = state.preparing || state.speaking
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = isCurrentScreen && (active || text.isNotBlank()),
-            onClick = {
-                if (active) {
-                    val playingService = state.service
-                    state.generation++
-                    val generation = state.generation
-                    state.command?.cancel()
-                    state.preparing = true
-                    state.command = scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) { playingService?.stop() }
-                        } catch (failure: CancellationException) {
-                            throw failure
-                        } catch (failure: Exception) {
-                            AppLogger.e("SpeechSynthesisTest", "停止试听失败", failure)
-                            if (generation == state.generation) state.error = context.getString(R.string.tts_stop_error, failure.localizedMessage.orEmpty())
-                        } finally {
-                            if (generation == state.generation) state.release()
-                        }
-                    }
-                } else {
-                    state.release()
-                    state.error = null
-                    state.preparing = true
-                    val generation = state.generation
-                    state.command = scope.launch {
-                        try {
-                            val profile = draft.toProfile()
-                            val cleaned = TtsCleaner.clean(text, profile.cleanerRegexs).trim()
-                            require(cleaned.isNotBlank()) { context.getString(R.string.tts_input_empty) }
-                            val created = TtsServiceFactory.createVoiceService(context.applicationContext, profile)
-                            state.service = created
-                            check(created.initialize()) { context.getString(R.string.tts_init_failed) }
-                            ensureActive()
-                            check(created.speak(cleaned, interrupt = true, rate = profile.speechRate, pitch = profile.pitch)) { context.getString(R.string.tts_speak_failed) }
-                        } catch (failure: CancellationException) {
-                            throw failure
-                        } catch (failure: Exception) {
-                            AppLogger.e("SpeechSynthesisTest", "朗读试听失败", failure)
-                            if (generation == state.generation) {
-                                state.error = failure.localizedMessage ?: failure.javaClass.simpleName
-                                state.release()
+    val active = state.preparing || state.speaking
+    Column {
+        if (!compact) {
+            Row(Modifier.fillMaxWidth().clickable(enabled = !active) { editing = true }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Icon(Icons.Default.Edit, stringResource(R.string.edit), Modifier.size(17.dp))
+            }
+            HorizontalDivider()
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SpeechTransport(mic = false, active = active, enabled = isCurrentScreen && (active || text.isNotBlank()),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    if (active) {
+                        val playingService = state.service
+                        state.generation++
+                        val generation = state.generation
+                        state.command?.cancel()
+                        state.preparing = true
+                        state.command = scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { playingService?.stop() }
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                AppLogger.e("SpeechSynthesisTest", "停止试听失败", failure)
+                                if (generation == state.generation) state.error = context.getString(R.string.tts_stop_error, failure.localizedMessage.orEmpty())
+                            } finally {
+                                if (generation == state.generation) state.release()
                             }
-                        } finally {
-                            if (generation == state.generation) state.preparing = false
+                        }
+                    } else {
+                        state.release()
+                        state.error = null
+                        state.preparing = true
+                        val generation = state.generation
+                        state.command = scope.launch {
+                            try {
+                                val profile = draft.toProfile()
+                                val cleaned = TtsCleaner.clean(text, profile.cleanerRegexs).trim()
+                                require(cleaned.isNotBlank()) { context.getString(R.string.tts_input_empty) }
+                                val created = TtsServiceFactory.createVoiceService(context.applicationContext, profile)
+                                state.service = created
+                                check(created.initialize()) { context.getString(R.string.tts_init_failed) }
+                                ensureActive()
+                                check(created.speak(cleaned, interrupt = true, rate = profile.speechRate, pitch = profile.pitch)) { context.getString(R.string.tts_speak_failed) }
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                AppLogger.e("SpeechSynthesisTest", "朗读试听失败", failure)
+                                if (generation == state.generation) {
+                                    state.error = failure.localizedMessage ?: failure.javaClass.simpleName
+                                    state.release()
+                                }
+                            } finally {
+                                if (generation == state.generation) state.preparing = false
+                            }
                         }
                     }
+                },
+            )
+            if (compact) IconButton(onClick = { editing = true }, enabled = !active) {
+                Icon(Icons.Default.Edit, stringResource(R.string.tts_input_text), Modifier.size(17.dp))
+            }
+        }
+        state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    }
+    if (editing) {
+        var value by remember { mutableStateOf(text) }
+        val dismiss = { editing = false }
+        SpeechWorkbenchSheet(stringResource(R.string.sv_audition), dismiss, scrollable = false) {
+            // 试听文本已移入对话框，键盘展开时仅滚动当前对话框，不挪动下层配置页。
+            val list = rememberLazyListState()
+            val requester = remember { BringIntoViewRequester() }
+            var height by remember { mutableIntStateOf(0) }
+            if (isCurrentScreen) SpeechPreviewImeEffect(list, requester, height)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
+                item {
+                    SpeechWorkbenchField(stringResource(R.string.tts_input_text), value, { value = it },
+                        modifier = Modifier.bringIntoViewRequester(requester).onSizeChanged { height = it.height },
+                        multiline = true)
                 }
-            },
-        ) {
-            Icon(if (active) Icons.Default.Stop else Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(if (active) R.string.tts_stop_speech else R.string.speech_workbench_preview_play))
+            }
+            SpeechActions(dismiss, value.isNotBlank(), { text = value; dismiss() })
         }
     }
 }
