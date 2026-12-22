@@ -297,13 +297,13 @@ internal data class EditorEditCommand(
     val afterAutoPairs: List<EditorAutoPair> = emptyList(),
 )
 
-internal class EditorDocument(initialText: String = "") {
+internal class EditorDocument(initialText: String = "", checkCancelled: () -> Unit = {}) {
     private var searchScopeRevision = 0
     private var trackedSearchScope: EditorSearchScope? = null
     var searchScope: EditorSearchScope?
         get() = trackedSearchScope
         set(value) { trackedSearchScope = value; searchScopeRevision++ }
-    private var indexedText = EditorTextSnapshot(EditorLineIndex.fromText(initialText), 0, Any())
+    private var indexedText = EditorTextSnapshot(EditorLineIndex.fromText(initialText, checkCancelled = checkCancelled), 0, Any(), initialText)
     var tabWidth: Int = 4
         set(value) {
             require(value in 1..8)
@@ -328,7 +328,7 @@ internal class EditorDocument(initialText: String = "") {
         savedFileExists = exists
     }
 
-    private val buffer = SpannableStringBuilder(initialText)
+    private val buffer = SpannableStringBuilder(initialText.also { checkCancelled() })
     private val undoStack = ArrayDeque<EditorEditCommand>()
     private val redoStack = ArrayDeque<EditorEditCommand>()
     private var compositionBefore: EditorEditCommand? = null

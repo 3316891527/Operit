@@ -24,7 +24,7 @@ class WorkspaceTextInputTest {
             readLocal = { localCalls++; readWorkspaceTextInput(source.byteInputStream()) },
             executeShell = { shellCalls++; error("可直接读取的文件不能调用 Shell") },
         )
-        assertEquals(source, output)
+        assertEquals(WorkspaceText(source), output)
         assertEquals(1, localCalls)
         assertEquals(0, shellCalls)
     }
@@ -48,20 +48,20 @@ class WorkspaceTextInputTest {
             override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
                 super.read(bytes, offset, minOf(length, 1))
         }
-        assertEquals(source, input.use { readWorkspaceTextInput(it) })
+        assertEquals(WorkspaceText(source), input.use { readWorkspaceTextInput(it) })
     }
 
     @Test
     fun emptyAndExactByteLimitAreAcceptedAndTheNextByteIsRejected() {
         for (length in listOf(0, 1, 4096)) {
             val text = "a".repeat(length)
-            assertEquals(text, readWorkspaceTextInput(text.byteInputStream(), 4096))
+            assertEquals(WorkspaceText(text), readWorkspaceTextInput(text.byteInputStream(), 4096))
         }
         expectReason(WorkspaceFileOpenReason.TOO_LARGE) {
             readWorkspaceTextInput("a".repeat(4097).byteInputStream(), 4096)
         }
         // 多字节文本按字节限制，不能用字符数代替文件大小。
-        assertEquals("中文", readWorkspaceTextInput("中文".byteInputStream(), 6))
+        assertEquals(WorkspaceText("中文"), readWorkspaceTextInput("中文".byteInputStream(), 6))
         expectReason(WorkspaceFileOpenReason.TOO_LARGE) {
             readWorkspaceTextInput("中文".byteInputStream(), 5)
         }
@@ -72,7 +72,7 @@ class WorkspaceTextInputTest {
         val text = "a".repeat(12 * 1024 * 1024) + "中文结尾"
         // 这里只验证完整读取和多字节结尾，避免用例运行顺序改变可用堆和读取上限。
         val bytes = text.toByteArray(Charsets.UTF_8)
-        assertEquals(text, readWorkspaceTextInput(bytes.inputStream(), maxBytes = bytes.size))
+        assertEquals(WorkspaceText(text), readWorkspaceTextInput(bytes.inputStream(), maxBytes = bytes.size))
     }
     @Test
     fun binarySamplesAreRejected() {
@@ -105,11 +105,11 @@ class WorkspaceTextInputTest {
                 readLocal = { error("后端已确定，不能重复读取") },
                 executeShell = { command -> calls++; execute(command, directory) },
             )
-            assertEquals(text, result)
+            assertEquals(WorkspaceText(text), result)
             assertEquals(1, calls)
             assertFalse(File(directory, "unexpected").exists())
             file.writeText("")
-            assertEquals("", readAndroidWorkspaceText(file.path, true,
+            assertEquals(WorkspaceText(""), readAndroidWorkspaceText(file.path, true,
                 readLocal = { error("不能本地重读") }, executeShell = { execute(it) }))
         } finally {
             directory.deleteRecursively()
@@ -141,7 +141,7 @@ class WorkspaceTextInputTest {
             val source = "a".repeat(10 * 1024 * 1024 + 1) + "中文结尾"
             file.writeText(source)
             // 按落盘的字节数卡住上限，字符数不能代表中文结尾的实际大小。
-            assertEquals(source, readAndroidWorkspaceText(file.path, true,
+            assertEquals(WorkspaceText(source), readAndroidWorkspaceText(file.path, true,
                 readLocal = { error("不能重复读取") }, executeShell = { execute(it) },
                 shellBudget = file.length().toInt(),
             ))
@@ -178,6 +178,70 @@ class WorkspaceTextInputTest {
         } catch (failure: IOException) {
             assertTrue(failure.message.orEmpty().contains("Incomplete"))
         }
+    }
+
+    @Test
+    fun chineseLegacyTextAfterLongAsciiPrefixRoundTripsWithoutChangingWhitespace() {
+        for (encoding in listOf(WorkspaceEncoding.GBK, WorkspaceEncoding.GB18030)) {
+            val body = "a".repeat(8191) + "第一行\r\n中文" +
+                (if (encoding == WorkspaceEncoding.GB18030) "😀" else "汉字") + "\t \r\n\n"
+            val bytes = body.toByteArray(encoding.charset)
+            val text = readWorkspaceTextInput(bytes.inputStream(), bytes.size, expectedBytes = 12)
+            assertEquals(WorkspaceText(body, encoding), text)
+            val output = java.io.ByteArrayOutputStream()
+            writeEncodedText(output, text.content, text.encoding)
+            assertArrayEquals(bytes, output.toByteArray())
+        }
+    }
+
+    @Test
+    fun markedStreamsPreserveExactlyOneHeaderAndTheFullBody() {
+        val encodings = listOf(WorkspaceEncoding.UTF8_BOM, WorkspaceEncoding.UTF16_LE, WorkspaceEncoding.UTF16_BE)
+        for (encoding in encodings) {
+            for (body in listOf("", "标题\r\n中文😀\t\n", "x".repeat(16383) + "😀尾")) {
+                val bytes = ("\uFEFF" + body).toByteArray(encoding.charset)
+                val short = object : ByteArrayInputStream(bytes) {
+                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                        super.read(buffer, offset, minOf(1, length))
+                }
+                val text = readWorkspaceTextInput(short, bytes.size)
+                assertEquals(WorkspaceText(body, encoding), text)
+                assertEquals(text, decodeWorkspaceBytes(bytes, bytes.size) {})
+                val output = java.io.ByteArrayOutputStream()
+                writeEncodedText(output, text.content, text.encoding)
+                assertArrayEquals(bytes, output.toByteArray())
+                expectReason(WorkspaceFileOpenReason.TOO_LARGE) {
+                    readWorkspaceTextInput(bytes.inputStream(), bytes.size - 1)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun damagedMarkedTextAndBinaryBeyondTheOldSampleAreRejected() {
+        for (bytes in listOf(
+            "a".repeat(9000).toByteArray() + byteArrayOf(0),
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x41),
+            "\uFEFF".toByteArray() + "中文".toByteArray(WorkspaceEncoding.GBK.charset),
+            byteArrayOf(0x81.toByte()), byteArrayOf(0x50, 0x4B, 3, 4),
+        )) expectReason(WorkspaceFileOpenReason.NOT_TEXT) { readWorkspaceTextInput(bytes.inputStream()) }
+    }
+
+    @Test
+    fun markedStreamChecksCancellationDuringDecode() {
+        val source = "\uFEFF" + "中文".repeat(100000)
+        var checked = 0
+        try {
+            readWorkspaceTextInput(source.byteInputStream(), checkCancelled = {
+                if (++checked == 4) throw CancellationException("停止解码")
+            })
+            fail("不能返回部分正文")
+        } catch (_: CancellationException) { assertEquals(4, checked) }
+    }
+
+    @Test(expected = java.nio.charset.CharacterCodingException::class)
+    fun unrepresentableLegacyEditDoesNotBecomeAQuestionMark() {
+        writeEncodedText(java.io.ByteArrayOutputStream(), "中文😀", WorkspaceEncoding.GBK)
     }
 
     private fun expectReason(reason: WorkspaceFileOpenReason, read: () -> Unit) {
