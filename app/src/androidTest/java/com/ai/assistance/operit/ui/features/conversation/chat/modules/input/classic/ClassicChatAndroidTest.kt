@@ -23,6 +23,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width as rectWidth
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
@@ -156,13 +157,13 @@ class ClassicChatAndroidTest {
         fun bounds() = compose.onNodeWithTag("panel-body").getUnclippedBoundsInRoot()
         val settings = bounds()
         // 弹窗最大宽度 312 dp，内容左右各有 8 dp 内边距；小屏可以继续缩小。
-        assertTrue(settings.width.value in 1f..297f)
+        assertTrue(settings.rectWidth.value in 1f..297f)
         compose.runOnIdle { page.value = ClassicPanel.SettingsModel }
         val nested = bounds()
-        assertEquals(settings.width.value, nested.width.value, 1f)
+        assertEquals(settings.rectWidth.value, nested.rectWidth.value, 1f)
         assertEquals(settings.right.value, nested.right.value, 1f)
         compose.runOnIdle { page.value = ClassicPanel.Model }
-        assertEquals(settings.width.value, bounds().width.value, 1f)
+        assertEquals(settings.rectWidth.value, bounds().rectWidth.value, 1f)
     }
 
     @Test fun narrowModelPanelLeavesTheFullRowForThinkingGestures() {
@@ -181,7 +182,7 @@ class ClassicChatAndroidTest {
         val label = compose.onNodeWithText("Reasoning").getUnclippedBoundsInRoot()
         val track = compose.onNodeWithContentDescription("Reasoning: $off").getUnclippedBoundsInRoot()
         assertTrue(label.bottom <= track.top)
-        assertEquals(area.width.value, track.width.value, 1f)
+        assertEquals(area.rectWidth.value, track.rectWidth.value, 1f)
     }
 
     @Test fun onlyCurrentGroupIsSelectableAndExpansionNeverCommits() {
