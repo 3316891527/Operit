@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments
 
+import com.ai.assistance.operit.ui.common.withLightTap
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -353,7 +354,7 @@ private fun ClassicAttachmentGrid(tiles: List<AttachmentInputTile>) {
                     group.forEach { tile ->
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .clickable(enabled = tile.enabled, role = Role.Button, onClick = tile.onClick)
+                                .clickable(enabled = tile.enabled, role = Role.Button, onClick = withLightTap(tile.onClick))
                                 .padding(horizontal = 2.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -392,7 +393,7 @@ private fun AttachmentInputCard(tile: AttachmentInputTile, modifier: Modifier = 
         modifier.heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.onSurface.copy(alpha = 0.05f))
-            .clickable(role = Role.Button, onClick = tile.onClick)
+            .clickable(role = Role.Button, onClick = withLightTap(tile.onClick))
             .padding(horizontal = 3.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
@@ -422,7 +423,7 @@ private fun AttachmentQuickAction(
     Row(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = withLightTap(onClick))
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -476,7 +477,7 @@ private fun AttachmentSubpageHeader(title: String, onBack: () -> Unit) {
         Row(
             Modifier.heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClick = onBack)
+                .clickable(role = Role.Button, onClick = withLightTap(onBack))
                 .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -519,7 +520,7 @@ internal fun AttachmentMenuRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = withLightTap(onClick))
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

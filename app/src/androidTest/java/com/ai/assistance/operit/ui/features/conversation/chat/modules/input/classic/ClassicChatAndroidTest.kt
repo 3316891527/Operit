@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatTapRecorder
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -152,9 +154,12 @@ class ClassicChatAndroidTest {
                 ModelConfigSummary("loose", "Loose", null, "Other"),
             ),
         )
+        val taps = ChatTapRecorder()
         render {
-            ClassicModelSelector(catalog, FunctionConfigMapping("first", 0), "Shared", false,
-                onSelect = { selections.add(it) })
+            CompositionLocalProvider(LocalHapticFeedback provides taps) {
+                ClassicModelSelector(catalog, FunctionConfigMapping("first", 0), "Shared", false,
+                    onSelect = { selections.add(it) })
+            }
         }
         compose.onNodeWithText("B").assertDoesNotExist()
         compose.onNodeWithText("Hidden").assertDoesNotExist()
@@ -163,9 +168,12 @@ class ClassicChatAndroidTest {
         compose.onNodeWithContentDescription(context.getString(R.string.model_config)).assertDoesNotExist()
         compose.onNodeWithText("Empty").performClick()
         compose.onNodeWithText("Next").performClick()
-        compose.runOnIdle { assertTrue(selections.isEmpty()) }
+        compose.runOnIdle { assertTrue(selections.isEmpty()); taps.assertTicks(2) }
         compose.onNodeWithText("Shared").performClick()
-        compose.runOnIdle { assertEquals(listOf(FunctionConfigMapping("next", 0, modelId = "Shared")), selections) }
+        compose.runOnIdle {
+            assertEquals(listOf(FunctionConfigMapping("next", 0, modelId = "Shared")), selections)
+            taps.assertTicks(3)
+        }
     }
 
     @Test fun microphoneStaysInsideFocusedEditorAndSecondTapEndsDictation() {

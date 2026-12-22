@@ -1,4 +1,5 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
+import com.ai.assistance.operit.ui.common.rememberLightTap
 import com.ai.assistance.operit.ui.theme.script.rememberComposerMenuMotion
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +79,8 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.comm
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPromptManagerDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPermissionSegments
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.chatPermissionLabel
 import com.ai.assistance.operit.ui.permissions.PermissionLevel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -123,6 +126,7 @@ internal fun ClassicChatSettingsBar(
     val menuMotion = rememberComposerMenuMotion(panel != null) { panel != null }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val tick = rememberLightTap()
     fun open(next: ClassicPanel) {
         focus.clearFocus()
         keyboard?.hide()
@@ -233,12 +237,7 @@ internal fun ClassicChatSettingsBar(
     }
     // 滑块只在交互时保存；读取配置时写回默认档位会与角色卡绑定加载发生竞态。
 
-    val toolPermissionText =
-        when (if (enableTools) permissionLevel else PermissionLevel.FORBID) {
-            PermissionLevel.FORBID -> stringResource(R.string.agent_menu_permission_disabled)
-            PermissionLevel.ASK -> stringResource(R.string.permission_level_ask)
-            PermissionLevel.ALLOW -> stringResource(R.string.permission_level_allow)
-        }
+    val toolPermissionText = (if (enableTools) permissionLevel else PermissionLevel.FORBID).chatPermissionLabel()
 
     val buildMemoryAutoSaveDetail: suspend () -> String = {
         val pendingCandidateCount =
@@ -296,7 +295,7 @@ internal fun ClassicChatSettingsBar(
             character = characterName, model = modelLabel,
             tokens = windowTokens, capacity = (capacityInK * 1024f).toLong(),
             settingsEndPadding = chatSettingsBarRightMargin,
-            onModel = { open(ClassicPanel.Model) },
+            onModel = { tick(); open(ClassicPanel.Model) },
             onUsage = { focus.clearFocus(); keyboard?.hide(); showContextUsageDialog = true },
             onSettings = { if (menuMotion.isSettled && panel == null) open(ClassicPanel.Settings) },
             settingsEnabled = panel == null && menuMotion.isSettled,
@@ -407,7 +406,7 @@ internal fun ClassicChatSettingsBar(
                 ClassicSettingsFoldSection(
                     title = stringResource(R.string.model), value = modelLabel, valueThemeTarget = "chat.modelName",
                     icon = Icons.Outlined.DataObject, expanded = false, opensPage = true,
-                    onExpandedChange = { panel = ClassicPanel.SettingsModel },
+                    onExpandedChange = { tick(); panel = ClassicPanel.SettingsModel },
                 ) {}
                 ClassicSettingsFoldSection(
                     title = stringResource(R.string.agent_menu_tools),
@@ -729,7 +728,6 @@ private fun ClassicSettingsFoldSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showTopDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(top = 2.dp),
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
             )
@@ -737,9 +735,9 @@ private fun ClassicSettingsFoldSection(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 44.dp)
                     .clickable { onExpandedChange(!expanded) }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -776,7 +774,7 @@ private fun ClassicSettingsFoldSection(
                     else Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         if (expanded) {
@@ -800,90 +798,16 @@ private fun ToolPermissionSettingItem(
     onManageToolsClick: () -> Unit
 ) {
     val selectedLevel = if (enableTools) permissionLevel else PermissionLevel.FORBID
-
-    Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.permission_level),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-            listOf(PermissionLevel.FORBID, PermissionLevel.ASK, PermissionLevel.ALLOW).forEach { level ->
-                val isSelected = selectedLevel == level
-                val label =
-                    when (level) {
-                        PermissionLevel.FORBID -> stringResource(R.string.agent_menu_permission_disabled)
-                        PermissionLevel.ASK -> stringResource(R.string.permission_level_ask)
-                        PermissionLevel.ALLOW -> stringResource(R.string.permission_level_allow)
-                    }
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else Color.Transparent
-                            )
-                            .border(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-                                RoundedCornerShape(999.dp)
-                            )
-                            .padding(horizontal = 10.dp)
-                            .clickable {
-                                if (!enableTools && level != PermissionLevel.FORBID) {
-                                    onToggleTools()
-                                }
-                                if (enableTools && level == PermissionLevel.FORBID) {
-                                    onToggleTools()
-                                }
-                                if (permissionLevel != level) {
-                                    onSetPermissionLevel(level)
-                                }
-                            },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        color =
-                            if (isSelected) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurface,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (level != PermissionLevel.ALLOW) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-            }
-            }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 4.dp)) {
+        ToolPermissionSegments(selectedLevel) { level ->
+            val shouldEnable = level != PermissionLevel.FORBID
+            if (enableTools != shouldEnable) onToggleTools()
+            if (permissionLevel != level) onSetPermissionLevel(level)
         }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp)
+                .heightIn(min = 36.dp)
                 .clickable(onClick = onManageToolsClick),
             contentAlignment = Alignment.Center
         ) {

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments
 
+import com.ai.assistance.operit.ui.common.withLightTap
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -177,7 +178,7 @@ private fun AttachmentPackageSearch(search: String, onValueChange: (String) -> U
                     inner()
                 }
                 if (search.isNotEmpty()) {
-                    IconButton(onClick = { onValueChange("") }) {
+                    IconButton(onClick = withLightTap { onValueChange("") }) {
                         Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear_search),
                             tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common
 
+import com.ai.assistance.operit.ui.common.rememberLightTap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -159,7 +160,10 @@ internal fun ThinkingQualitySlider(
         val next = (fraction * lastIndex).roundToInt().coerceIn(minIndex, lastIndex)
         sliderPosition = next.toFloat()
     }
+    val tick = rememberLightTap()
     fun commitSliderPosition() {
+        // 点击同一档也反馈；拖动跨过多档只在松手时反馈一次，取消手势不触发。
+        tick()
         applyStop(sliderPosition.roundToInt())
     }
     fun cancelSliderPosition() {

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
 
+import com.ai.assistance.operit.ui.common.rememberLightTap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,16 +54,18 @@ internal fun ClassicPanelDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // 只收紧经典设置。模型选择页保留长名称和思考滑轨需要的宽度。
+        val compact = page == ClassicPanel.Settings
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (compact) Alignment.TopEnd else Alignment.TopCenter) {
             Box(Modifier.matchParentSize().clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose,
             ))
             Surface(
                 modifier = Modifier.padding(horizontal = 12.dp).padding(top = minOf(top + 6.dp, maxHeight / 5), bottom = 12.dp)
-                    .widthIn(max = 430.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+                    .widthIn(max = if (compact) 312.dp else 430.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(if (compact) 18.dp else 22.dp), shadowElevation = 8.dp,
             ) {
-                Column(Modifier.padding(10.dp)) {
+                Column(Modifier.padding(if (compact) 8.dp else 10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (page == ClassicPanel.SettingsModel) {
                             IconButton(onClick = onBack) {
@@ -74,7 +77,9 @@ internal fun ClassicPanelDialog(
                             modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                        IconButton(onClick = onClose, modifier = if (compact) Modifier.size(40.dp) else Modifier) {
+                            Icon(Icons.Default.Close, stringResource(R.string.close), if (compact) Modifier.size(19.dp) else Modifier)
+                        }
                     }
                     key(page) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
@@ -96,6 +101,7 @@ internal fun ClassicModelSelector(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
+    val tick = rememberLightTap()
     val configs = selection.availableConfigs
     val groupId = selection.selectedGroupId
     val groupName = selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
@@ -128,7 +134,10 @@ internal fun ClassicModelSelector(
                 val isActive = current.configId == config.id
                 item(key = "config:${config.id}") {
                     Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = if (isOpen) null else config.id }
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            tick()
+                            expanded = if (isOpen) null else config.id
+                        }
                             .padding(horizontal = 12.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -154,6 +163,7 @@ internal fun ClassicModelSelector(
                                 if (model.contains("autoglm", ignoreCase = true)) {
                                     OKToast.warning(context, context.getString(R.string.chat_autoglm_warning), OKToast.LENGTH_LONG).show()
                                 } else {
+                                    tick()
                                     onSelect(FunctionConfigMapping(config.id, index, modelId = model))
                                 }
                             }.padding(start = 38.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
