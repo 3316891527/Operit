@@ -186,6 +186,7 @@ internal fun StudioPreviewAppBar(state: ThemeStudioState) {
         } else {
             com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.MainChatControlsContent(
                 title = state.targetName, runningTaskCount = 0,
+                classic = previewClassicHeader(state.targetName),
                 isFloatingMode = false, isWorkspacePreparing = false,
                 workspacePage = com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceHubPage.CHAT,
                 hasWorkspace = false, onOpenSidebar = {}, onLaunchFloatingWindow = {}, onOpenWorkspace = {},

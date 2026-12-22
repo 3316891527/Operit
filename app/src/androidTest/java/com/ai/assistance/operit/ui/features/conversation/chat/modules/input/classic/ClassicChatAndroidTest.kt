@@ -1,0 +1,119 @@
+package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
+import com.ai.assistance.operit.data.config.model.ModelConfigGroup
+import com.ai.assistance.operit.data.config.model.ModelConfigSelection
+import com.ai.assistance.operit.data.config.model.ModelConfigSummary
+import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
+import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
+import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputRuntime
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.ClassicHeader
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.MainChatControlsContent
+import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceHubPage
+import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ClassicChatAndroidTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun render(content: @Composable () -> Unit) {
+        val snapshot = ThemePreferenceSnapshot(source = "classic-test", values = ThemePreferenceValues.defaultVisual())
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalThemePreferenceSnapshot provides snapshot, content = content)
+            }
+        }
+    }
+
+    @Test fun attachmentRowSitsAboveComposerWithoutChangingItsHeight() {
+        val files = mutableStateOf(emptyList<AttachmentInfo>())
+        val panel = MutableStateFlow(false)
+        render {
+            ClassicChatInputContent(
+                runtime = ChatInputRuntime(0L, 128f, "Operit", {}, {}, {}), userMessage = TextFieldValue(),
+                onUserMessageChange = {}, onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {},
+                continueGenerationEnabled = false, onQueueMessage = {}, onCancelMessage = {}, isLoading = false,
+                onTakePhoto = {}, externalAttachmentPanelState = panel, onAttachmentPanelStateChange = { panel.value = it },
+                attachments = files.value,
+            )
+        }
+        val card = compose.onNodeWithTag("classic.composer")
+        val before = card.fetchSemanticsNode().boundsInRoot.height
+        compose.runOnIdle { files.value = listOf(AttachmentInfo("sample.txt", "sample.txt", "text/plain", 8L)) }
+        val row = compose.onNodeWithTag("classic.attachments").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val after = card.fetchSemanticsNode().boundsInRoot
+        assertTrue(row.bottom <= after.top)
+        assertEquals(before, after.height, 1f)
+        compose.runOnIdle { files.value = emptyList() }
+        compose.onNodeWithTag("classic.attachments").assertDoesNotExist()
+    }
+
+    @Test fun longTitleStaysCenteredAndBothCapsuleActionsRemainIndependent() {
+        val taps = mutableListOf<String>()
+        val title = "海边旅行与创作记录 · 角色组"
+        val width = mutableStateOf(320.dp)
+        render {
+            Box(Modifier.width(width.value).testTag("header")) {
+                MainChatControlsContent(
+                    title = "会话标题", runningTaskCount = 0, isFloatingMode = false, isWorkspacePreparing = false,
+                    workspacePage = WorkspaceHubPage.CHAT, hasWorkspace = false, onOpenSidebar = {},
+                    onLaunchFloatingWindow = {}, onOpenWorkspace = {},
+                    classic = ClassicHeader(title, "very-long-model-name", 512, 1024, 2f,
+                        onModel = { taps.add("model") }, onUsage = { taps.add("usage") }, onSettings = { taps.add("settings") }),
+                )
+            }
+        }
+        for (size in listOf(320.dp, 360.dp, 430.dp)) {
+            compose.runOnIdle { width.value = size }
+            val header = compose.onNodeWithTag("header").fetchSemanticsNode().boundsInRoot
+            val name = compose.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(header.center.x, name.center.x, 2f)
+        }
+        compose.onNodeWithText(title).performClick()
+        compose.onNodeWithTag("classic.usage").performClick()
+        compose.onNodeWithTag("classic.settings").performClick()
+        compose.runOnIdle { assertEquals(listOf("model", "usage", "settings"), taps) }
+    }
+
+    @Test fun browsingOtherGroupEmptyAndSingleModelConfigsDoesNotCommit() {
+        val selections = mutableListOf<FunctionConfigMapping>()
+        val catalog = ModelConfigSelection(
+            groups = listOf(ModelConfigGroup("a", "A"), ModelConfigGroup("b", "B")), selectedGroupId = "a",
+            allConfigs = listOf(
+                ModelConfigSummary("first", "First", "a", "Shared"),
+                ModelConfigSummary("empty", "Empty", "b", ""),
+                ModelConfigSummary("next", "Next", "b", "Shared"),
+            ),
+        )
+        render {
+            ClassicModelSelector(catalog, FunctionConfigMapping("first", 0), "Shared", false,
+                onSelect = { selections.add(it) }, onInfo = {})
+        }
+        compose.onNodeWithText("B").performClick()
+        compose.onNodeWithText("Empty").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.runOnIdle { assertTrue(selections.isEmpty()) }
+        compose.onNodeWithText("Shared").performClick()
+        compose.runOnIdle { assertEquals(listOf(FunctionConfigMapping("next", 0, modelId = "Shared")), selections) }
+    }
+}

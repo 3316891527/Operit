@@ -7929,7 +7929,11 @@
     <string name="theme_layout_ai_typography">Tipografi balasan AI</string>
     <string name="theme_layout_ai_typography_desc">Dari satu baris hingga satu paragraf.</string>
     <string name="theme_layout_button">Margin kanan tombol pengaturan obrolan</string>
-    <string name="theme_layout_button_desc">Hanya untuk tombol pengaturan input klasik.</string>
+    <string name="classic_chat_settings">Setelan obrolan</string>
+    <string name="classic_chat_model">Model obrolan</string>
+    <string name="classic_message_hint">Kirim pesan…</string>
+    <string name="classic_device_context">Konteks perangkat</string>
+    <string name="theme_layout_button_desc">Jarak antara setelan dan tombol jendela mengambang.</string>
     <string name="theme_layout_horizontal">Ruang horizontal area obrolan</string>
     <string name="theme_layout_horizontal_desc">Atur ruang kosong di kedua sisi area pesan.</string>
     <string name="theme_layout_line">Pengali tinggi baris balasan AI</string>

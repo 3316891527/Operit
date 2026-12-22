@@ -1,18 +1,19 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
+import com.ai.assistance.operit.ui.theme.script.rememberComposerMenuMotion
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.ChatControls
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.ClassicHeader
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputRuntime
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.rememberChatInputRuntime
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.ChatContextUsageEntry
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.ChatContextUsageDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,16 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Portrait
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,8 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMapping
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityMappingRegistry
@@ -61,7 +58,6 @@ import com.ai.assistance.operit.data.character.CharacterCardChatModelBindingMode
 import com.ai.assistance.operit.data.character.CharacterCardMemoryProfileBindingMode
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.config.model.ModelConfigSelection
-import com.ai.assistance.operit.data.config.model.ModelConfigSummary
 import com.ai.assistance.operit.data.memory.profile.MemorySpace
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
@@ -70,13 +66,10 @@ import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.MemorySearchSettingsPreferences
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
-import com.ai.assistance.operit.core.config.PromptFunctionType
-import com.ai.assistance.operit.data.config.model.getModelByIndex
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.MemoryAutoSaveCandidateRepository
 import com.ai.assistance.operit.ui.common.icons.MaterialIconNameResolver
-import com.ai.assistance.operit.ui.common.icons.rememberProviderLogoPainter
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
@@ -91,8 +84,9 @@ import kotlinx.coroutines.launch
 import com.ai.assistance.operit.R
 
 @Composable
-fun ClassicChatSettingsBar(
-    modifier: Modifier = Modifier,
+internal fun ClassicChatSettingsBar(
+    characterName: String,
+    prompt: ActivePrompt,
     actualViewModel: ChatViewModel,
     currentChatId: String?,
     featureStates: Map<String, Boolean>,
@@ -104,15 +98,10 @@ fun ClassicChatSettingsBar(
     onToggleThinkingMode: () -> Unit,
     thinkingOptionId: String,
     onThinkingOptionIdChange: (String) -> Unit,
-    maxWindowSizeInK: Float,
-    onContextLengthChange: (Float) -> Unit,
     enableMemoryAutoUpdate: Boolean,
     onToggleMemoryAutoUpdate: () -> Unit,
-    summaryTokenThreshold: Float,
-    onSummaryTokenThresholdChange: (Float) -> Unit,
     onNavigateToMemoryBase: () -> Unit,
     onNavigateToModelConfig: () -> Unit,
-    onNavigateToModelPrompts: () -> Unit,
     onNavigateToPackageManager: () -> Unit,
     enableTools: Boolean,
     onToggleTools: () -> Unit,
@@ -120,8 +109,6 @@ fun ClassicChatSettingsBar(
     onSaveToolPromptVisibilityMap: (Map<String, Boolean>) -> Unit,
     toolOrder: List<String> = emptyList(),
     onSaveToolOrder: (List<String>) -> Unit = {},
-    disableStreamOutput: Boolean,
-    onToggleDisableStreamOutput: () -> Unit,
     disableUserPreferenceDescription: Boolean,
     onToggleDisableUserPreferenceDescription: () -> Unit,
     onManualMemoryUpdate: () -> Unit,
@@ -130,103 +117,25 @@ fun ClassicChatSettingsBar(
     characterCardBoundChatModelId: String? = null,
     characterCardBoundMemoryProfileId: String? = null
 ) {
-    val runtime = rememberChatInputRuntime(actualViewModel)
-    ClassicChatSettingsContent(
-        runtime = runtime,
-        modifier = modifier,
-        currentChatId = currentChatId,
-        featureStates = featureStates,
-        onToggleFeature = onToggleFeature,
-        inputMenuRuntime = inputMenuRuntime,
-        permissionLevel = permissionLevel,
-        onSetPermissionLevel = onSetPermissionLevel,
-        enableThinkingMode = enableThinkingMode,
-        onToggleThinkingMode = onToggleThinkingMode,
-        thinkingOptionId = thinkingOptionId,
-        onThinkingOptionIdChange = onThinkingOptionIdChange,
-        maxWindowSizeInK = maxWindowSizeInK,
-        onContextLengthChange = onContextLengthChange,
-        enableMemoryAutoUpdate = enableMemoryAutoUpdate,
-        onToggleMemoryAutoUpdate = onToggleMemoryAutoUpdate,
-        summaryTokenThreshold = summaryTokenThreshold,
-        onSummaryTokenThresholdChange = onSummaryTokenThresholdChange,
-        onNavigateToMemoryBase = onNavigateToMemoryBase,
-        onNavigateToModelConfig = onNavigateToModelConfig,
-        onNavigateToModelPrompts = onNavigateToModelPrompts,
-        onNavigateToPackageManager = onNavigateToPackageManager,
-        enableTools = enableTools,
-        onToggleTools = onToggleTools,
-        toolPromptVisibility = toolPromptVisibility,
-        onSaveToolPromptVisibilityMap = onSaveToolPromptVisibilityMap,
-        toolOrder = toolOrder,
-        onSaveToolOrder = onSaveToolOrder,
-        disableStreamOutput = disableStreamOutput,
-        onToggleDisableStreamOutput = onToggleDisableStreamOutput,
-        disableUserPreferenceDescription = disableUserPreferenceDescription,
-        onToggleDisableUserPreferenceDescription = onToggleDisableUserPreferenceDescription,
-        onManualMemoryUpdate = onManualMemoryUpdate,
-        characterCardBoundChatModelConfigId = characterCardBoundChatModelConfigId,
-        characterCardBoundChatModelIndex = characterCardBoundChatModelIndex,
-        characterCardBoundChatModelId = characterCardBoundChatModelId,
-        characterCardBoundMemoryProfileId = characterCardBoundMemoryProfileId,
-    )
-}
-
-@Composable
-internal fun ClassicChatSettingsContent(
-    modifier: Modifier = Modifier,
-    runtime: ChatInputRuntime,
-    currentChatId: String?,
-    featureStates: Map<String, Boolean>,
-    onToggleFeature: (String) -> Unit,
-    inputMenuRuntime: String = "main",
-    permissionLevel: PermissionLevel,
-    onSetPermissionLevel: (PermissionLevel) -> Unit,
-    enableThinkingMode: Boolean,
-    onToggleThinkingMode: () -> Unit,
-    thinkingOptionId: String,
-    onThinkingOptionIdChange: (String) -> Unit,
-    maxWindowSizeInK: Float,
-    onContextLengthChange: (Float) -> Unit,
-    enableMemoryAutoUpdate: Boolean,
-    onToggleMemoryAutoUpdate: () -> Unit,
-    summaryTokenThreshold: Float,
-    onSummaryTokenThresholdChange: (Float) -> Unit,
-    onNavigateToMemoryBase: () -> Unit,
-    onNavigateToModelConfig: () -> Unit,
-    onNavigateToModelPrompts: () -> Unit,
-    onNavigateToPackageManager: () -> Unit,
-    enableTools: Boolean,
-    onToggleTools: () -> Unit,
-    toolPromptVisibility: Map<String, Boolean>,
-    onSaveToolPromptVisibilityMap: (Map<String, Boolean>) -> Unit,
-    toolOrder: List<String> = emptyList(),
-    onSaveToolOrder: (List<String>) -> Unit = {},
-    disableStreamOutput: Boolean,
-    onToggleDisableStreamOutput: () -> Unit,
-    disableUserPreferenceDescription: Boolean,
-    onToggleDisableUserPreferenceDescription: () -> Unit,
-    onManualMemoryUpdate: () -> Unit,
-    characterCardBoundChatModelConfigId: String? = null,
-    characterCardBoundChatModelIndex: Int = 0,
-    characterCardBoundChatModelId: String? = null,
-    characterCardBoundMemoryProfileId: String? = null
-) {
-    var showMenu by remember { mutableStateOf(false) }
+    val windowTokens by actualViewModel.currentWindowSize.collectAsState()
+    val capacityInK by actualViewModel.maxWindowSizeInK.collectAsState()
+    var panel by remember { mutableStateOf<ClassicPanel?>(null) }
+    val menuMotion = rememberComposerMenuMotion(panel != null) { panel != null }
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun open(next: ClassicPanel) {
+        focus.clearFocus()
+        keyboard?.hide()
+        panel = next
+    }
     var showContextUsageDialog by remember { mutableStateOf(false) }
     if (showContextUsageDialog) {
-        runtime.contextUsageDialog { showContextUsageDialog = false }
+        ChatContextUsageDialog(actualViewModel) { showContextUsageDialog = false }
     }
-    val iconScale by
-            animateFloatAsState(targetValue = if (showMenu) 1.2f else 1f, label = "iconScale")
-
-    // 用于显示详情说明的状态，现在使用一个Pair来保存标题和内容
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showMemorySection by remember { mutableStateOf(false) }
-    var showModelSection by remember { mutableStateOf(false) }
     var showToolsSection by remember { mutableStateOf(false) }
     var showPluginsSection by remember { mutableStateOf(false) }
-    var showModelDropdown by remember { mutableStateOf(false) }
     var showMemoryDropdown by remember { mutableStateOf(false) }
     var showToolPromptManagerDialog by remember { mutableStateOf(false) }
     var showCharacterCardBindingSwitchConfirm by remember { mutableStateOf(false) }
@@ -262,8 +171,6 @@ internal fun ClassicChatSettingsContent(
                 currentConfigMapping
             }
     
-    // 获取上下文长度设置，用于显示在 MaxMode 描述中
-    // 新增：用户偏好（记忆）选择逻辑
     val userPreferencesManager = remember { UserPreferencesManager.getInstance(context) }
     val activeProfileId by
             userPreferencesManager.activeMemorySpaceIdFlow.collectAsState(initial = "default")
@@ -274,7 +181,8 @@ internal fun ClassicChatSettingsContent(
         } else {
             activeProfileId
         }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(panel) {
+        if (panel != ClassicPanel.Settings) return@LaunchedEffect
         val profileIds = userPreferencesManager.memorySpaceListFlow.first()
         preferenceProfiles =
                 profileIds.map { id -> userPreferencesManager.getMemorySpaceFlow(id).first() }
@@ -283,7 +191,7 @@ internal fun ClassicChatSettingsContent(
     // 获取聊天设置按钮右边距设置
     val chatSettingsBarRightMargin by
             userPreferencesManager.chatSettingsButtonEndPadding.collectAsState(initial = 2f)
-    val inputMenuToggles = InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
+    val inputMenuToggles = if (panel == null) emptyList() else InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
         InputMenuTogglePluginRegistry.createToggles(
             params = InputMenuToggleHookParams(
                 context = context,
@@ -302,20 +210,10 @@ internal fun ClassicChatSettingsContent(
     val currentProfileName =
         preferenceProfiles.find { it.id == effectiveCurrentProfileId }?.name ?: stringResource(R.string.not_selected)
     val currentConfig = configSummaries.find { it.id == effectiveCurrentConfigMapping.configId }
-    val selectedGroupName =
-        configSelection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
-    val boundConfigGroupName =
-        if (currentConfig != null && currentConfig.groupId != configSelection.selectedGroupId) {
-            configSelection.groups.firstOrNull { it.id == currentConfig.groupId }?.name
-                ?: stringResource(R.string.ungrouped)
-        } else {
-            null
-        }
-    val currentModelName =
-        currentConfig?.let { config ->
-            val validIndex = effectiveCurrentConfigMapping.resolveModelIndex(config.modelName)
-            getModelByIndex(config.modelName, validIndex)
-        }.orEmpty()
+    val currentModelName = remember(currentConfig?.modelName, effectiveCurrentConfigMapping) {
+        val models = getModelList(currentConfig?.modelName.orEmpty())
+        models.getOrNull(effectiveCurrentConfigMapping.classicModelIndex(models)).orEmpty()
+    }
     var thinkingQualityMapping by remember(
         currentConfig?.id,
         currentConfig?.apiProviderTypeId,
@@ -330,6 +228,7 @@ internal fun ClassicChatSettingsContent(
         currentConfig?.thinkingConfigurations,
         currentModelName
     ) {
+        if (currentModelName.isBlank()) return@LaunchedEffect
         thinkingQualityMapping = ThinkingQualityMappingRegistry.resolveForModel(
             providerTypeId = currentConfig?.apiProviderTypeId.orEmpty(),
             modelName = currentModelName,
@@ -359,37 +258,21 @@ internal fun ClassicChatSettingsContent(
         )
     }
 
-    val onSelectModel: (String, Int) -> Unit = { selectedId, modelIndex ->
-        val selectedModelId = configSummaries.find { it.id == selectedId }
-            ?.let { getModelList(it.modelName).getOrNull(modelIndex) }
-        if (isModelSelectionLockedByCharacterCard) {
-            val currentModelIndex =
-                configSummaries.find { it.id == effectiveCurrentConfigMapping.configId }?.let { config ->
-                    effectiveCurrentConfigMapping.resolveModelIndex(config.modelName)
-                } ?: effectiveCurrentConfigMapping.modelIndex.coerceAtLeast(0)
-            val isSameSelection =
-                selectedId == effectiveCurrentConfigMapping.configId && modelIndex == currentModelIndex
-            if (isSameSelection) {
-                showModelDropdown = false
-            } else {
-                pendingCharacterCardModelSelection = FunctionConfigMapping(
-                    configId = selectedId,
-                    modelIndex = modelIndex,
-                    modelId = selectedModelId,
-                )
-                showModelDropdown = false
+    val onSelectModel: (FunctionConfigMapping) -> Unit = { selection ->
+        if (selection.configId != effectiveCurrentConfigMapping.configId || selection.modelId != currentModelName) {
+            if (isModelSelectionLockedByCharacterCard) {
+                pendingCharacterCardModelSelection = selection
                 showCharacterCardBindingSwitchConfirm = true
-            }
-        } else {
-            scope.launch {
-                functionalConfigManager.setConfigForFunction(
-                    FunctionType.CHAT, selectedId, modelIndex, selectedModelId,
-                )
-                EnhancedAIService.refreshServiceForFunction(context, FunctionType.CHAT)
+            } else {
+                scope.launch {
+                    functionalConfigManager.setConfigForFunction(
+                        FunctionType.CHAT, selection.configId, selection.modelIndex, selection.modelId,
+                    )
+                    EnhancedAIService.refreshServiceForFunction(context, FunctionType.CHAT)
+                }
             }
         }
     }
-
     val onSelectMemory: (String) -> Unit = { selectedId ->
         if (isMemorySelectionLockedByCharacterCard) {
             val isSameSelection = selectedId == effectiveCurrentProfileId
@@ -409,6 +292,236 @@ internal fun ClassicChatSettingsContent(
         }
     }
 
+
+    val modelLabel = currentModelName.ifEmpty { stringResource(R.string.not_selected) }
+    var headerHeight by remember { mutableIntStateOf(0) }
+    ChatControls(
+        modifier = Modifier.onSizeChanged { headerHeight = it.height }.padding(horizontal = 6.dp),
+        classic = ClassicHeader(
+            character = characterName, model = modelLabel,
+            tokens = windowTokens, capacity = (capacityInK * 1024f).toLong(),
+            settingsEndPadding = chatSettingsBarRightMargin,
+            onModel = { open(ClassicPanel.Model) },
+            onUsage = { focus.clearFocus(); keyboard?.hide(); showContextUsageDialog = true },
+            onSettings = { if (menuMotion.isSettled && panel == null) open(ClassicPanel.Settings) },
+            settingsEnabled = panel == null && menuMotion.isSettled,
+            settingsProgress = { menuMotion.buttonProgress.value },
+        ),
+    )
+    panel?.let { page ->
+        val back: () -> Unit = {
+            panel = if (page == ClassicPanel.SettingsModel) ClassicPanel.Settings else null
+        }
+        ClassicPanelDialog(
+            page = page, top = with(LocalDensity.current) { headerHeight.toDp() },
+            onBack = back, onClose = { panel = null },
+        ) {
+            if (page == ClassicPanel.Settings) {
+                ChatContextUsageEntry(actualViewModel, onClick = {
+                    panel = null
+                    showContextUsageDialog = true
+                })
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                ClassicSettingsFoldSection(
+                    title = stringResource(R.string.memory),
+                    value = currentProfileName,
+                    icon = Icons.Outlined.Portrait,
+                    expanded = showMemorySection,
+                    showTopDivider = false,
+                    onExpandedChange = {
+                        showMemorySection = it
+                        if (!it) {
+                            showMemoryDropdown = false
+                        }
+                    }
+                ) {
+                    MemorySelectorItem(
+                        preferenceProfiles = preferenceProfiles,
+                        currentProfileId = effectiveCurrentProfileId,
+                        onSelectMemory = onSelectMemory,
+                        expanded = showMemoryDropdown,
+                        onExpandedChange = { showMemoryDropdown = it },
+                        onInfoClick = {
+                            infoPopupContent = context.getString(R.string.memory) to context.getString(R.string.memory_desc)
+                            panel = null
+                        },
+                        onManageClick = {
+                            panel = null
+                            onNavigateToMemoryBase()
+                        },
+                    )
+                    inputMenuTogglesBySlot[InputMenuToggleSlots.MEMORY].orEmpty().forEach { toggle ->
+                        InputMenuToggleSettingItem(
+                            toggle = toggle,
+                            onInfoClick = { title, description ->
+                                infoPopupContent = title to description
+                                panel = null
+                            }
+                        )
+                    }
+                    SettingItem(
+                        title = stringResource(R.string.memory_auto_update),
+                        icon = if (enableMemoryAutoUpdate) Icons.Rounded.Save else Icons.Outlined.Save,
+                        iconTint = if (enableMemoryAutoUpdate) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        isChecked = enableMemoryAutoUpdate,
+                        onToggle = onToggleMemoryAutoUpdate,
+                        onInfoClick = {
+                            scope.launch {
+                                infoPopupContent =
+                                    context.getString(R.string.memory_auto_update) to
+                                        buildMemoryAutoSaveDetail()
+                            }
+                            panel = null
+                        }
+                    )
+                    ActionSettingItem(
+                        title = stringResource(R.string.manual_memory_update),
+                        icon = Icons.Outlined.Save,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        onClick = {
+                            onManualMemoryUpdate()
+                            panel = null
+                        },
+                        onInfoClick = {
+                            infoPopupContent =
+                                context.getString(R.string.manual_memory_update) to context.getString(R.string.manual_memory_update_desc)
+                            panel = null
+                        }
+                    )
+                    SettingItem(
+                        title = stringResource(R.string.disable_user_preference_description),
+                        icon =
+                                if (disableUserPreferenceDescription) Icons.Outlined.Block
+                                else Icons.Outlined.Portrait,
+                        iconTint =
+                                if (disableUserPreferenceDescription) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        isChecked = disableUserPreferenceDescription,
+                        onToggle = onToggleDisableUserPreferenceDescription,
+                        onInfoClick = {
+                            infoPopupContent =
+                                context.getString(R.string.disable_user_preference_description) to
+                                    context.getString(R.string.disable_user_preference_description_desc)
+                            panel = null
+                        }
+                    )
+                }
+                ClassicSettingsFoldSection(
+                    title = stringResource(R.string.model), value = modelLabel, valueThemeTarget = "chat.modelName",
+                    icon = Icons.Outlined.DataObject, expanded = false, opensPage = true,
+                    onExpandedChange = { panel = ClassicPanel.SettingsModel },
+                ) {}
+                ClassicSettingsFoldSection(
+                    title = stringResource(R.string.agent_menu_tools),
+                    value = toolPermissionText,
+                    icon = Icons.Outlined.Security,
+                    expanded = showToolsSection,
+                    onExpandedChange = { showToolsSection = it }
+                ) {
+                    ToolPermissionSettingItem(
+                        enableTools = enableTools,
+                        permissionLevel = permissionLevel,
+                        onToggleTools = onToggleTools,
+                        onSetPermissionLevel = onSetPermissionLevel,
+                        onManageToolsClick = {
+                            showToolPromptManagerDialog = true
+                            panel = null
+                        }
+                    )
+                    inputMenuTogglesBySlot[InputMenuToggleSlots.TOOLS].orEmpty().forEach { toggle ->
+                        InputMenuToggleSettingItem(
+                            toggle = toggle,
+                            onInfoClick = { title, description ->
+                                infoPopupContent = title to description
+                                panel = null
+                            }
+                        )
+                    }
+                }
+                ClassicSettingsFoldSection(
+                    title = stringResource(R.string.agent_menu_plugins),
+                    value = "$pluginEnabledCount/$pluginToggleCount",
+                    icon = Icons.Outlined.Hub,
+                    expanded = showPluginsSection,
+                    onExpandedChange = { showPluginsSection = it }
+                ) {
+                    generalInputMenuToggles.forEach { toggle ->
+                        InputMenuToggleSettingItem(
+                            toggle = toggle,
+                            onInfoClick = { title, description ->
+                                infoPopupContent = title to description
+                                panel = null
+                            }
+                        )
+                    }
+                    defaultInputMenuToggles.forEach { toggle ->
+                        InputMenuToggleSettingItem(
+                            toggle = toggle,
+                            onInfoClick = { title, description ->
+                                infoPopupContent = title to description
+                                panel = null
+                            }
+                        )
+                    }
+                }
+            } else {
+                ClassicModelSelector(
+                    selection = configSelection, current = effectiveCurrentConfigMapping,
+                    modelLabel = modelLabel, bound = isModelSelectionLockedByCharacterCard,
+                    onSelect = onSelectModel,
+                    onInfo = {
+                        infoPopupContent = context.getString(R.string.model_config) to context.getString(R.string.model_config_desc)
+                        panel = null
+                    },
+                )
+                inputMenuTogglesBySlot[InputMenuToggleSlots.MODEL].orEmpty().forEach { toggle ->
+                    InputMenuToggleSettingItem(
+                        toggle = toggle,
+                        onInfoClick = { title, description ->
+                            infoPopupContent = title to description
+                            panel = null
+                        }
+                    )
+                }
+                ThinkingSettingsItem(
+                    enableThinkingMode = enableThinkingMode || thinkingQualityMapping?.reasoningRequired == true,
+                    onToggleThinkingMode = if (thinkingQualityMapping?.reasoningRequired == true) ({}) else onToggleThinkingMode,
+                    thinkingOptionId = thinkingOptionId,
+                    thinkingQualityMapping = thinkingQualityMapping,
+                    onThinkingOptionIdChange = onThinkingOptionIdChange,
+                    thinkingSlotToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.THINKING].orEmpty(),
+                    onThinkingQualityInfoClick = {
+                        infoPopupContent =
+                            context.getString(R.string.thinking_quality) to
+                                context.getString(R.string.thinking_quality_desc)
+                        panel = null
+                    },
+                    onToggleInfoClick = { title, description ->
+                        infoPopupContent = title to description
+                        panel = null
+                    },
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { panel = null; onNavigateToModelConfig() }, modifier = Modifier.weight(1f, fill = false)) {
+                        Text(stringResource(R.string.manage_config))
+                    }
+                    TextButton(onClick = back) { Text(stringResource(R.string.done)) }
+                }
+            }
+        }
+    }
+    LaunchedEffect(panel) {
+        if (panel == null) {
+            showMemoryDropdown = false
+            showMemorySection = false
+            showToolsSection = false
+            showPluginsSection = false
+        }
+    }
     CharacterCardModelBindingSwitchConfirmDialog(
         visible = showCharacterCardBindingSwitchConfirm,
         onConfirm = {
@@ -423,7 +536,7 @@ internal fun ClassicChatSettingsContent(
                     is ActivePrompt.CharacterCard -> characterCardManager.getCharacterCard(activePrompt.id)
                     is ActivePrompt.CharacterGroup -> null
                 }
-                if (activeCard != null) {
+                if (activeCard != null && activePrompt == prompt) {
                     characterCardManager.updateCharacterCard(
                         activeCard.copy(
                             chatModelBindingMode = CharacterCardChatModelBindingMode.FIXED_CONFIG,
@@ -432,8 +545,8 @@ internal fun ClassicChatSettingsContent(
                             chatModelId = selection.modelId,
                         )
                     )
+                    EnhancedAIService.refreshServiceForFunction(context, FunctionType.CHAT)
                 }
-                showModelDropdown = false
                 showCharacterCardBindingSwitchConfirm = false
                 pendingCharacterCardModelSelection = null
             }
@@ -458,7 +571,7 @@ internal fun ClassicChatSettingsContent(
                     is ActivePrompt.CharacterCard -> characterCardManager.getCharacterCard(activePrompt.id)
                     is ActivePrompt.CharacterGroup -> null
                 }
-                if (activeCard != null) {
+                if (activeCard != null && activePrompt == prompt) {
                     characterCardManager.updateCharacterCard(
                         activeCard.copy(
                             memoryProfileBindingMode = CharacterCardMemoryProfileBindingMode.FIXED_PROFILE,
@@ -478,353 +591,25 @@ internal fun ClassicChatSettingsContent(
         }
     )
 
-    // The passed modifier will align this Box within its parent.
-    Box(modifier = modifier.padding(end = chatSettingsBarRightMargin.dp)) {
-        ClassicSettingsButton(
-            iconScale = iconScale,
-            onClick = {
-                showMenu = !showMenu
-                if (showMenu) {
-                    return@ClassicSettingsButton
-                }
-                showModelDropdown = false
-                showMemoryDropdown = false
-                showMemorySection = false
-                showModelSection = false
-                showToolsSection = false
-                showPluginsSection = false
-            },
+    ToolPromptManagerDialog(
+        visible = showToolPromptManagerDialog,
+        toolPromptVisibility = toolPromptVisibility,
+        toolOrder = toolOrder,
+        onSaveToolPromptVisibilityMap = onSaveToolPromptVisibilityMap,
+        onSaveToolOrder = onSaveToolOrder,
+        onDismissRequest = { showToolPromptManagerDialog = false },
+        onManagePackagesClick = {
+            showToolPromptManagerDialog = false
+            onNavigateToPackageManager()
+        },
+    )
+    infoPopupContent?.let { (title, message) ->
+        AlertDialog(
+            onDismissRequest = { infoPopupContent = null },
+            title = { Text(title) },
+            text = { Text(message, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { infoPopupContent = null }) { Text(stringResource(R.string.ok)) } },
         )
-        if (showMenu) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                onDismissRequest = {
-                    showMenu = false
-                    showModelDropdown = false // 关闭主菜单时也关闭模型菜单
-                    showMemoryDropdown = false
-                    showMemorySection = false
-                    showModelSection = false
-                    showToolsSection = false
-                    showPluginsSection = false
-                },
-                    properties =
-                            PopupProperties(
-                    focusable = true,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true
-                )
-            ) {
-                Box(modifier = Modifier.padding(top = 0.dp, bottom = 76.dp)) {
-                    Card(
-                        modifier = Modifier.width(280.dp),
-                        shape = RoundedCornerShape(8.dp),
-                            colors =
-                                    CardDefaults.cardColors(
-                                            containerColor =
-                                                    MaterialTheme.colorScheme.surface.copy(
-                                                            alpha = 0.95f
-                                                    )
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                    ) {
-                        Column(
-                                modifier =
-                                        Modifier.padding(vertical = 4.dp)
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            runtime.contextUsageEntry({
-                                showMenu = false
-                                showContextUsageDialog = true
-                            })
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                            ClassicSettingsFoldSection(
-                                title = stringResource(R.string.memory),
-                                value = currentProfileName,
-                                icon = Icons.Outlined.Portrait,
-                                expanded = showMemorySection,
-                                showTopDivider = false,
-                                onExpandedChange = {
-                                    showMemorySection = it
-                                    if (!it) {
-                                        showMemoryDropdown = false
-                                    }
-                                }
-                            ) {
-                            MemorySelectorItem(
-                                preferenceProfiles = preferenceProfiles,
-                                currentProfileId = effectiveCurrentProfileId,
-                                onSelectMemory = onSelectMemory,
-                                expanded = showMemoryDropdown,
-                                onExpandedChange = { showMemoryDropdown = it },
-                                onInfoClick = {
-                                        infoPopupContent =
-                                                context.getString(R.string.memory) to context.getString(R.string.memory_desc)
-                                        showMenu = false
-                                    },
-                                    onManageClick = {
-                                        onNavigateToMemoryBase()
-                                    showMenu = false
-                                    }
-                            )
-                            inputMenuTogglesBySlot[InputMenuToggleSlots.MEMORY].orEmpty().forEach { toggle ->
-                                InputMenuToggleSettingItem(
-                                    toggle = toggle,
-                                    onInfoClick = { title, description ->
-                                        infoPopupContent = title to description
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                            SettingItem(
-                                title = stringResource(R.string.memory_auto_update),
-                                    icon =
-                                            if (enableMemoryAutoUpdate) Icons.Rounded.Save
-                                            else Icons.Outlined.Save,
-                                    iconTint =
-                                            if (enableMemoryAutoUpdate)
-                                                    MaterialTheme.colorScheme.primary
-                                            else
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                            alpha = 0.7f
-                                                    ),
-                                isChecked = enableMemoryAutoUpdate,
-                                onToggle = onToggleMemoryAutoUpdate,
-                                onInfoClick = {
-                                    scope.launch {
-                                        infoPopupContent =
-                                            context.getString(R.string.memory_auto_update) to
-                                                buildMemoryAutoSaveDetail()
-                                    }
-                                    showMenu = false
-                                }
-                            )
-                            ActionSettingItem(
-                                title = stringResource(R.string.manual_memory_update),
-                                icon = Icons.Outlined.Save,
-                                iconTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                onClick = {
-                                    onManualMemoryUpdate()
-                                    showMenu = false
-                                },
-                                onInfoClick = {
-                                    infoPopupContent =
-                                        context.getString(R.string.manual_memory_update) to context.getString(R.string.manual_memory_update_desc)
-                                    showMenu = false
-                                }
-                            )
-                            SettingItem(
-                                title = stringResource(R.string.disable_user_preference_description),
-                                icon =
-                                        if (disableUserPreferenceDescription) Icons.Outlined.Block
-                                        else Icons.Outlined.Portrait,
-                                iconTint =
-                                        if (disableUserPreferenceDescription) MaterialTheme.colorScheme.error
-                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                isChecked = disableUserPreferenceDescription,
-                                onToggle = onToggleDisableUserPreferenceDescription,
-                                onInfoClick = {
-                                    infoPopupContent =
-                                        context.getString(R.string.disable_user_preference_description) to
-                                            context.getString(R.string.disable_user_preference_description_desc)
-                                    showMenu = false
-                                }
-                            )
-                            }
-
-                            ClassicSettingsFoldSection(
-                                title = stringResource(R.string.model),
-                                value = currentModelName.ifEmpty { stringResource(R.string.not_selected) },
-                                valueThemeTarget = "chat.modelName",
-                                icon = Icons.Outlined.DataObject,
-                                expanded = showModelSection,
-                                onExpandedChange = {
-                                    showModelSection = it
-                                    if (!it) {
-                                        showModelDropdown = false
-                                    }
-                                }
-                            ) {
-                            ModelSelectorItem(
-                                configSummaries = configSummaries,
-                                currentConfigMapping = effectiveCurrentConfigMapping,
-                                selectedGroupName = selectedGroupName,
-                                availableConfigs = configSelection.availableConfigs,
-                                boundConfigGroupName = boundConfigGroupName,
-                                onSelectModel = onSelectModel,
-                                expanded = showModelDropdown,
-                                    onExpandedChange = { showModelDropdown = it },
-                                    onManageClick = {
-                                        onNavigateToModelConfig()
-                                        showMenu = false
-                                    },
-                                    onInfoClick = {
-                                        infoPopupContent =
-                                                context.getString(R.string.model_config) to context.getString(R.string.model_config_desc)
-                                        showMenu = false
-                                    }
-                            )
-                            inputMenuTogglesBySlot[InputMenuToggleSlots.MODEL].orEmpty().forEach { toggle ->
-                                InputMenuToggleSettingItem(
-                                    toggle = toggle,
-                                    onInfoClick = { title, description ->
-                                        infoPopupContent = title to description
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                            ThinkingSettingsItem(
-                                enableThinkingMode = enableThinkingMode || thinkingQualityMapping?.reasoningRequired == true,
-                                onToggleThinkingMode = if (thinkingQualityMapping?.reasoningRequired == true) ({}) else onToggleThinkingMode,
-                                thinkingOptionId = thinkingOptionId,
-                                thinkingQualityMapping = thinkingQualityMapping,
-                                onThinkingOptionIdChange = onThinkingOptionIdChange,
-                                thinkingSlotToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.THINKING].orEmpty(),
-                                onThinkingQualityInfoClick = {
-                                    infoPopupContent =
-                                        context.getString(R.string.thinking_quality) to
-                                            context.getString(R.string.thinking_quality_desc)
-                                    showMenu = false
-                                },
-                                onToggleInfoClick = { title, description ->
-                                    infoPopupContent = title to description
-                                    showMenu = false
-                                },
-                            )
-                            }
-
-                            ClassicSettingsFoldSection(
-                                title = stringResource(R.string.agent_menu_tools),
-                                value = toolPermissionText,
-                                icon = Icons.Outlined.Security,
-                                expanded = showToolsSection,
-                                onExpandedChange = { showToolsSection = it }
-                            ) {
-                            ToolPermissionSettingItem(
-                                enableTools = enableTools,
-                                permissionLevel = permissionLevel,
-                                onToggleTools = onToggleTools,
-                                onSetPermissionLevel = onSetPermissionLevel,
-                                onManageToolsClick = {
-                                    showToolPromptManagerDialog = true
-                                    showMenu = false
-                                }
-                            )
-                            inputMenuTogglesBySlot[InputMenuToggleSlots.TOOLS].orEmpty().forEach { toggle ->
-                                InputMenuToggleSettingItem(
-                                    toggle = toggle,
-                                    onInfoClick = { title, description ->
-                                        infoPopupContent = title to description
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                            }
-
-                            ClassicSettingsFoldSection(
-                                title = stringResource(R.string.agent_menu_plugins),
-                                value = "$pluginEnabledCount/$pluginToggleCount",
-                                icon = Icons.Outlined.Hub,
-                                expanded = showPluginsSection,
-                                onExpandedChange = { showPluginsSection = it }
-                            ) {
-                            generalInputMenuToggles.forEach { toggle ->
-                                InputMenuToggleSettingItem(
-                                    toggle = toggle,
-                                    onInfoClick = { title, description ->
-                                        infoPopupContent = title to description
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                            defaultInputMenuToggles.forEach { toggle ->
-                                InputMenuToggleSettingItem(
-                                    toggle = toggle,
-                                    onInfoClick = { title, description ->
-                                        infoPopupContent = title to description
-                                        showMenu = false
-                                    }
-                                )
-                            }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        ToolPromptManagerDialog(
-            visible = showToolPromptManagerDialog,
-            toolPromptVisibility = toolPromptVisibility,
-            toolOrder = toolOrder,
-            onSaveToolPromptVisibilityMap = onSaveToolPromptVisibilityMap,
-            onSaveToolOrder = onSaveToolOrder,
-            onDismissRequest = { showToolPromptManagerDialog = false },
-            onManagePackagesClick = {
-                showToolPromptManagerDialog = false
-                onNavigateToPackageManager()
-            },
-        )
-
-        // 详情说明弹窗
-        if (infoPopupContent != null) {
-            Popup(
-                alignment = Alignment.TopStart, // 将弹窗对齐到父布局的左上角
-                onDismissRequest = { infoPopupContent = null },
-                    properties =
-                            PopupProperties(
-                    focusable = true,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true
-                )
-            ) {
-                Box(
-                        modifier =
-                                Modifier.padding(
-                                        top = 0.dp,
-                                        bottom = 76.dp,
-                                        end = 40.dp
-                                ) // 调整边距，使其显示在左侧
-                ) {
-                    Card(
-                        modifier = Modifier.width(220.dp),
-                        shape = RoundedCornerShape(8.dp),
-                            colors =
-                                    CardDefaults.cardColors(
-                                            containerColor =
-                                                    MaterialTheme.colorScheme.surface.copy(
-                                                            alpha = 0.95f
-                                                    )
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = infoPopupContent!!.first,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = infoPopupContent!!.second,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -848,7 +633,7 @@ private fun SettingItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 36.dp)
+            .heightIn(min = 46.dp)
             .padding(horizontal = 12.dp)
             .semantics {
                 contentDescription = title
@@ -954,6 +739,7 @@ private fun ClassicSettingsFoldSection(
     showTopDivider: Boolean = true,
     onExpandedChange: (Boolean) -> Unit,
     valueThemeTarget: String? = null,
+    opensPage: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -967,7 +753,7 @@ private fun ClassicSettingsFoldSection(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .heightIn(min = 36.dp)
+                    .heightIn(min = 46.dp)
                     .clickable { onExpandedChange(!expanded) }
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1001,7 +787,8 @@ private fun ClassicSettingsFoldSection(
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector =
-                    if (expanded) Icons.Filled.KeyboardArrowUp
+                    if (opensPage) Icons.AutoMirrored.Filled.KeyboardArrowRight
+                    else if (expanded) Icons.Filled.KeyboardArrowUp
                     else Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -1183,7 +970,7 @@ private fun MemorySelectorItem(
         Row(
                 modifier =
                         Modifier.fillMaxWidth()
-                .heightIn(min = 36.dp)
+                .heightIn(min = 46.dp)
                 .semantics {
                     contentDescription = accessibilityDesc
                 }
@@ -1298,308 +1085,6 @@ private fun MemorySelectorItem(
 }
 
 @Composable
-private fun ModelSelectorItem(
-    configSummaries: List<ModelConfigSummary>,
-    currentConfigMapping: FunctionConfigMapping,
-    selectedGroupName: String,
-    availableConfigs: List<ModelConfigSummary>,
-    boundConfigGroupName: String?,
-    onSelectModel: (String, Int) -> Unit,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onManageClick: () -> Unit,
-    onInfoClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val showAutoGlmError: () -> Unit = {
-        OKToast.warning(
-            context,
-            context.getString(R.string.chat_autoglm_warning),
-            OKToast.LENGTH_LONG
-        ).show()
-    }
-
-    val currentConfig = configSummaries.find { it.id == currentConfigMapping.configId }
-    var expandedConfigId by remember(availableConfigs) { mutableStateOf<String?>(null) } // 用于记录当前展开的配置的模型列表
-
-    val currentModelName = currentConfig?.let { config ->
-        val validIndex = currentConfigMapping.resolveModelIndex(config.modelName)
-        getModelByIndex(config.modelName, validIndex)
-    } ?: stringResource(R.string.not_selected)
-    val selectedModelName = currentModelName.ifEmpty { stringResource(R.string.not_selected) }
-    val displayModelName = if (boundConfigGroupName != null) {
-        stringResource(R.string.model_config_name_with_group, selectedModelName, boundConfigGroupName)
-    } else {
-        selectedModelName
-    }
-
-    val effectiveExpanded = expanded
-    val expandStateDesc =
-            if (effectiveExpanded) stringResource(R.string.expanded) else stringResource(R.string.collapsed)
-    val accessibilityDesc =
-        stringResource(R.string.model_config_current_group, selectedGroupName) + ", " +
-            stringResource(R.string.model) + ": " + displayModelName + ", " + expandStateDesc
-    
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-                modifier =
-                        Modifier.fillMaxWidth()
-                .heightIn(min = 36.dp)
-                .semantics {
-                    contentDescription = accessibilityDesc
-                }
-                .clickable {
-                    onExpandedChange(!expanded)
-                }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 当前配置对应的 Provider Logo（无素材时回退到通用图标）
-            val currentProviderLogo =
-                    rememberProviderLogoPainter(currentConfig?.apiProviderTypeId, 16.dp)
-            if (currentProviderLogo != null) {
-                Image(
-                    painter = currentProviderLogo,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clearAndSetSemantics {},
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.DataObject,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clearAndSetSemantics {}
-                )
-            }
-            // 详情按钮（左侧）
-            IconButton(onClick = onInfoClick, modifier = Modifier.size(24.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = stringResource(R.string.details),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.model_config_current_group, selectedGroupName),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.model) + ":",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = displayModelName,
-                    themeTarget = "chat.modelName",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).clearAndSetSemantics {}
-                    )
-                }
-            }
-            Icon(
-                imageVector = if (effectiveExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-        }
-
-        if (effectiveExpanded) {
-            Column(
-                    modifier =
-                            Modifier.fillMaxWidth()
-                                    .background(
-                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                if (availableConfigs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.model_config_group_empty, selectedGroupName),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-                availableConfigs.forEach { config ->
-                    val isSelected = config.id == currentConfigMapping.configId
-                    val modelList = getModelList(config.modelName)
-                    val hasMultipleModels = modelList.size > 1
-                    val isExpanded = expandedConfigId == config.id
-                    
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                                modifier =
-                                        Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(4.dp))
-                                                .background(
-                                                        if (isSelected)
-                                                                MaterialTheme.colorScheme.primary.copy(
-                                                                        alpha = 0.1f
-                                                                )
-                                                        else Color.Transparent
-                                                )
-                                .clickable {
-                                    if (hasMultipleModels) {
-                                        // 如果有多个模型，切换展开状态
-                                        expandedConfigId = if (isExpanded) null else config.id
-                                    } else {
-                                        // 如果只有一个模型，直接选择
-                                        val singleModelName = modelList.firstOrNull().orEmpty()
-                                        if (singleModelName.contains("autoglm", ignoreCase = true)) {
-                                            showAutoGlmError()
-                                        } else {
-                                            onSelectModel(config.id, 0)
-                                            onExpandedChange(false)
-                                        }
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // 配置对应的 Provider Logo（无素材时跳过）
-                                val configProviderLogo =
-                                        rememberProviderLogoPainter(config.apiProviderTypeId, 14.dp)
-                                if (configProviderLogo != null) {
-                                    Image(
-                                        painter = configProviderLogo,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                }
-                                Text(
-                                    text = config.name,
-                                        fontWeight =
-                                                if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color =
-                                                if (isSelected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                if (hasMultipleModels) {
-                                    Text(
-                                        text = stringResource(R.string.chat_model_count, modelList.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 10.sp
-                                    )
-                                    Icon(
-                                        imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    Text(
-                                        text = config.modelName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        
-                        // 如果有多个模型且已展开，显示模型列表
-                        if (hasMultipleModels && isExpanded) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                                    .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 8.dp)
-                            ) {
-                                // 计算有效索引一次，避免重复计算
-                                val validIndex = currentConfigMapping.resolveModelIndex(config.modelName)
-                                modelList.forEachIndexed { index, modelName ->
-                                    val isModelSelected = isSelected && validIndex == index
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (isModelSelected)
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                                else Color.Transparent
-                                            )
-                                            .clickable {
-                                                if (modelName.contains("autoglm", ignoreCase = true)) {
-                                                    showAutoGlmError()
-                                                } else {
-                                                    onSelectModel(config.id, index)
-                                                    onExpandedChange(false)
-                                                    expandedConfigId = null
-                                                }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = modelName,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isModelSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isModelSelected) 
-                                                MaterialTheme.colorScheme.primary 
-                                            else 
-                                                MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (index < modelList.size - 1) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (availableConfigs.last() != config) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(30.dp)
-                        .clickable(onClick = onManageClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(stringResource(R.string.manage_config), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ActionSettingItem(
     title: String,
     icon: ImageVector,
@@ -1610,7 +1095,7 @@ private fun ActionSettingItem(
     Row(
         modifier =
                 Modifier.fillMaxWidth()
-                        .heightIn(min = 36.dp)
+                        .heightIn(min = 46.dp)
                         .padding(vertical = 2.dp)
                         .padding(horizontal = 3.dp)
                         .border(
@@ -1659,25 +1144,6 @@ private fun ActionSettingItem(
                 .weight(1f)
                 .padding(horizontal = 8.dp)
                 .clearAndSetSemantics {}
-        )
-    }
-}
-
-/** 预览只复用触发按钮，不初始化记忆空间、模型菜单及写入回调。 */
-@Composable
-internal fun BoxScope.ClassicSettingsButton(iconScale: Float, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .padding(vertical = 8.dp, horizontal = 2.dp)
-            .size(28.dp)
-            .align(Alignment.BottomEnd)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Tune,
-            contentDescription = stringResource(R.string.settings_options),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp).scale(iconScale)
         )
     }
 }

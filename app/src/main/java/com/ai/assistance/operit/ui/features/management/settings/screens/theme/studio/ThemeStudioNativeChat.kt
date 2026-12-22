@@ -1,8 +1,5 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
@@ -12,7 +9,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentChatInputContent
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicChatInputContent
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicSettingsButton
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.ClassicHeader
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputRuntime
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.chatMessageAppearance
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.MessageFooterBar
@@ -127,9 +124,7 @@ internal fun StudioNativeInput(state: ThemeStudioState) {
 internal fun NativeInputSample(
     text: TextFieldValue,
     processing: Boolean,
-    buttonEndPadding: Float = 2f,
     input: @Composable (@Composable () -> Unit) -> Unit = { it() },
-    button: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val snapshot = LocalThemePreferenceSnapshot.current
     val values = snapshot.values
@@ -159,31 +154,36 @@ internal fun NativeInputSample(
             )
         }
     } else {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-            button {
-                Box(Modifier.padding(end = 4.dp + buttonEndPadding.dp)) {
-                    ClassicSettingsButton(iconScale = 1f, onClick = {})
-                }
-            }
-            input {
-                ClassicChatInputContent(
-                    inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
-                    runtime = runtime, userMessage = text, onUserMessageChange = {},
-                    onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
-                    onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {},
-                    hasBackgroundImage = values.requiredBoolean("use_background_image"),
-                    chatInputTransparent = snapshot.chatInputTransparent,
-                    chatInputOpacity = values.float(ThemeTransparencyPreferences.INPUT),
-                    chatInputFloating = snapshot.chatInputFloating,
-                    chatInputLiquidGlass = snapshot.chatInputLiquidGlass,
-                    chatInputWaterGlass = snapshot.chatInputWaterGlass,
-                    externalAttachmentPanelState = attachmentPanelState,
-                    onAttachmentPanelStateChange = updateAttachmentPanelState,
-                )
-            }
+        input {
+            ClassicChatInputContent(
+                inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
+                runtime = runtime, userMessage = text, onUserMessageChange = {},
+                onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
+                onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {},
+                hasBackgroundImage = values.requiredBoolean("use_background_image"),
+                chatInputTransparent = snapshot.chatInputTransparent,
+                chatInputOpacity = values.float(ThemeTransparencyPreferences.INPUT),
+                chatInputFloating = snapshot.chatInputFloating,
+                chatInputLiquidGlass = snapshot.chatInputLiquidGlass,
+                chatInputWaterGlass = snapshot.chatInputWaterGlass,
+                externalAttachmentPanelState = attachmentPanelState,
+                onAttachmentPanelStateChange = updateAttachmentPanelState,
+            )
         }
     }
 }
+
+@Composable
+internal fun previewClassicHeader(title: String, gap: Float = 2f): ClassicHeader? {
+    if (LocalThemePreferenceSnapshot.current.inputStyle != "classic") return null
+    val runtime = rememberStudioChatInputRuntime()
+    return ClassicHeader(
+        character = title, model = runtime.modelName,
+        tokens = runtime.currentWindowSize, capacity = (runtime.maxWindowSizeInK * 1024f).toLong(),
+        settingsEndPadding = gap, onModel = {}, onUsage = {}, onSettings = {},
+    )
+}
+
 /** 固定样例会话只提供展示，不触发发送、语音和统计明细业务。 */
 @Composable
 internal fun rememberStudioChatInputRuntime(): ChatInputRuntime = remember {

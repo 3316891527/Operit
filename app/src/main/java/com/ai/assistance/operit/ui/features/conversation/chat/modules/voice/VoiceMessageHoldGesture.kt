@@ -39,7 +39,10 @@ internal class VoiceRecordingGestureController {
         private set
     fun begin(x: Float, y: Float, distance: Float, exitSlop: Float = 0f): Long? =
         gesture.begin(x, y, distance, exitSlop).also { state = gesture.state }
-    fun move(id: Long, x: Float, y: Float) { gesture.move(id, x, y); state = gesture.state }
+    fun move(id: Long, x: Float, y: Float, slideUpCancels: Boolean = false) {
+        gesture.move(id, x, y, slideUpCancels)
+        state = gesture.state
+    }
     fun release(id: Long) { gesture.release(id); state = gesture.state }
     fun releaseTo(action: VoiceHoldAction) { gesture.release(state.id, action); state = gesture.state }
     fun cancel(id: Long = state.id) { gesture.cancel(id); state = gesture.state }
@@ -62,7 +65,7 @@ internal fun LayoutCoordinates.voiceScreenPoint(view: View, position: Offset): O
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.voiceMessageHoldGesture(enabled: Boolean, onStart: () -> Unit): Modifier {
+internal fun Modifier.voiceMessageHoldGesture(enabled: Boolean, slideUpCancels: Boolean = false, onStart: () -> Unit): Modifier {
     val controller = LocalVoiceRecordingGesture.current
     if (!enabled || controller == null) return this
     val anchor = remember { VoiceGestureAnchor() }
@@ -119,7 +122,7 @@ internal fun Modifier.voiceMessageHoldGesture(enabled: Boolean, onStart: () -> U
                         if (!currentCoordinates.isAttached) break
                         val point = currentCoordinates.voiceScreenPoint(view, change.position)
                         val previousAction = controller.state.action
-                        controller.move(id, point.x, point.y)
+                        controller.move(id, point.x, point.y, slideUpCancels)
                         if (previousAction != controller.state.action) {
                             view.performVoiceHaptic(if (controller.state.action == VoiceHoldAction.SEND)
                                 HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.CONTEXT_CLICK)

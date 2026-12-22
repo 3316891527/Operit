@@ -8524,7 +8524,11 @@
     <string name="theme_layout_ai_typography">Tipografia răspunsurilor AI</string>
     <string name="theme_layout_ai_typography_desc">De la un rând la un paragraf întreg.</string>
     <string name="theme_layout_button">Marginea dreaptă a butonului de setări</string>
-    <string name="theme_layout_button_desc">Doar pentru butonul de setări al câmpului clasic.</string>
+    <string name="classic_chat_settings">Setări de chat</string>
+    <string name="classic_chat_model">Model de chat</string>
+    <string name="classic_message_hint">Mesaj…</string>
+    <string name="classic_device_context">Context dispozitiv</string>
+    <string name="theme_layout_button_desc">Spațiu între setări și butonul ferestrei flotante.</string>
     <string name="theme_layout_horizontal">Spațiere orizontală a zonei de conversație</string>
     <string name="theme_layout_horizontal_desc">Reglează spațiul din ambele părți ale mesajelor.</string>
     <string name="theme_layout_line">Multiplicatorul înălțimii rândurilor AI</string>

@@ -139,6 +139,7 @@ internal fun AttachmentSelector(
     val menuContent: @Composable () -> Unit = {
         when (page) {
             AttachmentMenuPage.Home -> AttachmentMenuHome(
+                classic = placement == AttachmentMenuPlacement.Inline,
                 onFile = { filePicker.launch(arrayOf("*/*")) },
                 onPhoto = { showImagePicker = true },
                 onCamera = launchCamera,
@@ -243,10 +244,11 @@ internal fun AttachmentSelector(
     }
 }
 
-private data class AttachmentInputTile(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+private data class AttachmentInputTile(val icon: ImageVector, val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
 
 @Composable
 private fun AttachmentMenuHome(
+    classic: Boolean,
     onFile: () -> Unit,
     onPhoto: () -> Unit,
     onCamera: () -> Unit,
@@ -257,17 +259,29 @@ private fun AttachmentMenuHome(
     onContinueGeneration: () -> Unit,
     onVoiceCall: () -> Unit,
 ) {
-    val inputTiles = listOf(
-        AttachmentInputTile(Icons.Default.Description, stringResource(R.string.attachment_file), onFile),
-        AttachmentInputTile(Icons.Default.Image, stringResource(R.string.attachment_photo), onPhoto),
-        AttachmentInputTile(Icons.Default.PhotoCamera, stringResource(R.string.attachment_camera), onCamera),
-        AttachmentInputTile(Icons.Default.Memory, stringResource(R.string.attachment_memory), onMemory),
-    )
+    val file = AttachmentInputTile(Icons.Default.Description, stringResource(R.string.attachment_file), onFile)
+    val photo = AttachmentInputTile(Icons.Default.Image, stringResource(R.string.attachment_photo), onPhoto)
+    val camera = AttachmentInputTile(Icons.Default.PhotoCamera, stringResource(R.string.attachment_camera), onCamera)
+    val memory = AttachmentInputTile(Icons.Default.Memory, stringResource(R.string.attachment_memory), onMemory)
+
+    if (classic) {
+        ClassicAttachmentGrid(
+            listOf(
+                photo, camera, file, memory,
+                AttachmentInputTile(Icons.Default.AutoAwesome, stringResource(R.string.agent_menu_tools), onPackages),
+                AttachmentInputTile(Icons.Default.DeviceHub, stringResource(R.string.classic_device_context), onDeviceContext),
+                AttachmentInputTile(Icons.Default.PlayArrow, stringResource(R.string.chat_continue_generation), onContinueGeneration, continueGenerationEnabled),
+                AttachmentInputTile(Icons.Default.Call, stringResource(R.string.floating_voice_call), onVoiceCall),
+            )
+        )
+        return
+    }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AttachmentSectionLabel(stringResource(R.string.attachment_menu_direct_input))
+        val inputTiles = listOf(file, photo, camera, memory)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // 窄窗口分成两行，给每个卡片保留足够的触控宽度。
             val columnCount = if (maxWidth >= 210.dp) 4 else 2
@@ -321,6 +335,42 @@ private fun AttachmentMenuHome(
                 enabled = true,
                 onClick = onVoiceCall,
             )
+        }
+    }
+}
+
+@Composable
+private fun ClassicAttachmentGrid(tiles: List<AttachmentInputTile>) {
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+        val columns = if (maxWidth < 240.dp) 2 else 4
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tiles.chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth()) {
+                    group.forEach { tile ->
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .clickable(enabled = tile.enabled, role = Role.Button, onClick = tile.onClick)
+                                .padding(horizontal = 2.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val ink = if (tile.enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f)
+                            Box(
+                                Modifier.size(56.dp).background(colors.surfaceContainer, RoundedCornerShape(18.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(tile.icon, null, Modifier.size(25.dp), tint = if (tile.enabled) colors.primary else ink)
+                            }
+                            Text(tile.label, style = MaterialTheme.typography.bodySmall, color = ink,
+                                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
     }
 }

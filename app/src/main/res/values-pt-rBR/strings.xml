@@ -7769,7 +7769,11 @@
     <string name="theme_layout_ai_typography">Tipografia das respostas da IA</string>
     <string name="theme_layout_ai_typography_desc">De uma linha a um parágrafo inteiro.</string>
     <string name="theme_layout_button">Margem direita do botão de configurações</string>
-    <string name="theme_layout_button_desc">Somente para o botão de configurações da entrada clássica.</string>
+    <string name="classic_chat_settings">Configurações da conversa</string>
+    <string name="classic_chat_model">Modelo de conversa</string>
+    <string name="classic_message_hint">Mensagem…</string>
+    <string name="classic_device_context">Contexto do dispositivo</string>
+    <string name="theme_layout_button_desc">Espaço entre as configurações e o botão de janela flutuante.</string>
     <string name="theme_layout_horizontal">Espaçamento horizontal da área do chat</string>
     <string name="theme_layout_horizontal_desc">Ajuste o espaço dos dois lados das mensagens.</string>
     <string name="theme_layout_line">Multiplicador da altura de linha da IA</string>
