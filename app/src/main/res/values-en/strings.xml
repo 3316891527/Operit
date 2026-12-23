@@ -8908,7 +8908,11 @@
     <string name="theme_layout_ai_typography">AI reply typography</string>
     <string name="theme_layout_ai_typography_desc">From a single line to an entire paragraph.</string>
     <string name="theme_layout_button">Chat settings button right margin</string>
-    <string name="theme_layout_button_desc">Applies only to the classic input settings button.</string>
+    <string name="classic_chat_settings">Chat settings</string>
+    <string name="classic_chat_model">Chat model</string>
+    <string name="classic_message_hint">Message…</string>
+    <string name="classic_device_context">Device context</string>
+    <string name="theme_layout_button_desc">Space between the settings pill and the floating window button.</string>
     <string name="theme_layout_horizontal">Chat area horizontal padding</string>
     <string name="theme_layout_horizontal_desc">Adjust the space on both sides of the message area.</string>
     <string name="theme_layout_line">AI reply line height multiplier</string>

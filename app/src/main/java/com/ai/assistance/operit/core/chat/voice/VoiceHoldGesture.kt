@@ -43,7 +43,7 @@ internal class VoiceHoldGesture {
         targets[action] = bounds
     }
 
-    fun move(id: Long, x: Float, y: Float) {
+    fun move(id: Long, x: Float, y: Float, slideUpCancels: Boolean = false) {
         if (id != state.id || state.phase != VoiceHoldPhase.HOLDING) return
         val dx = x - startX
         val dy = y - startY
@@ -54,6 +54,8 @@ internal class VoiceHoldGesture {
         val action = when {
             !moved -> VoiceHoldAction.SEND
             target != null -> target
+            // 经典模式额外支持上滑取消；明确命中两侧热区时仍按热区执行。
+            slideUpCancels && dy <= -activationDistance -> VoiceHoldAction.CANCEL
             previousTarget != null && previousTarget.contains(x, y, targetExitSlop) -> state.action
             else -> VoiceHoldAction.SEND
         }

@@ -472,7 +472,11 @@ class SherpaSpeechProvider(private val context: Context) : SttService {
 
                 // Finalize recognition
                 try {
-                    recognizer?.inputFinished()
+                    // 手动结束也要解完尾帧，不能把上一次的中间结果直接当成最终文本。
+                    recognizer?.let { engine ->
+                        engine.inputFinished()
+                        while (engine.isReady()) engine.decode()
+                    }
                     val text = recognizer?.text ?: ""
                     _recognitionResult.value = SttService.RecognitionResult(text = text, isFinal = true)
                 } catch (e: Exception) {

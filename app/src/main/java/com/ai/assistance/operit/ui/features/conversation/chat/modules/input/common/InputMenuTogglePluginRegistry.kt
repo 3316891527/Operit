@@ -44,6 +44,10 @@ data class InputMenuToggleDefinition(
     val onToggle: () -> Unit
 )
 
+/** 只统计「插件」折叠区的实际入口。功能开关未勾选时仍需保留入口以便开启。 */
+internal fun Map<String, List<InputMenuToggleDefinition>>.pluginMenuItems(): List<InputMenuToggleDefinition> =
+    this[InputMenuToggleSlots.GENERAL].orEmpty() + this[InputMenuToggleSlots.DEFAULT].orEmpty()
+
 interface InputMenuTogglePlugin {
     val id: String
 

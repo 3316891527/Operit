@@ -68,7 +68,7 @@ private fun MessagePair(frame: ThemeEditFrame, details: Boolean = false) {
     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         ThemePreviewMessage(user = true, details = details)
         ThemePreviewMessage(user = false, details = details, expanded = details)
-        if (details) ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding, processing = true)
+        if (details) ThemePreviewInput(processing = true)
     }
 }
 
@@ -117,7 +117,7 @@ internal fun InlineSample(editor: InlineEditor, block: EditBlock, frame: ThemeEd
                         }
                     }
                     EditBlock.INPUT -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding)
+                        ThemePreviewInput()
                     }
                     EditBlock.GLASS -> key(editor.region) {
                         GlassRegionSample(editor.region, frame)
@@ -193,7 +193,7 @@ private fun GlassRegionSample(region: GlassRegion, frame: ThemeEditFrame) {
                 }
             }
             GlassRegion.PACKAGE_CARDS, GlassRegion.SETTINGS_CARDS -> SettingsScene(only = region)
-            GlassRegion.INPUT -> ThemePreviewInput(frame.layout.chatSettingsButtonEndPadding)
+            GlassRegion.INPUT -> ThemePreviewInput()
             GlassRegion.USER_MESSAGE, GlassRegion.AI_MESSAGE -> Box(Modifier.padding(8.dp)) {
                 ThemePreviewMessage(user = region == GlassRegion.USER_MESSAGE, details = false)
             }

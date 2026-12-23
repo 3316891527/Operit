@@ -77,7 +77,7 @@ internal fun ThemePreviewMessage(user: Boolean, details: Boolean = true, markdow
 }
 
 @Composable
-internal fun ThemePreviewInput(buttonEndPadding: Float, processing: Boolean = false) {
+internal fun ThemePreviewInput(processing: Boolean = false) {
     if (processing && LocalThemePreferenceSnapshot.current.showChatFloatingDotsAnimation) {
         ReadOnlySample("show_chat_floating_dots_animation", stringResource(R.string.show_chat_floating_dots_animation),
             Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)) {
@@ -85,8 +85,7 @@ internal fun ThemePreviewInput(buttonEndPadding: Float, processing: Boolean = fa
         }
     }
     NativeInputSample(
-        text = TextFieldValue(), processing = processing, buttonEndPadding = buttonEndPadding,
-        button = { render -> ReadOnlySample("layout:BUTTON", stringResource(R.string.settings_options), content = render) },
+        text = TextFieldValue(), processing = processing,
         input = { render -> ReadOnlySample(
             if (processing) "show_input_processing_status" else "input_style",
             stringResource(if (processing) R.string.show_input_processing_status else R.string.input_style_title),

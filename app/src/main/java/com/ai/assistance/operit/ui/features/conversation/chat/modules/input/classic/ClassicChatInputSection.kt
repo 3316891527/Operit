@@ -1,4 +1,20 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
+import androidx.activity.compose.BackHandler
+import com.ai.assistance.operit.core.chat.voice.VoiceHoldPhase
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.LocalVoiceRecordingGesture
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Queue
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import kotlinx.coroutines.flow.StateFlow
@@ -26,32 +42,22 @@ import com.ai.assistance.operit.ui.theme.script.themeScriptBorder
 import com.ai.assistance.operit.ui.theme.script.ThemeInteractionScope
 import com.ai.assistance.operit.ui.theme.script.themeSurface
 import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
-import androidx.compose.material.icons.filled.Mic
+import com.ai.assistance.operit.api.speech.stt.LiveDictation
 import com.ai.assistance.operit.core.chat.voice.canStartVoiceMessage
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ai.assistance.operit.ui.theme.script.text.ThemeBasicTextField as BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -67,7 +73,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
@@ -84,7 +89,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.ChatMessage
@@ -99,7 +103,6 @@ import com.ai.assistance.operit.ui.features.conversation.chat.foundation.progres
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.PendingMessageQueuePanel
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.PendingQueueMessageItem
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import com.ai.assistance.operit.ui.floating.FloatingMode
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
 import com.ai.assistance.operit.ui.theme.liquidGlass
@@ -113,6 +116,7 @@ fun ClassicChatInputSection(
     actualViewModel: ChatViewModel,
     userMessage: TextFieldValue,
     onUserMessageChange: (TextFieldValue) -> Unit,
+    onDictationChange: (TextFieldValue) -> Unit = onUserMessageChange,
     enableEnterToSend: Boolean = false,
     onSendMessage: () -> Unit,
     onRecordVoiceMessage: (() -> Unit)? = null,
@@ -155,7 +159,9 @@ fun ClassicChatInputSection(
     onSteerPendingQueueMessage: (Long) -> Unit = {}
 ) {
     val runtime = rememberChatInputRuntime(actualViewModel)
+    val dictation = rememberClassicDictation(actualViewModel, onDictationChange)
     ClassicChatInputContent(
+        dictation = dictation,
         runtime = runtime,
         userMessage = userMessage,
         onUserMessageChange = onUserMessageChange,
@@ -207,6 +213,7 @@ fun ClassicChatInputSection(
 @Composable
 internal fun ClassicChatInputContent(
     runtime: ChatInputRuntime,
+    dictation: ClassicDictation? = null,
     userMessage: TextFieldValue,
     onUserMessageChange: (TextFieldValue) -> Unit,
     enableEnterToSend: Boolean = false,
@@ -291,10 +298,9 @@ internal fun ClassicChatInputContent(
             }
         )
     }
-    val modernTextStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp)
+    val modernTextStyle = TextStyle(fontSize = 16.sp, lineHeight = 23.sp)
     val mentionVisualTransformation = rememberMentionVisualTransformation(modernTextStyle)
     val colorScheme = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
 
     val toolProgressEvent = if (LocalIsThemePagePreview.current) null else ToolProgressBus.progress.collectAsState().value
 
@@ -316,16 +322,38 @@ internal fun ClassicChatInputContent(
     val canSendMessage = hasDraftText || attachments.isNotEmpty()
     val showQueueAction = isProcessing && canSendMessage
     val showCancelAction = isProcessing && !showQueueAction
-    val showVoiceRecordAction = onRecordVoiceMessage != null &&
+    val finishingDictation = dictation?.session?.stopping?.collectAsState()?.value == true
+    val showVoiceRecordAction = dictation?.active != true && onRecordVoiceMessage != null &&
         canStartVoiceMessage(userMessage.text, attachments.size, isProcessing, replyToMessage != null)
-    val sendButtonEnabled = isProcessing || canSendMessage || showVoiceRecordAction
 
 
     val attachmentExpanded by externalAttachmentPanelState.collectAsState()
     val attachmentMenu = rememberComposerMenuMotion(attachmentExpanded) { externalAttachmentPanelState.value }
 
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    var holdMode by remember(showVoiceRecordAction) { mutableStateOf(false) }
+    var restoreKeyboard by remember { mutableStateOf(false) }
+    val gesture = LocalVoiceRecordingGesture.current
+    BackHandler(enabled = holdMode && dictation != null && gesture?.state?.phase == VoiceHoldPhase.IDLE) {
+        holdMode = false
+    }
+    LaunchedEffect(attachmentExpanded) { if (attachmentExpanded) holdMode = false }
+    LaunchedEffect(holdMode, restoreKeyboard) {
+        if (!holdMode && restoreKeyboard && dictation?.active != true) {
+            restoreKeyboard = false
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    fun hideKeyboard() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+    }
     fun handleEnterSendAction() {
-        if (!canSendMessage) return
+        if (!canSendMessage || finishingDictation) return
+        dictation?.detach?.invoke()
         if (showQueueAction) {
             onQueueMessage()
             onAttachmentPanelStateChange(false)
@@ -361,51 +389,78 @@ internal fun ClassicChatInputContent(
     val inputWaterGlassEnabled =
         hasTransparentBackground && chatInputOpacity != 0f && chatInputWaterGlass && isWaterGlassSupported()
     val containerShape = if (chatInputFloating) RoundedCornerShape(22.dp) else RoundedCornerShape(0.dp)
-    val containerModifier =
-        if (chatInputFloating) {
-            modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-        } else {
-            modifier
+    // 附件计入底栏总高度，但不进入输入卡片的裁剪、玻璃或脚本背景。
+    Column(modifier.fillMaxWidth()) {
+        if (attachments.isNotEmpty()) {
+            LazyRow(
+                modifier =
+                    Modifier.testTag("classic.attachments")
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 0.dp,
+                            bottom = 6.dp
+                        ),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                items(attachments) { attachment ->
+                    AttachmentChip(
+                        attachmentInfo = attachment,
+                        attachments = attachments,
+                        onEditImage = onEditImage,
+                        onRemove = {
+                            onRemoveAttachment(
+                                attachment.filePath
+                            )
+                        },
+                        onInsert = {
+                            onInsertAttachment(attachment)
+                        }
+                    )
+                }
+            }
         }
-
-    Box(
-        modifier =
-            containerModifier
-                .then(
-                    if (chatInputFloating && chatInputOpacity != 0f && !inputLiquidGlassEnabled && !inputWaterGlassEnabled) {
-                        Modifier.shadow(4.dp, containerShape, clip = false)
-                    } else {
-                        Modifier
-                    }
-                )
-                .waterGlass(
-                    enabled = inputWaterGlassEnabled,
-                    shape = themeScriptShape("composer", containerShape),
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    backgroundOpacity = chatInputOpacity,
-                    region = GlassRegion.INPUT,
-                )
-                .liquidGlass(
-                    enabled = inputLiquidGlassEnabled,
-                    shape = themeScriptShape("composer", containerShape),
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    backgroundOpacity = chatInputOpacity,
-                    // 保留输入框原有透镜，避免共享默认值变化移除折射。
-                    enableLens = true,
-                    region = GlassRegion.INPUT,
-                )
-                .clip(themeScriptShape("composer", containerShape))
-                .background(
-                    if (inputLiquidGlassEnabled || inputWaterGlassEnabled) {
-                        Color.Transparent
-                    } else {
-                        surfaceColor
-                    }
-                )
-                .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = containerShape),
-    ) {
-        Column {
-            // Reply preview section
+        val containerModifier = if (chatInputFloating) {
+            Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+        } else Modifier
+        Column(
+            modifier =
+                containerModifier.testTag("classic.composer")
+                    .then(
+                        if (chatInputFloating && chatInputOpacity != 0f && !inputLiquidGlassEnabled && !inputWaterGlassEnabled) {
+                            Modifier.shadow(4.dp, containerShape, clip = false)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .waterGlass(
+                        enabled = inputWaterGlassEnabled,
+                        shape = themeScriptShape("composer", containerShape),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        backgroundOpacity = chatInputOpacity,
+                        region = GlassRegion.INPUT,
+                    )
+                    .liquidGlass(
+                        enabled = inputLiquidGlassEnabled,
+                        shape = themeScriptShape("composer", containerShape),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        backgroundOpacity = chatInputOpacity,
+                        // 保留输入框原有透镜，避免共享默认值变化移除折射。
+                        enableLens = true,
+                        region = GlassRegion.INPUT,
+                    )
+                    .clip(themeScriptShape("composer", containerShape))
+                    .background(
+                        if (inputLiquidGlassEnabled || inputWaterGlassEnabled) {
+                            Color.Transparent
+                        } else {
+                            surfaceColor
+                        }
+                    )
+                    .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = containerShape),
+        ) {
             replyToMessage?.let { message ->
                 Surface(
                     modifier = Modifier
@@ -544,277 +599,84 @@ internal fun ClassicChatInputContent(
                 }
             }
 
-
-            // Attachment chips row - only show if there are attachments
-            if (attachments.isNotEmpty()) {
-                LazyRow(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 0.dp,
-                                bottom = 6.dp
-                            ),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    items(attachments) { attachment ->
-                        AttachmentChip(
-                            attachmentInfo = attachment,
-                            attachments = attachments,
-                            onEditImage = onEditImage,
-                            onRemove = {
-                                onRemoveAttachment(
-                                    attachment.filePath
-                                )
-                            },
-                            onInsert = {
-                                onInsertAttachment(attachment)
-                            }
-                        )
-                    }
-                }
-            }
-
-            val classicInputRowHorizontalPadding = if (chatInputFloating) 14.dp else 22.dp
-            val classicInputRowVerticalPadding = if (chatInputFloating) 6.dp else 8.dp
-
             Row(
-                modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = classicInputRowHorizontalPadding)
-                    .padding(top = classicInputRowVerticalPadding, bottom = classicInputRowVerticalPadding)
-                    .wrapContentHeight(),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Input field (保持原有高度)
-
-                val classicInputShape = themeScriptShape("input", RoundedCornerShape(14.dp))
-                val classicInputEnabled = !isProcessing || allowTextInputWhileProcessing
-                val classicInputBorderColor =
-                    if (userMessage.text.isNotBlank()) {
-                        MaterialTheme.colorScheme.outline
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
-                    }
-
-                ThemeInteractionScope("input", interactionSource = null, enabled = classicInputEnabled) { inputInteraction ->
-                    val classicBorder = themeScriptBorder("input", androidx.compose.foundation.BorderStroke(1.dp, classicInputBorderColor))
-                    BasicTextField(
-                        value = userMessage,
-                        onValueChange = onUserMessageChange,
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(themeSurface("input")?.opacity ?: 1f)
-                            .heightIn(min = 30.dp)
-                            .onPreviewKeyEvent { keyEvent ->
-                                if (!enableEnterToSend) {
-                                    false
-                                } else if (
-                                    keyEvent.type == KeyEventType.KeyDown &&
-                                    keyEvent.key == Key.Enter &&
-                                    !keyEvent.isShiftPressed
-                                ) {
-                                    handleEnterSendAction()
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                        textStyle = themeScriptTextStyle("input", themeScriptTextStyle("composer", modernTextStyle.copy(color = themeScriptContentColor("composer", MaterialTheme.colorScheme.onSurface)))),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        visualTransformation = mentionVisualTransformation,
-                        maxLines = 5,
-                        minLines = 1,
-                        keyboardOptions =
-                        KeyboardOptions(imeAction = if (enableEnterToSend) ImeAction.Send else ImeAction.Default),
-                        keyboardActions =
-                        if (enableEnterToSend) {
-                            KeyboardActions(onSend = { handleEnterSendAction() })
-                        } else {
-                            KeyboardActions()
-                        },
-                        enabled = classicInputEnabled,
-                        interactionSource = inputInteraction,
-                        decorationBox = { innerTextField ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(classicInputShape)
-                                        .background(
-                                            themeScriptFill("input", if (inputLiquidGlassEnabled || inputWaterGlassEnabled) Color.Transparent else MaterialTheme.colorScheme.surface),
-                                            classicInputShape,
-                                        )
-                                        .then(if (classicBorder == null) Modifier else Modifier.border(classicBorder, classicInputShape))
-                                        // 外框接入真实输入区域，不能只修改文字样式而保留写死的原生边框。
-                                        .themeScriptDecoration(
-                                            "input", enabled = classicInputEnabled, drawFill = false, drawStroke = false,
-                                            originalShape = classicInputShape,
-                                        )
-                                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .padding(end = 6.dp, top = 7.dp, bottom = 7.dp),
-                                    contentAlignment = Alignment.CenterStart,
-                                ) {
-                                    if (userMessage.text.isEmpty()) {
-                                        Text(
-                                            text =
-                                                themeScriptInputPlaceholder(
-                                                    if (isWorkspaceOpen) {
-                                                        context.getString(R.string.input_question_with_workspace)
-                                                    } else {
-                                                        context.getString(R.string.input_question_hint)
-                                                    }
-                                                ),
-                                            style = themeScriptTextStyle("input", modernTextStyle),
-                                            color = themeScriptContentColor("input", MaterialTheme.colorScheme.onSurfaceVariant),
-                                         textStroke = themeTextStroke("input", "composer"))
-                                    }
-                                    innerTextField()
-                                }
-
-                                IconButton(
-                                    actionId = "composer.fullscreen",
-                                    onClick = { showFullscreenInput.value = true },
-                                    modifier = Modifier.size(30.dp),
-                                ) {
-                                    ThemeScriptIcon(
-                    id = "composer.fullscreen",
-                                        imageVector = Icons.Default.Fullscreen,
-                                        contentDescription = stringResource(R.string.chat_fullscreen_input),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        },
-                     textStroke = themeTextStroke("input", "composer"))
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
                 ComposerMenuButton(
                     menu = ComposerMenu.Attachment,
                     motion = attachmentMenu,
-                    onClick = { onAttachmentPanelStateChange(!attachmentMenu.expanded) },
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    onClick = {
+                        holdMode = false
+                        dictation?.detach?.invoke()
+                        if (!attachmentMenu.expanded) hideKeyboard()
+                        onAttachmentPanelStateChange(!attachmentMenu.expanded)
+                    },
                     classic = true,
                 )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // 发送入口按当前动作读取独立外观，点击条件与原逻辑一致。
-                ThemeScriptActionButton(
-                    actionId = when {
-                        showCancelAction -> "composer.stop"
-                        showQueueAction -> "composer.queue"
-                        canSendMessage -> "composer.send"
-                        showVoiceRecordAction -> "composer.microphone"
-                        else -> "composer.send"
-                    },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .voiceMessageHoldGesture(showVoiceRecordAction && sendButtonEnabled) { onRecordVoiceMessage?.invoke() },
-                    onClick = {
-                        when {
-                            showCancelAction ->
-                                onCancelMessage()
-                            showQueueAction -> {
-                                onQueueMessage()
-                                onAttachmentPanelStateChange(false)
+                val classicInputEnabled = !isProcessing || allowTextInputWhileProcessing
+                if (holdMode) {
+                    val classicInputShape = themeScriptShape("input", RoundedCornerShape(17.dp))
+                    val fieldFill = themeScriptFill("input", MaterialTheme.colorScheme.onSurface.copy(alpha = .055f))
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 44.dp).clip(classicInputShape).background(fieldFill)
+                            .voiceMessageHoldGesture(showVoiceRecordAction, slideUpCancels = true) { onRecordVoiceMessage?.invoke() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.floating_hold_to_speak), fontWeight = FontWeight.Medium)
+                    }
+                } else {
+                    ClassicEditor(
+                        value = userMessage, enabled = classicInputEnabled,
+                        onChange = { edited ->
+                            if (edited.annotatedString != userMessage.annotatedString || edited.selection != userMessage.selection) {
+                                dictation?.detach?.invoke()
                             }
-
-                            showVoiceRecordAction -> Unit
-
-                            canSendMessage -> {
-                                if (isOverTokenLimit) {
-                                    showTokenLimitDialog.value = true
-                                } else {
-                                    onSendMessage()
-                                    // 发送消息后关闭附件面板
-                                    onAttachmentPanelStateChange(false)
-                                }
-                            }
-
-                        }
-                    },
-                    enabled = sendButtonEnabled,
-                    color = when {
-                        showCancelAction ->
-                            MaterialTheme
-                                .colorScheme
-                                .error
-                        showQueueAction ->
-                            MaterialTheme.colorScheme.tertiary
-
-                        canSendMessage ->
-                            if (isOverTokenLimit)
-                                MaterialTheme.colorScheme.secondary // 超出上下文限制时保留警示配色
-                            else
-                                MaterialTheme.colorScheme.primary
-
-                        showVoiceRecordAction -> MaterialTheme.colorScheme.primary
-
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                    },
-                    shape = CircleShape,
-                ) {
-                    val iconTint =
-                        when {
-                            showCancelAction -> MaterialTheme.colorScheme.onError
-                            showQueueAction -> MaterialTheme.colorScheme.onTertiary
-                            canSendMessage ->
-                                if (isOverTokenLimit)
-                                    MaterialTheme.colorScheme.onSecondary
-                                else
-                                    MaterialTheme.colorScheme.onPrimary
-
-                            showVoiceRecordAction -> MaterialTheme.colorScheme.onPrimary
-
-                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        }
-                    ThemeScriptIcon(
-                id = when {
-                showCancelAction -> "composer.stop"
-                showQueueAction -> "composer.queue"
-                canSendMessage -> "composer.send"
-                showVoiceRecordAction -> "composer.microphone"
-                else -> "composer.send"
-            },
-                        imageVector =
-                        when {
-                            showCancelAction -> Icons.Default.Close
-                            showQueueAction -> Icons.Default.Add
-                            canSendMessage -> Icons.AutoMirrored.Filled.Send
-                            showVoiceRecordAction -> Icons.Default.Mic
-                            else -> Icons.AutoMirrored.Filled.Send
+                            onUserMessageChange(edited)
                         },
-                        contentDescription =
-                        when {
-                            showCancelAction -> context.getString(R.string.cancel)
-                            showQueueAction -> context.getString(R.string.chat_queue_add_message)
-                            canSendMessage -> context.getString(R.string.send)
-                            showVoiceRecordAction -> context.getString(R.string.voice_message_hold_to_record)
-                            else -> context.getString(R.string.send)
+                        workspace = isWorkspaceOpen, enterToSend = enableEnterToSend, onSend = ::handleEnterSendAction,
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged {
+                            if (it.isFocused && attachmentExpanded) onAttachmentPanelStateChange(false)
                         },
-                        tint = iconTint,
-                        modifier = Modifier.size(18.dp)
+                        onFullScreen = { dictation?.detach?.invoke(); showFullscreenInput.value = true },
+                        session = dictation?.session,
+                        onDictate = {
+                            onAttachmentPanelStateChange(false)
+                            dictation?.start?.invoke()
+                        },
                     )
                 }
-
+                if (holdMode) {
+                    IconButton(
+                        onClick = { holdMode = false; restoreKeyboard = true }, modifier = Modifier.size(44.dp),
+                    ) { Icon(Icons.Default.Keyboard, stringResource(R.string.input_text)) }
+                } else {
+                    ClassicPrimaryButton(
+                        action = when {
+                            showCancelAction -> ClassicAction.Stop
+                            showQueueAction -> ClassicAction.Queue
+                            showVoiceRecordAction -> ClassicAction.Voice
+                            else -> ClassicAction.Send
+                        },
+                        enabled = showCancelAction || (!finishingDictation && (canSendMessage || showVoiceRecordAction)),
+                        overLimit = isOverTokenLimit,
+                        onHold = { onRecordVoiceMessage?.invoke() },
+                        onClick = {
+                            when {
+                                showCancelAction -> onCancelMessage()
+                                showVoiceRecordAction -> {
+                                    hideKeyboard()
+                                    onAttachmentPanelStateChange(false)
+                                    holdMode = true
+                                }
+                                else -> handleEnterSendAction()
+                            }
+                        },
+                    )
+                }
             }
-
-
-
-            // Token limit warning
             if (isOverTokenLimit && canSendMessage && !showQueueAction) {
                 Text(
                     text =
@@ -828,7 +690,6 @@ internal fun ClassicChatInputContent(
                         .padding(bottom = 4.dp)
                 )
             }
-
             AttachmentSelector(
                 menuMotion = attachmentMenu,
                 placement = AttachmentMenuPlacement.Inline,
@@ -862,5 +723,135 @@ internal fun ClassicChatInputContent(
             }
 
         }
+    }
+}
+
+@Composable
+private fun ClassicEditor(
+    value: TextFieldValue,
+    onChange: (TextFieldValue) -> Unit,
+    enabled: Boolean,
+    workspace: Boolean,
+    enterToSend: Boolean,
+    onSend: () -> Unit,
+    modifier: Modifier,
+    onFullScreen: () -> Unit,
+    session: LiveDictation?,
+    onDictate: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val style = TextStyle(fontSize = 16.sp, lineHeight = 23.sp)
+    var multiline by remember { mutableStateOf(false) }
+    val actionWidth = 36.dp
+    ThemeInteractionScope("input", interactionSource = null, enabled = enabled) { interaction ->
+        val shape = themeScriptShape("input", RoundedCornerShape(17.dp))
+        val border = themeScriptBorder("input", null)
+        val fill = themeScriptFill("input", colors.onSurface.copy(alpha = .055f))
+        val textStyle = themeScriptTextStyle("composer", style.copy(color = themeScriptContentColor("composer", colors.onSurface)))
+        BasicTextField(
+            value = value, onValueChange = onChange, enabled = enabled, interactionSource = interaction,
+            modifier = modifier.alpha(themeSurface("input")?.opacity ?: 1f).heightIn(min = 44.dp)
+                .onPreviewKeyEvent { event ->
+                    if (enterToSend && event.type == KeyEventType.KeyDown && event.key == Key.Enter && !event.isShiftPressed) {
+                        onSend()
+                        true
+                    } else false
+                },
+            textStyle = themeScriptTextStyle("input", textStyle),
+            cursorBrush = SolidColor(colors.primary),
+            visualTransformation = rememberMentionVisualTransformation(style),
+            maxLines = 5, minLines = 1,
+            onTextLayout = { multiline = it.lineCount > 1 },
+            keyboardOptions = KeyboardOptions(imeAction = if (enterToSend) ImeAction.Send else ImeAction.Default),
+            keyboardActions = if (enterToSend) KeyboardActions(onSend = { onSend() }) else KeyboardActions(),
+            textStroke = themeTextStroke("input", "composer"),
+            decorationBox = { innerTextField ->
+                Box(
+                    Modifier.fillMaxWidth().clip(shape).background(fill, shape)
+                        .then(if (border == null) Modifier else Modifier.border(border, shape))
+                        .themeScriptDecoration("input", enabled = enabled, drawFill = false, drawStroke = false, originalShape = shape)
+                        .padding(start = 14.dp, end = 4.dp),
+                ) {
+                    // 两种状态都只预留一列，避免全屏按钮出现后挤窄正文、删回单行时无法收起。
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = if (multiline) 70.dp else 44.dp)
+                            .padding(end = actionWidth, top = 10.dp, bottom = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (value.text.isEmpty()) {
+                            Text(
+                                themeScriptInputPlaceholder(stringResource(if (workspace) R.string.input_question_with_workspace else R.string.classic_message_hint)),
+                                style = themeScriptTextStyle("input", style), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = themeScriptContentColor("input", colors.onSurfaceVariant), textStroke = themeTextStroke("input", "composer"),
+                            )
+                        }
+                        innerTextField()
+                    }
+                    if (multiline) {
+                        IconButton(
+                            actionId = "composer.fullscreen", onClick = onFullScreen,
+                            modifier = Modifier.align(Alignment.TopEnd).size(actionWidth, 34.dp),
+                        ) {
+                            ThemeScriptIcon(
+                                "composer.fullscreen", Icons.Default.Fullscreen, stringResource(R.string.chat_fullscreen_input),
+                                modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    DictationMicrophone(
+                        session = session, onStart = onDictate, enabled = enabled,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(actionWidth, if (multiline) 34.dp else 44.dp),
+                    )
+                }
+            },
+        )
+    }
+}
+
+private val voiceWave by lazy {
+    ImageVector.Builder("ClassicVoice", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round) {
+            moveTo(3f, 10f); lineTo(3f, 14f)
+            moveTo(7.5f, 6f); lineTo(7.5f, 18f)
+            moveTo(12f, 3f); lineTo(12f, 21f)
+            moveTo(16.5f, 7f); lineTo(16.5f, 17f)
+            moveTo(21f, 10f); lineTo(21f, 14f)
+        }
+    }.build()
+}
+
+private enum class ClassicAction(val id: String, val label: Int) {
+    Voice("composer.microphone", R.string.voice_message_hold_to_record),
+    Send("composer.send", R.string.send),
+    Stop("composer.stop", R.string.cancel),
+    Queue("composer.queue", R.string.chat_queue_add_message),
+}
+
+@Composable
+private fun ClassicPrimaryButton(
+    action: ClassicAction, enabled: Boolean, overLimit: Boolean, onHold: () -> Unit, onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val (fill, ink) = when {
+        !enabled -> colors.onSurface.copy(alpha = .12f) to colors.onSurface.copy(alpha = .38f)
+        action == ClassicAction.Stop -> colors.error to colors.onError
+        action == ClassicAction.Queue -> colors.tertiary to colors.onTertiary
+        action == ClassicAction.Send && overLimit -> colors.secondary to colors.onSecondary
+        else -> colors.primary to colors.onPrimary
+    }
+    ThemeScriptActionButton(
+        actionId = action.id, enabled = enabled, color = fill, onClick = onClick,
+        modifier = Modifier.size(44.dp).voiceMessageHoldGesture(action == ClassicAction.Voice, slideUpCancels = true, onStart = onHold),
+    ) {
+        ThemeScriptIcon(
+            id = action.id,
+            imageVector = when (action) {
+                ClassicAction.Voice -> voiceWave
+                ClassicAction.Send -> Icons.Default.ArrowUpward
+                ClassicAction.Stop -> Icons.Default.Stop
+                ClassicAction.Queue -> Icons.Default.Queue
+            },
+            contentDescription = stringResource(action.label), tint = ink, modifier = Modifier.size(22.dp),
+        )
     }
 }
