@@ -18,7 +18,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceHubPage
 import kotlinx.coroutines.flow.collect
 
-/** 经典聊天由消息页放置双行顶栏；工作台和 Agent 仍使用外层单行控件。 */
+/** 经典聊天由消息页放置角色与模型顶栏；工作台和 Agent 仍使用外层控件。 */
 @Composable
 fun MainChatControls(modifier: Modifier = Modifier) {
     val page by LocalMainChatViewModel.current.workspaceHubPage.collectAsState()

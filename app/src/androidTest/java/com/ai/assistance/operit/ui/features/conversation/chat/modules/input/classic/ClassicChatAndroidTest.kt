@@ -10,18 +10,23 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatTapRecorder
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width as rectWidth
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -120,31 +125,116 @@ class ClassicChatAndroidTest {
         compose.onNodeWithTag("classic.attachments").assertDoesNotExist()
     }
 
-    @Test fun longTitleStaysCenteredAndBothCapsuleActionsRemainIndependent() {
-        val taps = mutableListOf<String>()
-        val title = "海边旅行与创作记录 · 角色组"
-        val width = mutableStateOf(320.dp)
+    private data class HeaderCase(
+        val width: Int = 360,
+        val scale: Float = 1f,
+        val gap: Float = 2f,
+        val name: String = "小满",
+        val model: String = "chat-model",
+        val direction: LayoutDirection = LayoutDirection.Ltr,
+    )
+
+    private fun renderHeader(taps: MutableList<String> = mutableListOf()): (HeaderCase) -> Unit {
+        val input = mutableStateOf(HeaderCase())
         render {
-            Box(Modifier.width(width.value).testTag("header")) {
-                MainChatControlsContent(
-                    title = "会话标题", runningTaskCount = 0, isFloatingMode = false, isWorkspacePreparing = false,
-                    workspacePage = WorkspaceHubPage.CHAT, hasWorkspace = false, onOpenSidebar = {},
-                    onLaunchFloatingWindow = {}, onOpenWorkspace = {},
-                    classic = ClassicHeader(title, "very-long-model-name", 512, 1024, 2f,
-                        onModel = { taps.add("model") }, onUsage = { taps.add("usage") }, onSettings = { taps.add("settings") }),
-                )
+            val state = input.value
+            // 固定密度并复用聊天页的左右留白，使字号与分屏宽度不依赖测试设备。
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, state.scale),
+                LocalLayoutDirection provides state.direction,
+            ) {
+                Box(Modifier.width(state.width.dp).testTag("header")) {
+                    MainChatControlsContent(
+                        title = "会话标题", runningTaskCount = 0, isFloatingMode = false, isWorkspacePreparing = false,
+                        workspacePage = WorkspaceHubPage.CHAT, hasWorkspace = false,
+                        onOpenSidebar = { taps.add("menu") }, onLaunchFloatingWindow = { taps.add("float") },
+                        onOpenWorkspace = { taps.add("workspace") }, modifier = Modifier.padding(horizontal = 6.dp),
+                        classic = ClassicHeader(state.name, state.model, 512, 1024, state.gap,
+                            onModel = { taps.add("model") }, onUsage = { taps.add("usage") }, onSettings = { taps.add("settings") }),
+                    )
+                }
             }
         }
-        for (size in listOf(320.dp, 360.dp, 430.dp)) {
-            compose.runOnIdle { width.value = size }
-            val header = compose.onNodeWithTag("header").fetchSemanticsNode().boundsInRoot
-            val name = compose.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            assertEquals(header.center.x, name.center.x, 2f)
+        return { value -> compose.runOnIdle { input.value = value } }
+    }
+
+    private fun headerBounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+        .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+    private fun assertSingleRow(rtl: Boolean = false) {
+        val menu = headerBounds("classic.menu")
+        val title = headerBounds("classic.identity")
+        val usage = headerBounds("classic.usage")
+        val settings = headerBounds("classic.settings")
+        // 只判断水平居中会把旧的双排布局也当成成功，必须比较整组标题与按钮的纵向中心。
+        for (button in listOf(menu, usage, settings)) assertEquals(button.center.y, title.center.y, 1f)
+        if (rtl) {
+            assertTrue(usage.right <= title.left && title.right <= menu.left)
+        } else {
+            assertTrue(menu.right <= title.left && title.right <= usage.left)
         }
-        compose.onNodeWithText(title).performClick()
+    }
+
+    @Test fun shortTitleCentersAndLongerModelMovesOnlyAsFarAsNeeded() {
+        val update = renderHeader()
+        val short = HeaderCase(scale = 1.2f, model = "M")
+        update(short)
+        assertSingleRow()
+        val center = headerBounds("header").center.x
+        assertEquals(center, headerBounds("classic.identity").center.x, 1f)
+        for (scale in listOf(1.15f, 1.2f, 1.5f)) {
+            val state = HeaderCase(scale = scale)
+            update(state)
+            assertSingleRow()
+            val title = headerBounds("classic.identity")
+            val name = compose.onNodeWithText(state.name, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val model = compose.onNodeWithText(state.model, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(title.top <= name.top && name.bottom <= model.top && model.bottom <= title.bottom)
+            assertEquals(title.center.x, name.center.x, 1f)
+            assertTrue(title.center.x < center)
+            assertEquals(headerBounds("classic.usage").left, title.right, 1f)
+            assertTrue(title.left > headerBounds("classic.menu").right)
+        }
+        update(short)
+        assertEquals(center, headerBounds("classic.identity").center.x, 1f)
+    }
+
+    @Test fun narrowHeaderAndLargeFontsKeepAllActionsOnTheSameRow() {
+        val taps = mutableListOf<String>()
+        val update = renderHeader(taps)
+        val long = HeaderCase(name = "海边旅行与创作记录 · 角色组", model = "very-long-model-name".repeat(3))
+        val cases = listOf(
+            long.copy(width = 430), long, long.copy(width = 320, scale = 1.3f),
+            long.copy(width = 240, scale = 2f, gap = 50f),
+        )
+        for (state in cases) {
+            update(state)
+            assertSingleRow()
+            val title = headerBounds("classic.identity")
+            assertEquals(headerBounds("classic.menu").right, title.left, 1f)
+            assertEquals(headerBounds("classic.usage").left, title.right, 1f)
+            assertTrue(title.width > 0f)
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithContentDescription(context.getString(R.string.menu)).performClick()
+        compose.onNodeWithTag("classic.identity").performClick()
         compose.onNodeWithTag("classic.usage").performClick()
         compose.onNodeWithTag("classic.settings").performClick()
-        compose.runOnIdle { assertEquals(listOf("model", "usage", "settings"), taps) }
+        compose.onNodeWithContentDescription(context.getString(R.string.open_floating_window)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.workspace_hub_entry)).performClick()
+        compose.runOnIdle { assertEquals(listOf("menu", "model", "usage", "settings", "float", "workspace"), taps) }
+    }
+
+    @Test fun wideHeaderCentersAndRtlMirrorsTheConstrainedPosition() {
+        val update = renderHeader()
+        update(HeaderCase(width = 520, model = "M"))
+        assertSingleRow()
+        assertEquals(headerBounds("header").center.x, headerBounds("classic.identity").center.x, 1f)
+        update(HeaderCase(scale = 1.2f, direction = LayoutDirection.Rtl))
+        assertSingleRow(rtl = true)
+        val title = headerBounds("classic.identity")
+        assertTrue(title.center.x > headerBounds("header").center.x)
+        assertEquals(headerBounds("classic.usage").right, title.left, 1f)
     }
 
     @Test fun bothModelEntrancesKeepTheCompactSettingsWidth() {
