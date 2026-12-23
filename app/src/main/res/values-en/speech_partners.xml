@@ -1,0 +1,10 @@
+<resources>
+    <string name="partner_elevenlabs_tts">ElevenLabs</string>
+    <string name="partner_deepgram_tts">Deepgram</string>
+    <string name="partner_azure_tts">Azure Speech</string>
+    <string name="partner_inworld_tts">Inworld</string>
+    <string name="partner_azure_region">Azure region</string>
+    <string name="partner_azure_locale">Language tag</string>
+    <string name="partner_basic_hint">Paste the Base64 credential without Basic. Speed: 0.5–1.5×.</string>
+    <string name="partner_tts_http_error">Speech synthesis failed (HTTP %1$d)</string>
+</resources>

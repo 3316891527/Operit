@@ -1,0 +1,10 @@
+<resources>
+    <string name="partner_elevenlabs_tts">ElevenLabs</string>
+    <string name="partner_deepgram_tts">Deepgram</string>
+    <string name="partner_azure_tts">Azure Speech</string>
+    <string name="partner_inworld_tts">Inworld</string>
+    <string name="partner_azure_region">Azure 区域</string>
+    <string name="partner_azure_locale">语言代码</string>
+    <string name="partner_basic_hint">填写控制台提供的 Base64 凭据，无需 Basic 前缀。语速范围 0.5–1.5 倍。</string>
+    <string name="partner_tts_http_error">语音合成失败（HTTP %1$d）</string>
+</resources>

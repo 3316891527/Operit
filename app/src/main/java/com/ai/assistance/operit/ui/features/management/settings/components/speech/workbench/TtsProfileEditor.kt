@@ -67,6 +67,11 @@ internal fun TtsProfileEditor(draft: TtsProfileDraft, onChange: (TtsProfileDraft
                         onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = speakerId))))
                     }
                 }
+                VoiceServiceType.ELEVENLABS_TTS,
+                VoiceServiceType.DEEPGRAM_TTS,
+                VoiceServiceType.AZURE_TTS,
+                VoiceServiceType.INWORLD_TTS,
+                -> PartnerTtsFields(type, config, ::updateConfig)
                 VoiceServiceType.VITS_TTS -> {
                     SpeechWorkbenchField(stringResource(R.string.speech_services_vits_package_path), profile.vitsConfig.packagePath, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(packagePath = it)))) }, placeholder = stringResource(R.string.speech_services_vits_package_path_placeholder), hint = stringResource(R.string.speech_services_vits_package_path_hint))
                     SpeechWorkbenchField(stringResource(R.string.speech_services_vits_speaker_id), profile.vitsConfig.speakerId, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = it)))) }, hint = stringResource(R.string.speech_services_vits_speaker_id_hint))
@@ -148,7 +153,8 @@ internal fun TtsProfileEditor(draft: TtsProfileDraft, onChange: (TtsProfileDraft
         selected = type.name,
         onSelect = { name ->
             val selected = VoiceServiceType.valueOf(name)
-            val selectedConfig = if (selected == VoiceServiceType.DOUBAO_TTS && type != selected) config.copy(urlTemplate = DoubaoVoiceProvider.DEFAULT_ENDPOINT_URL, voiceId = DoubaoVoiceProvider.DEFAULT_VOICE_ID, contentType = "application/json") else config
+            if (selected == type) { enginePanel = false; return@SpeechChoicePanel }
+            val selectedConfig = com.ai.assistance.operit.data.preferences.SpeechServicesPreferences.DEFAULT_HTTP_TTS_PRESET
             onChange(draft.copy(profile = profile.copy(serviceType = selected, httpConfig = selectedConfig)))
             enginePanel = false
         },
