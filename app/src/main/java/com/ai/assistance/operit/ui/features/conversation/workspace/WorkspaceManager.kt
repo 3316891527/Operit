@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace
 
 import androidx.compose.material.icons.automirrored.filled.Toc
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -52,11 +52,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.changes.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceNavigationTab
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryAction
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryRequest
-import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
-import com.ai.assistance.operit.core.tools.FileContentData
-import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.data.model.ChatHistory
-import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.ui.common.rememberLocal
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.preview.AudioAttachmentPlayer
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.preview.VideoAttachmentPlayer
@@ -64,6 +60,8 @@ import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatView
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceHtmlPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.CodeEditor
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.*
+import com.ai.assistance.operit.ui.features.conversation.workspace.text.writeWorkspaceTextFile
+import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenMessage
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserPreferences
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserSettings
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.LocalWorkspaceHeader
@@ -83,6 +81,8 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highli
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,13 +130,7 @@ fun WorkspaceManager(
     val standalone = onReturnToBrowser != null
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val toolHandler = remember { AIToolHandler.getInstance(context) }
     val isSafEnv = remember(workspaceEnv) { workspaceEnv?.startsWith("repo:", ignoreCase = true) == true }
-
-    fun withWorkspaceEnvParams(base: List<ToolParameter>): List<ToolParameter> {
-        if (workspaceEnv.isNullOrBlank()) return base
-        return base + ToolParameter("environment", workspaceEnv)
-    }
 
     // 文件管理和标签状态 - 使用内存态，避免编辑大文件时频繁持久化整份内容
     var openFiles by remember(workspacePath, workspaceEnv) { mutableStateOf(initialFile?.let { listOf(it) } ?: emptyList()) }
@@ -163,13 +157,25 @@ fun WorkspaceManager(
     var unsavedFiles by remember(workspacePath, workspaceEnv) { mutableStateOf(emptySet<String>()) }
     val navigation = LocalWorkspaceHeader.current
     val headerOwner = remember { Any() }
-    val editorSessions = remember(workspacePath, workspaceEnv) { mutableMapOf<String, EditorSession>() }
+    val editorSessions = remember(workspacePath, workspaceEnv) { mutableStateMapOf<String, EditorSession>() }
+    val reloadJobs = remember(workspacePath, workspaceEnv) { mutableMapOf<String, Job>() }
+    DisposableEffect(workspacePath, workspaceEnv) {
+        onDispose { reloadJobs.values.toList().forEach { it.cancel() } }
+    }
     val diskContents = remember(workspacePath, workspaceEnv) { mutableMapOf<String, EditorDiskContent>() }
     var externalChange by remember { mutableStateOf<EditorExternalChange?>(null) }
     var resumeRevision by remember { mutableIntStateOf(0) }
     val editorLifecycle = LocalLifecycleOwner.current
     DisposableEffect(editorLifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) resumeRevision++ }
+        // 注册时 Lifecycle 会补发当前状态，只有实际离开后再回来才需要重新核对磁盘。
+        var paused = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) paused = true
+            if (event == Lifecycle.Event.ON_RESUME && paused) {
+                paused = false
+                resumeRevision++
+            }
+        }
         editorLifecycle.lifecycle.addObserver(observer)
         onDispose { editorLifecycle.lifecycle.removeObserver(observer) }
     }
@@ -195,8 +201,34 @@ fun WorkspaceManager(
     var markdownOutlineVisible by remember(currentPreviewFile?.key) { mutableStateOf(false) }
     var htmlFindVisible by remember(currentPreviewFile?.key) { mutableStateOf(false) }
     val editorFile = currentPreviewFile?.takeUnless { it.isReadOnlyPreview }
-    if (editorFile != null && !diskContents.containsKey(editorFile.key)) diskContents[editorFile.key] = EditorDiskContent(true, editorFile.content)
-    val editorSession = editorFile?.let { editorSessions.getOrPut(it.key) { EditorSession(it.content, WorkspaceChangeAccess.backend(context, it.environment)) } }
+    val editorSession = editorFile?.let { editorSessions[it.key] }
+    var preparationError by remember(workspacePath, workspaceEnv, editorFile?.key) { mutableStateOf<String?>(null) }
+    suspend fun prepareSession(file: OpenFileInfo, content: String): EditorSession {
+        val backend = WorkspaceChangeAccess.backend(context, file.environment)
+        val document = withContext(Dispatchers.Default) {
+            val execution = currentCoroutineContext()
+            EditorDocument(content) { execution.ensureActive() }
+        }
+        return EditorSession(document, backend)
+    }
+    // 只发布完整会话；离开标签时取消尚未发布的索引，已经编辑过的会话仍留在标签中。
+    LaunchedEffect(workspacePath, workspaceEnv, editorFile?.key) {
+        val file = editorFile ?: return@LaunchedEffect
+        if (editorSessions.containsKey(file.key)) return@LaunchedEffect
+        try {
+            val ready = prepareSession(file, file.content)
+            val active = openFiles.getOrNull(currentFileIndex)
+            if (active != null && active.key == file.key && !active.isReadOnlyPreview &&
+                active.content === file.content && !editorSessions.containsKey(file.key)) {
+                editorSessions[file.key] = ready
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            AppLogger.e("WorkspaceEditor", "准备编辑文档失败", failure)
+            preparationError = workspaceFileOpenMessage(context, file.path, failure)
+        }
+    }
     val markdownDocument = if (editorFile?.isMarkdown == true && editorSession != null) {
         rememberWorkspaceMarkdownDocument(editorSession, filePreviewStates[editorFile.key] == true, isVisible)
     } else null
@@ -253,7 +285,7 @@ fun WorkspaceManager(
     
     // 当前活动的编辑器引用
     var activeEditor by remember { mutableStateOf<com.ai.assistance.operit.ui.features.conversation.workspace.editor.NativeCodeEditor?>(null) }
-    val searchableFile = openFiles.getOrNull(currentFileIndex)?.takeUnless { it.isReadOnlyPreview }
+    val searchableFile = editorFile?.takeIf { editorSession != null }
     fun setEditorSearchScope(scope: EditorSearchScope?) {
         editorSession?.let { it.document.searchScope = scope; it.searchScope = scope }
     }
@@ -306,16 +338,24 @@ fun WorkspaceManager(
     }
 
     // 回到前台或切换文件后比较真实磁盘内容，读取失败不伪装成删除。
-    LaunchedEffect(isVisible, editorFile?.key, resumeRevision, editorSettings.detectExternalChanges, saving) {
-        val file = editorFile
-        if (!isVisible || file == null || saving || !editorSettings.detectExternalChanges) return@LaunchedEffect
+    LaunchedEffect(workspacePath, workspaceEnv, isVisible, editorFile?.key, resumeRevision, editorSettings.detectExternalChanges) {
+        val file = editorFile ?: return@LaunchedEffect
+        val before = diskContents[file.key]
+        if (before == null) {
+            // 已经从同一文件读到完整正文，不在初次进入标签时紧接着再读取一次。
+            diskContents[file.key] = EditorDiskContent(true, file.content, file.textEncoding)
+            return@LaunchedEffect
+        }
+        if (!isVisible || saving || !editorSettings.detectExternalChanges) return@LaunchedEffect
         try {
-            val before = checkNotNull(diskContents[file.key])
             val disk = readEditorDisk(context.applicationContext, file)
-            if (disk != before && openFiles.any { it.key == file.key }) externalChange = EditorExternalChange(file, disk)
+            val changed = withContext(Dispatchers.Default) { disk != before }
+            if (changed && !saving && diskContents[file.key] === before && openFiles.any { it.key == file.key }) {
+                externalChange = EditorExternalChange(file, disk)
+            }
         } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) {
             AppLogger.e("WorkspaceEditor", "检查编辑文件外部变化失败", failure)
-            saveError = failure.localizedMessage ?: failure.javaClass.simpleName
+            saveError = workspaceFileOpenMessage(context, file.path, failure)
         }
     }
 
@@ -323,7 +363,7 @@ fun WorkspaceManager(
     // 保存按钮、快捷键和关闭确认共用真实正文差异，撤销回原文即可取消未保存状态。
     fun updateUnsavedFile(key: String) {
         if (openFiles.none { it.key == key }) return
-        val document = checkNotNull(editorSessions[key]).document
+        val document = editorSessions[key]?.document ?: return
         unsavedFiles = if (document.hasUnsavedChanges) unsavedFiles + key else unsavedFiles - key
     }
     fun saveFile(fileInfo: OpenFileInfo, afterSave: (() -> Unit)? = null) {
@@ -332,6 +372,7 @@ fun WorkspaceManager(
         updateUnsavedFile(fileInfo.key)
         if (session.readOnly) return
         if (!session.document.hasUnsavedChanges) { afterSave?.invoke(); return }
+        reloadJobs.remove(fileInfo.key)?.cancel()
         val snapshot = session.document.snapshot()
         saving = true
         coroutineScope.launch {
@@ -339,20 +380,13 @@ fun WorkspaceManager(
                 val content = withContext(Dispatchers.Default) {
                     snapshot.toString()
                 }
-                val result = withContext(Dispatchers.IO) {
-                    toolHandler.executeTool(AITool("write_file", listOf(
-                        ToolParameter("path", fileInfo.path), ToolParameter("content", content),
-                        ToolParameter("environment", fileInfo.environment)
-                    )))
-                }
-                check(result.success) { result.error.orEmpty() }
-                if (openFiles.any { it.key == fileInfo.key }) {
-                    diskContents[fileInfo.key] = EditorDiskContent(true, content)
-                    val current = checkNotNull(editorSessions[fileInfo.key])
-                    // 即使保存期间撤销或重新加载，磁盘基线仍是本次成功写入的正文。
-                    current.document.markSaved(snapshot)
+                writeWorkspaceTextFile(context.applicationContext, fileInfo.path, fileInfo.environment, content, fileInfo.textEncoding)
+                if (editorSessions[fileInfo.key] === session) {
+                    diskContents[fileInfo.key] = EditorDiskContent(true, content, fileInfo.textEncoding)
+                    // 保存期间仍可继续编辑，磁盘基线必须对应点击保存时的快照。
+                    session.document.markSaved(snapshot)
                     updateUnsavedFile(fileInfo.key)
-                    if (current === session && !current.document.hasUnsavedChanges) afterSave?.invoke()
+                    if (!session.document.hasUnsavedChanges) afterSave?.invoke()
                 }
                 saveError = null
                 OKToast.success(context, R.string.save_successful).show()
@@ -376,8 +410,10 @@ fun WorkspaceManager(
 
             // 从未保存集合中移除
             unsavedFiles = unsavedFiles - fileToClose.key
+            reloadJobs.remove(fileToClose.key)?.cancel()
             editorSessions.remove(fileToClose.key)
             diskContents.remove(fileToClose.key)
+            if (externalChange?.file?.key == fileToClose.key) externalChange = null
             if (fileToClose.isFontPreview) browserStateHolder.removeState("font-preview:${fileToClose.key}")
             if (fileToClose.isSqlitePreview) browserStateHolder.removeState("sqlite-preview:${fileToClose.key}")
             
@@ -475,6 +511,7 @@ fun WorkspaceManager(
             }
             if (fileInfo.mimeType != existing.mimeType) {
                 if (existing.isReadOnlyPreview || fileInfo.isReadOnlyPreview) {
+                    reloadJobs.remove(fileInfo.key)?.cancel()
                     editorSessions.remove(fileInfo.key)
                     diskContents.remove(fileInfo.key)
                 }
@@ -548,41 +585,49 @@ fun WorkspaceManager(
         }
     }
 
-    fun acceptEditorDisk(file: OpenFileInfo, disk: EditorDiskContent) {
+    fun acceptEditorDisk(file: OpenFileInfo, disk: EditorDiskContent, ready: EditorSession) {
         check(disk.exists)
         val index = openFiles.indexOfFirst { it.key == file.key }
         if (index >= 0) {
-            editorSessions[file.key] = EditorSession(disk.content, WorkspaceChangeAccess.backend(context, file.environment)).also { it.readOnly = editorSessions[file.key]?.readOnly == true }
+            editorSessions[file.key] = ready.also { it.readOnly = editorSessions[file.key]?.readOnly == true }
             diskContents[file.key] = disk
-            openFiles = openFiles.toMutableList().also { it[index] = it[index].copy(content = disk.content, lastModified = System.currentTimeMillis()) }
+            openFiles = openFiles.toMutableList().also { it[index] = it[index].copy(content = disk.content, textEncoding = disk.encoding, lastModified = System.currentTimeMillis()) }
             unsavedFiles = unsavedFiles - file.key
             saveError = null
         }
     }
     fun reloadEditorFile(file: OpenFileInfo) {
-        if (openFiles.none { it.key == file.key }) return
-        val expectedSession = checkNotNull(editorSessions[file.key])
+        if (saving || openFiles.none { it.key == file.key }) return
+        val expectedSession = editorSessions[file.key] ?: return
         val expectedVersion = expectedSession.document.version
-        coroutineScope.launch {
+        reloadJobs.remove(file.key)?.cancel()
+        val reload = coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val disk = readEditorDisk(context.applicationContext, file)
+                if (editorSessions[file.key] !== expectedSession) return@launch
+                val ready = if (disk.exists) prepareSession(file, disk.content) else null
                 val latest = openFiles.firstOrNull { it.key == file.key } ?: return@launch
-                if (disk.exists && editorSessions[file.key] === expectedSession && expectedSession.document.version == expectedVersion)
-                    acceptEditorDisk(file, disk) else externalChange = EditorExternalChange(latest, disk)
+                if (editorSessions[file.key] !== expectedSession) return@launch
+                if (ready != null && expectedSession.document.version == expectedVersion && !saving) {
+                    acceptEditorDisk(file, disk, ready)
+                } else externalChange = EditorExternalChange(latest, disk)
             } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) {
                 AppLogger.e("WorkspaceEditor", "重新加载文件失败", failure)
-                saveError = failure.localizedMessage ?: failure.javaClass.simpleName
+                saveError = workspaceFileOpenMessage(context, file.path, failure)
+            } finally {
+                if (reloadJobs[file.key] === currentCoroutineContext()[Job]) reloadJobs.remove(file.key)
             }
         }
+        reloadJobs[file.key] = reload
+        reload.start()
     }
-    if (saveAsRequested && editorFile != null) EditorSaveAsDialog(
-        editorFile.copy(content = checkNotNull(editorSessions[editorFile.key]).document.snapshot().toString()), { saveAsRequested = false }) { saved ->
+    if (saveAsRequested && editorFile != null && editorSession != null) EditorSaveAsDialog(
+        editorFile, editorSession.document.snapshot(), { saveAsRequested = false }) { saved ->
         saveAsRequested = false
-        diskContents[saved.key] = EditorDiskContent(true, saved.content)
         openFile(saved)
         OKToast.success(context, context.getString(R.string.workspace_editor_saved_as, saved.path)).show()
     }
-    if (reloadRequested && editorFile != null) {
+    if (reloadRequested && editorFile != null && editorSession != null) {
         val file = editorFile
         AlertDialog(onDismissRequest = { reloadRequested = false }, title = { Text(stringResource(R.string.workspace_editor_reload)) },
             text = { Text(stringResource(R.string.workspace_editor_reload_confirm)) },
@@ -773,6 +818,13 @@ fun WorkspaceManager(
                             openedFile.copy(content = previewSession.document.snapshot().toString()) else openedFile
 
                         when {
+                            !fileInfo.isReadOnlyPreview && previewSession == null -> {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    val message = preparationError
+                                    if (message == null) CircularProgressIndicator()
+                                    else Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+                                }
+                            }
                             fileInfo.isFontPreview -> {
                                 browserStateHolder.SaveableStateProvider("font-preview:${fileInfo.key}") {
                                     WorkspaceFontPreview(fileInfo, Modifier.fillMaxSize())
@@ -914,7 +966,7 @@ fun WorkspaceManager(
                                         else -> LanguageDetector.detectLanguage(fileInfo.name)
                                     }
                                     CodeEditor(
-                                            session = editorSessions.getOrPut(fileInfo.key) { EditorSession(fileInfo.content, WorkspaceChangeAccess.backend(context, fileInfo.environment)) },
+                                            session = checkNotNull(previewSession),
                                             readOnly = editorSession?.readOnly == true,
                                             enableCompletion = false,
                                             isActive = isVisible,
@@ -988,7 +1040,7 @@ fun WorkspaceManager(
                 title = { Text(context.getString(R.string.workspace_rename_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = renameWorkspaceInput,
                             onValueChange = {
                                 renameWorkspaceInput = it

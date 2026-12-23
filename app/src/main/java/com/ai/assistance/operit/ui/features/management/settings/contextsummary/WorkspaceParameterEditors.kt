@@ -32,7 +32,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 @Composable
@@ -71,7 +71,7 @@ internal fun WorkspaceNumberEditor(
         if (help.isNotBlank()) {
             Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedTextField(
+        OKTextField(
             value = input,
             onValueChange = {
                 input = it

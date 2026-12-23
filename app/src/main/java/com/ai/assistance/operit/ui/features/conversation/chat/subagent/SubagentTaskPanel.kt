@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.subagent
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
@@ -139,7 +139,7 @@ private fun TaskManager(tasks: List<SubagentTask>, onDismiss: () -> Unit, onOpen
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(TaskFilter.ALL) }
     TaskWindow(stringResource(R.string.subagent_tasks), onDismiss) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.subagent_tasks_search)) })
+        OKTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.subagent_tasks_search)) })
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TaskFilter.entries) { entry -> FilterChip(filter == entry, { filter = entry }, label = { Text(stringResource(entry.label)) }) }
         }
@@ -251,7 +251,7 @@ private fun TaskDetail(task: SubagentTask, siblings: List<SubagentTask>, coordin
         HorizontalDivider()
         error?.let { Text(stringResource(R.string.subagent_action_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!task.archived) {
-            OutlinedTextField(text, { if (it.length <= 10000) text = it }, Modifier.fillMaxWidth(), maxLines = 4, label = { Text(stringResource(if (task.status.isActive) R.string.subagent_supplement else R.string.subagent_followup)) }, supportingText = { Text(stringResource(R.string.subagent_supplement_hint)) }, enabled = !busy)
+            OKTextField(text, { if (it.length <= 10000) text = it }, Modifier.fillMaxWidth(), maxLines = 4, label = { Text(stringResource(if (task.status.isActive) R.string.subagent_supplement else R.string.subagent_followup)) }, supportingText = { Text(stringResource(R.string.subagent_supplement_hint)) }, enabled = !busy)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (task.status.isActive) TextButton(onClick = { confirmingStop = true }, enabled = !busy) { Text(stringResource(R.string.subagent_stop), color = MaterialTheme.colorScheme.error) }
                 else TextButton(onClick = { act { coordinator.archive(task.rootChatId, task.id, task.executionId, true); onDismiss() } }, enabled = !busy) { Text(stringResource(R.string.subagent_archive)) }

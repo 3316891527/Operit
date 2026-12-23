@@ -19,12 +19,14 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileB
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
+import com.ai.assistance.operit.ui.features.conversation.workspace.text.writeWorkspaceTextFile
+import com.ai.assistance.operit.ui.features.conversation.workspace.text.WorkspaceText
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileOpenReason
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenReason
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -33,14 +35,16 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class EditorDiskContent(val exists: Boolean, val content: String = "")
+internal data class EditorDiskContent(val exists: Boolean, val content: String = "", val encoding: String = "UTF8") {
+    constructor(text: WorkspaceText) : this(true, text.content, text.encoding.name)
+}
 internal data class EditorExternalChange(val file: OpenFileInfo, val disk: EditorDiskContent)
 
 /** 与首次打开共用 Android 读取入口，远程文件保留原工具检查；区分删除与读取失败。 */
 internal suspend fun readEditorDisk(context: Context, file: OpenFileInfo): EditorDiskContent = withContext(Dispatchers.IO) {
     if (file.environment.equals("android", ignoreCase = true)) {
         return@withContext try {
-            EditorDiskContent(true, readWorkspaceTextFile(context, file.path, file.environment))
+            EditorDiskContent(readWorkspaceTextFile(context, file.path, file.environment))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -56,11 +60,11 @@ internal suspend fun readEditorDisk(context: Context, file: OpenFileInfo): Edito
     check(info is FileExistsData)
     if (!info.exists) return@withContext EditorDiskContent(false)
     check(!info.isDirectory)
-    EditorDiskContent(true, readWorkspaceTextFile(context, file.path, file.environment))
+    EditorDiskContent(readWorkspaceTextFile(context, file.path, file.environment))
 }
 
 /** 新文件写入隐藏临时项，完成后复用跨环境改名发布；目标同名拒绝覆盖。 */
-private suspend fun saveEditorAs(context: Context, destination: WorkspaceLocation, name: String, content: String): OpenFileInfo = withContext(Dispatchers.IO) {
+private suspend fun saveEditorAs(context: Context, destination: WorkspaceLocation, name: String, file: OpenFileInfo): OpenFileInfo = withContext(Dispatchers.IO) {
     require(isValidWorkspaceEntryName(name))
     val operations = FileBrowserOperations(context)
     val path = destination.path.trimEnd('/') + "/" + name
@@ -69,12 +73,10 @@ private suspend fun saveEditorAs(context: Context, destination: WorkspaceLocatio
     val handler = AIToolHandler.getInstance(context.applicationContext)
     var published = false
     try {
-        val write = handler.executeTool(AITool("write_file", listOf(ToolParameter("path", temporary),
-            ToolParameter("environment", destination.environment), ToolParameter("content", content))))
-        check(write.success) { write.error.orEmpty() }
+        writeWorkspaceTextFile(context, temporary, destination.environment, file.content, file.textEncoding)
         operations.rename(temporary, path, destination.environment)
         published = true
-        OpenFileInfo(path, content, System.currentTimeMillis(), environment = destination.environment)
+        OpenFileInfo(path, file.content, System.currentTimeMillis(), environment = destination.environment, textEncoding = file.textEncoding)
     } finally {
         if (!published) withContext(NonCancellable) {
             try {
@@ -87,7 +89,9 @@ private suspend fun saveEditorAs(context: Context, destination: WorkspaceLocatio
 }
 
 @Composable
-internal fun EditorSaveAsDialog(file: OpenFileInfo, onDismiss: () -> Unit, onSaved: (OpenFileInfo) -> Unit) {
+internal fun EditorSaveAsDialog(
+    file: OpenFileInfo, snapshot: EditorTextSnapshot, onDismiss: () -> Unit, onSaved: (OpenFileInfo) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by remember(file.path) { mutableStateOf(file.name) }
@@ -100,14 +104,22 @@ internal fun EditorSaveAsDialog(file: OpenFileInfo, onDismiss: () -> Unit, onSav
     } else AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(stringResource(R.string.workspace_editor_save_as)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = { picking = true }, enabled = !busy) { Text("${destination.environment}: ${destination.path}") }
-            OutlinedTextField(name, { name = it }, singleLine = true, enabled = !busy, label = { Text(stringResource(R.string.workspace_properties_name)) },
+            OKTextField(name, { name = it }, singleLine = true, enabled = !busy, label = { Text(stringResource(R.string.workspace_properties_name)) },
                 isError = !isValidWorkspaceEntryName(name), modifier = Modifier.fillMaxWidth())
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
         } }, confirmButton = { TextButton(onClick = {
             busy = true; error = null
             scope.launch {
-                try { onSaved(saveEditorAs(context.applicationContext, destination, name, file.content)) } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) { AppLogger.e("WorkspaceEditor", "另存为失败", failure); error = failure.localizedMessage ?: failure.javaClass.simpleName } finally { busy = false }
+                try {
+                    val content = withContext(Dispatchers.Default) { snapshot.toString() }
+                    onSaved(saveEditorAs(context.applicationContext, destination, name, file.copy(content = content)))
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    AppLogger.e("WorkspaceEditor", "另存为失败", failure)
+                    error = failure.localizedMessage ?: failure.javaClass.simpleName
+                } finally { busy = false }
             }
         }, enabled = !busy && isValidWorkspaceEntryName(name)) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } })

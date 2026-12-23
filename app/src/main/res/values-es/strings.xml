@@ -1304,6 +1304,11 @@
     <string name="workflow_default_value_label">Valor predeterminado</string>
     <string name="workflow_start_index_label">Índice de inicio</string>
 
+    <string name="picker_hue">Tono</string>
+    <string name="picker_saturation">Saturación</string>
+    <string name="picker_value">Valor</string>
+    <string name="picker_opacity">Opacidad</string>
+    <string name="picker_presets">Preajustes</string>
     <string name="colorpicker_recently_used">Usados recientemente</string>
     <string name="colorpicker_recommended">Colores recomendados</string>
     <string name="colorpicker_confirm">Confirmar</string>

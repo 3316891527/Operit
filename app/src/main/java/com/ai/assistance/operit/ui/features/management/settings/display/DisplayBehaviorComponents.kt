@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.display
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import kotlin.math.roundToInt
 
 internal enum class DisplayEditor {
@@ -369,7 +369,7 @@ internal fun DisplayRange(
             lineHeight = 18.6.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ThemeWorkbenchSlider(
+        WorkbenchSlider(
             value.toFloat(),
             { onChange(it.roundToInt()) },
             modifier = Modifier.height(36.dp),

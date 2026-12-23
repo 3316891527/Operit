@@ -1265,6 +1265,11 @@
     <string name="colorpicker_apply">アプリケーション</string>
     <string name="colorpicker_apply_rgb">RGBを適用する</string>
     <string name="colorpicker_apply_hsv">HSV を適用する</string>
+    <string name="picker_hue">色相</string>
+    <string name="picker_saturation">彩度</string>
+    <string name="picker_value">明度</string>
+    <string name="picker_opacity">不透明度</string>
+    <string name="picker_presets">プリセット</string>
     <string name="colorpicker_recently_used">最近使用した</string>
     <string name="colorpicker_recommended">おすすめのカラー</string>
     <string name="colorpicker_confirm">OK</string>

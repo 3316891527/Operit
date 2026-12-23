@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -38,7 +38,7 @@ internal enum class WorkspacePanel { NEW, CREATE, EDIT, DELETE, GROUPS, ADD_GROU
 
 @Composable
 internal fun WorkspaceSearchBox(query: String, hint: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value = query, onValueChange = onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
+    OKTextField(value = query, onValueChange = onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(9.dp), leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(18.dp)) },
         placeholder = { Text(hint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) })
 }
@@ -91,7 +91,7 @@ internal fun WorkspaceIdentity(
     val ungrouped = stringResource(R.string.ungrouped)
     val groupName = selection.groups.find { it.id == group }?.name ?: ungrouped
     ModelWorkspaceDialog(stringResource(if (current == null) R.string.mw_create else R.string.mw_identity), dismiss) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        OKTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             isError = duplicate, label = { Text(stringResource(R.string.model_config_name)) })
         if (duplicate) Text(stringResource(R.string.mw_duplicate), color = MaterialTheme.colorScheme.error)
         if (current == null) {
@@ -169,7 +169,7 @@ internal fun WorkspaceGroups(
             val duplicate = name.trim() == ungrouped || selection.groups.any { it.id != group?.id && it.name == name.trim() }
             ModelWorkspaceDialog(stringResource(if (group == null) R.string.mw_add_group else R.string.rename_action), dismiss,
                 onBack = if (create) null else back) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                OKTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                     isError = duplicate, label = { Text(stringResource(R.string.mw_group)) })
                 if (duplicate) Text(stringResource(R.string.mw_duplicate), color = MaterialTheme.colorScheme.error)
                 if (group == null) Text(stringResource(R.string.mw_new_group_note), style = MaterialTheme.typography.bodySmall)

@@ -1127,8 +1127,6 @@ dependencies {
     implementation(libs.poi.ooxml)
     implementation(libs.poi.scratchpad)
 
-    // Color picker for theme customization
-    implementation(libs.colorpicker)
     implementation(libs.backdrop)
     implementation(libs.liquid)
     

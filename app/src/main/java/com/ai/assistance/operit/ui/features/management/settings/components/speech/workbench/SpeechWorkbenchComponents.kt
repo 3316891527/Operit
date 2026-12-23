@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -44,21 +46,6 @@ import com.ai.assistance.operit.api.speech.tts.TtsServiceFactory.VoiceServiceTyp
 internal data class SpeechChoice(val id: String, val title: String, val description: String = "")
 
 @Composable
-internal fun SpeechWorkbenchCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-    }
-}
-
-@Composable
 internal fun SpeechSectionLabel(title: String, detail: String = "") {
     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -81,7 +68,13 @@ internal fun SpeechWorkbenchField(
     keyboardType: KeyboardType = KeyboardType.Text,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    var visible by rememberSaveable { mutableStateOf(false) }
+    if (LocalSpeechProperties.current) {
+        SpeechProperty(label, value, secret = secret, enabled = enabled, modifier = modifier,
+            hint = hint, placeholder = placeholder, multiline = multiline, keyboardType = keyboardType,
+            onCommit = onValueChange)
+        return
+    }
+    var visible by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Surface(
@@ -133,20 +126,17 @@ internal fun SpeechWorkbenchRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
-    Row(
-        modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (icon != null) Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)) {
-            Icon(icon, null, Modifier.padding(9.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    Row(modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)
+        .heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (icon != null) Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(value, Modifier.widthIn(max = 160.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (value.isNotBlank()) Text(value, Modifier.widthIn(max = 150.dp), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -165,7 +155,7 @@ internal fun SpeechWorkbenchFold(title: String, detail: String = "", content: @C
     }
 }
 
-/** 手机使用底部面板；宽窗口沿用同一内容，避免拉成长条菜单。 */
+/** 语音服务使用居中弹窗；资源工作台保留原有的窄屏底部面板。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpeechWorkbenchSheet(
@@ -191,13 +181,23 @@ internal fun SpeechWorkbenchSheet(
             else content()
         }
     }
-    if (configuration.screenWidthDp >= 600) {
+    if (!LocalSpeechDialogs.current && configuration.screenWidthDp >= 600) {
         Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.padding(24.dp).widthIn(max = 560.dp).fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) { body() }
         }
-    } else {
+        return
+    }
+    if (!LocalSpeechDialogs.current) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { canDismiss || it != SheetValue.Hidden })
         ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surface) { body() }
+        return
+    }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalSpeechProperties provides false) {
+            Surface(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = MaterialTheme.colorScheme.surfaceContainer) { Box(Modifier.padding(top = 8.dp)) { body() } }
+        }
     }
 }
 
@@ -217,7 +217,7 @@ internal fun SpeechChoicePanel(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var manual by rememberSaveable { mutableStateOf(manualValue.orEmpty()) }
+    var manual by remember { mutableStateOf(manualValue.orEmpty()) }
     var manualEditing by rememberSaveable { mutableStateOf(false) }
     val filtered = choices.filter { it.title.contains(query, true) || it.id.contains(query, true) || it.description.contains(query, true) }
     SpeechWorkbenchSheet(title, onDismiss, dismissEnabled = dismissEnabled, scrollable = manualEditing) {
@@ -237,7 +237,11 @@ internal fun SpeechChoicePanel(
                     Surface(
                         modifier = Modifier.fillMaxWidth().selectable(selected = choice.id == selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(choice.id) }),
                         shape = RoundedCornerShape(10.dp),
-                        color = if (choice.id == selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
+                        color = when {
+                            LocalSpeechDialogs.current -> androidx.compose.ui.graphics.Color.Transparent
+                            choice.id == selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            else -> MaterialTheme.colorScheme.surface
+                        },
                     ) {
                         Row(Modifier.heightIn(min = 56.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -257,23 +261,25 @@ internal fun SpeechChoicePanel(
 }
 
 internal fun VoiceServiceType.titleRes(): Int = when (this) {
-    VoiceServiceType.SIMPLE_TTS -> R.string.speech_services_tts_type_simple
-    VoiceServiceType.HTTP_TTS -> R.string.speech_services_tts_type_http
-    VoiceServiceType.OPENAI_WS_TTS -> R.string.speech_services_tts_type_openai_ws
-    VoiceServiceType.SILICONFLOW_TTS -> R.string.speech_services_tts_type_siliconflow
-    VoiceServiceType.MINIMAX_TTS -> R.string.speech_services_tts_type_minimax
-    VoiceServiceType.MIMO_TTS -> R.string.speech_services_tts_type_mimo
-    VoiceServiceType.DOUBAO_TTS -> R.string.speech_services_tts_type_doubao
-    VoiceServiceType.OPENAI_TTS -> R.string.speech_services_tts_type_openai
-    VoiceServiceType.SHERPA_ONNX_TTS -> R.string.hub_tts_provider
-    VoiceServiceType.VITS_TTS -> R.string.hub_legacy_tts
+    VoiceServiceType.SIMPLE_TTS -> R.string.sv_system_tts
+    VoiceServiceType.ELEVENLABS_TTS -> R.string.partner_elevenlabs_tts
+    VoiceServiceType.DEEPGRAM_TTS -> R.string.partner_deepgram_tts
+    VoiceServiceType.AZURE_TTS -> R.string.partner_azure_tts
+    VoiceServiceType.INWORLD_TTS -> R.string.partner_inworld_tts
+    VoiceServiceType.HTTP_TTS -> R.string.sv_custom_http
+    VoiceServiceType.OPENAI_WS_TTS -> R.string.sv_realtime
+    VoiceServiceType.SILICONFLOW_TTS -> R.string.sv_siliconflow
+    VoiceServiceType.MINIMAX_TTS -> R.string.sv_minimax
+    VoiceServiceType.MIMO_TTS -> R.string.sv_mimo
+    VoiceServiceType.DOUBAO_TTS -> R.string.sv_doubao
+    VoiceServiceType.OPENAI_TTS -> R.string.sv_compatible
+    VoiceServiceType.SHERPA_ONNX_TTS -> R.string.sv_sherpa_tts
+    VoiceServiceType.VITS_TTS -> R.string.sv_vits
 }
 
 internal fun SpeechServiceType.titleRes(): Int = when (this) {
-    SpeechServiceType.SHERPA_ONNX -> R.string.hub_stt_provider
-    SpeechServiceType.SHERPA_NCNN -> R.string.speech_services_stt_type_sherpa
-    SpeechServiceType.OPENAI_STT -> R.string.speech_services_stt_type_openai
-    SpeechServiceType.DEEPGRAM_STT -> R.string.speech_services_stt_type_deepgram
+    SpeechServiceType.SHERPA_ONNX -> R.string.sv_sherpa_stt
+    SpeechServiceType.SHERPA_NCNN -> R.string.sv_ncnn
+    SpeechServiceType.OPENAI_STT -> R.string.sv_compatible
+    SpeechServiceType.DEEPGRAM_STT -> R.string.partner_deepgram_tts
 }
-
-internal val VoiceServiceType.local: Boolean get() = this == VoiceServiceType.SIMPLE_TTS || this == VoiceServiceType.VITS_TTS || this == VoiceServiceType.SHERPA_ONNX_TTS

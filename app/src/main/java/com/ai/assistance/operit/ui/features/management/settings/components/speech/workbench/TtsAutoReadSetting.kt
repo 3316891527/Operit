@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +41,7 @@ internal fun TtsAutoReadSetting() {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    SpeechWorkbenchCard {
+    Column {
         Row(
             Modifier.fillMaxWidth()
                 .toggleable(
@@ -65,10 +69,11 @@ internal fun TtsAutoReadSetting() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.auto_read_message), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    stringResource(R.string.auto_read_desc),
+                    stringResource(R.string.sv_auto_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

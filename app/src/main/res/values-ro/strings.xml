@@ -102,6 +102,11 @@
     <string name="colorpicker_apply">Aplicații</string>
     <string name="colorpicker_apply_rgb">Aplicații RGB</string>
     <string name="colorpicker_apply_hsv">Aplicații HSV</string>
+    <string name="picker_hue">Nuanță</string>
+    <string name="picker_saturation">Saturație</string>
+    <string name="picker_value">Valoare</string>
+    <string name="picker_opacity">Opacitate</string>
+    <string name="picker_presets">Presetări</string>
     <string name="colorpicker_recently_used">Utilizare recentă</string>
     <string name="colorpicker_recommended">Culori recomandate</string>
     <string name="colorpicker_confirm">Confirmare</string>

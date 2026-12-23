@@ -28,5 +28,6 @@
     <string name="external_file_failed">파일을 열 수 없습니다. 읽기 권한, 파일 크기와 여유 공간을 확인하세요.</string>
     <string name="external_file_temporary">탭을 닫으면 임시 사본이 삭제됩니다.</string>
     <string name="external_file_no_preview">미리보기를 지원하지 않습니다. 텍스트 편집기나 다른 앱을 사용하세요.</string>
+    <string name="workspace_encoding_unrepresentable">%1$s로 표현할 수 없는 문자가 있어 파일을 쓰지 않았습니다.</string>
     <string name="workspace_text_memory_low">전체 텍스트를 열 메모리가 부족합니다.</string>
 </resources>

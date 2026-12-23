@@ -28,5 +28,6 @@
     <string name="external_file_failed">ファイルを開けません。読み取り権限、サイズ、空き容量を確認してください。</string>
     <string name="external_file_temporary">一時コピーはタブを閉じると削除されます。</string>
     <string name="external_file_no_preview">プレビューできません。テキストエディタまたは別のアプリをお試しください。</string>
+    <string name="workspace_encoding_unrepresentable">%1$s で表せない文字があるため、ファイルを書き込めませんでした。</string>
     <string name="workspace_text_memory_low">全文を開くためのメモリが不足しています。</string>
 </resources>

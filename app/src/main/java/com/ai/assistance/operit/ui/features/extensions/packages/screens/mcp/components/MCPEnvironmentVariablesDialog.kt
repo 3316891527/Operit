@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.components
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,7 +93,7 @@ fun MCPEnvironmentVariablesDialog(
                 }
 
                 // 添加新环境变量
-                OutlinedTextField(
+                OKTextField(
                         value = newKey,
                         onValueChange = { newKey = it },
                         label = { Text(stringResource(R.string.mcp_var_name)) },
@@ -103,7 +103,7 @@ fun MCPEnvironmentVariablesDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedTextField(
+                OKTextField(
                         value = newValue,
                         onValueChange = { newValue = it },
                         label = { Text(stringResource(R.string.mcp_var_value)) },

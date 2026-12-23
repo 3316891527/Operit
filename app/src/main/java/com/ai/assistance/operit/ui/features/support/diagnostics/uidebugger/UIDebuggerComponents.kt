@@ -35,7 +35,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
@@ -671,19 +671,19 @@ fun CreatePackageDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OutlinedTextField(
+                OKTextField(
                     value = appName,
                     onValueChange = { appName = it },
                     label = { Text(stringResource(R.string.uidebugger_app_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = packageName,
                     onValueChange = { packageName = it },
                     label = { Text(stringResource(R.string.uidebugger_package_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.uidebugger_description_optional)) },

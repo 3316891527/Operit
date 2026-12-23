@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -1135,7 +1135,7 @@ private fun CharacterCardToolAccessDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (currentOptions.isNotEmpty()) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -1634,7 +1634,7 @@ fun CompactTextFieldWithExpand(
     Box(
         modifier = Modifier.fillMaxWidth()
     ) {
-        OutlinedTextField(
+        OKTextField(
             value = value,
             onValueChange = onValueChange,
             label = label?.let { { Text(it, fontSize = 11.sp) } },
@@ -1689,7 +1689,7 @@ internal fun CompactTextFieldWithExpand(
     Box(
         modifier = Modifier.fillMaxWidth()
     ) {
-        OutlinedTextField(
+        OKTextField(
             state = editor.textFieldState,
             scrollState = editor.scrollState,
             label = label?.let { { Text(it, fontSize = 11.sp) } },
@@ -1806,7 +1806,7 @@ internal fun FullScreenEditDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 // 编辑区域
-                OutlinedTextField(
+                OKTextField(
                     state = draft.textFieldState,
                     scrollState = draft.scrollState,
                     modifier = Modifier

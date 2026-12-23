@@ -19,13 +19,12 @@ internal data class TtsProfileDraft(
     val responsePipeline: String = HttpTtsResponsePipelineStep.encodeList(profile.httpConfig.responsePipeline),
     val options: String = Json.encodeToString(profile.vitsConfig.options),
 ) {
-    fun toProfile(): TtsProfile = profile.copy(
+    fun toProfile(): TtsProfile = profile.withRules(profile.namedRules().onEach { Regex(it.pattern) }).copy(
         httpConfig = profile.httpConfig.copy(
             headers = parseStringMap(headers),
             responsePipeline = HttpTtsResponsePipelineStep.parseList(responsePipeline),
         ),
         vitsConfig = profile.vitsConfig.copy(options = parseStringMap(options)),
-        cleanerRegexs = profile.cleanerRegexs.filter(String::isNotBlank).onEach { Regex(it) },
     )
 }
 
@@ -60,7 +59,7 @@ internal class SpeechProfileEditorState<D, P>(
     }
 
     suspend fun save(): Boolean = mutex.withLock {
-        if (!pending) return@withLock true
+        if (!pending) { error = null; return@withLock true }
         saving = true
         try {
             while (pending) {

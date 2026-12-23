@@ -45,6 +45,8 @@ class WakeWordPreferences(private val context: Context) {
     companion object {
         private val KEY_ALWAYS_LISTENING_ENABLED = booleanPreferencesKey("always_listening_enabled")
         private val KEY_WAKE_PHRASE = stringPreferencesKey("wake_phrase")
+        private val KEY_LITERAL_DRAFT = stringPreferencesKey("wake_literal_draft")
+        private val KEY_PATTERN_DRAFT = stringPreferencesKey("wake_pattern_draft")
         private val KEY_WAKE_PHRASE_REGEX_ENABLED = booleanPreferencesKey("wake_phrase_regex_enabled")
         private val KEY_WAKE_RECOGNITION_MODE = stringPreferencesKey("wake_recognition_mode")
         private val KEY_PERSONAL_WAKE_TEMPLATES_JSON = stringPreferencesKey("personal_wake_templates_json")
@@ -59,6 +61,16 @@ class WakeWordPreferences(private val context: Context) {
 
         private val KEY_VOICE_AUTO_ATTACH_ENABLED = booleanPreferencesKey("voice_auto_attach_enabled")
         private val KEY_VOICE_AUTO_ATTACH_ITEMS_JSON = stringPreferencesKey("voice_auto_attach_items_json")
+
+        internal fun writeWakeInput(prefs: MutablePreferences, text: String, regex: Boolean) {
+            require(text.isNotBlank())
+            if (regex) Regex(text)
+            val previous = if (prefs[KEY_WAKE_PHRASE_REGEX_ENABLED] == true) KEY_PATTERN_DRAFT else KEY_LITERAL_DRAFT
+            prefs[KEY_WAKE_PHRASE]?.let { prefs[previous] = it }
+            prefs[if (regex) KEY_PATTERN_DRAFT else KEY_LITERAL_DRAFT] = text
+            prefs[KEY_WAKE_PHRASE] = text
+            prefs[KEY_WAKE_PHRASE_REGEX_ENABLED] = regex
+        }
 
         const val DEFAULT_WAKE_PHRASE_REGEX_ENABLED = false
         const val DEFAULT_ALWAYS_LISTENING_ENABLED = false
@@ -174,6 +186,19 @@ class WakeWordPreferences(private val context: Context) {
         dataStore.data.map { prefs ->
             prefs[KEY_WAKE_PHRASE] ?: DEFAULT_WAKE_PHRASE
         }
+
+    // 仍将当前生效的内容写到原键；普通口令与表达式独立保留，兼容旧版已经开启正则的配置。
+    internal val literalDraftFlow = dataStore.data.map { prefs ->
+        if (prefs[KEY_WAKE_PHRASE_REGEX_ENABLED] == true) prefs[KEY_LITERAL_DRAFT] ?: DEFAULT_WAKE_PHRASE
+        else prefs[KEY_WAKE_PHRASE] ?: DEFAULT_WAKE_PHRASE
+    }
+    internal val patternDraftFlow = dataStore.data.map { prefs ->
+        if (prefs[KEY_WAKE_PHRASE_REGEX_ENABLED] == true) prefs[KEY_WAKE_PHRASE].orEmpty()
+        else prefs[KEY_PATTERN_DRAFT].orEmpty()
+    }
+    internal suspend fun saveWakeInput(text: String, regex: Boolean) {
+        dataStore.edit { prefs -> writeWakeInput(prefs, text, regex) }
+    }
 
     val wakePhraseRegexEnabledFlow: Flow<Boolean> =
         dataStore.data.map { prefs ->

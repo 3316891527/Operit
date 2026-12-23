@@ -92,6 +92,11 @@
     <string name="colorpicker_apply">적용</string>
     <string name="colorpicker_apply_rgb">RGB 적용</string>
     <string name="colorpicker_apply_hsv">HSV 적용</string>
+    <string name="picker_hue">색상</string>
+    <string name="picker_saturation">채도</string>
+    <string name="picker_value">명도</string>
+    <string name="picker_opacity">불투명도</string>
+    <string name="picker_presets">프리셋</string>
     <string name="colorpicker_recently_used">최근 사용됨</string>
     <string name="colorpicker_recommended">추천 색상</string>
     <string name="colorpicker_confirm">확인</string>

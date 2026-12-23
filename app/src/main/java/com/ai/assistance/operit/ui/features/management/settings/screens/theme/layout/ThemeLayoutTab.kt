@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.layout
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,10 +24,9 @@ import com.ai.assistance.operit.ui.features.management.settings.screens.theme.Th
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchCard
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchDivider
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -206,7 +206,7 @@ private fun ThemeLayoutControl(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ThemeWorkbenchSlider(
+        WorkbenchSlider(
             current,
             onValueChange = { onChange((it * 100).roundToInt() / 100f) },
             valueRange = field.range,
@@ -258,7 +258,7 @@ private fun ThemeLayoutNumberDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(field.description), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
+                OKTextField(
                     value = text,
                     onValueChange = {
                         text = it

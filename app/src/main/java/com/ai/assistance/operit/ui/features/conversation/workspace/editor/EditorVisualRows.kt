@@ -1,7 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
 internal data class EditorWrapSettings(val columns: Int, val words: Boolean, val tabWidth: Int)
-internal class EditorWrappedLine(val settings: EditorWrapSettings, val ranges: List<IntRange>)
+/** 每个软换行只存一个相对断点，单行不分配区间列表。 */
+internal class EditorWrappedLine(val settings: EditorWrapSettings, val breaks: IntArray) {
+    val count: Int get() = breaks.size + 1
+}
+private val noWrapBreaks = IntArray(0)
 internal class EditorVisualNode(
     val source: EditorLineNode,
     val settings: EditorWrapSettings,
@@ -9,7 +13,7 @@ internal class EditorVisualNode(
     val left: EditorVisualNode?,
     val right: EditorVisualNode?,
 ) {
-    val count: Int = line.ranges.size + (left?.count ?: 0) + (right?.count ?: 0)
+    val count: Int = line.count + (left?.count ?: 0) + (right?.count ?: 0)
 }
 
 /** 显示行通过累计长度定位，后续行偏移变化不会触发整份列表重建。 */
@@ -49,15 +53,17 @@ internal class EditorVisualRows(
             val leftRows = node.left?.count ?: 0
             when {
                 remaining < leftRows -> node = checkNotNull(node.left)
-                remaining < leftRows + node.line.ranges.size -> {
+                remaining < leftRows + node.line.count -> {
                     val local = remaining - leftRows
-                    val range = node.line.ranges[local]
+                    val breaks = node.line.breaks
+                    val from = if (local == 0) 0 else breaks[local - 1]
+                    val to = if (local == breaks.size) node.source.line.text.length else breaks[local]
                     val start = offset + (node.source.left?.span ?: 0)
-                    return EditorVisualRow(start + range.first, start + range.last + 1,
+                    return EditorVisualRow(start + from, start + to,
                         logicalLine + (node.source.left?.count ?: 0), local == 0)
                 }
                 else -> {
-                    remaining -= leftRows + node.line.ranges.size
+                    remaining -= leftRows + node.line.count
                     offset += (node.source.left?.span ?: 0) + node.source.line.text.length + 1
                     logicalLine += (node.source.left?.count ?: 0) + 1
                     node = checkNotNull(node.right)
@@ -70,31 +76,36 @@ internal class EditorVisualRows(
         val text = line.text
         // 行索引已按相同的字符和制表宽度计算单元格数，能放下的行无需再次遍历文本。
         if (line.cells(settings.tabWidth) <= settings.columns) {
-            return EditorWrappedLine(settings, listOf(0 until text.length))
+            return EditorWrappedLine(settings, noWrapBreaks)
         }
-        val ranges = buildList {
-            var start = 0
-            var offset = 0
-            var cells = 0
-            var lastBreak = -1
-            while (offset < text.length) {
-                val advance = if (text[offset] == '\t') settings.tabWidth else editorCellWidth(text, offset)
-                if (offset > start && cells.toLong() + advance > settings.columns.toLong()) {
-                    val boundary = if (settings.words && lastBreak > start) lastBreak else offset
-                    add(start until boundary)
-                    start = boundary
-                    offset = boundary
-                    cells = 0
-                    lastBreak = -1
-                    continue
-                }
-                cells += advance
-                val previous = offset
-                offset = editorNextSymbolOffset(text, offset)
-                if (text[previous].isWhitespace() || text[previous] in ",.;:()[]{}") lastBreak = offset
+        var breaks = IntArray(4)
+        var count = 0
+        var start = 0
+        var offset = 0
+        var cells = 0
+        var lastBreak = -1
+        while (offset < text.length) {
+            val han = simpleHanAt(text, offset)
+            val advance = when {
+                han -> 2
+                text[offset] == '\t' -> settings.tabWidth
+                else -> editorCellWidth(text, offset)
             }
-            add(start until text.length)
+            if (offset > start && cells.toLong() + advance > settings.columns.toLong()) {
+                val boundary = if (settings.words && lastBreak > start) lastBreak else offset
+                if (count == breaks.size) breaks = breaks.copyOf(count * 2)
+                breaks[count++] = boundary
+                start = boundary
+                offset = boundary
+                cells = 0
+                lastBreak = -1
+                continue
+            }
+            cells += advance
+            val previous = offset
+            offset = if (han) offset + 1 else editorNextSymbolOffset(text, offset)
+            if (settings.words && !han && (text[previous].isWhitespace() || text[previous] in ",.;:()[]{}")) lastBreak = offset
         }
-        return EditorWrappedLine(settings, ranges)
+        return EditorWrappedLine(settings, if (count == 0) noWrapBreaks else breaks.copyOf(count))
     }
 }

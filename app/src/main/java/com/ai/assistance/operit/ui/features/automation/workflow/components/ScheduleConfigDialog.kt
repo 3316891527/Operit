@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.automation.workflow.components
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
@@ -140,7 +140,7 @@ fun ScheduleConfigDialog(
                     expanded = scheduleTypeExpanded,
                     onExpandedChange = { scheduleTypeExpanded = !scheduleTypeExpanded },
                 ) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = scheduleTypes[scheduleType] ?: "",
                         onValueChange = {},
                         readOnly = true,
@@ -188,7 +188,7 @@ fun ScheduleConfigDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = intervalValue,
                                 onValueChange = { intervalValue = it },
                                 label = {
@@ -203,7 +203,7 @@ fun ScheduleConfigDialog(
                                 onExpandedChange = { intervalUnitExpanded = !intervalUnitExpanded },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = intervalUnits[intervalUnit] ?: "",
                                     onValueChange = {},
                                     readOnly = true,
@@ -271,7 +271,7 @@ fun ScheduleConfigDialog(
                                         .show()
                                 }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value =
                                     String.format(
                                         Locale.ROOT,
@@ -324,7 +324,7 @@ fun ScheduleConfigDialog(
                                         .show()
                                 }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value =
                                     String.format(
                                         Locale.ROOT,
@@ -392,7 +392,7 @@ fun ScheduleConfigDialog(
                             expanded = cronPresetExpanded,
                             onExpandedChange = { cronPresetExpanded = !cronPresetExpanded },
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = stringResource(R.string.workflow_select_preset_template),
                                 onValueChange = {},
                                 readOnly = true,
@@ -439,7 +439,7 @@ fun ScheduleConfigDialog(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        OutlinedTextField(
+                        OKTextField(
                             value = cronExpression,
                             onValueChange = { cronExpression = it },
                             label = {
@@ -485,7 +485,7 @@ fun ScheduleConfigDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = endTime,
                     onValueChange = { endTime = it },
                     label = { Text(stringResource(R.string.workflow_end_time_label)) },

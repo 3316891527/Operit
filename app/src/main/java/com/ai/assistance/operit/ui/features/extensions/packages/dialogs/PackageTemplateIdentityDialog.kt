@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,7 +63,7 @@ fun PackageTemplateIdentityDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = displayName,
                     onValueChange = { displayName = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -74,7 +74,7 @@ fun PackageTemplateIdentityDialog(
                     },
                     isError = displayName.isNotBlank() && !displayNameValid
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = packageId,
                     onValueChange = { value ->
                         userEditedPackageId = true

@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 
 import android.os.Build
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -174,7 +174,7 @@ internal fun StudioSlider(
                 onValueChange = { next -> if (enabled) { input = formatted(next); state.beginGesture(); onChange(next) } },
                 valueRange = range, onValueChangeFinished = state::endGesture, modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            OKTextField(
                 value = input,
                 onValueChange = { next ->
                     input = next

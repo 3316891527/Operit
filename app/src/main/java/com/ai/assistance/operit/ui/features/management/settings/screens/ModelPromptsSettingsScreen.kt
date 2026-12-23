@@ -8,7 +8,7 @@ import com.ai.assistance.operit.ui.features.management.settings.components.remem
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.ScrollState
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -2829,7 +2829,7 @@ private fun GroupCardDialog(
                     if (selectableCards.isNotEmpty()) {
                         val selectedCardName = selectableCards.firstOrNull { it.id == selectedAddMemberId }?.name ?: ""
                         Box(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = selectedCardName,
                                 onValueChange = {},
                                 readOnly = true,
@@ -3087,21 +3087,21 @@ fun TagDialog(
                     .verticalScroll(dialogScrollState),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OutlinedTextField(
+                OKTextField(
                     state = nameEditor.textFieldState,
                     scrollState = nameEditor.scrollState,
                     label = { Text(stringResource(R.string.tag_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                OKTextField(
                     state = descriptionEditor.textFieldState,
                     scrollState = descriptionEditor.scrollState,
                     label = { Text(stringResource(R.string.description_optional)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                OKTextField(
                     state = promptContentEditor.textFieldState,
                     scrollState = promptContentEditor.scrollState,
                     label = { Text(stringResource(R.string.prompt_content)) },

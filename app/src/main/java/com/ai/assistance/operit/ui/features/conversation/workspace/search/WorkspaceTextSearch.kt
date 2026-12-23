@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.search
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
@@ -46,7 +46,7 @@ internal fun FileSearchBar(query: String, onQueryChange: (String) -> Unit, count
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(query, onQueryChange, modifier = Modifier.weight(1f).focusRequester(focus), singleLine = true,
+        OKTextField(query, onQueryChange, modifier = Modifier.weight(1f).focusRequester(focus), singleLine = true,
             label = { Text(stringResource(R.string.workspace_search_content)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onNext() }))

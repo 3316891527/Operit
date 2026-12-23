@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
@@ -222,7 +222,7 @@ private fun WorkspaceModifiedTimeDialog(
         title = { Text(stringResource(R.string.workspace_properties_change_time)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.workspace_properties_modified)) },
+                OKTextField(text, { text = it }, label = { Text(stringResource(R.string.workspace_properties_modified)) },
                     supportingText = { Text(stringResource(R.string.workspace_properties_time_format)) },
                     isError = instant == null, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = { text = propertyTime(System.currentTimeMillis()) }, enabled = !busy) { Text(stringResource(R.string.workspace_properties_now)) }

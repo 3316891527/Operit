@@ -58,8 +58,7 @@
     <string name="data_backup_locked_chat">obrolan terkunci</string>
     <string name="data_backup_ungrouped">Tidak dikelompokkan</string>
     <string name="data_backup_memory_build_desc">Obrolan %1$d dipilih. Kenangan akan diambil dari pesan yang dipilih, kemungkinan mengakibatkan penggunaan model.</string>
-    <string name="bw_configs">%1$d konfigurasi · Impor menimpa pemetaan fungsi dan pengaturan subagen yang disertakan</string>
-    <string name="backup_snapshot_models">Model, pemetaan fungsi, dan pengaturan subagen</string>
+    <string name="bw_configs">%1$d item</string>
     <string name="backup_section_restored">Diperbarui: %1$s</string>
     <string name="backup_section_failed">Gagal menyimpan: %1$s</string>
     <string name="backup_model_partial_failure">Model diimpor. Sebagian pengaturan gagal disimpan. Periksa penyimpanan lalu coba lagi.</string>

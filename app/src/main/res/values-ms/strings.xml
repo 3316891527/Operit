@@ -91,6 +91,11 @@
     <string name="colorpicker_apply">Gunakan</string>
     <string name="colorpicker_apply_rgb">Gunakan RGB</string>
     <string name="colorpicker_apply_hsv">Gunakan HSV</string>
+    <string name="picker_hue">Rona</string>
+    <string name="picker_saturation">Ketepuan</string>
+    <string name="picker_value">Kecerahan</string>
+    <string name="picker_opacity">Kelegapan</string>
+    <string name="picker_presets">Pratetap</string>
     <string name="colorpicker_recently_used">Baru digunakan</string>
     <string name="colorpicker_recommended">Warna yang disyorkan</string>
     <string name="colorpicker_confirm">Sahkan</string>

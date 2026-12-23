@@ -33,7 +33,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.git.Workspace
 import com.ai.assistance.operit.ui.components.menu.WorkbenchDropdownMenu
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 internal data class EditorContextAction(val label: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -196,7 +196,7 @@ internal fun EditorToolbar(session: EditorSession, editor: NativeCodeEditor?, se
         val number = line.toIntOrNull()
         val valid = number != null && number in 1..session.status.lines
         AlertDialog(onDismissRequest = { lineOpen = false }, title = { Text(stringResource(R.string.workspace_editor_go_line)) },
-            text = { OutlinedTextField(line, { line = it }, singleLine = true, isError = line.isNotEmpty() && !valid,
+            text = { OKTextField(line, { line = it }, singleLine = true, isError = line.isNotEmpty() && !valid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 label = { Text(stringResource(R.string.workspace_editor_line_range, session.status.lines)) }) },
             confirmButton = { TextButton(onClick = { number?.let { editor?.goToLine(it) }; lineOpen = false }, enabled = valid) { Text(stringResource(android.R.string.ok)) } },

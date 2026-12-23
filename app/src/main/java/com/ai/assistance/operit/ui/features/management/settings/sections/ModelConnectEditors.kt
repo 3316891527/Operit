@@ -63,7 +63,7 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -100,7 +100,7 @@ internal fun ModelEndpointEditor(
     val valid = isValidModelEndpoint(effectiveEndpoint)
     ModelWorkspaceDialog(title = stringResource(R.string.model_link_endpoint), onDismiss = onDismiss) {
         if (fixedNote == null) {
-            OutlinedTextField(
+            OKTextField(
                 value = draft,
                 onValueChange = { value ->
                     draft = value
@@ -194,7 +194,7 @@ internal fun ModelConnectSearchField(
     onSubmit: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    OutlinedTextField(
+    OKTextField(
         value = value,
         onValueChange = onChange,
         placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },

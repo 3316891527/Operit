@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.a2ui.compose.runtime.*
 import androidx.a2ui.compose.ui.A2uiComponent
@@ -76,7 +76,7 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                 Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     if (readOnly) Text(current, style = MaterialTheme.typography.bodyMedium)
-                    else OutlinedTextField(current, { next -> if (interactive && update != null && next.length <= 8192) mutationGuard { update(next) } },
+                    else OKTextField(current, { next -> if (interactive && update != null && next.length <= 8192) mutationGuard { update(next) } },
                         modifier = Modifier.fillMaxWidth(), enabled = interactive, readOnly = update == null, minLines = 4, maxLines = 12,
                         shape = CardControlShape, colors = cardFieldColors())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

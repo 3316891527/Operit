@@ -50,7 +50,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -382,7 +382,7 @@ fun SkillConfigScreen(
                                 }
                             }
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = repoUrlInput,
                                 onValueChange = { repoUrlInput = it },
                                 label = { Text(stringResource(R.string.repo_link)) },
@@ -404,7 +404,7 @@ fun SkillConfigScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = zipFileName,
                                     onValueChange = { },
                                     label = { Text(stringResource(R.string.skill_zip_package)) },
@@ -428,7 +428,7 @@ fun SkillConfigScreen(
                         }
 
                         2 -> {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = manualSkillId,
                                 onValueChange = { manualSkillId = it },
                                 label = { Text(stringResource(R.string.skillmgr_direct_skill_id)) },
@@ -438,7 +438,7 @@ fun SkillConfigScreen(
                                 enabled = !isImporting
                             )
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = manualSkillDescription,
                                 onValueChange = { manualSkillDescription = it },
                                 label = { Text(stringResource(R.string.skillmgr_direct_description)) },
@@ -447,7 +447,7 @@ fun SkillConfigScreen(
                                 enabled = !isImporting
                             )
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = manualSkillContent,
                                 onValueChange = { manualSkillContent = it },
                                 label = { Text(stringResource(R.string.skillmgr_direct_content)) },

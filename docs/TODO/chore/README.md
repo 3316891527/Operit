@@ -7,7 +7,9 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [语音实现目录分层](speech-layout/index.md)
 
+- [工作台滑条通用化](shared-workbench-slider/index.md)
 - [2.0.0+12 发行准备](release-2.0.0-plus12/index.md)
 - [2.0.0+11 发行准备](release-2.0.0-plus11/index.md)
 - [2.0.0+10 发行准备](release-2.0.0-plus10/index.md)

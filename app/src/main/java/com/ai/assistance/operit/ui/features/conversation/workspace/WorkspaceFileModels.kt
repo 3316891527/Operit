@@ -13,7 +13,9 @@ data class OpenFileInfo(
     val name: String = File(path).name,
     val mimeType: String = "",
     val environment: String = "android",
-    val initialLine: Int? = null
+    val initialLine: Int? = null,
+    // 源文件编码随标签和副本传递；旧序列化记录使用原来的 UTF-8 语义。
+    internal val textEncoding: String = "UTF8",
 )
 
 internal val OpenFileInfo.key: String

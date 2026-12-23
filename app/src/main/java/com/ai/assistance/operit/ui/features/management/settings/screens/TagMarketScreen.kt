@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -97,7 +97,7 @@ fun TagMarketScreen(onBackPressed: () -> Unit) {
                 Column {
                     Text(stringResource(R.string.add_to_tag_library, selectedPreset?.getLocalizedName(context) ?: ""))
                     Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedTextField(
+                    OKTextField(
                         value = newTagName,
                         onValueChange = { newTagName = it },
                         label = { Text(stringResource(R.string.tag_name)) },

@@ -11,7 +11,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
@@ -52,7 +52,7 @@ internal fun PackageToolParameterField(
         modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        OutlinedTextField(
+        OKTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,

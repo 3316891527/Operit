@@ -72,7 +72,7 @@ internal suspend fun readWorkspaceFileLink(context: Context, target: WorkspaceFi
                 OpenFileInfo(target.path, "", System.currentTimeMillis(),
                     mimeType = mimeType, environment = target.environment)
             route == WorkspaceFileRoute.TEXT -> {
-                val content = readWorkspaceTextFile(context, target.path, target.environment)
+                val (content, encoding) = readWorkspaceTextFile(context, target.path, target.environment)
                 val initialLine = if (target.anchor == null) target.line else {
                     checkNotNull(findWorkspaceMarkdownAnchorLine(content, target.anchor)) {
                         context.getString(R.string.workspace_markdown_anchor_not_found, target.anchor)
@@ -80,7 +80,7 @@ internal suspend fun readWorkspaceFileLink(context: Context, target: WorkspaceFi
                 }
                 OpenFileInfo(target.path, content, System.currentTimeMillis(),
                     mimeType = "text/plain", environment = target.environment,
-                    initialLine = initialLine)
+                    initialLine = initialLine, textEncoding = encoding.name)
             }
             else -> { operations.externalOpen(target.path, target.environment, false); null }
         }
@@ -105,5 +105,5 @@ internal fun workspaceFileOpenMessage(context: Context, path: String, failure: T
         WorkspaceFileOpenReason.NOT_TEXT -> R.string.workspace_open_not_text
         WorkspaceFileOpenReason.READ_FAILED -> R.string.workspace_open_failed
     })
-    return listOfNotNull(label, path, failure.message?.takeIf { it.isNotBlank() }).joinToString("\n")
+    return listOfNotNull(label, path.takeIf { it.isNotBlank() }, failure.message?.takeIf { it.isNotBlank() }).joinToString("\n")
 }
