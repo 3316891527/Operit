@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import android.view.WindowManager
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -32,6 +33,9 @@ import com.ai.assistance.operit.data.preferences.SpeechServicesPreferences
 import com.ai.assistance.operit.ui.components.CustomScaffold
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.SpeechRecognitionTestSection
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.WakeSettingsSection
+import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
+import com.ai.assistance.operit.ui.main.components.LocalSetScreenSoftInputMode
+import com.ai.assistance.operit.ui.main.components.LocalSetUseScreenImePadding
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +46,21 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 仅当前路由申请窗口策略。外层已扣除导航栏和键盘，列表内不再预留第二块空间。 */
+@Composable
+internal fun SpeechWorkbenchImePolicy() {
+    if (!LocalIsCurrentScreen.current) return
+    val setMode = LocalSetScreenSoftInputMode.current
+    val setImePadding = LocalSetUseScreenImePadding.current
+    SideEffect {
+        setMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        setImePadding(true)
+    }
+}
+
 @Composable
 fun SpeechServicesWorkbench(initialTabIndex: Int) {
+    SpeechWorkbenchImePolicy()
     val context = LocalContext.current
     val prefs = remember { SpeechServiceProfilesPreferences(context.applicationContext) }
     val ttsProfiles by prefs.ttsProfilesFlow.collectAsState(initial = emptyList())
@@ -117,7 +134,7 @@ fun SpeechServicesWorkbench(initialTabIndex: Int) {
 
     LaunchedEffect(tab) { listState.scrollToItem(0) }
     CustomScaffold { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
             SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surface, contentColor = TabRowDefaults.primaryContentColor) {
                 listOf(R.string.speech_workbench_tab_tts, R.string.speech_workbench_tab_stt, R.string.voice_wakeup_section_title).forEachIndexed { index, title ->
                     Tab(selected = tab == index, enabled = !actionBusy, onClick = { tab = index }, text = {
@@ -170,7 +187,7 @@ fun SpeechServicesWorkbench(initialTabIndex: Int) {
                     key(tts.id) { TtsProfileEditor(ttsState.draft, { ttsState.draft = it }) }
                 }
                 if (tab == 0) item(key = "tts-preview") {
-                    SpeechSynthesisTestSection(ttsState.draft)
+                    SpeechSynthesisTestSection(ttsState.draft, listState)
                 }
                 if (tab == 1) item(key = "stt-editor") {
                     key(stt.id) { SttProfileEditor(sttState.draft) { sttState.draft = it } }
