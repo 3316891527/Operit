@@ -74,14 +74,19 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                 val current = properties.bind(value).orEmpty()
                 val update = properties.bindUpdater(value)
                 Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (readOnly) Text(current, style = MaterialTheme.typography.bodyMedium)
-                    else OKTextField(current, { next -> if (interactive && update != null && next.length <= 8192) mutationGuard { update(next) } },
-                        modifier = Modifier.fillMaxWidth(), enabled = interactive, readOnly = update == null, minLines = 4, maxLines = 12,
-                        shape = CardControlShape, colors = cardFieldColors())
+                    if (readOnly) {
+                        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    } else {
+                        CardFieldLabel(title)
+                        OKTextField(current, { next -> if (interactive && update != null && next.length <= 8192) mutationGuard { update(next) } },
+                            modifier = Modifier.fillMaxWidth().cardFieldName(title), enabled = interactive,
+                            readOnly = update == null, minLines = 4, maxLines = 12, contentPadding = PaddingValues(12.dp),
+                            shape = CardControlShape, colors = cardFieldColors())
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!readOnly) OutlinedButton(onClick = { dispatchAction(mapOf("event" to mapOf("name" to "local_action", "context" to mapOf("op" to "save")))) }, enabled = interactive) {
-                            Text(stringResource(R.string.a2ui_save_draft))
+                        if (!readOnly) FilledTonalButton(onClick = { dispatchAction(mapOf("event" to mapOf("name" to "local_action", "context" to mapOf("op" to "save")))) }, enabled = interactive) {
+                            Text(stringResource(R.string.a2ui_save_draft), color = LocalContentColor.current)
                         }
                         TextButton(onClick = { dispatchAction(mapOf("event" to mapOf("name" to "copy", "context" to mapOf("text" to current)))) }, enabled = browse) {
                             Text(stringResource(R.string.a2ui_copy))
@@ -158,6 +163,10 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                     }
                 }
             }
+            "Link", "File" -> CardResourceLink(
+                title, properties.bind(text).orEmpty(), link, isFile = name == "File", enabled = browse,
+                modifier = modifier, onOpen = { open(link) },
+            )
             else -> {
                 val description = properties.bind(text).orEmpty()
                 val image = properties.bind(imageUrl).orEmpty()
@@ -172,7 +181,7 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                     if (A2uiProtocol.safeUrl(link)) {
                         Text(remember(link) { URI(link).host }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = { open(link) }, enabled = browse) {
-                            Text(stringResource(if (name == "File") R.string.a2ui_open_file else R.string.a2ui_open_link))
+                            Text(stringResource(R.string.a2ui_open_link), color = LocalContentColor.current)
                         }
                     } else if (link.isNotBlank()) Text(stringResource(R.string.a2ui_bad_url), color = MaterialTheme.colorScheme.error)
                 }

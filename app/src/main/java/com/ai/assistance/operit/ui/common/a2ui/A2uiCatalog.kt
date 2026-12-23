@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -138,10 +137,9 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                 }
             }
             "Badge" -> CardStatusBadge(properties.bind(text).orEmpty(), properties.bind(tone), modifier)
-            "Code" -> Text(
-                properties.bind(text).orEmpty(), modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
-            )
+            "Code" -> CardCodeBlock(properties.bind(text).orEmpty(), modifier) { source ->
+                dispatchAction(mapOf("event" to mapOf("name" to "copy", "context" to mapOf("text" to source))))
+            }
             "Progress" -> {
                 val progress = (properties.bind(number)?.toFloat() ?: 0f).coerceIn(0f, 1f)
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,26 +160,30 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                     Text((if (fieldMask == "password") "•".repeat(current.length.coerceAtMost(32)) else current)
                         .ifBlank { stringResource(R.string.a2ui_empty_value) }, style = MaterialTheme.typography.bodyMedium)
                     if (fieldError.isNotBlank()) Text(fieldError, color = MaterialTheme.colorScheme.error)
-                } else OKTextField(
-                    value = current, onValueChange = { next ->
-                        if (interactive && update != null && next.length <= 8192 &&
-                            (fieldMask != "digits" || next.all { it in '0'..'9' })) change(current, next, -1) { update(next) }
-                    },
-                    readOnly = update == null || !interactive, enabled = interactive, label = { Text(title) },
-                    modifier = modifier.fillMaxWidth(), singleLine = name == "TextField",
-                    shape = CardControlShape, colors = cardFieldColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = when {
-                        fieldMask == "password" -> KeyboardType.Password
-                        fieldMask == "digits" -> KeyboardType.Number
-                        properties.bind(inputType) == "number" -> KeyboardType.Decimal
-                        else -> KeyboardType.Text
-                    }),
-                    visualTransformation = if (fieldMask == "password") PasswordVisualTransformation() else VisualTransformation.None,
-                    isError = fieldError.isNotBlank(),
-                    supportingText = if (fieldError.isNotBlank()) ({ Text(fieldError) }) else null,
-                    minLines = if (name == "TextArea") properties.bind(minLines)?.toInt() ?: 3 else 1,
-                    maxLines = if (name == "TextArea") properties.bind(maxLines)?.toInt() ?: 8 else 1,
-                )
+                } else Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardFieldLabel(title, isError = fieldError.isNotBlank())
+                    OKTextField(
+                        value = current, onValueChange = { next ->
+                            if (interactive && update != null && next.length <= 8192 &&
+                                (fieldMask != "digits" || next.all { it in '0'..'9' })) change(current, next, -1) { update(next) }
+                        },
+                        readOnly = update == null || !interactive, enabled = interactive,
+                        modifier = Modifier.fillMaxWidth().cardFieldName(title), singleLine = name == "TextField",
+                        shape = CardControlShape, colors = cardFieldColors(),
+                        contentPadding = PaddingValues(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = when {
+                            fieldMask == "password" -> KeyboardType.Password
+                            fieldMask == "digits" -> KeyboardType.Number
+                            properties.bind(inputType) == "number" -> KeyboardType.Decimal
+                            else -> KeyboardType.Text
+                        }),
+                        visualTransformation = if (fieldMask == "password") PasswordVisualTransformation() else VisualTransformation.None,
+                        isError = fieldError.isNotBlank(),
+                        supportingText = if (fieldError.isNotBlank()) ({ Text(fieldError, color = MaterialTheme.colorScheme.error) }) else null,
+                        minLines = if (name == "TextArea") properties.bind(minLines)?.toInt() ?: 3 else 1,
+                        maxLines = if (name == "TextArea") properties.bind(maxLines)?.toInt() ?: 8 else 1,
+                    )
+                }
             }
             "Switch" -> {
                 val current = properties.bind(checked) ?: false
@@ -245,8 +247,9 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                 val upper = properties.bind(maxDate).orEmpty()
                 val bounds = remember(lower, upper) { cardDateBounds(lower, upper) }
                 var expanded by remember { mutableStateOf(false) }
-                Column(modifier) {
-                    Text(title, style = MaterialTheme.typography.labelLarge)
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (bounds == null) {
                         Text(stringResource(R.string.a2ui_invalid), color = MaterialTheme.colorScheme.error)
                         return@Column
@@ -258,7 +261,7 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                         Text(stringResource(R.string.a2ui_date_outside_range), color = MaterialTheme.colorScheme.error)
                     if (LocalCardReadOnly.current) Text(current.ifBlank { stringResource(R.string.a2ui_empty_value) })
                     else CardSelectorButton(
-                        text = current.ifBlank { stringResource(R.string.a2ui_select_date) },
+                        kind = CardEntry.Calendar, text = current.ifBlank { stringResource(R.string.a2ui_select_date) },
                         expanded = expanded, enabled = update != null && interactive,
                         onClick = { expanded = !expanded },
                     )
@@ -278,7 +281,9 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                         } }
                         val state = rememberDatePickerState(initialSelectedDateMillis = initial, selectableDates = selectable)
                         Box(Modifier.horizontalScroll(rememberScrollState())) {
-                            DatePicker(state, modifier = Modifier.width(328.dp), showModeToggle = false)
+                            DatePicker(state, modifier = Modifier.width(328.dp), showModeToggle = false,
+                                title = null, headline = null,
+                                colors = DatePickerDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
                         }
                         LaunchedEffect(state.selectedDateMillis) {
                             state.selectedDateMillis?.let {
@@ -349,7 +354,7 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                 }
                 Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (name == "Expandable") CardSelectorButton(
-                        text = title, expanded = expanded,
+                        kind = CardEntry.Disclosure, text = title, expanded = expanded,
                         onClick = {
                             if (updateExpanded != null && !readOnly) change(expanded, !expanded, -1) { updateExpanded(!expanded) } else localExpanded = !expanded
                         }, enabled = LocalCardBrowse.current && properties.bind(disabled) != true,
@@ -421,23 +426,39 @@ private object BaseCardButton : A2uiBasicCatalogV1.Button {
         val enabled = !loading && LocalCardBrowse.current && child is A2uiComponentState.Success && checks.all { it.condition }
         val content: @Composable RowScope.() -> Unit = {
             if (loading) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
             when (child) {
-                is A2uiComponentState.Success -> A2uiComponent(child.component)
-                else -> Text("…")
+                is A2uiComponentState.Success -> CompositionLocalProvider(LocalCardCodeActions provides false) {
+                    A2uiComponent(child.component)
+                }
+                else -> Text("…", color = LocalContentColor.current)
             }
         }
         Column(modifier) {
-            val buttonModifier = if (LocalCardGridCell.current) Modifier.fillMaxWidth().heightIn(min = 48.dp) else Modifier.heightIn(min = 48.dp)
-            val buttonPadding = if (LocalCardGridCell.current) PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                else if (variant == A2uiBasicCatalogV1.Button.Variant.Borderless) ButtonDefaults.TextButtonContentPadding
-                else ButtonDefaults.ContentPadding
+            val grid = LocalCardGridCell.current
+            val bounds = if (grid) Modifier.fillMaxWidth().heightIn(min = 48.dp) else Modifier.heightIn(min = 48.dp)
+            val shape = if (grid) CardControlShape else androidx.compose.foundation.shape.CircleShape
+            val padding = PaddingValues(horizontal = when {
+                grid || variant == A2uiBasicCatalogV1.Button.Variant.Borderless -> 8.dp
+                else -> 16.dp
+            }, vertical = 8.dp)
+            val click = { dispatchAction(action) }
             when (variant) {
-                A2uiBasicCatalogV1.Button.Variant.Primary -> Button({ dispatchAction(action) }, modifier = buttonModifier, shape = CardControlShape, contentPadding = buttonPadding, enabled = enabled, content = content)
-                A2uiBasicCatalogV1.Button.Variant.Secondary -> OutlinedButton({ dispatchAction(action) }, modifier = buttonModifier, shape = CardControlShape, contentPadding = buttonPadding, enabled = enabled, content = content)
-                A2uiBasicCatalogV1.Button.Variant.Borderless -> TextButton({ dispatchAction(action) }, modifier = buttonModifier, shape = CardControlShape, contentPadding = buttonPadding, enabled = enabled, content = content)
+                A2uiBasicCatalogV1.Button.Variant.Primary -> Button(
+                    click, bounds, enabled = enabled, shape = shape, contentPadding = padding, content = content,
+                )
+                A2uiBasicCatalogV1.Button.Variant.Secondary -> FilledTonalButton(
+                    click, bounds, enabled = enabled, shape = shape, contentPadding = padding, content = content,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+                A2uiBasicCatalogV1.Button.Variant.Borderless -> TextButton(
+                    click, bounds, enabled = enabled, shape = shape, contentPadding = padding, content = content,
+                )
             }
             checks.firstOrNull { !it.condition }?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
