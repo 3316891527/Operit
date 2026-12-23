@@ -908,11 +908,18 @@ internal fun renderSurfaceNode(
                 modifier
             }
         }
+    val surfaceColor = props.colorOrNull("color") ?: props.colorOrNull("containerColor")
+    val alpha = props.floatOrNull("alpha")
+    val background = when {
+        surfaceColor == null -> Color.Transparent
+        alpha != null -> surfaceColor.copy(alpha = alpha)
+        else -> surfaceColor
+    }
     androidx.compose.material3.Surface(
         modifier = resolvedModifier,
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-        color = (props.colorOrNull("color") ?: props.colorOrNull("containerColor")).let { baseColor -> baseColor?.let { color -> props.floatOrNull("alpha")?.let { color.copy(alpha = it) } ?: color } ?: Color.Transparent },
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        color = background,
+        contentColor = props.colorOrNull("contentColor") ?: androidx.compose.material3.contentColorFor(background),
         tonalElevation = props.dp("tonalElevation"),
         shadowElevation = props.dp("shadowElevation"),
         content = {
@@ -1063,7 +1070,8 @@ internal fun renderBadgeNode(
     androidx.compose.material3.Badge(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -1465,7 +1473,8 @@ internal fun renderExtendedFloatingActionButtonNode(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -1745,7 +1754,8 @@ internal fun renderFloatingActionButtonNode(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -1892,7 +1902,8 @@ internal fun renderLargeFloatingActionButtonNode(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -2123,7 +2134,8 @@ internal fun renderNavigationBarNode(
     androidx.compose.material3.NavigationBar(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         tonalElevation = props.dp("tonalElevation"),
         content = {
             renderSlotChildren(
@@ -2200,7 +2212,8 @@ internal fun renderNavigationRailNode(
     androidx.compose.material3.NavigationRail(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         header = {
             renderSlotChildren(
                 node = node,
@@ -2487,7 +2500,8 @@ internal fun renderPrimaryScrollableTabRowNode(
         selectedTabIndex = props.int("selectedTabIndex", 0),
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         edgePadding = props.dp("edgePadding"),
         indicator = {
             renderSlotChildren(
@@ -2534,7 +2548,8 @@ internal fun renderPrimaryTabRowNode(
         selectedTabIndex = props.int("selectedTabIndex", 0),
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         indicator = {
             renderSlotChildren(
                 node = node,
@@ -2704,7 +2719,8 @@ internal fun renderScaffoldNode(
             )
         },
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = { innerPadding ->
             Box(
                 modifier = Modifier
@@ -2735,7 +2751,8 @@ internal fun renderSecondaryScrollableTabRowNode(
         selectedTabIndex = props.int("selectedTabIndex", 0),
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         edgePadding = props.dp("edgePadding"),
         indicator = {
             renderSlotChildren(
@@ -2782,7 +2799,8 @@ internal fun renderSecondaryTabRowNode(
         selectedTabIndex = props.int("selectedTabIndex", 0),
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         indicator = {
             renderSlotChildren(
                 node = node,
@@ -2827,7 +2845,8 @@ internal fun renderShortNavigationBarNode(
     androidx.compose.material3.ShortNavigationBar(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -2900,7 +2919,8 @@ internal fun renderSmallFloatingActionButtonNode(
         modifier = applyScopedCommonModifier(Modifier, props, modifierResolver),
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         content = {
             renderSlotChildren(
                 node = node,
@@ -2947,7 +2967,8 @@ internal fun renderSnackbarNode(
         actionOnNewLine = props.bool("actionOnNewLine", false),
         shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         containerColor = props.colorOrNull("containerColor") ?: Color.Unspecified,
-        contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+        contentColor = props.colorOrNull("contentColor")
+            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent),
         actionContentColor = props.colorOrNull("actionContentColor") ?: Color.Unspecified,
         dismissActionContentColor = props.colorOrNull("dismissActionContentColor") ?: Color.Unspecified,
         content = {

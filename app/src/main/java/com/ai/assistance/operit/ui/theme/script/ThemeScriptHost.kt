@@ -107,7 +107,8 @@ fun ThemeScriptHost(
     CompositionLocalProvider(
         LocalThemeScriptState provides state,
         LocalThemeTextStroke provides ready?.appearance?.typography?.stroke?.takeIf { it.width > 0f }?.resolved(),
-        LocalContentColor provides (textColor ?: LocalContentColor.current),
+        // 主题根不继承窗口默认黑色；生效色板已包含脚本声明的全局文字色。
+        LocalContentColor provides activeColors.onBackground,
         LocalTextStyle provides (if (textColor == null) LocalTextStyle.current else LocalTextStyle.current.copy(color = textColor)),
     ) {
         MaterialTheme(colorScheme = activeColors, typography = typography) {
