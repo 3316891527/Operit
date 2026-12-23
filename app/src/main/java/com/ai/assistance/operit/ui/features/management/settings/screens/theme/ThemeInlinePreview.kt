@@ -304,7 +304,7 @@ internal fun ThemeReview(editor: InlineEditor, modifier: Modifier, quick: Boolea
                         mode = CompareMode.valueOf(it)
                     }
                 }
-                IconButton(onClick = close) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                IconButton(onClick = close) { Icon(Icons.Default.Close, stringResource(R.string.close), tint = MaterialTheme.colorScheme.primary) }
             }
             ThemeWorkbenchSegments(ThemeScene.values().map { it.name to stringResource(it.label) }, scene.name) {
                 scene = ThemeScene.valueOf(it)
