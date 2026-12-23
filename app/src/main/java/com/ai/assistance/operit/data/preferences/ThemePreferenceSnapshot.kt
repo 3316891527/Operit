@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.preferences
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleWideLayoutPreferences
 import com.ai.assistance.operit.data.preferences.glass.GlassThemePreferences
 
 data class ThemePreferenceValues(
@@ -88,7 +89,8 @@ data class ThemePreferenceValues(
                     "chat_header_overlay_mode" to false,
                     "use_background_blur" to false,
                     "bubble_show_avatar" to true,
-                    "bubble_wide_layout_enabled" to false,
+                    BubbleWideLayoutPreferences.USER to false,
+                    BubbleWideLayoutPreferences.AI to false,
                     "cursor_user_bubble_follow_theme" to true,
                     "cursor_user_bubble_liquid_glass" to false,
                     "cursor_user_bubble_water_glass" to false,
@@ -189,7 +191,8 @@ data class ThemePreferenceSnapshot(
     val aiChatStyle: String get() = values.requiredString("ai_chat_style")
     val inputStyle: String get() = values.requiredString("input_style")
     val bubbleShowAvatar: Boolean get() = values.requiredBoolean("bubble_show_avatar")
-    val bubbleWideLayoutEnabled: Boolean get() = values.requiredBoolean("bubble_wide_layout_enabled")
+    val bubbleUserWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleWideLayoutPreferences.USER)
+    val bubbleAiWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleWideLayoutPreferences.AI)
     val cursorUserBubbleFollowTheme: Boolean
         get() = values.requiredBoolean("cursor_user_bubble_follow_theme")
     val cursorUserBubbleColor: Int? get() = values.int("cursor_user_bubble_color")

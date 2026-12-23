@@ -134,7 +134,7 @@ export function BubbleUserMessageComposable({
   theme: WebThemeSnapshot | null;
 }) {
   const showAvatar = theme?.bubble.show_avatar ?? true;
-  const wideLayout = theme?.bubble.wide_layout ?? false;
+  const wideLayout = theme?.bubble.user_wide_layout ?? false;
   const userName = effectiveUserDisplayName(message, theme);
   const content = effectiveUserDisplayContent(message);
   const imageLinks = message.image_links ?? [];

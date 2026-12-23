@@ -313,6 +313,10 @@ data class WebBubbleTheme(
     val showAvatar: Boolean,
     @SerialName("wide_layout")
     val wideLayout: Boolean,
+    @SerialName("user_wide_layout")
+    val userWideLayout: Boolean,
+    @SerialName("assistant_wide_layout")
+    val assistantWideLayout: Boolean,
     @SerialName("cursor_user_follow_theme")
     val cursorUserFollowTheme: Boolean,
     @SerialName("cursor_user_color")

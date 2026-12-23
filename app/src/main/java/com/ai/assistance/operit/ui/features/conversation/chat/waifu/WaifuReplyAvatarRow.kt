@@ -58,7 +58,7 @@ internal fun WaifuReplyAvatarRow(
     }
     val slice = LocalChatMessageSlice.current
     val theme = LocalThemePreferenceSnapshot.current
-    val wide = bubbleStyle && theme.bubbleWideLayoutEnabled
+    val wide = bubbleStyle && theme.bubbleAiWideLayoutEnabled
     val showHeader = !joinedToPrevious && (slice?.waifuHeaderStart ?: true)
     val afterStandalone = slice?.waifuAvatarAfterStandalone == true
     // 思考和正文既可能属于同一条历史消息，也可能是同一轮请求的两条分句。

@@ -45,7 +45,9 @@
 | `bubble_user_bubble_water_glass` | `false` | Bubble 发送方水玻璃 |
 | `bubble_user_use_custom_font` | `false` | 启用发送方消息自定义字体 |
 | `bubble_user_use_image` | `false` | 发送方使用原有图片气泡 |
-| `bubble_wide_layout_enabled` | `false` | 启用 Bubble 宽布局 |
+| `bubble_user_wide_layout_enabled` | `false` | 用户气泡可在头像下方使用整行宽度，短句按内容收窄 |
+| `bubble_ai_wide_layout_enabled` | `false` | 助手气泡可在头像下方使用整行宽度，短句按内容收窄 |
+| `bubble_wide_layout_enabled` | `false` | 旧脚本的兼容读取值，仅双方均开启时为真 |
 | `chat_header_overlay_mode` | `false` | 聊天标题覆盖模式 |
 | `chat_header_transparent` | `false` | 原聊天标题透明背景选择 |
 | `chat_input_floating` | `false` | 输入容器悬浮 |

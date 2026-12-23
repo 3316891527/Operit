@@ -5,6 +5,22 @@ import org.junit.Test
 
 class MessageStylePreferencesTest {
     @Test
+    fun sharedWidthIsExpandedBeforeDefaultsAndNeverOverridesAnExplicitSide() {
+        val keys = BubbleWideLayoutPreferences
+        for (shared in listOf(false, true)) {
+            val stored = mapOf(keys.LEGACY to shared, "bubble_show_avatar" to true)
+            assertEquals(mapOf(keys.USER to shared, keys.AI to shared, "bubble_show_avatar" to true),
+                keys.expandLegacy(stored))
+            for (side in listOf(keys.USER, keys.AI)) {
+                val partial = keys.expandLegacy(stored + (side to !shared))
+                assertEquals(!shared, partial[side])
+                assertEquals(shared, partial[if (side == keys.USER) keys.AI else keys.USER])
+                assertEquals(partial, keys.expandLegacy(partial))
+            }
+        }
+    }
+
+    @Test
     fun legacyBubblePreservesBothSides() {
         val expanded = MessageStylePreferences.expandLegacy(mapOf("chat_style" to "bubble"))
         assertEquals("bubble", expanded[MessageStylePreferences.USER])

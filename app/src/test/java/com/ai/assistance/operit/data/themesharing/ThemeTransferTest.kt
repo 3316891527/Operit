@@ -76,7 +76,7 @@ class ThemeTransferTest {
         val restored = ThemeShareCode.decode(ThemeShareCode.encode(source))
         assertEquals("雾青极客版", restored.name)
         assertEquals(source, restored)
-        assertEquals(130, restored.fields.size)
+        assertEquals(131, restored.fields.size)
         assertEquals(1.2f, restored.layout.aiMarkdownLineHeightMultiplier)
     }
 
@@ -436,6 +436,47 @@ class ThemeTransferTest {
     fun rejectsInvalidUtf8() {
         failure(ThemeTransferError.INVALID_CONFIG) {
             ThemeTransferSchema.decode(byteArrayOf(0xC3.toByte(), 0x28), false)
+        }
+    }
+
+    @Test
+    fun allWideBubbleCombinationsSurviveSharingAndReplaceOnlyTheIncomingSettings() {
+        val userKey = "bubble_user_wide_layout_enabled"
+        val aiKey = "bubble_ai_wide_layout_enabled"
+        val flags = listOf(false, true)
+        for (full in flags) for (user in flags) for (ai in flags) {
+            val source = document(full, ThemePreferenceValues.defaultVisual()
+                .withBoolean(userKey, user).withBoolean(aiKey, ai))
+            val decoded = if (full) ThemeTransferSchema.decode(ThemeTransferSchema.encode(source), true)
+                else ThemeShareCode.decode(ThemeShareCode.encode(source))
+            val previous = ThemePreferenceValues.defaultVisual().withBoolean(userKey, !user).withBoolean(aiKey, !ai)
+            val merged = ThemeTransferSchema.merge(previous, decoded)
+            assertEquals(user, merged.boolean(userKey))
+            assertEquals(ai, merged.boolean(aiKey))
+            assertFalse("bubble_wide_layout_enabled" in decoded.fields)
+        }
+    }
+
+    @Test
+    fun legacyWidthIsAppliedToBothSidesButAnIncompleteNewDocumentIsRejected() {
+        for (full in listOf(false, true)) {
+            val source = document(full)
+            fun oldDocument(flag: JsonElement?) = edit(source) { root ->
+                root["config"] = JsonObject(root.getValue("config").jsonObject.toMutableMap().apply {
+                    remove("bubble_user_wide_layout_enabled")
+                    remove("bubble_ai_wide_layout_enabled")
+                    if (flag != null) put("bubble_wide_layout_enabled", flag)
+                })
+            }
+            for (enabled in listOf(false, true)) {
+                val old = ThemeTransferSchema.decode(oldDocument(JsonPrimitive(enabled)), full)
+                val target = ThemePreferenceValues.defaultVisual().withBoolean("bubble_ai_wide_layout_enabled", true)
+                val merged = ThemeTransferSchema.merge(target, old)
+                assertEquals(enabled, merged.boolean("bubble_user_wide_layout_enabled"))
+                assertEquals(enabled, merged.boolean("bubble_ai_wide_layout_enabled"))
+            }
+            failure(ThemeTransferError.INVALID_CONFIG) { ThemeTransferSchema.decode(oldDocument(null), full) }
+            failure(ThemeTransferError.INVALID_CONFIG) { ThemeTransferSchema.decode(oldDocument(JsonPrimitive("true")), full) }
         }
     }
 

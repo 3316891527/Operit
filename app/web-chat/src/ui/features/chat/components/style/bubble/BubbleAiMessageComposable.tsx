@@ -36,7 +36,7 @@ export function BubbleAiMessageComposable({
   const headerMeta = assistantHeaderMeta(message, theme);
   const compactMeta = assistantCompactMeta(message, theme);
   const showAvatar = theme?.bubble.show_avatar ?? true;
-  const wideLayout = theme?.bubble.wide_layout ?? false;
+  const wideLayout = theme?.bubble.assistant_wide_layout ?? false;
   const glassClassName = theme?.bubble.assistant_water_glass
     ? 'is-water-glass'
     : theme?.bubble.assistant_liquid_glass

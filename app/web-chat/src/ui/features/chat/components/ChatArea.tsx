@@ -222,7 +222,7 @@ export function ChatArea({
     <div className="chat-area-shell">
       <div className="chat-area-scroll" ref={scrollRef}>
         <div
-          className={`chat-area-thread chat-style-${chatStyle} ${theme?.bubble.wide_layout ? 'is-wide' : ''}`}
+          className={`chat-area-thread chat-style-${chatStyle} ${theme?.bubble.user_wide_layout || theme?.bubble.assistant_wide_layout ? 'is-wide' : ''}`}
           ref={threadRef}
           style={{ paddingTop: topPadding, paddingBottom: bottomPadding }}
         >

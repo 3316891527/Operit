@@ -19,6 +19,23 @@ class ThemeCommandFieldsTest {
         assertThrows(IllegalArgumentException::class.java) { ThemeCommandFields.validate(JSONObject(json)) }
     }
 
+    @Test fun `width switches are independent and legacy commands still update both`() {
+        val user = "bubble_user_wide_layout_enabled"
+        val ai = "bubble_ai_wide_layout_enabled"
+        val legacy = "bubble_wide_layout_enabled"
+        val names = entries("messages").map { it.getString("name") }
+        assertTrue(user in names && ai in names && legacy !in names)
+        val both = patch(json = """{"$legacy":true}""")
+        val aiOnly = patch(both, """{"$user":false}""")
+        assertEquals(false, aiOnly.boolean(user))
+        assertEquals(true, aiOnly.boolean(ai))
+        val userOnly = patch(both, """{"$ai":false}""")
+        assertEquals(true, userOnly.boolean(user))
+        assertEquals(false, userOnly.boolean(ai))
+        rejected("""{"$legacy":true,"$ai":false}""")
+        rejected("""{"$legacy":"false"}""")
+    }
+
     @Test fun `catalog exposes only the six authorized sections and twelve information switches`() {
         assertEquals(setOf("colors", "fonts", "avatars", "background", "messages", "info"), ThemeCommandFields.sections)
         val catalog = entries()

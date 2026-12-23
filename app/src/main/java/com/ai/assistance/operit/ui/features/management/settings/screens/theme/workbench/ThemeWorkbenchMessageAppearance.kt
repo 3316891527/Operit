@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleWideLayoutPreferences
+import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
@@ -35,7 +37,6 @@ internal fun ThemeSettingsChatStyleSection(
     userChatStyleInput: String,
     aiChatStyleInput: String,
     bubbleShowAvatarInput: Boolean,
-    bubbleWideLayoutEnabledInput: Boolean,
     cursorUserBubbleFollowThemeInput: Boolean,
     cursorUserBubbleLiquidGlassInput: Boolean,
     cursorUserBubbleWaterGlassInput: Boolean,
@@ -270,6 +271,8 @@ internal fun ThemeSettingsChatStyleSection(
                     ) {
                         editorSession.setBoolean("bubble_rounded_corners_enabled", it)
                     }
+                    ThemeWorkbenchDivider()
+                    ThemeWideBubbleSwitch(user, values) { key, checked -> editorSession.setBoolean(key, checked) }
                 }
                 if (userIsCursor) {
                     ThemeFieldAnchor("cursor_user_bubble_follow_theme", "cursor_user_bubble_color")
@@ -504,6 +507,8 @@ internal fun ThemeSettingsChatStyleSection(
                     ) {
                         editorSession.setBoolean("bubble_ai_rounded_corners_enabled", it)
                     }
+                    ThemeWorkbenchDivider()
+                    ThemeWideBubbleSwitch(user, values) { key, checked -> editorSession.setBoolean(key, checked) }
                 }
                 ThemeFieldAnchor(aiOpacityKey)
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -690,14 +695,26 @@ internal fun ThemeSettingsChatStyleSection(
                     else -> R.string.theme_message_bubble_scope_ai
                 }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ThemeFieldAnchor("bubble_show_avatar", "bubble_wide_layout_enabled")
+            ThemeFieldAnchor("bubble_show_avatar")
             ThemeWorkbenchSwitchRow(stringResource(R.string.chat_style_bubble_show_avatar), bubbleShowAvatarInput) {
                 editorSession.setBoolean("bubble_show_avatar", it)
             }
-            ThemeWorkbenchSwitchRow(stringResource(R.string.chat_style_bubble_wide_layout), bubbleWideLayoutEnabledInput,
-                subtitle = stringResource(R.string.theme_workbench_wide_hint)) {
-                editorSession.setBoolean("bubble_wide_layout_enabled", it)
-            }
         }
     }
+}
+
+/** 宽度只属于当前消息侧，不放在「显示头像」的双侧共用区域。 */
+@Composable
+internal fun ThemeWideBubbleSwitch(
+    user: Boolean,
+    values: ThemePreferenceValues,
+    onChange: (String, Boolean) -> Unit,
+) {
+    val key = if (user) BubbleWideLayoutPreferences.USER else BubbleWideLayoutPreferences.AI
+    ThemeFieldAnchor(key)
+    ThemeWorkbenchSwitchRow(
+        title = stringResource(R.string.chat_style_bubble_wide_layout),
+        checked = values.requiredBoolean(key),
+        subtitle = stringResource(R.string.theme_workbench_wide_hint),
+    ) { onChange(key, it) }
 }

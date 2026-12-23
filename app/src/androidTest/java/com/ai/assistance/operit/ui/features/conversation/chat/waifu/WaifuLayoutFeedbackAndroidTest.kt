@@ -30,6 +30,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.ToolCollapseMode
+import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownRenderFragment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleAiMessageComposable
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.ChatTimelineEntry
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.LocalChatMessageSlice
@@ -160,39 +161,85 @@ class WaifuLayoutFeedbackAndroidTest {
     }
 
     @Test
-    fun evenAShortReplyPaintsTheWideBubbleBelowTheAvatar() {
-        val message = reply("好。")
+    fun wideRepliesWrapShortTextAndUseTheAvailableWidthForLongLines() {
+        val messages = listOf(reply("Hi!"), reply("How can I help?"), reply("宽".repeat(48)))
+        compose.setContent { WideReplyTimeline(messages) }
+        awaitRows(3)
+        val short = bubbleWidthFraction(0)
+        val medium = bubbleWidthFraction(1)
+        val long = bubbleWidthFraction(2)
+        assertTrue(short in .05f..0.45f)
+        assertTrue(medium > short && medium < long)
+        assertTrue(long in .85f..1f)
+    }
+
+    @Test
+    fun thinkingInTheSameRecordCannotStretchTheShortReply() {
+        val messages = listOf(reply("<think>思考</think>Hi!"))
+        compose.setContent { WideReplyTimeline(messages) }
+        awaitRows(2)
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        assertTrue(bubbleWidthFraction(1) in .05f..0.45f)
+    }
+
+    @Composable
+    private fun WideReplyTimeline(messages: List<ChatMessage>) {
         val theme = ThemePreferenceSnapshot(
             source = "test",
             values = ThemePreferenceValues.defaultVisual()
-                .withBoolean("bubble_wide_layout_enabled", true)
+                .withBoolean("bubble_ai_wide_layout_enabled", true)
+                .withBoolean("bubble_user_wide_layout_enabled", false)
                 .withBoolean("show_role_name", false),
         )
-        compose.setContent {
-            MaterialTheme {
-                CompositionLocalProvider(LocalThemePreferenceSnapshot provides theme) {
-                    Box(Modifier.width(300.dp).background(Color.White).testTag("row-0")) {
-                        WaifuReplyAvatarRow(enabled = true, message = message, bubbleStyle = true, onAvatarLongPress = null) {
-                            BubbleAiMessageComposable(
-                                message = message, backgroundColor = Color.Red, textColor = Color.Black,
-                                bubbleRoundedCornersEnabled = false, enableDialogs = false,
-                            )
+        MaterialTheme {
+            CompositionLocalProvider(LocalThemePreferenceSnapshot provides theme) {
+                val entries = rememberChatTimelineEntries(
+                    messages, "waifu-wrap-width", showThinkingProcess = true, showStatusTags = true,
+                    toolCollapseMode = ToolCollapseMode.ALL, waifuEnabled = true,
+                )
+                SideEffect { rendered.set(entries) }
+                Column(Modifier.width(300.dp)) {
+                    entries.forEachIndexed { index, entry ->
+                        val message = messages[entry.messageIndex]
+                        val slice = requireNotNull(entry.slice)
+                        val joined = waifuTimelineJoinsPrevious(messages, entries.getOrNull(index - 1), entry, true)
+                        key(entry.key) {
+                            Box(Modifier.fillMaxWidth().background(Color.White).testTag("row-$index")) {
+                                CompositionLocalProvider(
+                                    LocalChatMessageSlice provides slice,
+                                    LocalMarkdownRenderFragment provides slice.fragment,
+                                ) {
+                                    WaifuReplyAvatarRow(
+                                        enabled = true, message = message, joinedToPrevious = joined,
+                                        processOnly = entry.waifuProcess, bubbleStyle = true, onAvatarLongPress = null,
+                                    ) {
+                                        if (entry.waifuProcess) Box(Modifier.fillMaxWidth().height(18.dp))
+                                        else BubbleAiMessageComposable(
+                                            message = message, backgroundColor = Color.Red, textColor = Color.Black,
+                                            bubbleRoundedCornersEnabled = false, enableDialogs = false,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        assertAvatars(0, 1)
-        val row = bounds("row-0")
-        val avatar = avatarBounds(0)
-        val image = compose.onNodeWithTag("row-0").captureToImage().asAndroidBitmap()
-        // 在头像下方采样两端，防止只放宽外层而短句气泡仍然收缩。
-        val y = ((avatar.bottom - row.top + image.height) / 2f).toInt()
-        assertTrue(y in 0 until image.height)
-        for (x in listOf(2, image.width - 3)) {
+    }
+
+    private fun bubbleWidthFraction(index: Int): Float {
+        val image = compose.onNodeWithTag("row-$index").captureToImage().asAndroidBitmap()
+        // 在底部内边距采样，既避开文字也避开头像。检查的是实际背景，不是满宽的外层容器。
+        val y = image.height - with(compose.density) { 8.dp.roundToPx() }
+        val pixels = (0 until image.width).filter { x ->
             val pixel = image.getPixel(x, y)
-            assertTrue(android.graphics.Color.red(pixel) > android.graphics.Color.green(pixel) + 30)
+            android.graphics.Color.red(pixel) > android.graphics.Color.green(pixel) + 30
         }
+        assertTrue(pixels.isNotEmpty())
+        assertTrue(pixels.first() <= 2)
+        return (pixels.last() + 1f) / image.width
     }
 
     @Test
@@ -282,7 +329,7 @@ class WaifuLayoutFeedbackAndroidTest {
             source = "test",
             values = ThemePreferenceValues.defaultVisual()
                 .withBoolean("show_role_name", showRoleName)
-                .withBoolean("bubble_wide_layout_enabled", wide),
+                .withBoolean("bubble_ai_wide_layout_enabled", wide),
         )
         MaterialTheme {
             CompositionLocalProvider(LocalThemePreferenceSnapshot provides theme) {
