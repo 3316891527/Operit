@@ -76,12 +76,13 @@ internal class OwnedShellScript(
         // 组长在清理前保留；授权延迟时用令牌防止误杀复用的 PID。
         // 发信号成功不代表所有成员都已停止。只在同一个授权进程内检查状态，不再次向组号发信号。
         // 查询进程本身应可见，缺少有效数据行不能视为成功。脚本也限制次数，避免授权进程断开后无限等待。
+        // procps 的字段名区分大小写，Android Toybox 同样接受小写；不能把输出表头当成格式参数。
         return """
             ${quote(grep)} -F -q ${quote(token)} /proc/$pid/cmdline || exit 125
             ${quote(kill)} -KILL -- -$pid || exit 125
             attempts=0
             while [ "${'$'}attempts" -lt 50 ]; do
-                rows=${'$'}(${quote(ps)} -A -o PGID,STAT) || exit 126
+                rows=${'$'}(${quote(ps)} -A -o pgid,stat) || exit 126
                 printf '%s\n' "${'$'}rows" | ${quote(grep)} -E -q '^[[:space:]]*[0-9]+[[:space:]]+[[:alpha:]]' || exit 126
                 printf '%s\n' "${'$'}rows" | ${quote(grep)} -E -q '^[[:space:]]*$pid[[:space:]]+[^Z[:space:]]'
                 case ${'$'}? in

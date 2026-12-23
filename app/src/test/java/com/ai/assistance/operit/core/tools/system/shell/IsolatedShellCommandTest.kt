@@ -162,6 +162,14 @@ class IsolatedShellCommandTest {
         }
     }
 
+    @Test fun cleanupUsesSupportedProcessStatusFields() {
+        // 将生产脚本的原始参数交给真实 ps；只模拟信号和目标组，不依赖机器上是否恰好存在该组号。
+        cleanupWithSnapshot(
+            """/bin/ps "${'$'}@" >/dev/null || return 1; echo ' 4242 Z'""",
+            expectedExit = 0, expectedWaits = 0,
+        )
+    }
+
     @Test fun cleanupChecksAllMembersWithoutSendingAnotherSignal() {
         cleanupWithSnapshot(
             """printf 'PGID STAT\n 42420 S\n 4242 Zs\n'; if [ "${'$'}round" = 0 ]; then echo ' 4242 R+'; fi""",
