@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.BorderStroke
@@ -75,7 +76,7 @@ internal fun ThemeWorkbenchAvatarEditor(
                     " · ${avatarCornerRadiusInput.toInt()} dp",
                 style = MaterialTheme.typography.bodySmall,
             )
-            ThemeWorkbenchSlider(
+            WorkbenchSlider(
                 avatarCornerRadiusInput,
                 { editorSession.setFloat("avatar_corner_radius", it) },
                 valueRange = 0f..16f,

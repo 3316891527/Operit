@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme
 
+import com.ai.assistance.operit.ui.components.slider.SliderGestureObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -118,13 +119,22 @@ internal class InlineEditor(val session: ThemeEditorSession) {
 }
 
 internal val LocalInlineEditor = staticCompositionLocalOf<InlineEditor> { error("主题编辑器未初始化") }
-internal val LocalSliderEditor = staticCompositionLocalOf<InlineEditor?> { null }
-internal val LocalEditBlock = staticCompositionLocalOf<EditBlock?> { null }
+internal val LocalThemeFieldEditor = staticCompositionLocalOf<InlineEditor?> { null }
+
+// 只有主题页需要将一次调节合并为一条历史，并按所在章节决定是否显示浮动样张。
+@Composable
+internal fun rememberThemeSliderObserver(editor: InlineEditor, block: EditBlock? = null): SliderGestureObserver =
+    remember(editor, block) {
+        SliderGestureObserver(
+            onChange = { token, bounds -> editor.change(token, block, bounds) },
+            onFinish = editor::finish,
+        )
+    }
 
 // 列表以章节为复用单位，先滚入章节，再用控件的真实坐标定位，隐藏项不改动启用状态。
 @Composable
 internal fun ThemeFieldAnchor(vararg keys: String) {
-    val editor = LocalSliderEditor.current ?: return
+    val editor = LocalThemeFieldEditor.current ?: return
     val target = remember { BringIntoViewRequester() }
     DisposableEffect(editor, keys.toList()) {
         for (key in keys) editor.fields[key] = target

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,7 +71,7 @@ internal fun ThemeFontChapter(
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.theme_workbench_font_size), style = MaterialTheme.typography.bodyMedium)
-        ThemeWorkbenchSlider(scale, { session.setFloat("font_scale", it) }, Modifier.weight(1f),
+        WorkbenchSlider(scale, { session.setFloat("font_scale", it) }, Modifier.weight(1f),
             valueRange = 0.8f..1.5f, steps = 6)
         Text("${(scale * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
     }

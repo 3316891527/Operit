@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -97,7 +98,7 @@ internal fun ThemeSettingsBackgroundSection(session: ThemeEditorSession, runtime
     if (blur) Column(Modifier.padding(horizontal = 16.dp)) {
         Text(stringResource(R.string.theme_background_blur_radius) + " · " + stringResource(R.string.glass_value_dp, radius),
             style = MaterialTheme.typography.labelMedium)
-        ThemeWorkbenchSlider(radius.coerceIn(0f, 25f), { session.setFloat("background_blur_radius", it) }, valueRange = 0f..25f)
+        WorkbenchSlider(radius.coerceIn(0f, 25f), { session.setFloat("background_blur_radius", it) }, valueRange = 0f..25f)
     }
 }
 
