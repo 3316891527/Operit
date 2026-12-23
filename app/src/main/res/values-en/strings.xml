@@ -112,6 +112,11 @@
     <string name="colorpicker_apply">Apply</string>
     <string name="colorpicker_apply_rgb">Apply RGB</string>
     <string name="colorpicker_apply_hsv">Apply HSV</string>
+    <string name="picker_hue">Hue</string>
+    <string name="picker_saturation">Saturation</string>
+    <string name="picker_value">Value</string>
+    <string name="picker_opacity">Opacity</string>
+    <string name="picker_presets">Presets</string>
     <string name="colorpicker_recently_used">Recently used</string>
     <string name="colorpicker_recommended">Recommended colors</string>
     <string name="colorpicker_confirm">OK</string>

@@ -4,7 +4,7 @@ import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 
 import androidx.compose.material.icons.automirrored.filled.List
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -197,7 +197,7 @@ internal fun MemoryLibraryPage(spaceId: String, onSwitchSpace: (String) -> Unit,
                         }
                     },
                     searchControls = {
-                        OutlinedTextField(
+                        OKTextField(
                             value = uiState.searchQuery,
                             onValueChange = { relatedId = null; viewModel.onSearchQueryChange(it) },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).heightIn(min = 48.dp),

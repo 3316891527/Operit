@@ -76,7 +76,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -1032,7 +1032,7 @@ internal fun AgentChatInputContent(
                             .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = inputCardShape)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = userMessage,
                         onValueChange = onUserMessageChange,
                         visualTransformation = mentionVisualTransformation,
@@ -1310,7 +1310,7 @@ internal fun AgentChatInputContent(
                                 .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = inputCardShape)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = userMessage,
                             onValueChange = onUserMessageChange,
                             visualTransformation = mentionVisualTransformation,

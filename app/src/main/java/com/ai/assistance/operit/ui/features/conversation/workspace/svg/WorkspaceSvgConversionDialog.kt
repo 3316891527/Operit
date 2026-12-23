@@ -20,7 +20,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.isValidWorkspaceEntryName
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -81,14 +81,14 @@ internal fun WorkspaceSvgConversionDialog(request: WorkspaceSvgConversionRequest
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     Text(stringResource(if (busy) R.string.workspace_svg_converting else R.string.loading))
                 }
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+                OKTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                     label = { Text(stringResource(R.string.file_manager_file_name)) }, suffix = { Text(".${request.format.extension}") },
                     isError = !isValidWorkspaceEntryName(name))
                 Text(stringResource(R.string.workspace_archive_destination), style = MaterialTheme.typography.labelLarge)
                 Text("${destination.environment}: ${destination.path}", Modifier.fillMaxWidth().clickable(enabled = !busy) { picker = true }.padding(vertical = 4.dp))
                 if (png) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(width, { next ->
+                        OKTextField(width, { next ->
                             width = next
                             val data = source
                             val pixels = next.toIntOrNull()
@@ -98,7 +98,7 @@ internal fun WorkspaceSvgConversionDialog(request: WorkspaceSvgConversionRequest
                         }, Modifier.weight(1f), singleLine = true, enabled = !busy && !loading,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text(stringResource(R.string.workspace_svg_width)) }, isError = !loading && !validSize)
-                        OutlinedTextField(height, { next ->
+                        OKTextField(height, { next ->
                             height = next
                             val data = source
                             val pixels = next.toIntOrNull()

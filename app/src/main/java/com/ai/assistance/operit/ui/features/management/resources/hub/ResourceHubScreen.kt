@@ -2,7 +2,7 @@
 package com.ai.assistance.operit.ui.features.management.resources.hub
 
 import com.ai.assistance.operit.ui.theme.script.ThemePageScaffold as Scaffold
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.content.Intent
 import android.net.Uri
@@ -143,7 +143,7 @@ internal fun ResourceHubScreen(model: ResourceHubViewModel, requested: String?, 
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(14.dp),
+                    OKTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(14.dp),
                         placeholder = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(20.dp)) })
                     FilledTonalButton(onClick = { if (tab == 0) exploring = true else choosingResource = true }, enabled = !busy) {
                         Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(if (tab == 0) R.string.hub_explore else R.string.offline_resources_import))

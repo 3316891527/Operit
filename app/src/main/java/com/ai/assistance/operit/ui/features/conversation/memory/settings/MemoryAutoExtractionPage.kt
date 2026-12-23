@@ -3,7 +3,7 @@ package com.ai.assistance.operit.ui.features.conversation.memory.settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -57,7 +57,7 @@ internal fun MemoryAutoExtractionPage(
             MemorySearchSettingsPreferences.MAX_AUTO_SAVE_INTERVAL_MINUTES,
             MemorySearchSettingsPreferences.DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
         ))
-        OutlinedTextField(
+        OKTextField(
             value = extractionRules,
             onValueChange = onRulesChange,
             modifier = Modifier.fillMaxWidth(),

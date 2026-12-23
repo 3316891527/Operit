@@ -38,7 +38,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
@@ -114,7 +114,7 @@ private fun WorkspaceFontSamples(fileName: String, font: WorkspaceLoadedFont, mo
         AlertDialog(
             onDismissRequest = { editing = false },
             title = { Text(stringResource(R.string.workspace_preview_edit_sample)) },
-            text = { OutlinedTextField(value = draft, onValueChange = { if (it.length <= FONT_SAMPLE_LIMIT) draft = it },
+            text = { OKTextField(value = draft, onValueChange = { if (it.length <= FONT_SAMPLE_LIMIT) draft = it },
                 modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6) },
             confirmButton = { TextButton(onClick = { editedSample = draft; editing = false }) { Text(stringResource(R.string.confirm)) } },
             dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) } },

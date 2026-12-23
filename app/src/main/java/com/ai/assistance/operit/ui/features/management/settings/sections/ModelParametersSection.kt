@@ -41,7 +41,7 @@ import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorks
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceLine
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceSectionLabel
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.text.NumberFormat
@@ -381,7 +381,7 @@ private fun ParameterValueDialog(parameter: ModelParameter<*>, onDismiss: () -> 
             if (type == ParameterValueType.BOOLEAN) {
                 WorkspaceParameterSwitch(stringResource(R.string.parameter_value), value.toBoolean()) { value = it.toString(); enabled = true }
             } else {
-                OutlinedTextField(
+                OKTextField(
                     value = value,
                     onValueChange = { value = it; error = null; enabled = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -526,7 +526,7 @@ private fun ParameterFormField(
     keyboard: KeyboardType = KeyboardType.Text,
     multiline: Boolean = false,
 ) {
-    OutlinedTextField(
+    OKTextField(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),

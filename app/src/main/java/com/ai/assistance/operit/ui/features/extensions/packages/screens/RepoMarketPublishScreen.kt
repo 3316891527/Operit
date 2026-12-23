@@ -24,7 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Switch
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
@@ -131,7 +131,7 @@ fun RepoMarketPublishScreen(
     ) {
         RepoPublishInfoCard(type = type, isEditMode = isEditMode, isVersionMode = isVersionMode)
 
-        OutlinedTextField(
+        OKTextField(
             value = title,
             onValueChange = { title = it },
             label = { Text(repoNameLabel(type)) },
@@ -141,7 +141,7 @@ fun RepoMarketPublishScreen(
             isError = title.isBlank()
         )
 
-        OutlinedTextField(
+        OKTextField(
             value = description,
             onValueChange = { description = it },
             label = { Text(repoDescriptionLabel(type)) },
@@ -152,7 +152,7 @@ fun RepoMarketPublishScreen(
             isError = description.isBlank()
         )
 
-        OutlinedTextField(
+        OKTextField(
             value = detail,
             onValueChange = { detail = it },
             label = { Text(stringResource(R.string.market_detail_section_details)) },
@@ -162,7 +162,7 @@ fun RepoMarketPublishScreen(
             enabled = true
         )
 
-        OutlinedTextField(
+        OKTextField(
             value = repositoryUrl,
             onValueChange = {
                 if (!isEditMode) {
@@ -217,7 +217,7 @@ fun RepoMarketPublishScreen(
 
         if (!isEditMode || isVersionMode) {
             if (type == MarketStatsType.MCP) {
-                OutlinedTextField(
+                OKTextField(
                     value = installConfig,
                     onValueChange = { installConfig = it },
                     label = { Text(stringResource(R.string.install_config)) },
@@ -232,7 +232,7 @@ fun RepoMarketPublishScreen(
                 )
             }
 
-            OutlinedTextField(
+            OKTextField(
                 value = version,
                 onValueChange = { version = it },
                 label = { Text(stringResource(if (isVersionMode) R.string.repo_publish_new_version_label else R.string.version_label)) },

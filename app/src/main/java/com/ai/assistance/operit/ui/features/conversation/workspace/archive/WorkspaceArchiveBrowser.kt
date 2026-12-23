@@ -22,7 +22,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
@@ -300,7 +300,7 @@ private fun WorkspaceArchiveContents(
         renaming?.let { path ->
             AlertDialog(onDismissRequest = { renaming = null }, title = { Text(stringResource(R.string.file_menu_rename)) },
                 text = { Column {
-                    OutlinedTextField(newName, { newName = it }, singleLine = true, isError = !isValidWorkspaceEntryName(newName))
+                    OKTextField(newName, { newName = it }, singleLine = true, isError = !isValidWorkspaceEntryName(newName))
                     if (signedContainer) Text(stringResource(R.string.workspace_archive_signed))
                 } }, confirmButton = { TextButton(onClick = {
                     val name = newName

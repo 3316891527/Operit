@@ -55,7 +55,7 @@ import com.ai.assistance.operit.ui.features.management.settings.components.Chara
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
@@ -1289,7 +1289,7 @@ private fun ChatHistoryBatchSelectorCard(
             item(key = "summary") {
                 top()
                 Spacer(Modifier.height(18.dp))
-                OutlinedTextField(
+                OKTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     singleLine = true,
@@ -1481,7 +1481,7 @@ private fun ChatHistoryBatchSelectorCard(
                         !selectedTargetName.isNullOrBlank() -> selectedTargetName!!
                         else -> ""
                     }
-                    OutlinedTextField(
+                    OKTextField(
                         value = targetLabel,
                         onValueChange = {},
                         readOnly = true,
@@ -1542,7 +1542,7 @@ private fun ChatHistoryBatchSelectorCard(
                             characterGroupNameById[selectedTargetGroupId] ?: selectedTargetGroupId!!
                         else -> ""
                     }
-                    OutlinedTextField(
+                    OKTextField(
                         value = targetGroupLabel,
                         onValueChange = {},
                         readOnly = true,
@@ -1593,7 +1593,7 @@ private fun ChatHistoryBatchSelectorCard(
                         }
                     }
                 }
-                OutlinedTextField(
+                OKTextField(
                     value = targetGroupName,
                     onValueChange = { targetGroupName = it },
                     singleLine = true,
@@ -1781,7 +1781,7 @@ private fun ChatHistoryBatchSelectorCard(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.data_backup_memory_build_desc, selectedChatIds.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(
+                    OKTextField(
                         value = memoryWindowInput,
                         onValueChange = { memoryWindowInput = it },
                         label = { Text(stringResource(R.string.chat_memory_rebuild_window_size)) },

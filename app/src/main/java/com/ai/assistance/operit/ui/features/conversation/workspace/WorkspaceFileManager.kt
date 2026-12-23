@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace
 
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTextField as TextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
@@ -824,7 +824,7 @@ internal fun FileBrowser(
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text(stringResource(R.string.file_menu_rename)) },
-            text = { OutlinedTextField(renameInput, { renameInput = it }, singleLine = true,
+            text = { OKTextField(renameInput, { renameInput = it }, singleLine = true,
                 label = { Text(stringResource(R.string.file_dialog_new_name)) }) },
             confirmButton = { TextButton(onClick = {
                 val name = renameInput.trim()
@@ -1037,7 +1037,7 @@ internal fun FileBrowser(
                 }
             }
             if (searchVisible) {
-                OutlinedTextField(searchQuery, { searchQuery = it },
+                OKTextField(searchQuery, { searchQuery = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), singleLine = true,
                     label = { Text(stringResource(R.string.workspace_browser_filter_hint)) },
                     trailingIcon = { IconButton(onClick = { searchQuery = ""; searchVisible = false }) {

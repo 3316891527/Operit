@@ -49,7 +49,7 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertD
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 private enum class Panel { MORE, RESET, DISCARD, CHANGES, HISTORY, TRIAL, PREVIEW }
@@ -239,7 +239,7 @@ private fun ThemeToolbar(searching: Boolean, query: String, onQuery: (String) ->
         if (searching) {
             val request = remember { FocusRequester() }
             LaunchedEffect(request) { request.requestFocus() }
-            OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.weight(1f).focusRequester(request),
+            OKTextField(value = query, onValueChange = onQuery, modifier = Modifier.weight(1f).focusRequester(request),
                 placeholder = { Text(stringResource(R.string.inline_search)) }, singleLine = true, shape = RoundedCornerShape(15.dp))
             IconButton(onClick = { search(false) }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
         } else {

@@ -1126,26 +1126,22 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                         )
                     )
                 }
-                var lastAppliedExternalValue by remember(textFieldIdentity) { mutableStateOf(externalValue) }
+                val externalSyncGuard = remember(textFieldIdentity) { ComposeDslTextFieldEchoGuard(externalValue) }
                 var isFocused by remember(textFieldIdentity) { mutableStateOf(false) }
 
                 LaunchedEffect(textFieldIdentity, externalValue, isFocused) {
-                    if (externalValue == textFieldValue.text) {
-                        lastAppliedExternalValue = externalValue
-                        return@LaunchedEffect
+                    if (
+                        externalSyncGuard.reconcile(externalValue, textFieldValue.text, isFocused) ==
+                            ComposeDslTextFieldEchoGuard.ExternalUpdate.EXTERNAL_CHANGE
+                    ) {
+                        val start = textFieldValue.selection.start.coerceIn(0, externalValue.length)
+                        val end = textFieldValue.selection.end.coerceIn(0, externalValue.length)
+                        textFieldValue =
+                            TextFieldValue(
+                                text = externalValue,
+                                selection = TextRange(start, end)
+                            )
                     }
-                    val externalValueChanged = externalValue != lastAppliedExternalValue
-                    if (isFocused && !externalValueChanged) {
-                        return@LaunchedEffect
-                    }
-                    val start = textFieldValue.selection.start.coerceIn(0, externalValue.length)
-                    val end = textFieldValue.selection.end.coerceIn(0, externalValue.length)
-                    textFieldValue =
-                        TextFieldValue(
-                            text = externalValue,
-                            selection = TextRange(start, end)
-                        )
-                    lastAppliedExternalValue = externalValue
                 }
                 val textStyle =
                     composeDslTextFieldStyleFromValue(styleMap)
@@ -1159,13 +1155,14 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                             isFocused = nextFocused
                         }
 
-                OutlinedTextField(
+                OKTextField(
                     value = textFieldValue,
                     onValueChange = { nextValue ->
                         if (!actionId.isNullOrBlank()) {
                             val previousText = textFieldValue.text
                             textFieldValue = nextValue
                             if (nextValue.text != previousText) {
+                                externalSyncGuard.onLocalEditDispatched(nextValue.text)
                                 onTextInputAction(actionId, nextValue.text)
                             }
                         }

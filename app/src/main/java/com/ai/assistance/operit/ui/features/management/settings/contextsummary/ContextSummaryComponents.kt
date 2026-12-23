@@ -36,7 +36,7 @@ import com.ai.assistance.operit.data.config.model.SummarySectionConfig
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceLine
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -156,7 +156,7 @@ internal fun SummaryRulesDialog(value: String, onDismiss: () -> Unit, onSave: (S
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
-        OutlinedTextField(
+        OKTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth(),
@@ -195,14 +195,14 @@ internal fun SummaryStructureDialog(
             WorkspaceParameterSwitch(stringResource(R.string.model_v51_summary_include_section), draft.enabled) {
                 draft = draft.copy(enabled = it)
             }
-            OutlinedTextField(
+            OKTextField(
                 value = draft.title,
                 onValueChange = { draft = draft.copy(title = it) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.settings_summary_section_title)) },
                 singleLine = true,
             )
-            OutlinedTextField(
+            OKTextField(
                 value = draft.instruction,
                 onValueChange = { draft = draft.copy(instruction = it) },
                 modifier = Modifier.fillMaxWidth(),
@@ -226,7 +226,7 @@ internal fun DialogueReviewDialog(enabled: Boolean, title: String, onDismiss: ()
         )
         WorkspaceParameterSwitch(stringResource(R.string.settings_summary_dialogue_review), useReview) { useReview = it }
         if (useReview) {
-            OutlinedTextField(
+            OKTextField(
                 value = reviewTitle,
                 onValueChange = { reviewTitle = it },
                 modifier = Modifier.fillMaxWidth(),

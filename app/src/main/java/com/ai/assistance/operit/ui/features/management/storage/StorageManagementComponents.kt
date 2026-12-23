@@ -49,7 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
@@ -768,7 +768,7 @@ fun StorageConfirmDialog(
                     }
                 }
                 if (!typedPhrase.isNullOrBlank()) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = typed,
                         onValueChange = { typed = it },
                         modifier = Modifier.fillMaxWidth(),

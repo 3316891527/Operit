@@ -54,7 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -825,7 +825,7 @@ private fun ImportWorkflowDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = jsonText,
                     onValueChange = onJsonTextChange,
                     modifier = Modifier
@@ -999,14 +999,14 @@ fun CreateWorkflowDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Un
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                OKTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.workflow_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.workflow_description)) },

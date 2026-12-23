@@ -17,7 +17,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -49,7 +49,7 @@ internal fun WorkspaceCompressionDialog(
         title = { Text(stringResource(if (busy) R.string.workspace_archive_working else R.string.workspace_archive_compress)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                OKTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(stringResource(R.string.workspace_archive_name)) },
                     suffix = if (outputName != name) { { Text(outputName.removePrefix(name)) } } else null,
                     supportingText = { Text(stringResource(R.string.workspace_archive_name_hint)) },
@@ -63,7 +63,7 @@ internal fun WorkspaceCompressionDialog(
                 Text(stringResource(R.string.workspace_archive_destination), style = MaterialTheme.typography.labelLarge)
                 Text("${destination.environment}: ${destination.path}", modifier = Modifier.fillMaxWidth().clickable { chooseDirectory = true }.padding(vertical = 8.dp))
                 if (format == WorkspaceArchiveKind.ZIP) {
-                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    OKTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(stringResource(R.string.workspace_archive_encrypt_password)) }, visualTransformation = PasswordVisualTransformation())
                     Text(stringResource(R.string.workspace_archive_level), style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState())) {

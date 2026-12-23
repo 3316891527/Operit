@@ -61,7 +61,6 @@ jsoup = "1.16.2"
 re2j = "1.8"
 datastore = "1.0.0"
 poi = "5.2.3"
-colorpicker = "1.0.6"
 backdrop = "1.0.6"
 liquid = "1.1.1"
 nanohttpd = "2.3.1"
@@ -226,7 +225,6 @@ poi-ooxml = { group = "org.apache.poi", name = "poi-ooxml", version.ref = "poi" 
 poi-scratchpad = { group = "org.apache.poi", name = "poi-scratchpad", version.ref = "poi" }
 
 # UI components
-colorpicker = { group = "com.github.skydoves", name = "colorpicker-compose", version.ref = "colorpicker" }
 backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 liquid = { group = "io.github.fletchmckee.liquid", name = "liquid", version.ref = "liquid" }
 nanohttpd = { group = "org.nanohttpd", name = "nanohttpd", version.ref = "nanohttpd" }

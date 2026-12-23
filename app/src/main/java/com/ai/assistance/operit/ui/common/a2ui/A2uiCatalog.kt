@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.a2ui.compose.runtime.*
 import androidx.a2ui.compose.ui.A2uiCatalog
@@ -162,7 +162,7 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                     Text((if (fieldMask == "password") "•".repeat(current.length.coerceAtMost(32)) else current)
                         .ifBlank { stringResource(R.string.a2ui_empty_value) }, style = MaterialTheme.typography.bodyMedium)
                     if (fieldError.isNotBlank()) Text(fieldError, color = MaterialTheme.colorScheme.error)
-                } else OutlinedTextField(
+                } else OKTextField(
                     value = current, onValueChange = { next ->
                         if (interactive && update != null && next.length <= 8192 &&
                             (fieldMask != "digits" || next.all { it in '0'..'9' })) change(current, next, -1) { update(next) }

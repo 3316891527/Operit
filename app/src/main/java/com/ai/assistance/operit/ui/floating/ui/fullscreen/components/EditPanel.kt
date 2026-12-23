@@ -29,7 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
@@ -94,7 +94,7 @@ fun EditPanel(
             )
 
             // 输入框
-            OutlinedTextField(
+            OKTextField(
                 value = editableText,
                 onValueChange = onTextChange,
                 modifier = Modifier

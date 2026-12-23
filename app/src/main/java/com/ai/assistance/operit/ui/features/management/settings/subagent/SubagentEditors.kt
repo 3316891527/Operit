@@ -37,7 +37,7 @@ import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.util.UUID
 
@@ -388,7 +388,7 @@ private fun AgentField(
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         AgentHint(label)
-        OutlinedTextField(
+        OKTextField(
             value = value,
             onValueChange = { if (it.length <= maxLength) onChange(it) },
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },

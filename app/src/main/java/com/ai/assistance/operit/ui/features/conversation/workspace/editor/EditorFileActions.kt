@@ -26,7 +26,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspa
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -104,7 +104,7 @@ internal fun EditorSaveAsDialog(
     } else AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(stringResource(R.string.workspace_editor_save_as)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = { picking = true }, enabled = !busy) { Text("${destination.environment}: ${destination.path}") }
-            OutlinedTextField(name, { name = it }, singleLine = true, enabled = !busy, label = { Text(stringResource(R.string.workspace_properties_name)) },
+            OKTextField(name, { name = it }, singleLine = true, enabled = !busy, label = { Text(stringResource(R.string.workspace_properties_name)) },
                 isError = !isValidWorkspaceEntryName(name), modifier = Modifier.fillMaxWidth())
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }

@@ -16,7 +16,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 
 @Composable
@@ -32,7 +32,7 @@ internal fun WorkspacePathDialog(current: WorkspaceLocation, onDismiss: () -> Un
         text = {
             Column {
                 Text(current.environment, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(value, { value = it; error = false }, Modifier.fillMaxWidth(), singleLine = true,
+                OKTextField(value, { value = it; error = false }, Modifier.fillMaxWidth(), singleLine = true,
                     isError = error, supportingText = { if (error) Text(stringResource(R.string.workspace_browser_invalid_path)) }, label = { Text(stringResource(R.string.workspace_browser_path)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { confirm() }))
@@ -50,7 +50,7 @@ internal fun WorkspaceBookmarkDialog(location: WorkspaceLocation, onDismiss: () 
         text = {
             Column {
                 Text("${location.environment}: ${location.path}", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                OKTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(stringResource(R.string.workspace_browser_bookmark_name)) })
             }
         },

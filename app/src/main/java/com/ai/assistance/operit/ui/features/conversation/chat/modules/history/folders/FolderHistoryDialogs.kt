@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.history.folders
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
@@ -64,7 +64,7 @@ internal fun FolderNameDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.folder_creation_location), style = MaterialTheme.typography.labelMedium)
                 Text(location, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.folder_name)) },
+                OKTextField(name, { name = it }, label = { Text(stringResource(R.string.folder_name)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
@@ -88,10 +88,10 @@ internal fun HistoryChatEditDialog(
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.edit_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.new_title)) },
+                OKTextField(title, { title = it }, label = { Text(stringResource(R.string.new_title)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box {
-                    OutlinedTextField(bindingLabel(binding), {}, readOnly = true,
+                    OKTextField(bindingLabel(binding), {}, readOnly = true,
                         label = { Text(stringResource(R.string.bind_character_card)) }, modifier = Modifier.fillMaxWidth())
                     Box(Modifier.matchParentSize().clickable { expanded = true })
                     DropdownMenu(expanded, { expanded = false }) {
