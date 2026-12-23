@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.speech.stt
+package com.ai.assistance.operit.api.speech.stt.provider.local
 
 import android.annotation.SuppressLint
 import android.content.Context

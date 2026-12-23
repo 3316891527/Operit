@@ -1,4 +1,6 @@
-package com.ai.assistance.operit.api.speech.stt
+package com.ai.assistance.operit.api.speech.stt.provider.local
+
+import com.ai.assistance.operit.api.speech.stt.SttService
 
 import kotlinx.coroutines.ensureActive
 

@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.provider.local
 
 import android.content.Context
 import android.media.AudioAttributes

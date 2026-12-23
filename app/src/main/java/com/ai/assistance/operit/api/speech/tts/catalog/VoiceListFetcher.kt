@@ -1,4 +1,6 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.catalog
+
+import com.ai.assistance.operit.api.speech.tts.TtsService
 
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.net.URL

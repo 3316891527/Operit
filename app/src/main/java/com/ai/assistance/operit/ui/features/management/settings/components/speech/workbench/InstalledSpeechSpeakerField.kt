@@ -5,7 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.api.speech.tts.SherpaOnnxVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.local.SherpaOnnxVoiceProvider
 import com.ai.assistance.operit.api.speech.tts.TtsService
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException

@@ -1,4 +1,7 @@
-package com.ai.assistance.operit.api.speech.tts
+package com.ai.assistance.operit.api.speech.tts.provider.local
+
+import com.ai.assistance.operit.api.speech.tts.TtsException
+import com.ai.assistance.operit.api.speech.tts.TtsService
 
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor

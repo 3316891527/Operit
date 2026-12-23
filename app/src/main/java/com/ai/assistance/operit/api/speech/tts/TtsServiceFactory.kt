@@ -1,5 +1,15 @@
 package com.ai.assistance.operit.api.speech.tts
 
+import com.ai.assistance.operit.api.speech.tts.provider.local.SimpleVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.local.VitsVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.DoubaoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.HttpVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.MimoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.MiniMaxVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIRealtimeVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.SiliconFlowVoiceProvider
+
 import android.content.Context
 import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreferences
 import kotlinx.coroutines.runBlocking
@@ -114,7 +124,7 @@ object TtsServiceFactory {
                     initialVoiceId = profile.httpConfig.voiceId
                 )
             }
-            VoiceServiceType.SHERPA_ONNX_TTS -> com.ai.assistance.operit.api.speech.tts.SherpaOnnxVoiceProvider(
+            VoiceServiceType.SHERPA_ONNX_TTS -> com.ai.assistance.operit.api.speech.tts.provider.local.SherpaOnnxVoiceProvider(
                 context.applicationContext, profile.vitsConfig.installedModelKey, profile.vitsConfig.speakerId, profile.speechRate, profile.pitch,
             )
             VoiceServiceType.VITS_TTS -> {
