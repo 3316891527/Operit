@@ -21,7 +21,7 @@ internal fun SpeechSearch(
     val results = (readers + listeners).filter { it.matches(query.trim()) }
     SpeechWorkbenchSheet(stringResource(R.string.sv_search), dismiss) {
         SpeechWorkbenchField(stringResource(R.string.search), query, { query = it }, placeholder = stringResource(R.string.sv_search_profiles))
-        if (results.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices))
+        if (results.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices), color = MaterialTheme.colorScheme.primary)
         results.groupBy { it.tts }.forEach { (tts, entries) ->
             Column {
                 SpeechSectionLabel(stringResource(if (tts) R.string.speech_workbench_tab_tts else R.string.speech_workbench_tab_stt))
@@ -85,7 +85,7 @@ internal fun SpeechDelete(
     val others = entries.filterNot { it.id == form.id }
     var replacement by remember(form.id) { mutableStateOf<String?>(null) }
     SpeechWorkbenchSheet(stringResource(R.string.sv_delete), dismiss, dismissEnabled = !busy) {
-        Text(stringResource(R.string.speech_services_profile_delete_message, form.name))
+        Text(stringResource(R.string.speech_services_profile_delete_message, form.name), color = MaterialTheme.colorScheme.primary)
         if (active) Column {
             SpeechSectionLabel(stringResource(R.string.sv_replacement))
             others.forEach { other -> SpeechEntryRow(other, other.id == replacement) { if (!busy) replacement = other.id } }

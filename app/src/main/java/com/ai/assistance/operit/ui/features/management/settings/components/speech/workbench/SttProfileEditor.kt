@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import com.ai.assistance.operit.api.speech.emptySttConfig
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -26,6 +27,13 @@ internal fun SttProfileEditor(profile: SttProfile, added: Set<String>, onChange:
             }
             if (local) {
                 Text(stringResource(if (type == SpeechServiceType.SHERPA_ONNX) R.string.hub_onnx_stt_hint else R.string.speech_workbench_local_stt_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (type == SpeechServiceType.DEEPSEEK_STT) {
+                SpeechWorkbenchField(
+                    stringResource(R.string.sv_secret), config.apiKey,
+                    { onChange(profile.copy(httpConfig = config.copy(apiKey = it))) }, secret = true,
+                )
+                Text(stringResource(R.string.sv_deepseek_asr_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 SpeechWorkbenchField(
                     stringResource(R.string.sv_endpoint),
@@ -49,11 +57,3 @@ internal fun SttProfileEditor(profile: SttProfile, added: Set<String>, onChange:
         engines = false
     }
 }
-
-internal fun emptySttConfig(type: SpeechServiceType) = com.ai.assistance.operit.data.preferences.SpeechServicesPreferences.SttHttpConfig(
-    endpointUrl = when (type) {
-        SpeechServiceType.DEEPGRAM_STT -> "https://api.deepgram.com/v1/listen"
-        SpeechServiceType.OPENAI_STT -> "https://api.openai.com/v1/audio/transcriptions"
-        SpeechServiceType.SHERPA_ONNX, SpeechServiceType.SHERPA_NCNN -> ""
-    }, apiKey = "", modelName = "",
-)

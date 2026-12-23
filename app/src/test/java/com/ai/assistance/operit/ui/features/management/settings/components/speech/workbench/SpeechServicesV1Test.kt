@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import com.ai.assistance.operit.api.speech.emptySttConfig
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -74,6 +75,28 @@ class SpeechServicesV1Test {
             assertEquals(type in local, config.endpointUrl.isBlank())
             assertTrue(config.apiKey.isEmpty() && config.modelName.isEmpty())
         }
+    }
+
+    @Test fun deepSeekDefaultsAreIsolatedAndNeitherServiceNeedsAModel() {
+        val initial = draft(VoiceServiceType.DEEPSEEK_TTS)
+        val profile = initial.profile
+        assertEquals("stella", profile.httpConfig.voiceId)
+        assertFalse(profile.readyForSpeech())
+        assertEquals(TtsAdjustmentControls(false, false), initial.adjustmentControls())
+        val config = profile.httpConfig.copy(apiKey = "test", voiceId = "tide")
+        val active = profile.copy(httpConfig = config)
+        assertTrue(active.readyForSpeech())
+        assertFalse(active.copy(httpConfig = config.copy(voiceId = "alloy")).readyForSpeech())
+        val restored = Json.decodeFromString<TtsProfile>(Json.encodeToString(active))
+        assertEquals(config, restored.httpConfig)
+        val changed = TtsProfileDraft(restored).withProvider(VoiceServiceType.OPENAI_TTS)
+        assertTrue(changed.profile.httpConfig.apiKey.isBlank())
+        assertEquals(profile.httpConfig, changed.withProvider(VoiceServiceType.DEEPSEEK_TTS).profile.httpConfig)
+        val listen = newSpeechForm(false, "DEEPSEEK_STT", "识别") as SpeechForm.Listen
+        assertFalse(listen.ready())
+        val audio = listen.profile.httpConfig.copy(apiKey = "test")
+        assertTrue(listen.copy(profile = listen.profile.copy(httpConfig = audio)).ready())
+        assertFalse(listen.profile.serviceType.onDevice)
     }
 
     @Test fun wakeInputWritesBothRuntimeKeysAndRejectsInvalidExpressionBeforeMutation() {

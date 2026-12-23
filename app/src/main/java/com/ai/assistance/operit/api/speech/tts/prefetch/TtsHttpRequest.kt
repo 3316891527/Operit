@@ -22,6 +22,12 @@ internal data class TtsHttpResponse(
 
 /** 取消预取时连同下载中的请求一起取消，响应始终在回调内关闭。 */
 internal suspend fun OkHttpClient.executeTtsRequest(request: Request): TtsHttpResponse =
+    readTtsResponse(request) {
+        TtsHttpResponse(it.code, it.body?.contentType(), it.body?.bytes() ?: ByteArray(0))
+    }
+
+/** 响应只能在回调中消费，允许长音频直接落盘并共享取消与关闭逻辑。 */
+internal suspend fun <T> OkHttpClient.readTtsResponse(request: Request, read: (Response) -> T): T =
     suspendCancellableCoroutine { continuation ->
         val call = newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
@@ -32,9 +38,7 @@ internal suspend fun OkHttpClient.executeTtsRequest(request: Request): TtsHttpRe
 
             override fun onResponse(call: Call, response: Response) {
                 try {
-                    val result = response.use {
-                        TtsHttpResponse(it.code, it.body?.contentType(), it.body?.bytes() ?: ByteArray(0))
-                    }
+                    val result = response.use(read)
                     if (continuation.isActive) continuation.resume(result)
                 } catch (error: Exception) {
                     if (continuation.isActive) continuation.resumeWithException(error)

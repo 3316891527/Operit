@@ -112,6 +112,7 @@
 - [语音服务原生工作区](speech-services-workbench/index.md)：按已选 HTML 设计重构 TTS、STT 和唤醒配置
 - [云端朗读适配契约](verified-speech-providers/index.md)
 - [语音服务 V1：配置目录、试听与唤醒](speech-services-v1/index.md)
+- [DeepSeek 语音服务与工作台主题色](speech-deepseek-theme/index.md)
 
 - [补丁 18：工作区文件属性](patch18-workspace-properties/index.md)
 

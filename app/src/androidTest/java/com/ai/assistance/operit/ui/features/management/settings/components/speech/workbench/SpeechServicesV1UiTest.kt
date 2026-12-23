@@ -1,5 +1,14 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +35,53 @@ class SpeechServicesV1UiTest {
     private fun label(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
     private val first = SpeechEntry("a", "Alpha", "SIMPLE_TTS", "", true, "")
     private val second = SpeechEntry("b", "Beta", "SIMPLE_TTS", "", true, "")
+
+    @Test fun transparentContentUsesPrimaryEvenWhenTheParentSuppliesBlack() {
+        val dark = darkColorScheme(primary = Color(0xFFA797FA))
+        val light = lightColorScheme(primary = Color(0xFF3254A5))
+        val scheme = mutableStateOf(dark)
+        compose.setContent {
+            MaterialTheme(colorScheme = scheme.value) {
+                CompositionLocalProvider(LocalContentColor provides Color.Black) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        SpeechHomeHeader(0, true, {}, {})
+                        SpeechWorkbenchRow("row", "", {})
+                        SpeechTransport(mic = true, active = false, enabled = true, onClick = {})
+                    }
+                }
+            }
+        }
+        for (colors in listOf(dark, light)) {
+            compose.runOnIdle { scheme.value = colors }
+            for (title in listOf(label(R.string.sv_title), "row", label(R.string.sv_say))) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(title, useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
+                assertEquals(colors.primary, layouts.single().layoutInput.style.color)
+            }
+        }
+    }
+
+    @Test fun deepSeekOffersTwoVoicesWithoutModelOrLanguageFields() {
+        val read = newSpeechForm(true, "DEEPSEEK_TTS", "TTS") as SpeechForm.Read
+        val listen = newSpeechForm(false, "DEEPSEEK_STT", "STT") as SpeechForm.Listen
+        val draft = mutableStateOf(read.draft)
+        compose.setContent {
+            CompositionLocalProvider(LocalSpeechDialogs provides true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TtsProfileEditor(draft.value, emptySet()) { draft.value = it }
+                    SttProfileEditor(listen.profile, emptySet()) {}
+                }
+            }
+        }
+        compose.onNodeWithText(label(R.string.model)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.speech_services_openai_model)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.sv_rate)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.sv_deepseek_asr_hint)).assertExists()
+        compose.onNodeWithText(label(R.string.sv_deepseek_stella)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.sv_deepseek_tide)).performClick()
+        compose.runOnIdle { assertEquals("tide", draft.value.profile.httpConfig.voiceId) }
+    }
 
     @Test fun openingInactiveProfileDoesNotTriggerSwitch() {
         var opened: String? = null

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import com.ai.assistance.operit.api.speech.tts.provider.remote.DeepSeekVoice
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -63,6 +64,8 @@ internal fun TtsProfile.entry(context: Context): SpeechEntry {
         VoiceServiceType.SHERPA_ONNX_TTS -> vitsConfig.installedModelKey
         VoiceServiceType.VITS_TTS -> vitsConfig.packagePath.substringAfterLast('/')
         VoiceServiceType.HTTP_TTS -> httpConfig.httpMethod
+        VoiceServiceType.DEEPSEEK_TTS -> DeepSeekVoice.values().firstOrNull { it.id == httpConfig.voiceId }
+            ?.let { context.getString(it.label) }.orEmpty()
         else -> httpConfig.voiceId.ifBlank { httpConfig.modelName }
     }
     val detail = listOfNotNull(provider.takeUnless { it == name }, sound.takeIf(String::isNotBlank),
@@ -78,6 +81,7 @@ internal fun SttProfile.entry(context: Context): SpeechEntry {
 @Composable
 internal fun SpeechMark(key: String, size: Dp = 25.dp) {
     val brand = when (key) {
+        "DEEPSEEK_TTS", "DEEPSEEK_STT" -> "DEEPSEEK"
         "OPENAI_TTS", "OPENAI_WS_TTS", "OPENAI_STT" -> "OPENAI"
         "SILICONFLOW_TTS", "DOUBAO_TTS", "MIMO_TTS", "MINIMAX_TTS" -> key.removeSuffix("_TTS")
         else -> null
@@ -102,7 +106,7 @@ internal fun SpeechMark(key: String, size: Dp = 25.dp) {
                     moveTo(10*u,19*u); lineTo(14*u,12*u)
                 }, colors.primary, style = Stroke(width = u*1.7f))
             }
-            key == "ELEVENLABS_TTS" -> Text("Ⅱ", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            key == "ELEVENLABS_TTS" -> Text("Ⅱ", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             else -> Icon(when (key) {
                 "SIMPLE_TTS" -> Icons.Default.Android
                 "SHERPA_NCNN" -> Icons.Default.Memory
@@ -128,7 +132,7 @@ internal fun SpeechEntryRow(entry: SpeechEntry, selected: Boolean = false, onCli
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(entry.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 if (speechGroup(entry.type) == R.string.sv_device) Text(stringResource(R.string.sv_local),
                     Modifier.border(.5.dp, colors.outlineVariant, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
                     fontSize = 11.sp, color = colors.onSurfaceVariant)
@@ -155,7 +159,7 @@ internal fun SpeechProviderPicker(
     val colors = MaterialTheme.colorScheme
     SpeechWorkbenchSheet(stringResource(if (tts) R.string.sv_tts_providers else R.string.sv_stt_providers) + "  ${filtered.size}", onDismiss) {
         SpeechWorkbenchField(stringResource(R.string.search), query, { query = it }, placeholder = stringResource(R.string.sv_search_hint))
-        if (filtered.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices))
+        if (filtered.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices), color = MaterialTheme.colorScheme.primary)
         listOf(R.string.sv_cloud, R.string.sv_device, R.string.sv_generic).forEach { group ->
             val items = filtered.filter { speechGroup(it.first) == group }
             if (items.isNotEmpty()) {
@@ -171,7 +175,7 @@ internal fun SpeechProviderPicker(
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     SpeechMark(key, 21.dp)
                                     Column(Modifier.weight(1f, fill = false)) {
-                                        Text(label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+                                        Text(label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
                                         val subtitle = providerSubtitle(context, key)
                                         if (subtitle.isNotBlank()) Text(subtitle, fontSize = 11.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
                                     }
@@ -186,7 +190,7 @@ internal fun SpeechProviderPicker(
         }
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AddedDot(); Text(stringResource(R.string.sv_added), style = MaterialTheme.typography.bodySmall)
+            AddedDot(); Text(stringResource(R.string.sv_added), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

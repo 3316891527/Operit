@@ -125,8 +125,8 @@ internal fun SpeechSynthesisTestSection(draft: TtsProfileDraft, compact: Boolean
         if (!compact) {
             Row(Modifier.fillMaxWidth().clickable(enabled = !active) { editing = true }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Icon(Icons.Default.Edit, stringResource(R.string.edit), Modifier.size(17.dp))
+                Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Edit, stringResource(R.string.edit), Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
             }
             HorizontalDivider()
         }

@@ -95,7 +95,7 @@ internal fun SpeechDivider() {
 internal fun SpeechGain(title: String, value: Float, ceiling: Float, update: (Float) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), fontSize = 14.sp)
+        Text(title, Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
         TextButton(onClick = { edit = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
             Text(String.format(Locale.ROOT, "%.2f×", value), fontSize = 13.sp)
         }
