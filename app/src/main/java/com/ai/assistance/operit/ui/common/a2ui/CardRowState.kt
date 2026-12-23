@@ -42,8 +42,7 @@ internal object CardRowState {
                 return
             }
             scan(c)
-            c["child"]?.jsonPrimitive?.content?.let(::visit)
-            (c["children"] as? JsonArray)?.forEach { visit(it.jsonPrimitive.content) }
+            A2uiProtocol.references(c).forEach(::visit)
         }
         visit(repeat.getValue("child").jsonPrimitive.content)
         return fields

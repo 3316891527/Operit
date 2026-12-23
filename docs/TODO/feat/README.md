@@ -23,6 +23,7 @@
 - [终端工具输出精简](terminal-output-compression/index.md)
 
 - [Markdown 代码块与离线图表预览](markdown-mermaid-preview/index.md)
+- [A2UI 原生叠层与组合表格](a2ui-native-layout/index.md)
 - [聊天语音、主题背景与编辑器滚动集成验收](chat-theme-editor-polish/index.md)
 - [子代理交互 HTML 原型](subagent-interaction-prototype/index.md)
 - [主代理自动委派与子代理协作](subagent-collaboration/index.md)

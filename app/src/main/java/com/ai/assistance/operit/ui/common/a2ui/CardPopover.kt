@@ -26,6 +26,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -133,24 +136,36 @@ internal object CardPopover : A2uiComponent {
     override val description = "Anchored details, contained inside this card. Opening is local."
     private val label = A2uiProperty.dynamicString("label")
     private val child = A2uiProperty.dynamicString("child")
-    override val properties = listOf(label,child)
+    private val trigger = A2uiProperty.string("trigger")
+    override val properties = listOf(label, child, trigger)
     @Composable
     override fun A2uiComponentScope.Content(properties:A2uiComponentProperties, modifier:Modifier) {
-        val state=LocalCardPopover.current
-        val title=properties.bind(label).orEmpty()
-        val childId=properties.bind(child) ?: return
-        val owner=remember { Any() }
+        val state = LocalCardPopover.current
+        val title = properties.bind(label).orEmpty()
+        val childId = properties.bind(child) ?: return
+        val triggerId = properties[trigger]
+        val owner = remember(childId, triggerId) { Any() }
         var anchor by remember { mutableStateOf(Rect.Zero) }
-        val locals=currentCompositionLocalContext
-        DisposableEffect(state,owner) { onDispose { if(state?.entry?.owner===owner) state.entry=null } }
-        TextButton(modifier=modifier.onGloballyPositioned {
-            anchor=Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(),it.size.height.toFloat()))
-        },
-            enabled=LocalCardBrowse.current && state != null,
-            onClick={
-                if(state?.entry?.owner===owner) state.entry=null
-                else if(state != null) state.entry=CardPopoverState.Entry(owner,{anchor},locals,title) { CardChild(childId) }
-            }) { Text(title) }
+        val locals = currentCompositionLocalContext
+        DisposableEffect(state, owner) { onDispose { if (state?.entry?.owner === owner) state.entry = null } }
+        val bounds = modifier.onGloballyPositioned {
+            anchor = Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
+        }
+        val enabled = LocalCardBrowse.current && state != null
+        val toggle: () -> Unit = {
+            if (state?.entry?.owner === owner) state.entry = null
+            else if (state != null) state.entry = CardPopoverState.Entry(owner, { anchor }, locals, title) { CardChild(childId) }
+        }
+        if (triggerId == null) {
+            TextButton(onClick = toggle, enabled = enabled, modifier = bounds) { Text(title, color = LocalContentColor.current) }
+        } else {
+            Box(bounds.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = title, onClick = toggle)
+                .semantics(mergeDescendants = true) { contentDescription = title }, contentAlignment = Alignment.Center) {
+                // 仅入口是展示区；弹层正文仍使用外层原始权限与行上下文。
+                CompositionLocalProvider(LocalCardBrowse provides false, LocalCardRowItem provides true) { CardChild(triggerId) }
+            }
+        }
     }
 }
 

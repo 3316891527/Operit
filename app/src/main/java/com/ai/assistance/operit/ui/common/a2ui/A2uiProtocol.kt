@@ -17,7 +17,7 @@ internal object A2uiProtocol {
     val components = setOf(
         "Text", "Icon", "Html", "Row", "Column", "Card", "Divider", "Button", "List",
         "TextField", "CheckBox", "ChoicePicker", "Slider",
-        "Heading", "Header", "InfoRow", "Display", "Badge", "Grid", "Progress", "Table", "Code", "Switch",
+        "Heading", "Header", "InfoRow", "Display", "Badge", "Grid", "Stack", "Layer", "Progress", "Table", "TableRow", "Code", "Switch",
         "Panel", "Scroll", "Popover", "Vector", "Repeat", "Frame", "Pressable", "Tooltip", "Stepper", "Formula", "Flow",
         "RadioGroup", "Select", "DatePicker", "TextArea", "Form", "Expandable",
         "Segmented", "Tabs", "Carousel", "Conditional", "Chart", "RichText",
@@ -99,7 +99,10 @@ internal object A2uiProtocol {
             "Invalid vector shape", "Unsupported vector shape", "Unknown vector property", "Invalid vector tone",
             "Invalid vector fill", "Vector shape outside viewport", "Invalid vector points", "Invalid vector point count",
             "Invalid vector point", "Invalid vector text",
-            "Popovers cannot be nested",
+            "Popovers cannot be nested", "Invalid Popover trigger", "Invalid layout children",
+            "Layer must be a direct Stack child", "TableRow must be a direct Table child",
+            "Table requires exactly one of rows or children", "Table children must be matching TableRow components",
+            "Popover trigger must be display-only",
             "Invalid date bounds", "Invalid or unsupported formula", "Invalid table column widths",
             "minLines must not exceed maxLines", "Invalid step index",
             "Repeat cannot be nested", "Repeat exceeds maxItems", "Repeat items must be an array",
@@ -252,7 +255,7 @@ internal object A2uiProtocol {
         }
         if (kind == "Scroll") require(c.containsKey("maxHeight")) { "Scroll needs a bounded height" }
         c.forEach { (key, value) ->
-            if (key in setOf("id", "component", "child", "children", "weight", "min", "max", "type", "columnCount", "columnSpans", "steps")) {
+            if (key in setOf("id", "component", "child", "children", "trigger", "weight", "min", "max", "type", "columnCount", "columnSpans", "steps")) {
                 require(!containsCall(value)) { "Functions cannot change component structure" }
             }
         }
@@ -283,6 +286,18 @@ internal object A2uiProtocol {
             }
             require(it.distinct().size == it.size) { "Duplicate children" }
         }
+        // 入口是引用，不是可以在运行时切换目标的动态字符串。
+        c["trigger"]?.let {
+            require(kind == "Popover" && it is JsonPrimitive && it.isString && idPattern.matches(it.content) &&
+                c["child"] is JsonPrimitive && c["child"]!!.jsonPrimitive.isString && "label" in c && "children" !in c) {
+                "Invalid Popover trigger"
+            }
+        }
+        when (kind) {
+            "Stack", "TableRow" -> require("children" in c && "child" !in c) { "Invalid layout children" }
+            "Layer" -> require(c["child"] is JsonPrimitive && c["child"]!!.jsonPrimitive.isString &&
+                "align" in c && "children" !in c) { "Invalid layout children" }
+        }
         c["action"]?.jsonObject?.let {
             require(it.keys == setOf("event")) { "Only event actions are allowed" }
             require(it["event"]!!.jsonObject["name"]?.jsonPrimitive?.content in actions) { "Unsupported action" }
@@ -295,6 +310,7 @@ internal object A2uiProtocol {
             }
         }
         if (c["component"]?.jsonPrimitive?.content == "Table") {
+            require(("rows" in c) != ("children" in c) && "child" !in c) { "Table requires exactly one of rows or children" }
             val columns = c["columns"]!!.jsonArray
             require(columns.size in 1..8) { "Table too large" }
             c["columnWidths"]?.let { widths ->
@@ -342,7 +358,7 @@ internal object A2uiProtocol {
             }
             if (kind == "Map") cardMapMarkers(A2uiProtocol.toValue(CardRepeat.evaluate(c.getValue("markers"), data)))
             if (kind == "Flow") cardFlowSteps(A2uiProtocol.toValue(CardRepeat.evaluate(c.getValue("steps"), data)))
-            if (kind == "Table") {
+            if (kind == "Table" && "rows" in c) {
                 val rows = CardRepeat.evaluate(c.getValue("rows"), data).jsonArray
                 val count = c.getValue("columns").jsonArray.size
                 require(rows.size <= 32 && rows.all { row ->
@@ -370,21 +386,33 @@ internal object A2uiProtocol {
         CardRendererSchema.validate(graph)
     }
 
-    private fun references(c: JsonObject): List<String> =
+    fun references(c: JsonObject): List<String> =
         c["children"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty() +
-            listOfNotNull(c["child"]?.jsonPrimitive?.content)
+            listOfNotNull(c["child"]?.jsonPrimitive?.content, c["trigger"]?.jsonPrimitive?.content)
 
     private fun validateGraph(graph: Map<String, JsonObject>, requireReferences: Boolean) {
         // Count expanded occurrences, not just unique IDs: a small DAG can render exponentially.
         var htmlCount = 0
-        fun visit(id: String, ancestors: Set<String>, depth: Int): Int {
+        fun visit(id: String, ancestors: Set<String>, depth: Int, parent: JsonObject? = null,
+                  triggerContent: Boolean = false): Int {
             require(depth <= 12 && id !in ancestors) { "Cyclic or deeply nested components" }
             val node = graph[id]
             if (node == null) {
                 require(!requireReferences) { "Missing child: $id" }
                 return 1
             }
-            if (node["component"]?.jsonPrimitive?.content == "Html") {
+            val kind = node.getValue("component").jsonPrimitive.content
+            val parentKind = parent?.get("component")?.jsonPrimitive?.content
+            // 每条边单独检查；同一个 ID 可有多个父节点。全图起点不代表实际父子关系。
+            if (parent != null || id == "root") {
+                if (kind == "Layer") require(parentKind == "Stack") { "Layer must be a direct Stack child" }
+                if (kind == "TableRow") require(parentKind == "Table") { "TableRow must be a direct Table child" }
+                if (parentKind == "Table") require(kind == "TableRow" &&
+                    node.getValue("children").jsonArray.size == parent.getValue("columns").jsonArray.size) {
+                    "Table children must be matching TableRow components"
+                }
+            }
+            if (kind == "Html") {
                 htmlCount++
                 require(htmlCount <= 4) { "Use at most four Html visuals per card" }
             }
@@ -392,15 +420,17 @@ internal object A2uiProtocol {
                 require(ancestors.none { graph[it]?.get("component")?.jsonPrimitive?.content == "Popover" }) {
                     "Popovers cannot be nested"
                 }
-            if (ancestors.any { graph[it]?.get("component")?.jsonPrimitive?.content == "Pressable" })
+            if (triggerContent || ancestors.any { graph[it]?.get("component")?.jsonPrimitive?.content == "Pressable" })
                 require(node["component"]?.jsonPrimitive?.content in setOf("Text", "Icon", "Heading",
                     "Header", "InfoRow", "Display", "Badge", "Progress", "Divider", "Code", "Vector", "Flow",
-                    "Row", "Column", "Grid", "Frame", "Panel", "Card", "Conditional", "List")) {
-                    "Pressable content must not contain interactive controls"
+                    "Row", "Column", "Grid", "Stack", "Layer", "Frame", "Panel", "Card", "Conditional", "List")) {
+                    if (triggerContent) "Popover trigger must be display-only"
+                    else "Pressable content must not contain interactive controls"
                 }
             var count = 1
             references(node).forEach {
-                count += visit(it, ancestors + id, depth + 1)
+                count += visit(it, ancestors + id, depth + 1, node,
+                    triggerContent || node["trigger"]?.jsonPrimitive?.content == it)
                 require(count <= 512) { "Too many rendered components" }
             }
             return count
