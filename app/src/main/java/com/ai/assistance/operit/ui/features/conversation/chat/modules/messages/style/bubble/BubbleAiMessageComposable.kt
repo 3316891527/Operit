@@ -115,7 +115,6 @@ fun BubbleAiMessageComposable(
     heightMemory: ChatMessageHeightMemory? = null,
     enableDialogs: Boolean = true,
     onAvatarLongPressMention: ((String) -> Unit)? = null,
-    forceShowAvatar: Boolean = false,
 ) {
     val slice = LocalChatMessageSlice.current
     val waifuLayout = com.ai.assistance.operit.ui.features.conversation.chat.waifu.LocalWaifuMessageLayout.current
@@ -129,7 +128,7 @@ fun BubbleAiMessageComposable(
         .float(ThemeTransparencyPreferences.BUBBLE_AI)?.coerceIn(0f, 1f)
     val messageDecorationOpacity = backgroundOpacity ?: backgroundColor.alpha
     val effectiveBackgroundColor = themeScriptFill("assistantMessage", backgroundColor, messageDecorationOpacity)
-    val bubbleShowAvatar = waifuLayout == null && (forceShowAvatar || themeSnapshot.bubbleShowAvatar)
+    val bubbleShowAvatar = waifuLayout == null && themeSnapshot.bubbleAiShowAvatar
     // Waifu 外层只接管头像和标题，正文仍按气泡主题选择宽布局。
     val bubbleWideLayoutEnabled = themeSnapshot.bubbleAiWideLayoutEnabled
     val showThinkingProcess = themeSnapshot.showThinkingProcess
@@ -335,9 +334,7 @@ fun BubbleAiMessageComposable(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (bubbleShowAvatar || waifuLayout != null) 0.dp else 8.dp,
                     top = if (slice?.shellFirst != false && (waifuLayout == null || waifuLayout.joinedToPrevious)) 4.dp else 0.dp,
-                    end = 0.dp,
                     bottom = if (slice?.last != false) 4.dp else 0.dp,
                 )
                 .then(sizeTrackingModifier)

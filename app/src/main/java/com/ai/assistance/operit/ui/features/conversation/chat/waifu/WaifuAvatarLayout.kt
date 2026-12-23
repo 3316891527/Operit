@@ -17,19 +17,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 
-/** 侧排保留头像列，宽气泡只在首行显示头像，正文与续行使用整行空间。 */
+/** 侧排时续行仍与首行对齐；关闭头像时整组都不留空列，标题与正文仍按原顺序显示。 */
 @Composable
 internal fun WaifuAvatarLayout(
     avatarSize: Dp,
     showAvatar: Boolean,
     avatar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    wide: Boolean = false,
+    reserveAvatarColumn: Boolean = true,
     processOnly: Boolean = false,
     header: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    if (wide) {
+    if (!reserveAvatarColumn) {
         Column(modifier.fillMaxWidth()) {
             if (showAvatar) {
                 // 右侧短标题在头像高度内居中，展开长思考时头像留在顶部，不跟着内容下移。
@@ -44,6 +44,8 @@ internal fun WaifuAvatarLayout(
                     }
                 }
                 if (!processOnly) Spacer(Modifier.height(6.dp))
+            } else {
+                header()
             }
             if (!showAvatar || !processOnly) content()
         }

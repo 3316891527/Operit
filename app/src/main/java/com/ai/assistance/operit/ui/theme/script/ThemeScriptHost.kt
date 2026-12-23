@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
-import com.ai.assistance.operit.data.preferences.messagestyle.BubbleWideLayoutPreferences
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.resolved
 import androidx.compose.foundation.background
@@ -145,9 +145,9 @@ fun themeScriptContext(
         settings = ThemeScriptSettings(
             strings = values.strings.filterKeys { !it.endsWith("_uri") && !it.endsWith("_path") && it != "custom_chat_title" },
             // 只读兼容旧脚本：旧总开关表示双方同时开启，不写回主题草稿。
-            booleans = values.booleans + (BubbleWideLayoutPreferences.LEGACY to
-                (values.boolean(BubbleWideLayoutPreferences.USER) == true &&
-                    values.boolean(BubbleWideLayoutPreferences.AI) == true)),
+            booleans = values.booleans + BubbleSideSetting.entries.associate { setting ->
+                setting.legacy to (values.boolean(setting.user) == true && values.boolean(setting.ai) == true)
+            },
             ints = values.ints, floats = values.floats,
         ),
     )

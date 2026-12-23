@@ -537,7 +537,6 @@ internal fun ThemeMessageChapter(
 
     val userChatStyleInput = values.requiredString("user_chat_style")
     val aiChatStyleInput = values.requiredString("ai_chat_style")
-    val bubbleShowAvatarInput = values.requiredBoolean("bubble_show_avatar")
     val cursorUserBubbleFollowThemeInput = values.requiredBoolean("cursor_user_bubble_follow_theme")
     val cursorUserBubbleLiquidGlassInput = values.requiredBoolean("cursor_user_bubble_liquid_glass")
     val cursorUserBubbleWaterGlassInput = values.requiredBoolean("cursor_user_bubble_water_glass")
@@ -639,7 +638,6 @@ internal fun ThemeMessageChapter(
         editorSession = editorSession,
         userChatStyleInput = userChatStyleInput,
         aiChatStyleInput = aiChatStyleInput,
-        bubbleShowAvatarInput = bubbleShowAvatarInput,
         cursorUserBubbleFollowThemeInput = cursorUserBubbleFollowThemeInput,
         cursorUserBubbleLiquidGlassInput = cursorUserBubbleLiquidGlassInput,
         cursorUserBubbleWaterGlassInput = cursorUserBubbleWaterGlassInput,

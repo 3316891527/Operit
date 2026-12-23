@@ -133,7 +133,7 @@ export function BubbleUserMessageComposable({
   message: WebChatMessage;
   theme: WebThemeSnapshot | null;
 }) {
-  const showAvatar = theme?.bubble.show_avatar ?? true;
+  const showAvatar = theme?.bubble.user_show_avatar ?? true;
   const wideLayout = theme?.bubble.user_wide_layout ?? false;
   const userName = effectiveUserDisplayName(message, theme);
   const content = effectiveUserDisplayContent(message);

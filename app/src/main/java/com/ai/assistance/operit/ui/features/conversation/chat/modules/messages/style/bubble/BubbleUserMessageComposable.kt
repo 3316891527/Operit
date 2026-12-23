@@ -124,7 +124,7 @@ fun BubbleUserMessageComposable(
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }
     val characterCardManager = remember { CharacterCardManager.getInstance(context) }
     val themeSnapshot = LocalThemePreferenceSnapshot.current
-    val bubbleShowAvatar = themeSnapshot.bubbleShowAvatar
+    val bubbleShowAvatar = themeSnapshot.bubbleUserShowAvatar
     val bubbleWideLayoutEnabled = themeSnapshot.bubbleUserWideLayoutEnabled
     val customUserAvatarUri = themeSnapshot.customUserAvatarUri
     val globalUserAvatarUri by displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)

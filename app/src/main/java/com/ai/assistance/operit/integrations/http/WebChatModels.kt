@@ -311,6 +311,10 @@ data class WebFontTheme(
 data class WebBubbleTheme(
     @SerialName("show_avatar")
     val showAvatar: Boolean,
+    @SerialName("user_show_avatar")
+    val userShowAvatar: Boolean,
+    @SerialName("assistant_show_avatar")
+    val assistantShowAvatar: Boolean,
     @SerialName("wide_layout")
     val wideLayout: Boolean,
     @SerialName("user_wide_layout")

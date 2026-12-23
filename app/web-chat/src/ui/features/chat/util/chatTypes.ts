@@ -159,6 +159,8 @@ export interface WebBubbleImageTheme {
 
 export interface WebBubbleTheme {
   show_avatar: boolean;
+  user_show_avatar: boolean;
+  assistant_show_avatar: boolean;
   wide_layout: boolean;
   user_wide_layout: boolean;
   assistant_wide_layout: boolean;

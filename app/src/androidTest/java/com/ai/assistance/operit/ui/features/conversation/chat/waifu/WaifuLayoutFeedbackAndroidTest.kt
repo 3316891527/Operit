@@ -32,10 +32,12 @@ import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.ToolCollapseMode
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownRenderFragment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleAiMessageComposable
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleUserMessageComposable
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.ChatTimelineEntry
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.LocalChatMessageSlice
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.rememberChatTimelineEntries
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.waifuTimelineJoinsPrevious
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.stream.MutableSharedStreamImpl
 import java.util.concurrent.atomic.AtomicReference
@@ -269,6 +271,69 @@ class WaifuLayoutFeedbackAndroidTest {
     }
 
     @Test
+    fun hidingTheAiAvatarKeepsThinkingAndTitleWithoutAnEmptyColumnOrHeader() {
+        val messages = listOf(reply("<think>思考</think>"), reply("正文。"))
+        val wide = mutableStateOf(false)
+        val visible = mutableStateOf(false)
+        val title = mutableStateOf(true)
+        compose.setContent {
+            Timeline(messages, showRoleName = title.value, wide = wide.value, aiAvatar = visible.value)
+        }
+        awaitRows(2)
+        for (enabled in listOf(false, true)) {
+            compose.runOnIdle { wide.value = enabled }
+            assertAvatars(0, 0)
+            assertAvatars(1, 0)
+            assertFullRow(0)
+            assertFullRow(1)
+            compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(1)
+            assertEquals(bounds("body-0").bottom, bounds("body-1").top, .1f)
+        }
+        compose.runOnIdle { title.value = false }
+        compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(bounds("row-0").top, bounds("body-0").top, .1f)
+        compose.runOnIdle { visible.value = true }
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        assertTrue(bounds("body-0").left > avatarBounds(0).right)
+        assertFullRow(1)
+    }
+
+    @Test
+    fun nativeBubblesRespectAllAvatarPairsInBothLayouts() {
+        val settings = mutableStateOf(ThemePreferenceValues.defaultVisual())
+        val userMessage = ChatMessage(sender = "user", content = "你好", sentAt = 90L)
+        val answer = reply("Hi!")
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalIsThemePagePreview provides true,
+                    LocalThemePreferenceSnapshot provides ThemePreferenceSnapshot("test", values = settings.value),
+                ) {
+                    Column {
+                        BubbleUserMessageComposable(userMessage, Color.Blue, Color.White, enableDialogs = false)
+                        BubbleAiMessageComposable(answer, Color.Red, Color.Black, enableDialogs = false)
+                    }
+                }
+            }
+        }
+        val flags = listOf(false, true)
+        for (wide in flags) for (user in flags) for (ai in flags) {
+            compose.runOnIdle {
+                settings.value = ThemePreferenceValues.defaultVisual()
+                    .withBoolean("bubble_user_show_avatar", user)
+                    .withBoolean("bubble_ai_show_avatar", ai)
+                    .withBoolean("bubble_user_wide_layout_enabled", wide)
+                    .withBoolean("bubble_ai_wide_layout_enabled", !wide)
+            }
+            compose.onAllNodes(hasContentDescription("User Avatar"), useUnmergedTree = true)
+                .assertCountEquals(if (user) 1 else 0)
+            compose.onAllNodes(hasContentDescription("AI Avatar"), useUnmergedTree = true)
+                .assertCountEquals(if (ai) 1 else 0)
+        }
+    }
+
+    @Test
     fun wideSettingOnlyMovesBubbleAvatarsAndKeepsOneTitleInMixedHistory() {
         val messages = listOf(reply("<think>思考</think>正文。"))
         val wide = mutableStateOf(true)
@@ -324,11 +389,13 @@ class WaifuLayoutFeedbackAndroidTest {
         showThinking: Boolean = true,
         wide: Boolean = false,
         bubbleStyle: Boolean = true,
+        aiAvatar: Boolean = true,
     ) {
         val theme = ThemePreferenceSnapshot(
             source = "test",
             values = ThemePreferenceValues.defaultVisual()
                 .withBoolean("show_role_name", showRoleName)
+                .withBoolean("bubble_ai_show_avatar", aiAvatar)
                 .withBoolean("bubble_ai_wide_layout_enabled", wide),
         )
         MaterialTheme {

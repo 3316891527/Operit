@@ -40,7 +40,9 @@
 | `bubble_ai_use_custom_font` | `false` | 启用助手消息自定义字体 |
 | `bubble_ai_use_image` | `false` | 助手使用原有图片气泡 |
 | `bubble_rounded_corners_enabled` | `true` | 发送方 Bubble 圆角开关 |
-| `bubble_show_avatar` | `true` | 显示消息头像 |
+| `bubble_user_show_avatar` | `true` | 显示用户气泡头像，不影响用户名或气泡宽度 |
+| `bubble_ai_show_avatar` | `true` | 显示助手气泡头像，含 Waifu 的气泡布局，不影响角色名或思考入口 |
+| `bubble_show_avatar` | `true` | 旧脚本的兼容读取值，仅用户和助手都开启头像时为真 |
 | `bubble_user_bubble_liquid_glass` | `false` | Bubble 发送方液态玻璃 |
 | `bubble_user_bubble_water_glass` | `false` | Bubble 发送方水玻璃 |
 | `bubble_user_use_custom_font` | `false` | 启用发送方消息自定义字体 |

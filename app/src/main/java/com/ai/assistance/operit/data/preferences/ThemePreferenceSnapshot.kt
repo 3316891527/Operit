@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.data.preferences
 
-import com.ai.assistance.operit.data.preferences.messagestyle.BubbleWideLayoutPreferences
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.glass.GlassThemePreferences
 
 data class ThemePreferenceValues(
@@ -88,9 +88,10 @@ data class ThemePreferenceValues(
                     "chat_input_water_glass" to false,
                     "chat_header_overlay_mode" to false,
                     "use_background_blur" to false,
-                    "bubble_show_avatar" to true,
-                    BubbleWideLayoutPreferences.USER to false,
-                    BubbleWideLayoutPreferences.AI to false,
+                    BubbleSideSetting.AVATAR.user to true,
+                    BubbleSideSetting.AVATAR.ai to true,
+                    BubbleSideSetting.WIDE.user to false,
+                    BubbleSideSetting.WIDE.ai to false,
                     "cursor_user_bubble_follow_theme" to true,
                     "cursor_user_bubble_liquid_glass" to false,
                     "cursor_user_bubble_water_glass" to false,
@@ -190,9 +191,10 @@ data class ThemePreferenceSnapshot(
     val userChatStyle: String get() = values.requiredString("user_chat_style")
     val aiChatStyle: String get() = values.requiredString("ai_chat_style")
     val inputStyle: String get() = values.requiredString("input_style")
-    val bubbleShowAvatar: Boolean get() = values.requiredBoolean("bubble_show_avatar")
-    val bubbleUserWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleWideLayoutPreferences.USER)
-    val bubbleAiWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleWideLayoutPreferences.AI)
+    val bubbleUserShowAvatar: Boolean get() = values.requiredBoolean(BubbleSideSetting.AVATAR.user)
+    val bubbleAiShowAvatar: Boolean get() = values.requiredBoolean(BubbleSideSetting.AVATAR.ai)
+    val bubbleUserWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleSideSetting.WIDE.user)
+    val bubbleAiWideLayoutEnabled: Boolean get() = values.requiredBoolean(BubbleSideSetting.WIDE.ai)
     val cursorUserBubbleFollowTheme: Boolean
         get() = values.requiredBoolean("cursor_user_bubble_follow_theme")
     val cursorUserBubbleColor: Int? get() = values.int("cursor_user_bubble_color")

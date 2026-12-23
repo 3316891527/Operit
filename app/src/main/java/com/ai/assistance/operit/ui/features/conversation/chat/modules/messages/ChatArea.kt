@@ -814,7 +814,6 @@ private fun MessageItem(
                         message = message,
                         userMessageColor = userMessageColor,
                         aiMessageColor = aiMessageColor,
-                        forceShowAiAvatar = waifuEnabled,
                         userTextColor = userTextColor,
                         aiTextColor = aiTextColor,
                         systemMessageColor = systemMessageColor,

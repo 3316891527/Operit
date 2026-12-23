@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
-import com.ai.assistance.operit.data.preferences.messagestyle.BubbleWideLayoutPreferences
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -9,7 +9,6 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -28,7 +27,6 @@ import com.ai.assistance.operit.ui.features.management.settings.sections.BubbleF
 import com.ai.assistance.operit.ui.features.management.settings.sections.NineSliceSourcePreviewCard
 import com.ai.assistance.operit.ui.features.management.settings.sections.glass.GlassParametersEntry
 import com.ai.assistance.operit.ui.theme.*
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 @Composable
 internal fun ThemeSettingsChatStyleSection(
@@ -36,7 +34,6 @@ internal fun ThemeSettingsChatStyleSection(
     editorSession: ThemeEditorSession,
     userChatStyleInput: String,
     aiChatStyleInput: String,
-    bubbleShowAvatarInput: Boolean,
     cursorUserBubbleFollowThemeInput: Boolean,
     cursorUserBubbleLiquidGlassInput: Boolean,
     cursorUserBubbleWaterGlassInput: Boolean,
@@ -272,7 +269,7 @@ internal fun ThemeSettingsChatStyleSection(
                         editorSession.setBoolean("bubble_rounded_corners_enabled", it)
                     }
                     ThemeWorkbenchDivider()
-                    ThemeWideBubbleSwitch(user, values) { key, checked -> editorSession.setBoolean(key, checked) }
+                    ThemeBubbleLayoutSwitches(user, values, editorSession::setBoolean)
                 }
                 if (userIsCursor) {
                     ThemeFieldAnchor("cursor_user_bubble_follow_theme", "cursor_user_bubble_color")
@@ -508,7 +505,7 @@ internal fun ThemeSettingsChatStyleSection(
                         editorSession.setBoolean("bubble_ai_rounded_corners_enabled", it)
                     }
                     ThemeWorkbenchDivider()
-                    ThemeWideBubbleSwitch(user, values) { key, checked -> editorSession.setBoolean(key, checked) }
+                    ThemeBubbleLayoutSwitches(user, values, editorSession::setBoolean)
                 }
                 ThemeFieldAnchor(aiOpacityKey)
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -682,39 +679,28 @@ internal fun ThemeSettingsChatStyleSection(
                 )
             }
         }
-    Column {
-        if (!userIsCursor || !aiIsCursor) {
-            ThemeWorkbenchDivider()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.theme_message_bubble_options), Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(stringResource(when {
-                    !userIsCursor && !aiIsCursor -> R.string.theme_message_bubble_scope_both
-                    !userIsCursor -> R.string.theme_message_bubble_scope_user
-                    else -> R.string.theme_message_bubble_scope_ai
-                }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ThemeFieldAnchor("bubble_show_avatar")
-            ThemeWorkbenchSwitchRow(stringResource(R.string.chat_style_bubble_show_avatar), bubbleShowAvatarInput) {
-                editorSession.setBoolean("bubble_show_avatar", it)
-            }
-        }
-    }
 }
 
-/** 宽度只属于当前消息侧，不放在「显示头像」的双侧共用区域。 */
+/** 两个开关都只读写当前消息页，隐藏头像不改变气泡宽度设置。 */
 @Composable
-internal fun ThemeWideBubbleSwitch(
+internal fun ThemeBubbleLayoutSwitches(
     user: Boolean,
     values: ThemePreferenceValues,
     onChange: (String, Boolean) -> Unit,
 ) {
-    val key = if (user) BubbleWideLayoutPreferences.USER else BubbleWideLayoutPreferences.AI
-    ThemeFieldAnchor(key)
+    val widthKey = BubbleSideSetting.WIDE.key(user)
+    val avatarKey = BubbleSideSetting.AVATAR.key(user)
+    val showAvatar = values.requiredBoolean(avatarKey)
+    ThemeFieldAnchor(widthKey)
     ThemeWorkbenchSwitchRow(
         title = stringResource(R.string.chat_style_bubble_wide_layout),
-        checked = values.requiredBoolean(key),
-        subtitle = stringResource(R.string.theme_workbench_wide_hint),
-    ) { onChange(key, it) }
+        checked = values.requiredBoolean(widthKey),
+        subtitle = if (showAvatar) stringResource(R.string.theme_workbench_wide_hint) else null,
+    ) { onChange(widthKey, it) }
+    ThemeWorkbenchDivider()
+    ThemeFieldAnchor(avatarKey)
+    ThemeWorkbenchSwitchRow(
+        title = stringResource(R.string.chat_style_bubble_show_avatar),
+        checked = showAvatar,
+    ) { onChange(avatarKey, it) }
 }

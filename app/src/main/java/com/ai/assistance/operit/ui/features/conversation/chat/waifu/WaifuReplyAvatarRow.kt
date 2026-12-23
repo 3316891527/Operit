@@ -59,13 +59,15 @@ internal fun WaifuReplyAvatarRow(
     val slice = LocalChatMessageSlice.current
     val theme = LocalThemePreferenceSnapshot.current
     val wide = bubbleStyle && theme.bubbleAiWideLayoutEnabled
+    // 命令行样式不使用气泡偏好；气泡关闭头像时，过程与正文都不再预留头像列。
+    val avatarEnabled = !bubbleStyle || theme.bubbleAiShowAvatar
     val showHeader = !joinedToPrevious && (slice?.waifuHeaderStart ?: true)
     val afterStandalone = slice?.waifuAvatarAfterStandalone == true
     // 思考和正文既可能属于同一条历史消息，也可能是同一轮请求的两条分句。
-    val showAvatar = if (wide) {
-        showHeader || afterStandalone
-    } else {
-        !processOnly && ((slice?.waifuReplyStart ?: true) || afterStandalone)
+    val showAvatar = when {
+        !avatarEnabled -> false
+        wide -> showHeader || afterStandalone
+        else -> !processOnly && ((slice?.waifuReplyStart ?: true) || afterStandalone)
     }
     val context = LocalContext.current
     val preferences = remember(context) { UserPreferencesManager.getInstance(context) }
@@ -92,7 +94,7 @@ internal fun WaifuReplyAvatarRow(
     WaifuAvatarLayout(
         avatarSize = avatarSize,
         showAvatar = showAvatar,
-        wide = wide,
+        reserveAvatarColumn = avatarEnabled && !wide,
         processOnly = processOnly,
         avatar = {
             val avatarModifier = Modifier.size(avatarSize)
@@ -128,7 +130,7 @@ internal fun WaifuReplyAvatarRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if (wide && !processOnly) Modifier else Modifier.padding(bottom = 4.dp),
+                    modifier = if (wide && showAvatar && !processOnly) Modifier else Modifier.padding(bottom = 4.dp),
                 )
             }
         },

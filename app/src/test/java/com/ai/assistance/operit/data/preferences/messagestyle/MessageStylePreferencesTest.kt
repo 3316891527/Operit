@@ -5,17 +5,19 @@ import org.junit.Test
 
 class MessageStylePreferencesTest {
     @Test
-    fun sharedWidthIsExpandedBeforeDefaultsAndNeverOverridesAnExplicitSide() {
-        val keys = BubbleWideLayoutPreferences
-        for (shared in listOf(false, true)) {
-            val stored = mapOf(keys.LEGACY to shared, "bubble_show_avatar" to true)
-            assertEquals(mapOf(keys.USER to shared, keys.AI to shared, "bubble_show_avatar" to true),
-                keys.expandLegacy(stored))
-            for (side in listOf(keys.USER, keys.AI)) {
-                val partial = keys.expandLegacy(stored + (side to !shared))
-                assertEquals(!shared, partial[side])
-                assertEquals(shared, partial[if (side == keys.USER) keys.AI else keys.USER])
-                assertEquals(partial, keys.expandLegacy(partial))
+    fun oldAvatarAndWidthSettingsMigrateIndependentlyWithoutOverwritingExplicitValues() {
+        val avatar = BubbleSideSetting.AVATAR
+        val width = BubbleSideSetting.WIDE
+        for (visible in listOf(false, true)) for (wide in listOf(false, true)) {
+            val stored = mapOf(avatar.legacy to visible, width.legacy to wide, "show_role_name" to true)
+            val expected = mapOf(avatar.user to visible, avatar.ai to visible, width.user to wide,
+                width.ai to wide, "show_role_name" to true)
+            assertEquals(expected, BubbleSideSetting.expandLegacy(stored))
+            for (side in listOf(false, true)) {
+                val explicit = mapOf(avatar.key(side) to !visible, width.key(!side) to !wide)
+                val partial = BubbleSideSetting.expandLegacy(stored + explicit)
+                assertEquals(expected + explicit, partial)
+                assertEquals(partial, BubbleSideSetting.expandLegacy(partial))
             }
         }
     }
