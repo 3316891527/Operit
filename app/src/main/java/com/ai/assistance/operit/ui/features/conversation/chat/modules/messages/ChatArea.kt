@@ -779,6 +779,7 @@ private fun MessageItem(
             message = message,
             joinedToPrevious = waifuJoinedToPrevious,
             processOnly = isWaifuProcess,
+            bubbleStyle = chatStyle == ChatStyle.BUBBLE,
             onAvatarLongPress = onMentionRoleFromAvatar,
         ) {
         Column {

@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +40,7 @@ import kotlinx.coroutines.flow.flowOf
 internal data class WaifuMessageLayout(val joinedToPrevious: Boolean)
 internal val LocalWaifuMessageLayout = staticCompositionLocalOf<WaifuMessageLayout?> { null }
 
-/** 两种聊天样式共用头像列；独立内容后的新正文可有头像，但不重复角色标题。 */
+/** 宽气泡的头像归首个可见标题行；侧排头像仍归回复正文，独立内容后不重复角色标题。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WaifuReplyAvatarRow(
@@ -49,6 +48,7 @@ internal fun WaifuReplyAvatarRow(
     message: ChatMessage,
     joinedToPrevious: Boolean = false,
     processOnly: Boolean = false,
+    bubbleStyle: Boolean = false,
     onAvatarLongPress: ((String) -> Unit)?,
     content: @Composable () -> Unit,
 ) {
@@ -57,10 +57,16 @@ internal fun WaifuReplyAvatarRow(
         return
     }
     val slice = LocalChatMessageSlice.current
-    // 标题可放在思考上方，后续回复继续有头像但不在过程和正文之间重复标题。
-    val showHeader = !joinedToPrevious && (slice?.waifuHeaderStart ?: true)
-    val showAvatar = !processOnly && ((slice?.waifuReplyStart ?: true) || slice?.waifuAvatarAfterStandalone == true)
     val theme = LocalThemePreferenceSnapshot.current
+    val wide = bubbleStyle && theme.bubbleWideLayoutEnabled
+    val showHeader = !joinedToPrevious && (slice?.waifuHeaderStart ?: true)
+    val afterStandalone = slice?.waifuAvatarAfterStandalone == true
+    // 思考和正文既可能属于同一条历史消息，也可能是同一轮请求的两条分句。
+    val showAvatar = if (wide) {
+        showHeader || afterStandalone
+    } else {
+        !processOnly && ((slice?.waifuReplyStart ?: true) || afterStandalone)
+    }
     val context = LocalContext.current
     val preferences = remember(context) { UserPreferencesManager.getInstance(context) }
     val characterCards = remember(context) { CharacterCardManager.getInstance(context) }
@@ -86,6 +92,8 @@ internal fun WaifuReplyAvatarRow(
     WaifuAvatarLayout(
         avatarSize = avatarSize,
         showAvatar = showAvatar,
+        wide = wide,
+        processOnly = processOnly,
         avatar = {
             val avatarModifier = Modifier.size(avatarSize)
                 .clip(themeScriptShape("assistantAvatar", avatarShape))
@@ -101,8 +109,7 @@ internal fun WaifuReplyAvatarRow(
                 Icon(Icons.Default.Assistant, contentDescription = "AI Avatar", tint = Color.Unspecified, modifier = avatarModifier)
             }
         },
-    ) {
-        Column {
+        header = {
             if (showHeader) {
                 val title = buildString {
                     if (theme.showRoleName && message.roleName.isNotBlank()) append(message.roleName)
@@ -121,13 +128,14 @@ internal fun WaifuReplyAvatarRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = if (wide && !processOnly) Modifier else Modifier.padding(bottom = 4.dp),
                 )
             }
-            CompositionLocalProvider(
-                LocalWaifuMessageLayout provides WaifuMessageLayout(joinedToPrevious),
-                LocalMarkdownImageStartAligned provides true,
-            ) { content() }
-        }
+        },
+    ) {
+        CompositionLocalProvider(
+            LocalWaifuMessageLayout provides WaifuMessageLayout(joinedToPrevious),
+            LocalMarkdownImageStartAligned provides true,
+        ) { content() }
     }
 }

@@ -55,6 +55,44 @@ class WaifuProcessItemsTest {
     }
 
     @Test
+    fun proxyChangesTitleAsSoonAsTheTargetParameterCloses() {
+        val initial = """<tool name="package_proxy"><param name="tool_name">demo:read"""
+        val target = initial + "</param>"
+        val complete = target + """<param name="params">{"path":"a"}</param></tool>"""
+        assertEquals("package_proxy", waifuToolContent(initial, null).name)
+        assertEquals("demo:read", waifuToolContent(target, null).name)
+        val content = waifuToolContent(complete, result("package_proxy").content)
+        assertEquals("demo:read", content.name)
+        assertEquals("success", content.status)
+        assertEquals("完成", content.result)
+        assertTrue(content.parameters.contains("tool_name: demo:read"))
+        assertEquals("package_proxy", waifuToolContent(initial, null).name)
+    }
+
+    @Test
+    fun proxyAliasDecodesTheTargetOnceAndIgnoresNestedExamples() {
+        val example = """<param name="params">&lt;param name=&quot;tool_name&quot;&gt;fake&lt;/param&gt;</param>"""
+        val target = """<param name="tool_name"><![CDATA[  demo:a&amp;lt;b  ]]></param>"""
+        assertEquals("demo:a&lt;b", waifuToolContent("""<tool name="proxy">$example$target</tool>""", null).name)
+        assertEquals("proxy", waifuToolContent("""<tool name="proxy">$example</tool>""", null).name)
+        assertEquals("real", waifuToolContent("""<tool name="real">$target</tool>""", null).name)
+        assertEquals("package_proxy", waifuToolContent(null, result("package_proxy", target).content).name)
+        assertEquals("proxy", waifuToolContent("""<tool name="proxy"><param name="tool_name"> </param></tool>""", null).name)
+    }
+
+    @Test
+    fun parallelProxyNamesStayWithTheirRequestsDespiteIdenticalResultNames() {
+        val names = listOf("a:one", "b:two")
+        val nodes = names.map { xml("""<tool name="package_proxy"><param name="tool_name">$it</param></tool>""") } +
+            listOf(result("package_proxy", "A"), result("package_proxy", "B"))
+        val cards = waifuProcessItems(nodes, true).items.filterIsInstance<WaifuProcessItem.Tool>().map { item ->
+            waifuToolContent(nodes[requireNotNull(item.requestIndex)].content, nodes[requireNotNull(item.resultIndex)].content)
+        }
+        assertEquals(names, cards.map { it.name })
+        assertEquals(listOf("A", "B"), cards.map { it.result })
+    }
+
+    @Test
     fun resultOnlyHistoryDoesNotInventACallCount() {
         val process = waifuProcessItems(listOf(result("old")), true)
         assertEquals(listOf(WaifuProcessItem.Tool(null, 0)), process.items)

@@ -362,7 +362,7 @@ private fun normalizeToolDisplayForStrictProxy(toolName: String, params: String)
     val rawTargetToolName = toolNameRegex.find(params)?.groupValues?.getOrNull(1)?.trim().orEmpty()
     val rawProxiedParams = paramsRegex.find(params)?.groupValues?.getOrNull(1)?.trim().orEmpty()
 
-    val displayToolName = normalizeEscapedTextForDisplay(rawTargetToolName).ifBlank { toolName }
+    val displayToolName = resolveToolDisplayNameForRender(toolName, rawTargetToolName)
     val displayParams = if (rawProxiedParams.isNotBlank()) {
         parseProxyJsonParamsToXml(normalizeEscapedTextForDisplay(rawProxiedParams)) ?: params
     } else {

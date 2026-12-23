@@ -130,7 +130,8 @@ fun BubbleAiMessageComposable(
     val messageDecorationOpacity = backgroundOpacity ?: backgroundColor.alpha
     val effectiveBackgroundColor = themeScriptFill("assistantMessage", backgroundColor, messageDecorationOpacity)
     val bubbleShowAvatar = waifuLayout == null && (forceShowAvatar || themeSnapshot.bubbleShowAvatar)
-    val bubbleWideLayoutEnabled = waifuLayout == null && themeSnapshot.bubbleWideLayoutEnabled
+    // Waifu 外层只接管头像和标题，正文仍按气泡主题选择宽布局。
+    val bubbleWideLayoutEnabled = themeSnapshot.bubbleWideLayoutEnabled
     val showThinkingProcess = themeSnapshot.showThinkingProcess
     val showStatusTags = themeSnapshot.showStatusTags
     val effectiveShowThinkingProcess = if (forceShowThinkingProcess) true else showThinkingProcess
@@ -330,7 +331,7 @@ fun BubbleAiMessageComposable(
                 .fillMaxWidth()
                 .padding(
                     start = if (bubbleShowAvatar || waifuLayout != null) 0.dp else 8.dp,
-                    top = if (slice?.shellFirst != false) 4.dp else 0.dp,
+                    top = if (slice?.shellFirst != false && (waifuLayout == null || waifuLayout.joinedToPrevious)) 4.dp else 0.dp,
                     end = 0.dp,
                     bottom = if (slice?.last != false) 4.dp else 0.dp,
                 )
@@ -419,12 +420,11 @@ fun BubbleAiMessageComposable(
                         } else {
                             RoundedCornerShape(0.dp)
                         }
-                    val bubbleModifier =
-                        if (slice?.split == true) {
-                            Modifier.width(maxBubbleWidth)
-                        } else {
-                            Modifier.widthIn(max = maxBubbleWidth).defaultMinSize(minHeight = 44.dp)
-                        }
+                    val bubbleModifier = when {
+                        slice?.split == true -> Modifier.width(maxBubbleWidth)
+                        waifuLayout != null -> Modifier.width(maxBubbleWidth).defaultMinSize(minHeight = 44.dp)
+                        else -> Modifier.widthIn(max = maxBubbleWidth).defaultMinSize(minHeight = 44.dp)
+                    }
                     val renderContent: @Composable () -> Unit = {
                         CompositionLocalProvider(LocalAiMessageTextDecorators provides true) {
                             key(message.timestamp) {

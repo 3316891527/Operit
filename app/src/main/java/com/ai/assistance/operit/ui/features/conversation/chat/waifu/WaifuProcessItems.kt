@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.resolveToolDisplayNameForRender
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.toolmarkup.ToolResultMarkup
@@ -75,12 +76,17 @@ internal data class WaifuToolContent(
 /** 只读取外层属性，参数和结果中的 XML 示例不得参与状态或名称判断。 */
 internal fun waifuToolContent(request: String?, result: String?): WaifuToolContent {
     val opening = (request ?: result).orEmpty().substringBefore('>')
-    val name = ChatMarkupRegex.nameAttr.find(opening)?.groupValues?.get(1).orEmpty()
+    val rawName = ChatMarkupRegex.nameAttr.find(opening)?.groupValues?.get(1).orEmpty()
+    var proxyTarget: String? = null
     val parameters = request?.let { xml ->
         ChatMarkupRegex.toolParamPattern.findAll(xml).joinToString("\n") { match ->
-            "${match.groupValues[1]}: ${match.groupValues[2].trim()}"
+            val key = match.groupValues[1]
+            val value = match.groupValues[2].trim()
+            if (key == "tool_name") proxyTarget = value
+            "$key: $value"
         }
     }.orEmpty()
+    val name = resolveToolDisplayNameForRender(rawName, proxyTarget)
     val closed = result != null && ToolResultMarkup.isCompleteBlock(result)
     val body = when {
         result == null -> ""
