@@ -36,7 +36,7 @@ class WorkspaceTextAccessAndroidTest {
         val file = File(directory, "正文.txt")
         for (text in listOf("", "\n中文😀\r\n尾部 \t\n\n")) {
             file.writeText(text)
-            assertEquals(text, readWorkspaceTextFile(context, file.path, "android"))
+            assertEquals(WorkspaceText(text), readWorkspaceTextFile(context, file.path, "android"))
         }
     }
 
@@ -57,14 +57,14 @@ class WorkspaceTextAccessAndroidTest {
             repeat(161) { writer.write(block) }
             writer.write("中文结尾")
         }
-        assertTrue(readLocalWorkspaceTextFile(file.path).endsWith("中文结尾"))
+        assertTrue(readLocalWorkspaceTextFile(file.path).content.endsWith("中文结尾"))
     }
 
     @Test
     fun repeatedReadsReleaseTheOriginalNativeDescriptor() {
         val file = File(directory, "closed.txt")
         file.writeText("source")
-        repeat(64) { assertEquals("source", readLocalWorkspaceTextFile(file.path)) }
+        repeat(64) { assertEquals(WorkspaceText("source"), readLocalWorkspaceTextFile(file.path)) }
         val leaked = File("/proc/self/fd").listFiles().orEmpty().filter { descriptor ->
             try {
                 Os.readlink(descriptor.path) == file.canonicalPath
@@ -73,6 +73,27 @@ class WorkspaceTextAccessAndroidTest {
             }
         }
         assertTrue("文件描述符未释放: $leaked", leaked.isEmpty())
+    }
+
+    @Test
+    fun legacySavePreservesEncodingAndRejectsLossyEditsBeforeOpeningDestination() = runBlocking {
+        val file = File(directory, "中文文本.txt")
+        val encoding = WorkspaceEncoding.GBK
+        val initial = "第一行\r\n第二行\r\n"
+        file.writeBytes(initial.toByteArray(encoding.charset))
+        val opened = readWorkspaceTextFile(context, file.path, "android")
+        assertEquals(WorkspaceText(initial, encoding), opened)
+        val updated = opened.content + "新增\r\n"
+        writeWorkspaceTextFile(context, file.path, "android", updated, opened.encoding.name)
+        val expected = updated.toByteArray(encoding.charset)
+        assertArrayEquals(expected, file.readBytes())
+        try {
+            writeWorkspaceTextFile(context, file.path, "android", updated + "😀", opened.encoding.name)
+            fail("无法编码的输入不能覆盖原文件")
+        } catch (failure: java.io.IOException) {
+            assertTrue(failure.cause is java.nio.charset.CharacterCodingException)
+        }
+        assertArrayEquals(expected, file.readBytes())
     }
 
     private fun assertReason(expected: WorkspaceFileOpenReason, operation: () -> Unit) {

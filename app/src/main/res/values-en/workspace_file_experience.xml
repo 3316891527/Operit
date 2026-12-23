@@ -28,5 +28,6 @@
     <string name="external_file_failed">Cannot open this file. Check read access, file size and free space.</string>
     <string name="external_file_temporary">Temporary copy. Closing the tab removes it.</string>
     <string name="external_file_no_preview">No built-in preview. Try the text editor or another app.</string>
+    <string name="workspace_encoding_unrepresentable">Some characters cannot be encoded in %1$s. The file was not written.</string>
     <string name="workspace_text_memory_low">Not enough available memory to open the full text.</string>
 </resources>
