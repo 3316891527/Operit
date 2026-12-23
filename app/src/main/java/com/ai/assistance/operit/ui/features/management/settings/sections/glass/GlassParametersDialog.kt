@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections.glass
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,7 +18,6 @@ import com.ai.assistance.operit.ui.features.management.settings.screens.theme.Th
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeSampleAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRow
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSwitchRow
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -126,7 +126,7 @@ internal fun GlassInlineParameters(editorSession: ThemeEditorSession, region: Gl
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    ThemeWorkbenchSlider(
+                    WorkbenchSlider(
                         value.coerceIn(range),
                         valueRange = range,
                         enabled = editable,

@@ -90,4 +90,41 @@ class EditorIncrementalLayoutTest {
             offset = editorNextSymbolOffset(after.text, offset)
         }
     }
+
+    @Test fun directIndexKeepsEmptyLinesTrailingNewlineAndCarriageReturns() {
+        for (text in listOf("", "\n", "\r\n\n汉字\r\n", "标题\r\n".repeat(5000))) {
+            val index = EditorLineIndex.fromText(text)
+            val expected = text.split('\n')
+            assertEquals(expected.size, index.size)
+            assertEquals(text.length, index.length)
+            assertEquals(text, EditorTextSnapshot(index, 0, Any()).toString())
+            expected.forEachIndexed { i, line -> assertEquals(line, index.line(i).text) }
+        }
+    }
+
+    @Test fun compactBreaksKeepHanAndExtendedGraphemesTogether() {
+        val text = "汉字汉\uFE00中\u0301文👨‍👩‍👧‍👦尾".repeat(128)
+        val boundaries = mutableSetOf(0)
+        var offset = 0
+        while (offset < text.length) {
+            offset = editorNextSymbolOffset(text, offset)
+            boundaries.add(offset)
+        }
+        for (columns in listOf(1, 2, 5, 40)) {
+            val layout = EditorVisualLayout(text, columns, 0, wrapWords = true)
+            assertEquals(text, layout.rows.joinToString("") { text.substring(it.start, it.end) })
+            for (row in layout.rows) {
+                assertTrue(row.start in boundaries && row.end in boundaries)
+                assertTrue(row.start < row.end)
+            }
+        }
+    }
+
+    @Test(expected = java.util.concurrent.CancellationException::class)
+    fun cancellationCanStopIndexingOneLongLine() {
+        var checks = 0
+        EditorLineIndex.fromText("汉字".repeat(50000)) {
+            if (++checks == 3) throw java.util.concurrent.CancellationException()
+        }
+    }
 }

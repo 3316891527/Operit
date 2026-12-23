@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme
 
+import com.ai.assistance.operit.ui.components.slider.LocalSliderGestureObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -124,7 +125,8 @@ internal fun InlineThemeSettings(
         }
         editor.destination = null
     }
-    CompositionLocalProvider(LocalInlineEditor provides editor, LocalSliderEditor provides editor,
+    CompositionLocalProvider(LocalInlineEditor provides editor, LocalThemeFieldEditor provides editor,
+        LocalSliderGestureObserver provides rememberThemeSliderObserver(editor),
         LocalThemePreferenceSnapshot provides snapshot, LocalInlineSection provides true) {
         MaterialTheme(colorScheme = colors) {
             val cardColors = CardDefaults.cardColors(containerColor = colors.surface)
@@ -150,7 +152,9 @@ internal fun InlineThemeSettings(
                                         LazyColumn(Modifier.fillMaxSize(), state = state,
                                             contentPadding = PaddingValues(bottom = 34.dp)) {
                                             items(blocks, key = { it.name }) { block ->
-                                                CompositionLocalProvider(LocalEditBlock provides block) {
+                                                CompositionLocalProvider(
+                                                    LocalSliderGestureObserver provides rememberThemeSliderObserver(editor, block),
+                                                ) {
                                                     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                                                         ChapterHeading(block, searching, editor, matches[block].orEmpty()) { panel = Panel.TRIAL }
                                                         if (block in listOf(EditBlock.FONT, EditBlock.MESSAGE, EditBlock.INFO, EditBlock.INPUT, EditBlock.LAYOUT)) {

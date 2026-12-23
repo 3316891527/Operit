@@ -30,18 +30,19 @@ internal fun WorkbenchSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val gesture = rememberSliderGesture()
     // 九宫格切片可固定为单一值，零长度区间按零比例绘制，避免 0/0 产生 NaN。
     val length = valueRange.endInclusive - valueRange.start
     Slider(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = if (gesture == null) onValueChange else gesture.changing(onValueChange),
         enabled = enabled,
         valueRange = valueRange,
         steps = steps,
-        onValueChangeFinished = onValueChangeFinished,
+        onValueChangeFinished = if (gesture == null) onValueChangeFinished else gesture.finishing(onValueChangeFinished),
         // 透传交互源，背景编辑可继续监听拖动开始、结束与取消。
         interactionSource = interactionSource,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.observeSliderGesture(gesture).fillMaxWidth(),
         thumb = { WorkbenchSliderThumb(enabled) },
         track = { state ->
             // 原生滑块会吸附到步进值，轨道必须读取同一个值才能与圆形滑块对齐。
@@ -65,15 +66,16 @@ internal fun WorkbenchRangeSlider(
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
+    val gesture = rememberSliderGesture()
     val length = valueRange.endInclusive - valueRange.start
     RangeSlider(
         value = value,
-        onValueChange = onValueChange,
+        onValueChange = if (gesture == null) onValueChange else gesture.changing(onValueChange),
         enabled = enabled,
         valueRange = valueRange,
         steps = steps,
-        onValueChangeFinished = onValueChangeFinished,
-        modifier = modifier.fillMaxWidth(),
+        onValueChangeFinished = if (gesture == null) onValueChangeFinished else gesture.finishing(onValueChangeFinished),
+        modifier = modifier.observeSliderGesture(gesture).fillMaxWidth(),
         startThumb = { WorkbenchSliderThumb(enabled) },
         endThumb = { WorkbenchSliderThumb(enabled) },
         track = {
