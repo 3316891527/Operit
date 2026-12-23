@@ -106,6 +106,7 @@ fun ChatScreenContent(
         modifier: Modifier = Modifier,
         paddingValues: PaddingValues,
         bottomInset: Dp = 0.dp,
+        controls: @Composable () -> Unit,
         actualViewModel: ChatViewModel,
         enableMessageDialogs: Boolean = true,
         chatHistory: List<ChatMessage>,
@@ -267,9 +268,9 @@ fun ChatScreenContent(
         currentChat = chatHistories.find { it.id == currentChatId },
         modifier = modifier.fillMaxSize().padding(paddingValues),
     ) {
-        // 主聊天透明控件行固定占用菜单高度，滚动消息也不会覆盖标题和操作。
-        Column(modifier = Modifier.fillMaxSize().padding(top = 52.dp)) {
-
+        // 经典顶栏按实际文字高度参与测量，列表只使用剩余视口。
+        Column(modifier = Modifier.fillMaxSize()) {
+            controls()
             androidx.compose.runtime.CompositionLocalProvider(
                 com.ai.assistance.operit.ui.common.a2ui.LocalA2uiSubmit provides
                     if (enableMessageDialogs && !isMultiSelectMode) actualViewModel::submitA2ui else null,

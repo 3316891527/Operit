@@ -5,7 +5,7 @@ import com.ai.assistance.operit.data.config.model.walletIdentity
 import androidx.compose.material.icons.automirrored.filled.List
 
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -581,9 +581,9 @@ private fun HeaderEditor(config: ModelConfigData, dismiss: () -> Unit, save: (St
         headers.forEachIndexed { index, (name, value) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(name, { headers = headers.toMutableList().apply { set(index, it to value) } },
+                    OKTextField(name, { headers = headers.toMutableList().apply { set(index, it to value) } },
                         Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.headers_key_label)) }, singleLine = true)
-                    OutlinedTextField(value, { headers = headers.toMutableList().apply { set(index, name to it) } },
+                    OKTextField(value, { headers = headers.toMutableList().apply { set(index, name to it) } },
                         Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.headers_value_label)) }, singleLine = true)
                 }
                 IconButton(onClick = { headers = headers.toMutableList().apply { removeAt(index) } }) {

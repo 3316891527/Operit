@@ -30,7 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -157,7 +157,7 @@ private fun MemoryPickerDialog(
                     }
                     HorizontalDivider()
                     if (searchable) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,

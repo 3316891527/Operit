@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import java.time.LocalDate
 import java.time.ZoneId
@@ -126,7 +126,7 @@ internal fun WorkspaceSearchDialog(
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !running,
+                        OKTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !running,
                             label = { Text(stringResource(R.string.workspace_browser_search_name)) }, singleLine = true)
                     }
                     item {
@@ -143,7 +143,7 @@ internal fun WorkspaceSearchDialog(
                         }
                     }
                     item {
-                        OutlinedTextField(content, { content = it }, Modifier.fillMaxWidth(), enabled = !running,
+                        OKTextField(content, { content = it }, Modifier.fillMaxWidth(), enabled = !running,
                             label = { Text(stringResource(R.string.workspace_browser_search_content)) }, singleLine = true)
                     }
                     item {
@@ -174,17 +174,17 @@ internal fun WorkspaceSearchDialog(
                         }
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(minimum, { minimum = it }, Modifier.weight(1f), enabled = !running,
+                                OKTextField(minimum, { minimum = it }, Modifier.weight(1f), enabled = !running,
                                     label = { Text(stringResource(R.string.workspace_browser_min_size)) }, singleLine = true)
-                                OutlinedTextField(maximum, { maximum = it }, Modifier.weight(1f), enabled = !running,
+                                OKTextField(maximum, { maximum = it }, Modifier.weight(1f), enabled = !running,
                                     label = { Text(stringResource(R.string.workspace_browser_max_size)) }, singleLine = true)
                             }
                         }
                         item {
-                            OutlinedTextField(after, { after = it }, Modifier.fillMaxWidth(), enabled = !running,
+                            OKTextField(after, { after = it }, Modifier.fillMaxWidth(), enabled = !running,
                                 label = { Text(stringResource(R.string.workspace_browser_modified_from)) },
                                 placeholder = { Text("YYYY-MM-DD") }, singleLine = true)
-                            OutlinedTextField(before, { before = it }, Modifier.fillMaxWidth(), enabled = !running,
+                            OKTextField(before, { before = it }, Modifier.fillMaxWidth(), enabled = !running,
                                 label = { Text(stringResource(R.string.workspace_browser_modified_to)) },
                                 placeholder = { Text("YYYY-MM-DD") }, singleLine = true)
                         }

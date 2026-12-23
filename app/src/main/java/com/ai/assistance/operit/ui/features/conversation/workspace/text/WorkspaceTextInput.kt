@@ -3,46 +3,66 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.text
 import com.ai.assistance.operit.core.tools.system.shell.AndroidShellExecutor
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileOpenException
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileOpenReason
-import com.ai.assistance.operit.util.files.FileUtils
-import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.Base64
 
-/** 采样和正文共用一个输入流，实际读取上限不依赖目录列表中的旧大小。 */
+/** 限制实际消耗字节；即使文件在打开后增长也只能完整读取或明确失败。 */
+private class WorkspaceBoundedInput(input: InputStream, limit: Int) : FilterInputStream(input) {
+    private var remaining = limit
+    private fun consume(count: Int) {
+        remaining -= count
+        if (remaining < 0) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
+    }
+    override fun read(): Int = super.read().also { if (it >= 0) consume(1) }
+    override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
+        super.read(bytes, offset, minOf(length, remaining + 1)).also { if (it > 0) consume(it) }
+}
+
+/** 标记明确时从同一描述符流式解码；无标记时保留一次原始字节供严格判别，不重开路径。 */
 internal fun readWorkspaceTextInput(
     input: InputStream,
     maxBytes: Int = workspaceTextBudget(workspaceAvailableHeap()),
     checkCancelled: () -> Unit = {},
-): String {
+    expectedBytes: Int = 0,
+): WorkspaceText {
     require(maxBytes in 0 until Int.MAX_VALUE)
-    val buffered = input.buffered()
-    val sample = ByteArray(minOf(512, maxBytes + 1))
-    buffered.mark(sample.size)
-    var sampled = 0
-    while (sampled < sample.size) {
+    val source = WorkspaceBoundedInput(input, maxBytes).buffered()
+    val header = ByteArray(minOf(512, maxBytes + 1))
+    source.mark(header.size)
+    var size = 0
+    while (size < header.size) {
         checkCancelled()
-        val count = buffered.read(sample, sampled, sample.size - sampled)
+        val count = source.read(header, size, header.size - size)
         if (count < 0) break
-        if (count == 0) continue
-        sampled += count
+        size += count
     }
-    if (sampled > maxBytes) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
-    if (!FileUtils.isTextLike(sample.copyOf(sampled))) {
-        throw WorkspaceFileOpenException(WorkspaceFileOpenReason.NOT_TEXT)
+    source.reset()
+    val expected = expectedBytes.coerceIn(0, maxBytes)
+    val encoding = workspaceBom(header, size)
+    if (encoding != null) {
+        repeat(encoding.bom.toByteArray(encoding.charset).size) { source.read() }
+        return decodeMarkedText(source, encoding, expected, checkCancelled)
     }
-    buffered.reset()
-    val output = ByteArrayOutputStream(minOf(8192, maxBytes))
-    val buffer = ByteArray(8192)
+    // 无标记文件中的零字节是明确拒绝信号，避免为明显的二进制文件分配完整缓冲。
+    if ((0 until size).any { header[it] == 0.toByte() }) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.NOT_TEXT)
+    var bytes = ByteArray(maxOf(expected, minOf(maxBytes, 8192)))
+    var used = 0
     while (true) {
         checkCancelled()
-        val count = buffered.read(buffer, 0, minOf(buffer.size, maxBytes - output.size() + 1))
-        if (count < 0) break
-        if (count == 0) continue
-        if (output.size() + count > maxBytes) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
-        output.write(buffer, 0, count)
+        if (used == bytes.size) {
+            val next = source.read()
+            if (next < 0) break
+            bytes = bytes.copyOf(used + minOf(maxBytes - used, maxOf(8192, used / 2)))
+            bytes[used++] = next.toByte()
+        } else {
+            val count = source.read(bytes, used, minOf(64 * 1024, bytes.size - used))
+            if (count < 0) break
+            used += count
+        }
     }
-    return output.toString(Charsets.UTF_8.name())
+    return decodeWorkspaceBytes(bytes, used, checkCancelled)
 }
 
 private const val WORKSPACE_TEXT_SHELL_END = "OPERIT_WORKSPACE_TEXT_COMPLETE"
@@ -73,11 +93,11 @@ internal fun workspaceTextShellCommand(path: String, maxBytes: Int = workspaceTe
 internal suspend fun readAndroidWorkspaceText(
     path: String,
     privileged: Boolean,
-    readLocal: () -> String,
+    readLocal: () -> WorkspaceText,
     executeShell: suspend (String) -> AndroidShellExecutor.CommandResult,
     shellBudget: Int = workspaceTextBudget(workspaceAvailableHeap(), shell = true),
     checkCancelled: () -> Unit = {},
-): String {
+): WorkspaceText {
     checkCancelled()
     if (!privileged) return readLocal()
     val budget = shellBudget
@@ -93,5 +113,5 @@ internal suspend fun readAndroidWorkspaceText(
     if (!output.endsWith(end)) throw IOException("Incomplete file read response")
     val bytes = Base64.getDecoder().decode(output.removeSuffix(end).filterNot { it.isWhitespace() })
     if (bytes.size > budget) throw WorkspaceFileOpenException(WorkspaceFileOpenReason.TOO_LARGE)
-    return bytes.inputStream().use { readWorkspaceTextInput(it, budget, checkCancelled) }
+    return decodeWorkspaceBytes(bytes, bytes.size, checkCancelled)
 }

@@ -28,5 +28,6 @@
     <string name="external_file_failed">Fișierul nu poate fi deschis. Verifică permisiunile, dimensiunea și spațiul liber.</string>
     <string name="external_file_temporary">Copia temporară se șterge la închiderea filei.</string>
     <string name="external_file_no_preview">Previzualizarea nu este disponibilă. Încearcă editorul de text sau altă aplicație.</string>
+    <string name="workspace_encoding_unrepresentable">Unele caractere nu pot fi codificate în %1$s. Fișierul nu a fost scris.</string>
     <string name="workspace_text_memory_low">Memorie insuficientă pentru a deschide tot textul.</string>
 </resources>

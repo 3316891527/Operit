@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.character.speech
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -24,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.data.preferences.WaifuSettings
 import com.ai.assistance.operit.ui.features.management.settings.components.CompactTextFieldWithExpand
@@ -81,7 +81,7 @@ fun CharacterSpeechSettings(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.speed_fast), style = MaterialTheme.typography.labelSmall)
-            ThemeWorkbenchSlider(
+            WorkbenchSlider(
                 value = settings.charDelay.toFloat(),
                 onValueChange = { onChange(settings.copy(charDelay = it.toInt())) },
                 valueRange = 200f..1000f,
@@ -122,7 +122,7 @@ fun CharacterSpeechSettings(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-            ThemeWorkbenchSlider(
+            WorkbenchSlider(
                 value = settings.mergeSendDelayMs.toFloat(),
                 onValueChange = { onChange(settings.copy(mergeSendDelayMs = it.toInt())) },
                 valueRange = 500f..10000f,

@@ -101,6 +101,11 @@
     <string name="colorpicker_apply">应用</string>
     <string name="colorpicker_apply_rgb">应用 RGB</string>
     <string name="colorpicker_apply_hsv">应用 HSV</string>
+    <string name="picker_hue">色相</string>
+    <string name="picker_saturation">饱和度</string>
+    <string name="picker_value">明度</string>
+    <string name="picker_opacity">不透明度</string>
+    <string name="picker_presets">预设</string>
     <string name="colorpicker_recently_used">最近使用</string>
     <string name="colorpicker_recommended">推荐颜色</string>
     <string name="colorpicker_confirm">确定</string>
@@ -8896,7 +8901,11 @@
     <string name="theme_layout_ai_typography">AI 回复排版</string>
     <string name="theme_layout_ai_typography_desc">从一行文字，到一整段内容。</string>
     <string name="theme_layout_button">聊天设置按钮右边距</string>
-    <string name="theme_layout_button_desc">仅用于经典输入框的设置按钮。</string>
+    <string name="classic_chat_settings">对话设置</string>
+    <string name="classic_chat_model">对话模型</string>
+    <string name="classic_message_hint">发消息…</string>
+    <string name="classic_device_context">设备感知</string>
+    <string name="theme_layout_button_desc">设置胶囊与悬浮窗按钮之间的间距。</string>
     <string name="theme_layout_horizontal">聊天区域水平内边距</string>
     <string name="theme_layout_horizontal_desc">调整消息区域左右两侧的留白。</string>
     <string name="theme_layout_line">AI 回复行高倍率</string>

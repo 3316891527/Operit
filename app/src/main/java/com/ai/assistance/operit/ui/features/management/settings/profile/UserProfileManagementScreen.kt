@@ -45,7 +45,7 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconBut
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -669,7 +669,7 @@ fun UserProfileManagementScreen(
                 )
             },
             text = {
-                OutlinedTextField(
+                OKTextField(
                     value = editedName,
                     onValueChange = { editedName = it },
                     label = { Text(stringResource(R.string.user_configuration_name)) },

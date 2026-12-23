@@ -5,7 +5,9 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [浮动标签输入框](ok-text-field/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)
+- [经典模式 · 轻聊 V2](classic-chat-v2/index.md)
 
 - [数据与备份工作区](data-backup-workspace/index.md)
 - [模型配置目录与居中编辑](model-workspace-v5/index.md)
@@ -108,6 +110,8 @@
 - [语音服务配置交互设计](speech-services-design/index.md)
 
 - [语音服务原生工作区](speech-services-workbench/index.md)：按已选 HTML 设计重构 TTS、STT 和唤醒配置
+- [云端朗读适配契约](verified-speech-providers/index.md)
+- [语音服务 V1：配置目录、试听与唤醒](speech-services-v1/index.md)
 
 - [补丁 18：工作区文件属性](patch18-workspace-properties/index.md)
 

@@ -92,6 +92,11 @@
     <string name="colorpicker_apply">적용</string>
     <string name="colorpicker_apply_rgb">RGB 적용</string>
     <string name="colorpicker_apply_hsv">HSV 적용</string>
+    <string name="picker_hue">색상</string>
+    <string name="picker_saturation">채도</string>
+    <string name="picker_value">명도</string>
+    <string name="picker_opacity">불투명도</string>
+    <string name="picker_presets">프리셋</string>
     <string name="colorpicker_recently_used">최근 사용됨</string>
     <string name="colorpicker_recommended">추천 색상</string>
     <string name="colorpicker_confirm">확인</string>
@@ -7776,7 +7781,11 @@
     <string name="theme_layout_ai_typography">AI 답장 글자 배치</string>
     <string name="theme_layout_ai_typography_desc">한 줄의 글에서 한 문단까지.</string>
     <string name="theme_layout_button">채팅 설정 버튼 오른쪽 여백</string>
-    <string name="theme_layout_button_desc">클래식 입력창의 설정 버튼에만 적용됩니다.</string>
+    <string name="classic_chat_settings">채팅 설정</string>
+    <string name="classic_chat_model">채팅 모델</string>
+    <string name="classic_message_hint">메시지 입력…</string>
+    <string name="classic_device_context">기기 정보</string>
+    <string name="theme_layout_button_desc">설정과 플로팅 창 버튼 사이의 간격입니다.</string>
     <string name="theme_layout_horizontal">채팅 영역 가로 안쪽 여백</string>
     <string name="theme_layout_horizontal_desc">메시지 영역 양쪽의 여백을 조정합니다.</string>
     <string name="theme_layout_line">AI 답장 줄 높이 배율</string>

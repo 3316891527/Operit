@@ -1,7 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
+internal fun simpleHanAt(text: String, offset: Int): Boolean {
+    if (text[offset] !in '\u4E00'..'\u9FFF') return false
+    // 只有确定后继不是组合标记、变体选择符或连接符时才能跳过符号边界扫描。
+    return offset + 1 == text.length || text[offset + 1].code < 128 || text[offset + 1] in '\u4E00'..'\u9FFF'
+}
+
 /** 行内容独立保存，布局和高亮的缓存随未修改行一起复用。 */
-internal class EditorTextLine(val text: String) {
+internal class EditorTextLine(val text: String, checkCancelled: () -> Unit = {}) {
     private val baseCells: Int
     private val tabs: Int
     @Volatile internal var wrapCache: EditorWrappedLine? = null
@@ -11,11 +17,20 @@ internal class EditorTextLine(val text: String) {
         var cells = 0
         var tabCount = 0
         var offset = 0
+        var nextCheck = 16384
         while (offset < text.length) {
+            if (offset >= nextCheck) {
+                checkCancelled()
+                nextCheck = offset + 16384
+            }
             val char = text[offset]
             when {
                 char == '\t' -> {
                     tabCount++
+                    offset++
+                }
+                simpleHanAt(text, offset) -> {
+                    cells += 2
                     offset++
                 }
                 // 相邻 ASCII 字符不组成跨码点符号，紧邻非 ASCII 时沿用完整字符边界。
@@ -115,7 +130,7 @@ internal class EditorLineIndex private constructor(val root: EditorLineNode, val
         val last = lineForOffset(end)
         val prefix = line(first).text.substring(0, start - this.start(first))
         val suffix = line(last).text.substring(end - this.start(last))
-        val replacement = (prefix + inserted + suffix).split('\n').map(::EditorTextLine)
+        val replacement = (prefix + inserted + suffix).split('\n').map { EditorTextLine(it) }
         val (before, rest) = split(root, first)
         val (_, after) = split(rest, last - first + 1)
         return EditorLineIndex(checkNotNull(concat(concat(before, build(replacement, 0, replacement.size, tabWidth)), after)), tabWidth)
@@ -243,10 +258,31 @@ internal class EditorLineIndex private constructor(val root: EditorLineNode, val
     }
 
     companion object {
-        fun fromText(text: String, tabWidth: Int = 4): EditorLineIndex {
+        fun fromText(text: String, tabWidth: Int = 4, checkCancelled: () -> Unit = {}): EditorLineIndex {
             require(tabWidth in 1..8)
-            val lines = text.split('\n').map(::EditorTextLine)
-            return EditorLineIndex(checkNotNull(build(lines, 0, lines.size, tabWidth)), tabWidth)
+            // 先计数，再按中序直接填充平衡树。避免 split 和 map 同时持有两份行列表。
+            var count = 1
+            var position = 0
+            while (true) {
+                if (count % 1024 == 1) checkCancelled()
+                val end = text.indexOf('\n', position)
+                if (end < 0) break
+                position = end + 1
+                count++
+            }
+            position = 0
+            var remaining = count
+            fun readTree(size: Int): EditorLineNode? {
+                if (size == 0) return null
+                val left = readTree(size / 2)
+                if (remaining % 1024 == 0) checkCancelled()
+                val end = if (--remaining == 0) text.length else text.indexOf('\n', position)
+                val line = EditorTextLine(text.substring(position, end), checkCancelled)
+                position = end + 1
+                val right = readTree(size - size / 2 - 1)
+                return EditorLineNode(line, left, right, tabWidth)
+            }
+            return EditorLineIndex(checkNotNull(readTree(count)), tabWidth)
         }
 
         private fun build(lines: List<EditorTextLine>, start: Int, end: Int, tabWidth: Int): EditorLineNode? {
@@ -258,8 +294,8 @@ internal class EditorLineIndex private constructor(val root: EditorLineNode, val
 }
 
 /** 快照共享未修改行，只有明确需要完整字符串时才拼接，并在本版本内复用结果。 */
-internal class EditorTextSnapshot(val lines: EditorLineIndex, val version: Int, val owner: Any) : CharSequence {
-    @Volatile private var materialized: String? = null
+internal class EditorTextSnapshot(val lines: EditorLineIndex, val version: Int, val owner: Any, original: String? = null) : CharSequence {
+    @Volatile private var materialized: String? = original
     private data class ReadLine(val start: Int, val text: String)
     @Volatile private var readLine: ReadLine? = null
     override val length: Int get() = lines.length

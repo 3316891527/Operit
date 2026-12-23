@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.editor
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -164,7 +164,7 @@ fun MessageEditor(
                         .heightIn(max = 450.dp)
                 ) {
                     if (isRawEditMode) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = editingMessageContent.value,
                             onValueChange = { editingMessageContent.value = it },
                             modifier = Modifier
@@ -210,7 +210,7 @@ fun MessageEditor(
                                     PartType.SPACING -> Unit
                                     PartType.TEXT -> {
                                         Box(modifier = Modifier.padding(bottom = 8.dp)) {
-                                            OutlinedTextField(
+                                            OKTextField(
                                                 value = part.content,
                                                 onValueChange = { newText ->
                                                     val updatedParts = partsState.toMutableList()
@@ -617,7 +617,7 @@ private fun TagEditorDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Tag name
-                OutlinedTextField(
+                OKTextField(
                     value = tagName,
                     onValueChange = { tagName = it },
                     label = { Text(context.getString(R.string.tag_name), style=MaterialTheme.typography.bodySmall) },
@@ -686,7 +686,7 @@ private fun TagEditorDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Attributes
-                OutlinedTextField(
+                OKTextField(
                     value = attributes,
                     onValueChange = { attributes = it },
                     label = { Text(context.getString(R.string.attributes_optional), style=MaterialTheme.typography.bodySmall) },
@@ -703,7 +703,7 @@ private fun TagEditorDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Content
-                OutlinedTextField(
+                OKTextField(
                     value = content,
                     onValueChange = { content = it },
                     label = { Text(context.getString(R.string.content_label), style=MaterialTheme.typography.bodySmall) },

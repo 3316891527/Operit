@@ -1304,6 +1304,11 @@
     <string name="workflow_default_value_label">Valor predeterminado</string>
     <string name="workflow_start_index_label">Índice de inicio</string>
 
+    <string name="picker_hue">Tono</string>
+    <string name="picker_saturation">Saturación</string>
+    <string name="picker_value">Valor</string>
+    <string name="picker_opacity">Opacidad</string>
+    <string name="picker_presets">Preajustes</string>
     <string name="colorpicker_recently_used">Usados recientemente</string>
     <string name="colorpicker_recommended">Colores recomendados</string>
     <string name="colorpicker_confirm">Confirmar</string>
@@ -8000,7 +8005,11 @@
     <string name="theme_layout_ai_typography">Tipografía de respuestas de IA</string>
     <string name="theme_layout_ai_typography_desc">De una línea a un párrafo completo.</string>
     <string name="theme_layout_button">Margen derecho del botón de ajustes</string>
-    <string name="theme_layout_button_desc">Solo para el botón de ajustes de la entrada clásica.</string>
+    <string name="classic_chat_settings">Ajustes del chat</string>
+    <string name="classic_chat_model">Modelo de chat</string>
+    <string name="classic_message_hint">Mensaje…</string>
+    <string name="classic_device_context">Contexto del dispositivo</string>
+    <string name="theme_layout_button_desc">Espacio entre los ajustes y el botón de ventana flotante.</string>
     <string name="theme_layout_horizontal">Espacio horizontal del área de chat</string>
     <string name="theme_layout_horizontal_desc">Ajusta el espacio a ambos lados de los mensajes.</string>
     <string name="theme_layout_line">Multiplicador de altura de línea de IA</string>

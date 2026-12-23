@@ -1,8 +1,9 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.data.preferences.ApiPreferences
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
@@ -281,7 +281,7 @@ fun WaifuModeSettingsScreen(
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    ThemeWorkbenchSlider(
+                    WorkbenchSlider(
                         value = mergeSendDelayMs.toFloat(),
                         onValueChange = { newDelay ->
                             saveSettings {
@@ -336,7 +336,7 @@ fun WaifuModeSettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.width(30.dp)
                             )
-                            ThemeWorkbenchSlider(
+                            WorkbenchSlider(
                                 value = charDelay.toFloat(),
                                 onValueChange = { newDelay ->
                                     saveSettings {
@@ -431,7 +431,7 @@ fun WaifuModeSettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedTextField(
+                        OKTextField(
                             value = customPromptText,
                             onValueChange = { newText ->
                                 customPromptText = newText
@@ -600,7 +600,7 @@ fun WaifuModeSettingsScreen(
                             
                             var promptText by remember { mutableStateOf(selfiePrompt) }
                             
-                            OutlinedTextField(
+                            OKTextField(
                                 value = promptText,
                                 onValueChange = { newText ->
                                     promptText = newText

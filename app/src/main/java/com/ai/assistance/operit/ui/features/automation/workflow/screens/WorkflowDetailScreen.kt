@@ -1,5 +1,5 @@
 package com.ai.assistance.operit.ui.features.automation.workflow.screens
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.features.automation.workflow.components.WorkflowRunDetailsDialog
 
@@ -891,7 +891,7 @@ fun NodeDialog(
                         expanded = expanded,
                         onExpandedChange = { expanded = !expanded }
                     ) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = nodeTypes[nodeType] ?: "",
                             onValueChange = {},
                             readOnly = true,
@@ -921,7 +921,7 @@ fun NodeDialog(
                     }
                 }
 
-                OutlinedTextField(
+                OKTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.workflow_node_name_label)) },
@@ -956,7 +956,7 @@ fun NodeDialog(
                     }
                 )
 
-                OutlinedTextField(
+                OKTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.workflow_node_description_label)) },
@@ -980,7 +980,7 @@ fun NodeDialog(
                             expanded = actionTypeExpanded,
                             onExpandedChange = { actionTypeExpanded = !actionTypeExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = actionType,
                                 onValueChange = {
                                     actionType = it
@@ -1049,7 +1049,7 @@ fun NodeDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     // 参数名输入
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = param.key,
                                         onValueChange = { newKey ->
                                             val newList = actionConfigPairs.toMutableList()
@@ -1061,7 +1061,7 @@ fun NodeDialog(
                                     )
                                     
                                     // 参数值输入框（如果是引用则显示节点名称）
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = if (param.isReference) {
                                             // 显示引用节点的名称
                                             workflow.nodes.find { it.id == param.value }?.name
@@ -1218,7 +1218,7 @@ fun NodeDialog(
                             expanded = conditionOperatorExpanded,
                             onExpandedChange = { conditionOperatorExpanded = !conditionOperatorExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = conditionOperator.toDisplayText(),
                                 onValueChange = {},
                                 readOnly = true,
@@ -1256,7 +1256,7 @@ fun NodeDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = if (conditionLeftIsReference) {
                                     workflow.nodes.find { it.id == conditionLeftValue }?.name
                                         ?: stringResource(R.string.workflow_unknown_node)
@@ -1326,7 +1326,7 @@ fun NodeDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = if (conditionRightIsReference) {
                                     workflow.nodes.find { it.id == conditionRightValue }?.name
                                         ?: stringResource(R.string.workflow_unknown_node)
@@ -1399,7 +1399,7 @@ fun NodeDialog(
                             expanded = logicOperatorExpanded,
                             onExpandedChange = { logicOperatorExpanded = !logicOperatorExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = logicOperator.toDisplayText(),
                                 onValueChange = {},
                                 readOnly = true,
@@ -1440,7 +1440,7 @@ fun NodeDialog(
                             expanded = extractModeExpanded,
                             onExpandedChange = { extractModeExpanded = !extractModeExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = extractMode.toDisplayText(),
                                 onValueChange = {},
                                 readOnly = true,
@@ -1471,7 +1471,7 @@ fun NodeDialog(
 
                         when (extractMode) {
                             ExtractMode.REGEX, ExtractMode.JSON -> {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractExpression,
                                     onValueChange = { extractExpression = it },
                                     label = {
@@ -1488,7 +1488,7 @@ fun NodeDialog(
                                 )
 
                                 if (extractMode == ExtractMode.REGEX) {
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = extractGroupText,
                                         onValueChange = { extractGroupText = it },
                                         label = { Text(stringResource(R.string.workflow_group_index_label)) },
@@ -1497,7 +1497,7 @@ fun NodeDialog(
                                     )
                                 }
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractDefaultValue,
                                     onValueChange = { extractDefaultValue = it },
                                     label = { Text(stringResource(R.string.workflow_default_value_label)) },
@@ -1507,7 +1507,7 @@ fun NodeDialog(
                             }
 
                             ExtractMode.SUB -> {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractStartIndexText,
                                     onValueChange = { extractStartIndexText = it },
                                     label = { Text(stringResource(R.string.workflow_start_index_label)) },
@@ -1515,7 +1515,7 @@ fun NodeDialog(
                                     singleLine = true
                                 )
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractLengthText,
                                     onValueChange = { extractLengthText = it },
                                     label = { Text(stringResource(R.string.workflow_length_label)) },
@@ -1523,7 +1523,7 @@ fun NodeDialog(
                                     singleLine = true
                                 )
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractDefaultValue,
                                     onValueChange = { extractDefaultValue = it },
                                     label = { Text(stringResource(R.string.workflow_default_value_label)) },
@@ -1544,7 +1544,7 @@ fun NodeDialog(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                OutlinedTextField(
+                                                OKTextField(
                                                     value = if (other.isReference) {
                                                         workflow.nodes.find { it.id == other.value }?.name ?: stringResource(R.string.workflow_unknown_node)
                                                     } else {
@@ -1655,7 +1655,7 @@ fun NodeDialog(
                                 }
 
                                 if (extractUseFixed) {
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = extractFixedValue,
                                         onValueChange = { extractFixedValue = it },
                                         label = { Text(stringResource(R.string.workflow_fixed_integer_label)) },
@@ -1664,7 +1664,7 @@ fun NodeDialog(
                                     )
                                 }
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractRandomMinText,
                                     onValueChange = { extractRandomMinText = it },
                                     label = { Text(stringResource(R.string.workflow_min_value_label)) },
@@ -1672,7 +1672,7 @@ fun NodeDialog(
                                     singleLine = true
                                 )
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractRandomMaxText,
                                     onValueChange = { extractRandomMaxText = it },
                                     label = { Text(stringResource(R.string.workflow_max_value_label)) },
@@ -1701,7 +1701,7 @@ fun NodeDialog(
                                 }
 
                                 if (extractUseFixed) {
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = extractFixedValue,
                                         onValueChange = { extractFixedValue = it },
                                         label = { Text(stringResource(R.string.workflow_fixed_string_label)) },
@@ -1710,7 +1710,7 @@ fun NodeDialog(
                                     )
                                 }
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractRandomStringLengthText,
                                     onValueChange = { extractRandomStringLengthText = it },
                                     label = { Text(stringResource(R.string.workflow_string_length_label)) },
@@ -1718,7 +1718,7 @@ fun NodeDialog(
                                     singleLine = true
                                 )
 
-                                OutlinedTextField(
+                                OKTextField(
                                     value = extractRandomStringCharset,
                                     onValueChange = { extractRandomStringCharset = it },
                                     label = { Text(stringResource(R.string.workflow_charset_label)) },
@@ -1735,7 +1735,7 @@ fun NodeDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = if (extractSourceIsReference) {
                                         workflow.nodes.find { it.id == extractSourceValue }?.name
                                             ?: stringResource(R.string.workflow_unknown_node)
@@ -1810,7 +1810,7 @@ fun NodeDialog(
                             expanded = triggerTypeExpanded,
                             onExpandedChange = { triggerTypeExpanded = !triggerTypeExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = triggerTypes[triggerType] ?: "",
                                 onValueChange = {},
                                 readOnly = true,
@@ -1870,7 +1870,7 @@ fun NodeDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else if (triggerType != "manual") {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = triggerConfig,
                                 onValueChange = { triggerConfig = it },
                                 label = { Text(stringResource(R.string.workflow_trigger_config_json_label)) },
@@ -2151,7 +2151,7 @@ fun EditWorkflowDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                OKTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.workflow_name)) },
@@ -2159,7 +2159,7 @@ fun EditWorkflowDialog(
                     singleLine = true
                 )
 
-                OutlinedTextField(
+                OKTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.workflow_description)) },

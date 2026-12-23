@@ -28,7 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTextField as TextField
@@ -136,7 +136,7 @@ private fun BottomInputBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 输入框
-            OutlinedTextField(
+            OKTextField(
                 value = floatContext.userMessage,
                 onValueChange = { floatContext.userMessage = it },
                 placeholder = {

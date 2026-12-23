@@ -770,3 +770,15 @@ internal class ThemeStudioState(
         }
     }
 }
+
+/** 在一次撤销记录中写入公共文字。模式会整块覆盖输入区域，因此已有的覆盖层也要同步文字。 */
+internal fun ThemeScriptAppearance.withSharedInputPlaceholder(value: String?): ThemeScriptAppearance {
+    val input = surfaces["input"] ?: ThemeScriptSurface()
+    return copy(
+        surfaces = surfaces + ("input" to input.copy(placeholder = value)),
+        modes = modes.mapValues { (_, mode) ->
+            val variant = mode.surfaces["input"] ?: return@mapValues mode
+            mode.copy(surfaces = mode.surfaces + ("input" to variant.copy(placeholder = value)))
+        },
+    )
+}

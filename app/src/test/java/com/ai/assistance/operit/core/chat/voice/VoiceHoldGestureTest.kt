@@ -193,4 +193,27 @@ class VoiceHoldGestureTest {
         gesture.release(id)
         assertEquals(VoiceHoldAction.SEND, gesture.takeReleasedAction())
     }
+
+    @Test fun onlyClassicCanCancelBySlidingStraightUp() {
+        val (gesture, id) = prepared()
+        gesture.move(id, 180f, 652f)
+        assertEquals(VoiceHoldAction.SEND, gesture.state.action)
+        gesture.move(id, 180f, 653f, slideUpCancels = true)
+        assertEquals(VoiceHoldAction.SEND, gesture.state.action)
+        gesture.move(id, 180f, 652f, slideUpCancels = true)
+        gesture.release(id)
+        assertEquals(VoiceHoldAction.CANCEL, gesture.takeReleasedAction())
+        assertNull(gesture.takeReleasedAction())
+    }
+
+    @Test fun classicRespectsExplicitTranscriptionTargetAndReturnToOrigin() {
+        val (gesture, id) = prepared()
+        gesture.move(id, 280f, 550f, slideUpCancels = true)
+        assertEquals(VoiceHoldAction.TRANSCRIBE, gesture.state.action)
+        gesture.move(id, 180f, 550f, slideUpCancels = true)
+        assertEquals(VoiceHoldAction.CANCEL, gesture.state.action)
+        gesture.move(id, 180f, 700f, slideUpCancels = true)
+        gesture.release(id)
+        assertEquals(VoiceHoldAction.SEND, gesture.takeReleasedAction())
+    }
 }

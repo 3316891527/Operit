@@ -273,7 +273,6 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
     val disableStreamOutput by actualViewModel.disableStreamOutput.collectAsState()
     val disableUserPreferenceDescription by
             actualViewModel.disableUserPreferenceDescription.collectAsState()
-    val summaryTokenThreshold by actualViewModel.summaryTokenThreshold.collectAsState()
     val chatHistories by actualViewModel.chatHistories.collectAsState()
     val currentChatId by actualViewModel.currentChatId.collectAsState()
     val hasNewerDisplayHistory by actualViewModel.hasNewerDisplayHistory.collectAsState()
@@ -523,12 +522,6 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
 
     var bottomBarHeightPx by remember { mutableStateOf(0) }
     val bottomBarHeightDp = with(density) { bottomBarHeightPx.toDp() }
-    val classicSettingsBarBottomPadding =
-        if (bottomBarHeightDp > 36.dp) {
-            bottomBarHeightDp - 6.dp
-        } else {
-            18.dp
-        }
     val inputBarTranslationYPx =
         if (shouldUseChatLocalImeHandling && imeBottomPx > 0) {
             imeBottomPx.toFloat()
@@ -562,6 +555,70 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
                             paddingValues =
                                     PaddingValues(), // Padding is already handled by the parent Box
                             bottomInset = bottomBarHeightDp,
+                            controls = {
+                                if (inputStyle == UserPreferencesManager.INPUT_STYLE_CLASSIC && !isWorkspaceHubOpen &&
+                                    (isCurrentScreen || isThemePreview)
+                                ) {
+                                    key(activePrompt, currentChatId) {
+                                        ClassicChatSettingsBar(
+                                                actualViewModel = actualViewModel,
+                                                characterName = when (activePrompt) {
+                                                    is ActivePrompt.CharacterCard -> activeCharacterCard?.name.orEmpty()
+                                                    is ActivePrompt.CharacterGroup -> activeCharacterGroup?.name.orEmpty()
+                                                },
+                                                prompt = activePrompt,
+                                                currentChatId = currentChatId,
+                                                featureStates = featureStates,
+                                                onToggleFeature = { featureKey ->
+                                                    actualViewModel.toggleFeature(featureKey)
+                                                },
+                                                inputMenuRuntime = chatViewRuntime,
+                                                permissionLevel =
+                                                        actualViewModel.masterPermissionLevel
+                                                                .collectAsState()
+                                                                .value,
+                                                onSetPermissionLevel = actualViewModel::setMasterPermissionLevel,
+                                                enableThinkingMode = enableThinkingMode,
+                                                onToggleThinkingMode = { actualViewModel.toggleThinkingMode() },
+                                                thinkingOptionId = thinkingOptionId,
+                                                onThinkingOptionIdChange = {
+                                                    actualViewModel.updateThinkingOptionId(it)
+                                                },
+                                                enableMemoryAutoUpdate = enableMemoryAutoUpdate,
+                                                onToggleMemoryAutoUpdate = {
+                                                    actualViewModel.toggleMemoryAutoUpdate()
+                                                },
+                                                onNavigateToMemoryBase = onNavigateToMemoryBase,
+                                                onNavigateToModelConfig = onNavigateToModelConfig,
+                                                onNavigateToPackageManager = onNavigateToPackageManager,
+                                                enableTools = enableTools,
+                                                onToggleTools = { actualViewModel.toggleTools() },
+                                                toolPromptVisibility = toolPromptVisibility,
+                                                onSaveToolPromptVisibilityMap = { visibilityMap ->
+                                                    actualViewModel.saveToolPromptVisibilityMap(visibilityMap)
+                                                },
+                                                toolOrder = toolPromptOrder,
+                                                onSaveToolOrder = { order ->
+                                                    actualViewModel.saveToolPromptOrder(order)
+                                                },
+                                                disableUserPreferenceDescription =
+                                                        disableUserPreferenceDescription,
+                                                onToggleDisableUserPreferenceDescription = {
+                                                    actualViewModel.toggleDisableUserPreferenceDescription()
+                                                },
+                                                onManualMemoryUpdate = {
+                                                    actualViewModel.manuallyUpdateMemory()
+                                                },
+                                                characterCardBoundChatModelConfigId = characterCardBoundChatModelConfigId,
+                                                characterCardBoundChatModelIndex = characterCardBoundChatModelIndex,
+                                                characterCardBoundChatModelId = characterCardBoundChatModelId,
+                                                characterCardBoundMemoryProfileId = characterCardBoundMemoryProfileId
+                                        )
+                                    }
+                                } else {
+                                    Spacer(Modifier.height(52.dp))
+                                }
+                            },
                             actualViewModel = actualViewModel,
                             enableMessageDialogs = !isFloatingMode,
                             chatHistory = chatHistory,
@@ -610,81 +667,7 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
                             showChatFloatingDotsAnimation = showChatFloatingDotsAnimation,
                     )
 
-                    if (inputStyle == UserPreferencesManager.INPUT_STYLE_CLASSIC) {
-                        ClassicChatSettingsBar(
-                                actualViewModel = actualViewModel,
-                                modifier =
-                                        Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .padding(
-                                                        end = 4.dp,
-                                                        bottom = classicSettingsBarBottomPadding,
-                                                )
-                                                .graphicsLayer {
-                                                    translationY = -inputBarTranslationYPx
-                                                },
-                                currentChatId = currentChatId,
-                                featureStates = featureStates,
-                                onToggleFeature = { featureKey ->
-                                    actualViewModel.toggleFeature(featureKey)
-                                },
-                                inputMenuRuntime = chatViewRuntime,
-                                permissionLevel =
-                                        actualViewModel.masterPermissionLevel
-                                                .collectAsState()
-                                                .value,
-                                onSetPermissionLevel = actualViewModel::setMasterPermissionLevel,
-                                enableThinkingMode = enableThinkingMode,
-                                onToggleThinkingMode = { actualViewModel.toggleThinkingMode() },
-                                thinkingOptionId = thinkingOptionId,
-                                onThinkingOptionIdChange = {
-                                    actualViewModel.updateThinkingOptionId(it)
-                                },
-                                maxWindowSizeInK =
-                                        actualViewModel.maxWindowSizeInK.collectAsState().value,
-                                onContextLengthChange = {
-                                    actualViewModel.updateContextLength(it)
-                                },
-                                enableMemoryAutoUpdate = enableMemoryAutoUpdate,
-                                onToggleMemoryAutoUpdate = {
-                                    actualViewModel.toggleMemoryAutoUpdate()
-                                },
-                                summaryTokenThreshold = summaryTokenThreshold,
-                                onSummaryTokenThresholdChange = {
-                                    actualViewModel.updateSummaryTokenThreshold(it)
-                                },
-                                onNavigateToMemoryBase = onNavigateToMemoryBase,
-                                onNavigateToModelConfig = onNavigateToModelConfig,
-                                onNavigateToModelPrompts = onNavigateToModelPrompts,
-                                onNavigateToPackageManager = onNavigateToPackageManager,
-                                enableTools = enableTools,
-                                onToggleTools = { actualViewModel.toggleTools() },
-                                toolPromptVisibility = toolPromptVisibility,
-                                onSaveToolPromptVisibilityMap = { visibilityMap ->
-                                    actualViewModel.saveToolPromptVisibilityMap(visibilityMap)
-                                },
-                                toolOrder = toolPromptOrder,
-                                onSaveToolOrder = { order ->
-                                    actualViewModel.saveToolPromptOrder(order)
-                                },
-                                disableStreamOutput = disableStreamOutput,
-                                onToggleDisableStreamOutput = {
-                                    actualViewModel.toggleDisableStreamOutput()
-                                },
-                                disableUserPreferenceDescription =
-                                        disableUserPreferenceDescription,
-                                onToggleDisableUserPreferenceDescription = {
-                                    actualViewModel.toggleDisableUserPreferenceDescription()
-                                },
-                                onManualMemoryUpdate = {
-                                    actualViewModel.manuallyUpdateMemory()
-                                },
-                                characterCardBoundChatModelConfigId = characterCardBoundChatModelConfigId,
-                                characterCardBoundChatModelIndex = characterCardBoundChatModelIndex,
-                                characterCardBoundChatModelId = characterCardBoundChatModelId,
-                                characterCardBoundMemoryProfileId = characterCardBoundMemoryProfileId
-                        )
-                    }
+
                 }
 
                 Box(
@@ -1552,6 +1535,7 @@ private fun ChatInputBottomBar(
                 actualViewModel = actualViewModel,
                 userMessage = userMessage,
                 onUserMessageChange = { value -> handleUserMessageChange(value) },
+                onDictationChange = ::commitUserMessageChange,
                 enableEnterToSend = enableEnterToSend,
                 onSendMessage = sendMessage,
                 onRecordVoiceMessage = recordVoiceMessage,

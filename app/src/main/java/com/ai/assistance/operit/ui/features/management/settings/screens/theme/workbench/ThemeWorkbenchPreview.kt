@@ -99,7 +99,7 @@ internal fun ThemeWorkbenchPreview(
                     ) {
                         ThemePreviewMessage(user = true)
                         ThemePreviewMessage(user = false)
-                        ThemePreviewInput(layoutSettings.chatSettingsButtonEndPadding)
+                        ThemePreviewInput()
                         if (showComponentSamples) {
                             SettingsScene()
                             SidebarScene()

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common
 
+import com.ai.assistance.operit.ui.common.rememberLightTap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -15,9 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -41,7 +40,7 @@ internal fun ComposerMenuButton(
     val attachment = menu == ComposerMenu.Attachment
     val actionId = if (attachment) "composer.attachment" else "composer.settings"
     val colors = MaterialTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
+    val tick = rememberLightTap()
     val expanded = motion.expanded
     val progress by motion.buttonProgress
     fun canClick() = motion.isSettled && otherMenu?.isSettled != false
@@ -87,7 +86,7 @@ internal fun ComposerMenuButton(
                 if (canClick()) {
                     val opening = !motion.expanded
                     onClick()
-                    if (opening) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    if (opening) tick()
                 }
             },
             enabled = canClick(),

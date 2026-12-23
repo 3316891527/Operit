@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
 import com.ai.assistance.operit.ui.theme.script.ThemePageScaffold as Scaffold
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -370,7 +370,7 @@ private fun CategorySelector(
         onExpandedChange = { expanded = it && categories.isNotEmpty() },
         modifier = modifier
     ) {
-        OutlinedTextField(
+        OKTextField(
             value = selectedCategory,
             onValueChange = {},
             enabled = categories.isNotEmpty(),
@@ -496,7 +496,7 @@ private fun CreateCategoryDialog(
             Column {
                 Text(stringResource(R.string.category_name_hint))
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                OKTextField(
                     value = categoryName,
                     onValueChange = {
                         categoryName = it.lowercase()

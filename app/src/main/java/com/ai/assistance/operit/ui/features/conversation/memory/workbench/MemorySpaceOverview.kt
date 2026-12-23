@@ -4,7 +4,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -253,7 +253,7 @@ internal fun MemorySpaceOverview(onOpenSpace: (String) -> Unit, onOpenRecent: (S
     if (creating || renaming != null) {
         val target = renaming
         AlertDialog(onDismissRequest = { creating = false; renaming = null }, title = { Text(stringResource(if (target == null) R.string.memory_overview_create else R.string.memory_overview_rename)) }, text = {
-            OutlinedTextField(value = draft, onValueChange = { draft = it; nameError = false }, label = { Text(stringResource(R.string.memory_overview_name)) }, singleLine = true, isError = nameError, supportingText = { if (nameError) Text(stringResource(R.string.memory_workbench_duplicate_name)) })
+            OKTextField(value = draft, onValueChange = { draft = it; nameError = false }, label = { Text(stringResource(R.string.memory_overview_name)) }, singleLine = true, isError = nameError, supportingText = { if (nameError) Text(stringResource(R.string.memory_workbench_duplicate_name)) })
         }, confirmButton = {
             TextButton(enabled = !busy && draft.isNotBlank(), onClick = {
                 val name = draft.trim()

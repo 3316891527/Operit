@@ -29,7 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -262,7 +262,7 @@ private fun VoiceAutoAttachItemDialog(
                     checked = enabled,
                     onCheckedChange = { enabled = it }
                 )
-                OutlinedTextField(
+                OKTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = keywords,
                     onValueChange = { keywords = it },
@@ -318,7 +318,7 @@ private fun VoiceAutoAttachCreateDialog(
                     expanded = expanded,
                     onExpandedChange = { expanded = it }
                 ) {
-                    OutlinedTextField(
+                    OKTextField(
                         modifier = Modifier
                             .menuAnchor(
                                 type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,

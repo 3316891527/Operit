@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
 import android.os.Build
@@ -118,7 +118,7 @@ internal fun StudioProperties(state: ThemeStudioState) {
         } else if (state.target.kind == StudioKind.Palette) {
             StudioSection(stringResource(R.string.studio_palette)) {
                 if (state.appearance.typography.color != null) StudioHint(stringResource(R.string.studio_text_color_priority_hint))
-                OutlinedTextField(paletteQuery, { paletteQuery = it }, singleLine = true, placeholder = { Text(stringResource(R.string.studio_search_colors)) }, modifier = Modifier.fillMaxWidth())
+                OKTextField(paletteQuery, { paletteQuery = it }, singleLine = true, placeholder = { Text(stringResource(R.string.studio_search_colors)) }, modifier = Modifier.fillMaxWidth())
                 StudioColorHead()
                 ThemeScriptContract.colorTokens.filter { token -> token.contains(paletteQuery, true) || context.getString(ThemeStudioPaletteLabels.getValue(token)).contains(paletteQuery, true) }.forEach { token -> StudioColorRow(state, stringResource(ThemeStudioPaletteLabels.getValue(token)), token, ::color) }
             }
@@ -264,15 +264,31 @@ private fun StudioSurfaceProperties(state: ThemeStudioState, onColor: (String, S
     val message = target.id in setOf("userMessage", "assistantMessage")
     if (target.supports(StudioSurfaceControl.SystemBarIcons)) StudioStatusBarIconProperties(state)
     if (target.id == "input") StudioSection(stringResource(R.string.studio_input_placeholder)) {
+        val light = state.surface(forMode = "light").placeholder
+        val dark = state.surface(forMode = "dark").placeholder
+        var shared by remember(state, light == dark) { mutableStateOf(light == dark) }
         val placeholder = state.surface().placeholder
-        OutlinedTextField(
-            value = placeholder ?: stringResource(R.string.input_question_hint),
-            onValueChange = { value -> state.updateSurface { it.copy(placeholder = value) } },
+        fun setHint(value: String?) {
+            if (shared) state.updateAppearance { it.withSharedInputPlaceholder(value) }
+            else state.updateSurface { it.copy(placeholder = value) }
+        }
+        StudioChoices(shared, listOf(
+            true to stringResource(R.string.studio_placeholder_shared),
+            false to stringResource(R.string.studio_placeholder_separate),
+        )) { linked ->
+            shared = linked
+            if (linked && light != dark) setHint(placeholder)
+        }
+        OKTextField(
+            value = placeholder ?: stringResource(
+                if (state.previewInputStyle == "classic") R.string.classic_message_hint else R.string.input_question_hint,
+            ),
+            onValueChange = ::setHint,
             modifier = Modifier.fillMaxWidth(),
             supportingText = { StudioHint(stringResource(R.string.studio_input_placeholder_hint)) },
         )
         TextButton(
-            onClick = { state.updateSurface { it.copy(placeholder = null) } },
+            onClick = { setHint(null) },
             enabled = placeholder != null,
         ) { Text(stringResource(R.string.studio_input_placeholder_reset)) }
     }

@@ -1,8 +1,15 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptFilledTonalButton as FilledTonalButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 
 import android.Manifest
@@ -13,9 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,7 +34,6 @@ import androidx.core.content.ContextCompat
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.WakeWordPreferences
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
-import com.ai.assistance.operit.ui.features.management.settings.components.speech.CompactSwitchRow
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.*
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -37,8 +41,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechSectionLabel
 import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechWakeAttachments
-import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechWorkbenchCard
-import com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench.SpeechWorkbenchField
 
 /** 使用原有唤醒配置键，按监听、识别方式、唤醒后行为和附件组织。 */
 @Composable
@@ -47,7 +49,8 @@ fun WakeSettingsSection(modifier: Modifier = Modifier) {
     val isCurrentScreen = LocalIsCurrentScreen.current
     val prefs = remember { WakeWordPreferences(context.applicationContext) }
     val listening by prefs.alwaysListeningEnabledFlow.collectAsState(initial = WakeWordPreferences.DEFAULT_ALWAYS_LISTENING_ENABLED)
-    val savedPhrase by prefs.wakePhraseFlow.collectAsState(initial = null)
+    val savedPhrase by prefs.literalDraftFlow.collectAsState(initial = null)
+    val savedPattern by prefs.patternDraftFlow.collectAsState(initial = null)
     val regexEnabled by prefs.wakePhraseRegexEnabledFlow.collectAsState(initial = WakeWordPreferences.DEFAULT_WAKE_PHRASE_REGEX_ENABLED)
     val mode by prefs.wakeRecognitionModeFlow.collectAsState(initial = WakeWordPreferences.WakeRecognitionMode.STT)
     val templates by prefs.personalWakeTemplatesFlow.collectAsState(initial = emptyList())
@@ -81,129 +84,97 @@ fun WakeSettingsSection(modifier: Modifier = Modifier) {
         if (granted) enrollment = true
         else OKToast.warning(context, context.getString(R.string.microphone_permission_denied_toast), OKToast.LENGTH_SHORT).show()
     }
-    if (savedPhrase == null || savedTimeout == null || savedGreeting == null || savedGroup == null) {
+    if (savedPattern == null || savedPhrase == null || savedTimeout == null || savedGreeting == null || savedGroup == null) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         return
     }
     // 等实际配置到达再初始化输入，避免默认值闪回覆盖已发布的设置。
-    var phrase by remember { mutableStateOf(checkNotNull(savedPhrase)) }
-    var timeout by remember { mutableStateOf(checkNotNull(savedTimeout).toString()) }
-    var greeting by remember { mutableStateOf(checkNotNull(savedGreeting)) }
-    var group by remember { mutableStateOf(checkNotNull(savedGroup)) }
-    val phraseValid = phrase.isNotBlank() && (!regexEnabled || runCatching { Regex(phrase) }.isSuccess)
-    val timeoutValid = timeout.toIntOrNull()?.let { it in 1..600 } == true
-
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SpeechSectionLabel(stringResource(R.string.speech_workbench_wake_listening))
-        SpeechWorkbenchCard {
-            CompactSwitchRow(
-                title = stringResource(R.string.voice_wakeup_always_listen_title), description = stringResource(R.string.voice_wakeup_always_listen_desc), checked = listening,
-                onCheckedChange = { enabled ->
-                    if (enabled && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) listenPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    else save { prefs.saveAlwaysListeningEnabled(enabled) }
-                },
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            TextButton(onClick = {
-                try { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                catch (failure: Exception) {
-                    AppLogger.e("WakeSettings", "打开系统助手设置失败", failure)
-                    OKToast.error(context, context.getString(R.string.cannot_open_settings), OKToast.LENGTH_SHORT).show()
-                }
-            }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.default_assistant_guide_open_settings), Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
-            }
+    val phrase = checkNotNull(savedPhrase)
+    val pattern = checkNotNull(savedPattern)
+    val colors = MaterialTheme.colorScheme
+    var editPattern by remember { mutableStateOf(false) }
+    val badRegex = stringResource(R.string.speech_workbench_regex_error)
+    val timeoutHint = stringResource(R.string.voice_wakeup_inactivity_timeout_supporting)
+    val empty = stringResource(R.string.sv_required)
+    Column(modifier.fillMaxWidth()) {
+        WakeToggle(Icons.Default.Mic, R.string.sv_listen, listening, stringResource(R.string.sv_listen_help)) { enabled ->
+            if (enabled && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                listenPermission.launch(Manifest.permission.RECORD_AUDIO)
+            } else save { prefs.saveAlwaysListeningEnabled(enabled) }
         }
-        SpeechSectionLabel(stringResource(R.string.speech_workbench_wake_method))
-        SpeechWorkbenchCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mode == WakeWordPreferences.WakeRecognitionMode.STT,
-                    onClick = { save { prefs.saveWakeRecognitionMode(WakeWordPreferences.WakeRecognitionMode.STT) } },
-                    label = { Text(stringResource(R.string.speech_workbench_wake_stt)) }, modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = mode == WakeWordPreferences.WakeRecognitionMode.PERSONAL_TEMPLATE,
-                    onClick = { save { prefs.saveWakeRecognitionMode(WakeWordPreferences.WakeRecognitionMode.PERSONAL_TEMPLATE) } },
-                    label = { Text(stringResource(R.string.speech_workbench_wake_personal)) }, modifier = Modifier.weight(1f),
-                )
+        SpeechWorkbenchRow(stringResource(R.string.sv_assistant), stringResource(R.string.sv_system), {
+            try { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (failure: Exception) {
+                AppLogger.e("WakeSettings", "打开系统助手设置失败", failure)
+                OKToast.error(context, context.getString(R.string.cannot_open_settings), OKToast.LENGTH_SHORT).show()
             }
-            if (mode == WakeWordPreferences.WakeRecognitionMode.STT) {
-                SpeechWorkbenchField(
-                    stringResource(R.string.voice_wakeup_phrase_label), phrase,
-                    { value ->
-                        phrase = value
-                        if (value.isNotBlank() && (!regexEnabled || runCatching { Regex(value) }.isSuccess)) save { prefs.saveWakePhrase(value) }
-                    },
-                    placeholder = stringResource(R.string.voice_wakeup_phrase_supporting),
-                    error = if (!phraseValid) stringResource(R.string.speech_workbench_regex_error) else null,
-                )
-                Text(stringResource(R.string.speech_workbench_wake_local_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CompactSwitchRow(
-                    title = stringResource(R.string.voice_wakeup_regex_title), description = stringResource(R.string.voice_wakeup_regex_desc), checked = regexEnabled,
-                    onCheckedChange = { enabled ->
-                        if (!enabled || (phrase.isNotBlank() && runCatching { Regex(phrase) }.isSuccess)) {
-                            save {
-                                if (phrase.isNotBlank()) prefs.saveWakePhrase(phrase)
-                                prefs.saveWakePhraseRegexEnabled(enabled)
-                            }
-                        } else OKToast.warning(context, context.getString(R.string.speech_workbench_regex_error), OKToast.LENGTH_SHORT).show()
-                    },
-                )
-            } else {
-                Text(stringResource(R.string.voice_wakeup_personal_config_dialog_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(3) { index ->
-                        Surface(modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.small, color = if (index < templates.size) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
-                            Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(if (index < templates.size) Icons.Default.Check else Icons.Default.Mic, null, Modifier.size(18.dp))
-                                Text(stringResource(R.string.voice_wakeup_personal_config_step, index + 1), style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-                if (templates.isEmpty()) Text(stringResource(R.string.voice_wakeup_personal_no_templates), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) enrollment = true
-                        else enrollmentPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }) { Text(stringResource(R.string.voice_wakeup_personal_configure)) }
-                    OutlinedButton(modifier = Modifier.weight(1f), enabled = templates.isNotEmpty(), onClick = { save { prefs.savePersonalWakeTemplates(emptyList()) } }) { Text(stringResource(R.string.voice_wakeup_personal_clear)) }
+        }, icon = Icons.Default.Smartphone)
+        SpeechDivider()
+        SpeechSectionLabel(stringResource(R.string.sv_method))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(9.dp))
+            .background(colors.surfaceContainer).padding(3.dp)) {
+            listOf(WakeWordPreferences.WakeRecognitionMode.STT to R.string.voice_wakeup_phrase_label,
+                WakeWordPreferences.WakeRecognitionMode.PERSONAL_TEMPLATE to R.string.sv_personal).forEach { (value, label) ->
+                val shape = RoundedCornerShape(7.dp)
+                Box(Modifier.weight(1f).clip(shape).then(if (value == mode) Modifier.background(colors.surfaceContainerHighest) else Modifier)
+                    .clickable { save { prefs.saveWakeRecognitionMode(value) } }.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(label), fontSize = 13.sp, color = if (value == mode) colors.onSurface else colors.onSurfaceVariant)
                 }
             }
         }
-        SpeechSectionLabel(stringResource(R.string.speech_workbench_wake_after))
-        SpeechWorkbenchCard {
-            CompactSwitchRow(
-                title = stringResource(R.string.voice_wakeup_greeting_title), description = stringResource(R.string.voice_wakeup_greeting_desc), checked = greetingEnabled,
-                onCheckedChange = { save { prefs.saveWakeGreetingEnabled(it) } },
-            )
-            SpeechWorkbenchField(stringResource(R.string.voice_wakeup_greeting_text_label), greeting, { value -> greeting = value; save { prefs.saveWakeGreetingText(value.ifBlank { WakeWordPreferences.DEFAULT_WAKE_GREETING_TEXT }) } }, enabled = greetingEnabled)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            CompactSwitchRow(
-                title = stringResource(R.string.voice_wakeup_create_new_chat_title), description = stringResource(R.string.voice_wakeup_create_new_chat_desc), checked = newChat,
-                onCheckedChange = { save { prefs.saveWakeCreateNewChatOnWakeEnabled(it) } },
-            )
-            SpeechWorkbenchField(stringResource(R.string.voice_wakeup_auto_new_chat_group_label), group, { value -> group = value; save { prefs.saveAutoNewChatGroup(value.ifBlank { WakeWordPreferences.DEFAULT_AUTO_NEW_CHAT_GROUP }) } }, enabled = newChat)
-            SpeechWorkbenchField(
-                stringResource(R.string.voice_wakeup_inactivity_timeout_label), timeout,
-                { value ->
-                    timeout = value.filter(Char::isDigit)
-                    timeout.toIntOrNull()?.takeIf { it in 1..600 }?.let { seconds -> save { prefs.saveVoiceCallInactivityTimeoutSeconds(seconds) } }
-                }, keyboardType = KeyboardType.Number,
-                hint = stringResource(R.string.voice_wakeup_inactivity_timeout_supporting),
-                error = if (!timeoutValid) stringResource(R.string.voice_wakeup_inactivity_timeout_supporting) else null,
-            )
+        if (mode == WakeWordPreferences.WakeRecognitionMode.STT) {
+            if (!regexEnabled) SpeechProperty(stringResource(R.string.voice_wakeup_phrase_label), phrase,
+                validate = { if (it.isBlank()) empty else null }) { value -> save { prefs.saveWakeInput(value, false) } }
+            WakeToggle(Icons.Default.Code, R.string.sv_regex, regexEnabled) { checked ->
+                if (checked) editPattern = true else save { prefs.saveWakeInput(phrase, false) }
+            }
+            if (regexEnabled) SpeechAttribute(stringResource(R.string.voice_wakeup_regex_title), pattern, icon = Icons.Default.Edit) { editPattern = true }
+            if (editPattern) SpeechTextDialog(stringResource(R.string.voice_wakeup_regex_title), pattern, { editPattern = false },
+                placeholder = stringResource(R.string.sv_regex_example), multiline = true,
+                validate = { if (validSpeechExpression(it)) null else badRegex }) { value -> save { prefs.saveWakeInput(value, true) } }
+            Text(stringResource(R.string.speech_workbench_wake_local_hint), Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        } else {
+            SpeechWorkbenchRow(stringResource(R.string.sv_enroll), stringResource(R.string.sv_samples, templates.size), {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) enrollment = true
+                else enrollmentPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }, icon = Icons.Default.Mic)
+            if (templates.isNotEmpty()) TextButton(onClick = { save { prefs.savePersonalWakeTemplates(emptyList()) } }) {
+                Text(stringResource(R.string.voice_wakeup_personal_clear), color = colors.error)
+            }
         }
+        SpeechDivider()
+        SpeechSectionLabel(stringResource(R.string.sv_after))
+        WakeToggle(Icons.Default.RecordVoiceOver, R.string.sv_greet, greetingEnabled) { save { prefs.saveWakeGreetingEnabled(it) } }
+        if (greetingEnabled) SpeechProperty(stringResource(R.string.sv_reply), checkNotNull(savedGreeting), multiline = true) { value ->
+            save { prefs.saveWakeGreetingText(value) }
+        }
+        WakeToggle(Icons.Default.Add, R.string.sv_new_chat, newChat) { save { prefs.saveWakeCreateNewChatOnWakeEnabled(it) } }
+        if (newChat) SpeechProperty(stringResource(R.string.voice_wakeup_auto_new_chat_group_label), checkNotNull(savedGroup)) { value ->
+            save { prefs.saveAutoNewChatGroup(value) }
+        }
+        SpeechProperty(stringResource(R.string.sv_timeout), savedTimeout.toString(), keyboardType = KeyboardType.Number,
+            hint = timeoutHint, validate = { if (it.toIntOrNull()?.let { n -> n in 1..600 } == true) null else timeoutHint }) { value ->
+            save { prefs.saveVoiceCallInactivityTimeoutSeconds(value.toInt()) }
+        }
+        SpeechDivider()
         SpeechSectionLabel(stringResource(R.string.voice_keyword_attachments_title))
-        SpeechWorkbenchCard {
-            CompactSwitchRow(
-                title = stringResource(R.string.voice_keyword_attachments_enabled_title), description = stringResource(R.string.voice_keyword_attachments_enabled_desc), checked = attachEnabled,
-                onCheckedChange = { save { prefs.saveVoiceAutoAttachEnabled(it) } },
-            )
-            if (attachEnabled) SpeechWakeAttachments(items = attachItems, onChange = { save { prefs.saveVoiceAutoAttachItems(it) } })
-        }
+        WakeToggle(Icons.Default.AttachFile, R.string.voice_keyword_attachments_enabled_title, attachEnabled,
+            stringResource(R.string.voice_keyword_attachments_enabled_desc)) { save { prefs.saveVoiceAutoAttachEnabled(it) } }
+        if (attachEnabled) SpeechWakeAttachments(attachItems) { updated -> save { prefs.saveVoiceAutoAttachItems(updated) } }
     }
-    if (enrollment && isCurrentScreen) PersonalWakeEnrollmentDialog(wakePrefs = prefs, onDismiss = { enrollment = false })
+    if (enrollment && isCurrentScreen) PersonalWakeEnrollmentDialog(prefs, { enrollment = false }, phrase)
+}
+
+@Composable
+private fun WakeToggle(icon: ImageVector, label: Int, checked: Boolean, hint: String = "", update: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = update).heightIn(min = 52.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), fontSize = 14.sp)
+            if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked, onCheckedChange = null)
+    }
 }

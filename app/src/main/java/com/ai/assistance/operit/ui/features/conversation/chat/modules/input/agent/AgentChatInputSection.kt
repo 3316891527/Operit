@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
 
+import com.ai.assistance.operit.ui.common.rememberLightTap
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import kotlinx.coroutines.flow.StateFlow
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
@@ -36,7 +37,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -76,7 +76,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -169,9 +169,12 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.comm
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.PendingMessageQueuePanel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPermissionSegments
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.chatPermissionLabel
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.PendingQueueMessageItem
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPromptManagerDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.rememberMentionVisualTransformation
@@ -757,9 +760,11 @@ internal fun AgentChatInputContent(
         }
     }
 
+    val modelTap = rememberLightTap()
     val onModelSelectorClick: () -> Unit = {
         if (settingsMenu.isSettled && attachmentMenu.isSettled) {
             showExtraSettingsPopup.value = false
+            modelTap()
             showModelSelectorPopup.value = !showModelSelectorPopup.value
         }
     }
@@ -1032,7 +1037,7 @@ internal fun AgentChatInputContent(
                             .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = inputCardShape)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = userMessage,
                         onValueChange = onUserMessageChange,
                         visualTransformation = mentionVisualTransformation,
@@ -1310,7 +1315,7 @@ internal fun AgentChatInputContent(
                                 .themeScriptDecoration("composer", inputDecorationOpacity, drawFill = false, originalShape = inputCardShape)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = userMessage,
                             onValueChange = onUserMessageChange,
                             visualTransformation = mentionVisualTransformation,
@@ -1864,6 +1869,7 @@ private fun AgentModelSelectorItem(
     onInfoClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val tick = rememberLightTap()
     val showAutoGlmError: () -> Unit = {
         OKToast.warning(
             context,
@@ -1894,7 +1900,7 @@ private fun AgentModelSelectorItem(
                 .heightIn(min = 36.dp)
                 .then(
                     if (allowCollapse) {
-                        Modifier.clickable { onExpandedChange(!expanded) }
+                        Modifier.clickable { tick(); onExpandedChange(!expanded) }
                     } else {
                         Modifier
                     },
@@ -1991,12 +1997,14 @@ private fun AgentModelSelectorItem(
                                     )
                                     .clickable {
                                         if (hasMultipleModels) {
+                                            tick()
                                             expandedConfigId = if (isExpanded) null else config.id
                                         } else {
                                             val singleModelName = modelList.firstOrNull().orEmpty()
                                             if (singleModelName.contains("autoglm", ignoreCase = true)) {
                                                 showAutoGlmError()
                                             } else {
+                                                tick()
                                                 onSelectModel(config.id, 0)
                                                 onExpandedChange(false)
                                             }
@@ -2084,6 +2092,7 @@ private fun AgentModelSelectorItem(
                                                     if (modelName.contains("autoglm", ignoreCase = true)) {
                                                         showAutoGlmError()
                                                     } else {
+                                                        tick()
                                                         onSelectModel(config.id, index)
                                                         onExpandedChange(false)
                                                         expandedConfigId = null
@@ -2182,7 +2191,6 @@ internal fun AgentExtraSettingsPopup(
 
     var showMemoryDropdown by remember { mutableStateOf(false) }
     var showToolPermissionDropdown by remember { mutableStateOf(false) }
-    var showPluginDropdown by remember { mutableStateOf(false) }
     var showToolPromptManagerDialog by remember { mutableStateOf(false) }
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
@@ -2198,9 +2206,7 @@ internal fun AgentExtraSettingsPopup(
         )
     }
     val inputMenuTogglesBySlot = inputMenuToggles.groupBy { toggle -> InputMenuToggleSlots.normalize(toggle.slot) }
-    val defaultInputMenuToggles = inputMenuTogglesBySlot[InputMenuToggleSlots.DEFAULT].orEmpty()
-    val pluginInputMenuToggles =
-        inputMenuTogglesBySlot[InputMenuToggleSlots.GENERAL].orEmpty() + defaultInputMenuToggles
+    val pluginInputMenuToggles = inputMenuTogglesBySlot.pluginMenuItems()
     val scope = rememberCoroutineScope()
 
     val buildMemoryAutoSaveDetail: suspend () -> String = {
@@ -2327,17 +2333,20 @@ internal fun AgentExtraSettingsPopup(
                         },
                     )
 
-                    AgentPluginSettingsGroupItem(
-                        toggles = pluginInputMenuToggles,
-                        expanded = showPluginDropdown,
-                        onExpandedChange = { showPluginDropdown = it },
-                        onToggleInfoClick = { title, description -> infoPopupContent = title to description },
-                        onInfoClick = {
-                            infoPopupContent =
-                                context.getString(R.string.agent_menu_plugins) to
-                                    context.getString(R.string.manage_packages)
-                        },
-                    )
+                    if (pluginInputMenuToggles.isNotEmpty()) {
+                        var showPluginDropdown by remember { mutableStateOf(false) }
+                        AgentPluginSettingsGroupItem(
+                            toggles = pluginInputMenuToggles,
+                            expanded = showPluginDropdown,
+                            onExpandedChange = { showPluginDropdown = it },
+                            onToggleInfoClick = { title, description -> infoPopupContent = title to description },
+                            onInfoClick = {
+                                infoPopupContent =
+                                    context.getString(R.string.agent_menu_plugins) to
+                                        context.getString(R.string.manage_packages)
+                            },
+                        )
+                    }
                 }
             }
             ToolPromptManagerDialog(
@@ -2583,12 +2592,7 @@ private fun AgentToolsPermissionGroupItem(
     onInfoClick: () -> Unit,
 ) {
     val effectiveLevel = if (enableTools) permissionLevel else PermissionLevel.FORBID
-    val valueText =
-        when (effectiveLevel) {
-            PermissionLevel.ALLOW -> stringResource(R.string.permission_level_allow)
-            PermissionLevel.ASK -> stringResource(R.string.permission_level_ask)
-            PermissionLevel.FORBID -> stringResource(R.string.agent_menu_permission_disabled)
-        }
+    val valueText = effectiveLevel.chatPermissionLabel()
 
     AgentSettingsGroupHeader(
         title = stringResource(R.string.agent_menu_tools),
@@ -2607,7 +2611,7 @@ private fun AgentToolsPermissionGroupItem(
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            AgentPermissionSegmentedControl(
+            ToolPermissionSegments(
                 selectedLevel = effectiveLevel,
                 onSelectPermissionLevel = onSelectPermissionLevel,
             )
@@ -2631,87 +2635,6 @@ private fun AgentToolsPermissionGroupItem(
                     fontSize = 13.sp,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AgentPermissionSegmentedControl(
-    selectedLevel: PermissionLevel,
-    onSelectPermissionLevel: (PermissionLevel) -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.permission_level),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-        listOf(PermissionLevel.FORBID, PermissionLevel.ASK, PermissionLevel.ALLOW).forEach { level ->
-            val isSelected = selectedLevel == level
-            val label =
-                when (level) {
-                    PermissionLevel.ALLOW -> stringResource(R.string.permission_level_allow)
-                    PermissionLevel.ASK -> stringResource(R.string.permission_level_ask)
-                    PermissionLevel.FORBID -> stringResource(R.string.agent_menu_permission_disabled)
-                }
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                        .border(
-                            1.dp,
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
-                            },
-                            RoundedCornerShape(999.dp),
-                        )
-                        .padding(horizontal = 10.dp)
-                        .clickable { onSelectPermissionLevel(level) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color =
-                        if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (level != PermissionLevel.ALLOW) {
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-        }
         }
     }
 }

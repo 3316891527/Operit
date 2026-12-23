@@ -1,10 +1,12 @@
 # 缺陷、崩溃与性能修复
+- [工作区文本编码与大文件打开](workspace-text-io/index.md)
 - [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
 
 - [Token 统计样本与来源覆盖](token-stats-sample-coverage/index.md)
 
 - [Token 统计运行质量、计价与配置显示修补](token-statistics-quality-pricing/index.md)
 
+- [语音服务设置键盘留白与试听按钮](speech-workbench-ime/index.md)
 - [硅基流动音频格式、请求重试与临时错误显示](voice-input-audio-retry/index.md)
 
 修复既有行为、兼容性、崩溃和资源开销问题。

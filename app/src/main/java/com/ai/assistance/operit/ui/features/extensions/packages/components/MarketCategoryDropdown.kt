@@ -19,7 +19,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.api.MarketV2ManifestCategory
 import com.ai.assistance.operit.ui.components.ActionSheetItem
 import com.ai.assistance.operit.ui.components.menu.WorkbenchDropdownMenu
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 /** Shared market selector with a theme-aware, scrollable popup menu. */
@@ -41,7 +41,7 @@ fun MarketCategoryDropdown(
     }
 
     Box(modifier = modifier) {
-        OutlinedTextField(
+        OKTextField(
             value = selectedLabel,
             onValueChange = {},
             label = { Text(stringResource(R.string.market_detail_category_label)) },

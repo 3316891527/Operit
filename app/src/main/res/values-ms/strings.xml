@@ -91,6 +91,11 @@
     <string name="colorpicker_apply">Gunakan</string>
     <string name="colorpicker_apply_rgb">Gunakan RGB</string>
     <string name="colorpicker_apply_hsv">Gunakan HSV</string>
+    <string name="picker_hue">Rona</string>
+    <string name="picker_saturation">Ketepuan</string>
+    <string name="picker_value">Kecerahan</string>
+    <string name="picker_opacity">Kelegapan</string>
+    <string name="picker_presets">Pratetap</string>
     <string name="colorpicker_recently_used">Baru digunakan</string>
     <string name="colorpicker_recommended">Warna yang disyorkan</string>
     <string name="colorpicker_confirm">Sahkan</string>
@@ -7931,7 +7936,11 @@
     <string name="theme_layout_ai_typography">Tipografi balasan AI</string>
     <string name="theme_layout_ai_typography_desc">Daripada satu baris hingga satu perenggan.</string>
     <string name="theme_layout_button">Jidar kanan butang tetapan sembang</string>
-    <string name="theme_layout_button_desc">Hanya untuk butang tetapan input klasik.</string>
+    <string name="classic_chat_settings">Tetapan sembang</string>
+    <string name="classic_chat_model">Model sembang</string>
+    <string name="classic_message_hint">Mesej…</string>
+    <string name="classic_device_context">Konteks peranti</string>
+    <string name="theme_layout_button_desc">Jarak antara tetapan dan butang tetingkap terapung.</string>
     <string name="theme_layout_horizontal">Ruang mendatar kawasan sembang</string>
     <string name="theme_layout_horizontal_desc">Laraskan ruang kosong pada kedua-dua sisi kawasan mesej.</string>
     <string name="theme_layout_line">Pengganda tinggi baris balasan AI</string>

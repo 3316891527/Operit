@@ -26,7 +26,7 @@ import com.ai.assistance.operit.data.config.model.ModelConfigSelection
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.features.management.settings.model.WorkspaceGroupButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 /** 按当前组筛选候选项，同名型号以配置与型号共同识别。 */
@@ -57,7 +57,7 @@ internal fun SubagentModelPicker(
         scrollable = false,
     ) {
         WorkspaceGroupButton(name = groupName, onClick = onGroupClick)
-        OutlinedTextField(
+        OKTextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),

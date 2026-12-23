@@ -49,7 +49,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -323,7 +323,7 @@ internal fun RecoverySqlCard(
             AssistChip({ viewModel.setSqlText(DataRecoveryViewModel.SAFE_VARIANTS_QUERY) }, { Text(stringResource(R.string.data_recovery_variants_size)) }, enabled = !busy)
             AssistChip({ viewModel.setSqlText(DataRecoveryViewModel.SAFE_CHATS_QUERY) }, { Text(stringResource(R.string.data_recovery_chats_fields)) }, enabled = !busy)
         }
-        OutlinedTextField(
+        OKTextField(
             value = state.sqlText,
             onValueChange = viewModel::setSqlText,
             modifier = Modifier.fillMaxWidth(),
@@ -462,13 +462,9 @@ internal fun SnapshotScopeSheet(
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
                     SnapshotScopeRow(stringResource(R.string.data_recovery_snapshot_core_data), true, restoring)
-                    if (restore == null) {
-                        SnapshotScopeRow(stringResource(R.string.backup_snapshot_models), true, restoring)
-                    } else {
-                        restore.manifest.configurationFiles?.let { paths ->
-                            snapshotConfigLabels(paths).forEach { label ->
-                                SnapshotScopeRow(stringResource(label), true, restoring)
-                            }
+                    restore?.manifest?.configurationFiles?.let { paths ->
+                        snapshotConfigLabels(paths).forEach { label ->
+                            SnapshotScopeRow(stringResource(label), true, restoring)
                         }
                     }
                     SnapshotScopeRow(stringResource(R.string.data_recovery_snapshot_terminal_data), includeTerminal, restoring)

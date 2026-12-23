@@ -20,7 +20,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
 
@@ -69,7 +69,7 @@ internal fun EditorSettingsScreen(settings: EditorSettings, change: ((EditorSett
                     var symbols by remember(settings.symbols) { mutableStateOf(settings.symbols) }
                     val validSymbols = symbols.length <= 512 && '\n' !in symbols && '\r' !in symbols
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        OutlinedTextField(symbols, { symbols = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = settings.showSymbols,
+                        OKTextField(symbols, { symbols = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = settings.showSymbols,
                             label = { Text(stringResource(R.string.workspace_editor_custom_symbols)) }, isError = !validSymbols)
                         TextButton(onClick = { val value = symbols; change { it.copy(symbols = value) } },
                             enabled = settings.showSymbols && validSymbols && symbols != settings.symbols) { Text(stringResource(R.string.save)) }

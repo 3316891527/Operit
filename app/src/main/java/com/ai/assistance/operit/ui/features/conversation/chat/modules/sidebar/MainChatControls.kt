@@ -1,11 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
+import com.ai.assistance.operit.data.preferences.UserPreferencesManager
+import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,15 +14,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceHubPage
 import kotlinx.coroutines.flow.collect
 
-/** 主聊天页保留一行透明操作区，标题与入口共用菜单按钮的高度。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 经典聊天由消息页放置双行顶栏；工作台和 Agent 仍使用外层单行控件。 */
 @Composable
 fun MainChatControls(modifier: Modifier = Modifier) {
+    val page by LocalMainChatViewModel.current.workspaceHubPage.collectAsState()
+    if (page == WorkspaceHubPage.CHAT &&
+        LocalThemePreferenceSnapshot.current.inputStyle == UserPreferencesManager.INPUT_STYLE_CLASSIC
+    ) return
+    ChatControls(modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ChatControls(modifier: Modifier, classic: ClassicHeader? = null) {
     val viewModel = LocalMainChatViewModel.current
     val openSidebar = LocalOpenMainChatSidebar.current
     val currentChatId by viewModel.currentChatId.collectAsState()
@@ -76,5 +85,6 @@ fun MainChatControls(modifier: Modifier = Modifier) {
         onLaunchFloatingWindow = { dismissKeyboard(); launchFloatingWindow() },
         onOpenWorkspace = { dismissKeyboard(); viewModel.onWorkspaceHubButtonClick() },
         modifier = modifier,
+        classic = classic,
     )
 }

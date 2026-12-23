@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.BorderStroke
@@ -27,7 +28,7 @@ import com.ai.assistance.operit.ui.features.management.settings.screens.theme.Th
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeSampleAnchor
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -75,7 +76,7 @@ internal fun ThemeWorkbenchAvatarEditor(
                     " · ${avatarCornerRadiusInput.toInt()} dp",
                 style = MaterialTheme.typography.bodySmall,
             )
-            ThemeWorkbenchSlider(
+            WorkbenchSlider(
                 avatarCornerRadiusInput,
                 { editorSession.setFloat("avatar_corner_radius", it) },
                 valueRange = 0f..16f,
@@ -131,7 +132,7 @@ internal fun ThemeWorkbenchAvatarEditor(
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        OKTextField(
             globalUserNameInput,
             onGlobalUserNameInputChange,
             Modifier.fillMaxWidth(),

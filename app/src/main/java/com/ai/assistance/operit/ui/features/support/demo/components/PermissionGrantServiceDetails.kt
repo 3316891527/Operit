@@ -10,7 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,7 +103,7 @@ private fun AccessibilityInstallConfirmation(onDismiss: () -> Unit, onConfirm: (
                 PermissionDetailCopy(stringResource(R.string.accessibility_risk_warning_message))
                 PermissionDetailCopy(stringResource(R.string.permission_grant_accessibility_risk_usage))
                 PermissionDetailCopy(stringResource(R.string.accessibility_risk_warning_input))
-                OutlinedTextField(
+                OKTextField(
                     value = text,
                     onValueChange = {
                         text = it

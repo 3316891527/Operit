@@ -4,7 +4,7 @@ import com.ai.assistance.operit.ui.theme.script.ThemeGif
 import com.ai.assistance.operit.ui.theme.script.playThemeGifs
 import com.ai.assistance.operit.ui.theme.script.drawThemeLayer
 import com.ai.assistance.operit.data.theme.script.ThemeScriptLayer
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -83,7 +83,7 @@ internal fun StudioResources(state: ThemeStudioState, onImport: () -> Unit) {
     val folders = if (query.isEmpty() && state.resourceFilter == "all") state.folders.filter { it != "assets" && it.substringBeforeLast('/') == state.currentFolder } else emptyList()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(state.resourceQuery, { state.resourceQuery = it }, singleLine = true, placeholder = { Text(stringResource(R.string.studio_search_resources)) }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.weight(1f))
+            OKTextField(state.resourceQuery, { state.resourceQuery = it }, singleLine = true, placeholder = { Text(stringResource(R.string.studio_search_resources)) }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.weight(1f))
             IconButton(onClick = { state.resourceList = !state.resourceList }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.studio_switch_resource_view)) }
             Box {
                 IconButton(onClick = { addMenu = true }) { Icon(Icons.Default.Add, stringResource(R.string.studio_add_resource)) }
@@ -173,7 +173,7 @@ internal fun StudioAssetPicker(state: ThemeStudioState, fontsOnly: Boolean, titl
     var query by remember { mutableStateOf("") }
     val files = (if (fontsOnly) state.fontAssets else state.imageAssets).filter { (id, path) -> allowed(id) && (query.isBlank() || path.contains(query, true) || id.contains(query, true)) }.toList().sortedBy { it.second }
     StudioFullSheet(title, onClose) {
-        OutlinedTextField(query, { query = it }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(stringResource(R.string.studio_search_resources)) }, modifier = Modifier.fillMaxWidth().padding(12.dp))
+        OKTextField(query, { query = it }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(stringResource(R.string.studio_search_resources)) }, modifier = Modifier.fillMaxWidth().padding(12.dp))
         if (files.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { StudioHint(stringResource(R.string.studio_import_first)) }
         else LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(files, key = { it.first }) { (id, path) -> Column(Modifier.clickable { onChoose(id) }) { StudioAssetThumbnail(state.images.getValue(id), Modifier.fillMaxWidth().aspectRatio(1.15f)); Text(path.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); StudioHint(path.substringBeforeLast('/')) } }
@@ -184,7 +184,7 @@ internal fun StudioAssetPicker(state: ThemeStudioState, fontsOnly: Boolean, titl
 @Composable
 internal fun StudioNameDialog(state: ThemeStudioState, title: String, initial: String, onClose: () -> Unit, onConfirm: (String) -> Unit) {
     var value by remember(initial) { mutableStateOf(initial) }
-    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = { Column { OutlinedTextField(value, { value = it }, singleLine = true, label = { Text(stringResource(R.string.studio_name)) }); state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } }, confirmButton = { TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(R.string.studio_save)) } }, dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.studio_cancel)) } })
+    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = { Column { OKTextField(value, { value = it }, singleLine = true, label = { Text(stringResource(R.string.studio_name)) }); state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } }, confirmButton = { TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(R.string.studio_save)) } }, dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.studio_cancel)) } })
 }
 
 @Composable
@@ -193,7 +193,7 @@ private fun StudioMoveResourceDialog(state: ThemeStudioState, id: String, onClos
     var filename by remember { mutableStateOf(path.substringAfterLast('/')) }
     var folder by remember { mutableStateOf(path.substringBeforeLast('/')) }
     StudioFullSheet(stringResource(R.string.studio_move_rename), onClose) {
-        OutlinedTextField(filename, { filename = it }, label = { Text(stringResource(R.string.studio_filename)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(12.dp))
+        OKTextField(filename, { filename = it }, label = { Text(stringResource(R.string.studio_filename)) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(12.dp))
         StudioHint(stringResource(R.string.studio_choose_folder))
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) { items(state.folders) { target ->
             Row(Modifier.fillMaxWidth().clickable { folder = target }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = folder == target, onClick = { folder = target }); Icon(Icons.Default.Folder, null, tint = StudioAccent); Text(target, Modifier.padding(start = 10.dp)) }

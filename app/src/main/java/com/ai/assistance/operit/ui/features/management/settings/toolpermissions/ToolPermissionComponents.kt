@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.toolpermissions
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -134,7 +134,7 @@ internal fun PermissionFilters(
 
 @Composable
 internal fun PermissionSearch(query: String, onQuery: (String) -> Unit) {
-    OutlinedTextField(
+    OKTextField(
         value = query,
         onValueChange = onQuery,
         modifier = Modifier.fillMaxWidth(),

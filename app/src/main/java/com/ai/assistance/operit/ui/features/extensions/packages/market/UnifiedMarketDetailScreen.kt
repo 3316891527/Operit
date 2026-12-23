@@ -43,7 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.SecondaryTabRow
@@ -1072,7 +1072,7 @@ fun UnifiedMarketDetailCommentDialog(
         onDismissRequest = { if (!isPosting) onDismiss() },
         title = { Text(text = stringResource(R.string.mcp_plugin_add_comment)) },
         text = {
-            OutlinedTextField(
+            OKTextField(
                 value = commentText,
                 onValueChange = onCommentTextChange,
                 modifier = Modifier.fillMaxWidth(),

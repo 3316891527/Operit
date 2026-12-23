@@ -665,8 +665,8 @@ android {
         applicationId = "com.ai.assistance.operit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 100
-        versionName = "2.0.0+12"
+        versionCode = 101
+        versionName = "2.0.0+13"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -1127,8 +1127,6 @@ dependencies {
     implementation(libs.poi.ooxml)
     implementation(libs.poi.scratchpad)
 
-    // Color picker for theme customization
-    implementation(libs.colorpicker)
     implementation(libs.backdrop)
     implementation(libs.liquid)
     

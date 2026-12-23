@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -164,7 +164,7 @@ fun MnnModelDownloadScreen(
                             color = MaterialTheme.colorScheme.surface,
                             shadowElevation = 2.dp
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 modifier = Modifier

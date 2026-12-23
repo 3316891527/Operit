@@ -37,17 +37,16 @@ internal fun MainChatControlsContent(
     onLaunchFloatingWindow: () -> Unit,
     onOpenWorkspace: () -> Unit,
     modifier: Modifier = Modifier,
+    classic: ClassicHeader? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val workspaceVisible = workspacePage != WorkspaceHubPage.CHAT
     val contentColor = themeScriptContentColor("appBar", getTextColorForBackground(if (workspaceVisible) colors.surface else colors.background))
     val shape = themeScriptShape("appBar", androidx.compose.ui.graphics.RectangleShape)
-    Row(
-        modifier = modifier.fillMaxWidth().height(44.dp)
-            .background(themeScriptFill("appBar", if (workspaceVisible) colors.surface.copy(alpha = 1f) else Color.Transparent), shape)
-            .themeScriptDecoration("appBar", drawFill = false, originalShape = shape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val bar = modifier.fillMaxWidth()
+        .background(themeScriptFill("appBar", if (workspaceVisible) colors.surface.copy(alpha = 1f) else Color.Transparent), shape)
+        .themeScriptDecoration("appBar", drawFill = false, originalShape = shape)
+    val menu: @Composable () -> Unit = {
         ThemeScriptIconButton(
             actionId = "appBar.menu",
             onClick = onOpenSidebar,
@@ -57,17 +56,8 @@ internal fun MainChatControlsContent(
                 ThemeScriptIcon("appBar.menu", Icons.Default.Menu, stringResource(R.string.menu), tint = contentColor, modifier = Modifier.size(22.dp))
             }
         }
-        Text(
-            text = title,
-            themeTarget = "chat.title",
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            style = themeScriptTextStyle("appBar", MaterialTheme.typography.titleSmall),
-            fontWeight = FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textStroke = themeTextStroke("appBar"),
-        )
+    }
+    val actions: @Composable RowScope.() -> Unit = {
         ThemeScriptIconButton(
             actionId = "appBar.floating",
             selected = isFloatingMode,
@@ -97,6 +87,25 @@ internal fun MainChatControlsContent(
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+    }
+    if (classic != null) {
+        ClassicChatHeader(classic, contentColor, bar, menu, actions)
+    } else {
+        Row(bar.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            menu()
+            Text(
+                text = title,
+                themeTarget = "chat.title",
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                style = themeScriptTextStyle("appBar", MaterialTheme.typography.titleSmall),
+                fontWeight = FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textStroke = themeTextStroke("appBar"),
+            )
+            actions()
         }
     }
 }

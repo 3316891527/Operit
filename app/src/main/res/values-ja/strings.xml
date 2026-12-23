@@ -1155,7 +1155,11 @@
     <string name="theme_layout_ai_typography">AI 返信の文字組み</string>
     <string name="theme_layout_ai_typography_desc">一行の文字から、段落全体まで。</string>
     <string name="theme_layout_button">チャット設定ボタンの右余白</string>
-    <string name="theme_layout_button_desc">クラシック入力の設定ボタンにのみ適用されます。</string>
+    <string name="classic_chat_settings">チャット設定</string>
+    <string name="classic_chat_model">チャットモデル</string>
+    <string name="classic_message_hint">メッセージ…</string>
+    <string name="classic_device_context">端末の情報</string>
+    <string name="theme_layout_button_desc">設定とフローティングウィンドウボタンの間隔。</string>
     <string name="theme_layout_horizontal">チャット領域の左右余白</string>
     <string name="theme_layout_horizontal_desc">メッセージ領域の左右の余白を調整します。</string>
     <string name="theme_layout_line">AI 返信の行高倍率</string>
@@ -1261,6 +1265,11 @@
     <string name="colorpicker_apply">アプリケーション</string>
     <string name="colorpicker_apply_rgb">RGBを適用する</string>
     <string name="colorpicker_apply_hsv">HSV を適用する</string>
+    <string name="picker_hue">色相</string>
+    <string name="picker_saturation">彩度</string>
+    <string name="picker_value">明度</string>
+    <string name="picker_opacity">不透明度</string>
+    <string name="picker_presets">プリセット</string>
     <string name="colorpicker_recently_used">最近使用した</string>
     <string name="colorpicker_recommended">おすすめのカラー</string>
     <string name="colorpicker_confirm">OK</string>

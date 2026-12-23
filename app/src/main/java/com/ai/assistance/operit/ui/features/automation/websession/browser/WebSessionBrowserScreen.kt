@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.material3.TextButton
@@ -461,7 +461,7 @@ private fun PendingDialogOverlay(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (dialog.type.equals("prompt", ignoreCase = true)) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = promptValue,
                         onValueChange = onPromptValueChange,
                         modifier = Modifier.fillMaxWidth(),

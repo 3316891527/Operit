@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.bubble
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
+import com.ai.assistance.operit.ui.components.slider.WorkbenchRangeSlider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -35,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.LocalInlineEditor
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.ThemeFieldAnchor
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchRangeSlider
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench.ThemeWorkbenchSlider
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -297,7 +297,7 @@ private fun BubbleValueSlider(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        ThemeWorkbenchSlider(
+        WorkbenchSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
             valueRange = range,
@@ -324,7 +324,7 @@ private fun BubbleRegionSlider(
             "$label  ${(region.start * 100).roundToInt()}% – ${(region.endInclusive * 100).roundToInt()}%",
             style = MaterialTheme.typography.bodySmall,
         )
-        ThemeWorkbenchRangeSlider(
+        WorkbenchRangeSlider(
             value = region,
             onValueChange = { onValueChange(validBubbleRegion(it.start, it.endInclusive)) },
             valueRange = 0.05f..0.95f,

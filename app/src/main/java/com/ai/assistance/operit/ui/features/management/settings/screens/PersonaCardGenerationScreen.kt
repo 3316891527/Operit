@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.management.settings.screens
 
 import androidx.compose.material.icons.automirrored.filled.Send
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
@@ -574,7 +574,7 @@ fun PersonaCardGenerationScreen(
 
                     // 选择不同角色卡
                     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = activeCard?.name ?: context.getString(R.string.no_character_card),
                             onValueChange = {},
                             readOnly = true,
@@ -632,7 +632,7 @@ fun PersonaCardGenerationScreen(
                             title = { Text(context.getString(R.string.new_character_card)) },
                             text = {
                                 Column {
-                                    OutlinedTextField(
+                                    OKTextField(
                                         value = newCardName,
                                         onValueChange = { newCardName = it },
                                         singleLine = true,
@@ -703,7 +703,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 角色名称
-                    OutlinedTextField(
+                    OKTextField(
                         value = editName,
                         onValueChange = { newValue ->
                             editName = newValue
@@ -723,7 +723,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 角色描述
-                    OutlinedTextField(
+                    OKTextField(
                         value = editDescription,
                         onValueChange = { newValue ->
                             editDescription = newValue
@@ -743,7 +743,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 角色设定
-                    OutlinedTextField(
+                    OKTextField(
                         value = editCharacterSetting,
                         onValueChange = { newValue ->
                             editCharacterSetting = newValue
@@ -763,7 +763,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 开场白
-                    OutlinedTextField(
+                    OKTextField(
                         value = editOpeningStatement,
                         onValueChange = { newValue ->
                             editOpeningStatement = newValue
@@ -783,7 +783,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 其他内容（聊天）
-                    OutlinedTextField(
+                    OKTextField(
                         value = editOtherContentChat,
                         onValueChange = { newValue ->
                             editOtherContentChat = newValue
@@ -803,7 +803,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
 
                     // 其他内容（语音）
-                    OutlinedTextField(
+                    OKTextField(
                         value = editOtherContentVoice,
                         onValueChange = { newValue ->
                             editOtherContentVoice = newValue
@@ -823,7 +823,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 高级自定义提示词
-                    OutlinedTextField(
+                    OKTextField(
                         value = editAdvancedCustomPrompt,
                         onValueChange = { newValue ->
                             editAdvancedCustomPrompt = newValue
@@ -843,7 +843,7 @@ fun PersonaCardGenerationScreen(
                     Spacer(Modifier.height(8.dp))
                     
                     // 备注信息
-                    OutlinedTextField(
+                    OKTextField(
                         value = editMarks,
                         onValueChange = { newValue ->
                             editMarks = newValue
@@ -965,7 +965,7 @@ fun PersonaCardGenerationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(
+                        OKTextField(
                             value = userInput,
                             onValueChange = { userInput = it },
                             modifier = Modifier

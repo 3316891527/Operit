@@ -1,12 +1,9 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
-import androidx.compose.material.icons.automirrored.filled.List
 
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -19,137 +16,112 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.api.chat.model.ModelListFetcher
 import com.ai.assistance.operit.api.speech.tts.TtsServiceFactory.VoiceServiceType
-import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreferences.TtsProfile
 import com.ai.assistance.operit.data.preferences.SpeechServicesPreferences.TtsHttpConfig
-import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
-import com.ai.assistance.operit.api.speech.tts.DoubaoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.DoubaoVoiceProvider
 import com.ai.assistance.operit.api.speech.tts.HttpTtsResponsePipelineStep
-import com.ai.assistance.operit.api.speech.tts.MimoVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.OpenAIRealtimeVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.OpenAIVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.SiliconFlowVoiceProvider
-import com.ai.assistance.operit.api.speech.tts.SimpleVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.MimoVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIRealtimeVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.OpenAIVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.remote.SiliconFlowVoiceProvider
+import com.ai.assistance.operit.api.speech.tts.provider.local.SimpleVoiceProvider
 import com.ai.assistance.operit.api.speech.tts.TtsService
-import com.ai.assistance.operit.api.speech.tts.VoiceListFetcher
+import com.ai.assistance.operit.api.speech.tts.catalog.VoiceListFetcher
 
 @Composable
-internal fun TtsProfileEditor(draft: TtsProfileDraft, onChange: (TtsProfileDraft) -> Unit) {
-    val context = LocalContext.current
+internal fun TtsProfileEditor(draft: TtsProfileDraft, added: Set<String>, onChange: (TtsProfileDraft) -> Unit) {
     val profile = draft.profile
     val config = profile.httpConfig
     val type = profile.serviceType
     val adjustments = draft.adjustmentControls()
     var enginePanel by remember { mutableStateOf(false) }
     fun updateConfig(updated: TtsHttpConfig) { onChange(draft.copy(profile = profile.copy(httpConfig = updated))) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SpeechSectionLabel(stringResource(R.string.speech_workbench_connection))
-        SpeechWorkbenchCard {
-            SpeechWorkbenchRow(
-                stringResource(R.string.speech_services_tts_engine),
-                stringResource(type.titleRes()),
-                { enginePanel = true },
-                description = stringResource(if (type.local) R.string.speech_workbench_local else R.string.speech_workbench_online),
-                icon = Icons.AutoMirrored.Filled.VolumeUp,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            when (type) {
-                VoiceServiceType.SIMPLE_TTS -> SystemTtsFields(profile, ::updateConfig)
-                VoiceServiceType.SHERPA_ONNX_TTS -> {
-                    InstalledSpeechModelField(com.ai.assistance.operit.data.resources.models.SpeechModelPurpose.TTS, profile.vitsConfig.installedModelKey) { model ->
-                        onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(installedModelKey = model.key, speakerId = "0"))))
+    var advanced by remember(type) { mutableStateOf(false) }
+    Column {
+        SpeechAttribute(stringResource(R.string.sv_provider), stringResource(type.titleRes())) { enginePanel = true }
+        key(type) {
+            CompositionLocalProvider(LocalSpeechProperties provides true) {
+                when (type) {
+                    VoiceServiceType.SIMPLE_TTS -> SystemTtsFields(profile, ::updateConfig)
+                    VoiceServiceType.SHERPA_ONNX_TTS -> {
+                        InstalledSpeechModelField(com.ai.assistance.operit.data.resources.models.SpeechModelPurpose.TTS, profile.vitsConfig.installedModelKey) { model ->
+                            onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(installedModelKey = model.key, speakerId = "0"))))
+                        }
+                        InstalledSpeechSpeakerField(profile.vitsConfig.installedModelKey, profile.vitsConfig.speakerId) { speakerId ->
+                            onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = speakerId))))
+                        }
                     }
-                    InstalledSpeechSpeakerField(profile.vitsConfig.installedModelKey, profile.vitsConfig.speakerId) { speakerId ->
-                        onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = speakerId))))
+                    VoiceServiceType.ELEVENLABS_TTS,
+                    VoiceServiceType.DEEPGRAM_TTS,
+                    VoiceServiceType.AZURE_TTS,
+                    VoiceServiceType.INWORLD_TTS,
+                    -> PartnerTtsFields(type, config, ::updateConfig)
+                    VoiceServiceType.VITS_TTS -> {
+                        SpeechWorkbenchField(stringResource(R.string.speech_services_vits_package_path), profile.vitsConfig.packagePath, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(packagePath = it)))) }, placeholder = stringResource(R.string.speech_services_vits_package_path_placeholder), hint = stringResource(R.string.speech_services_vits_package_path_hint))
+                        SpeechWorkbenchField(stringResource(R.string.speech_services_vits_speaker_id), profile.vitsConfig.speakerId, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = it)))) }, hint = stringResource(R.string.speech_services_vits_speaker_id_hint))
                     }
-                }
-                VoiceServiceType.VITS_TTS -> {
-                    SpeechWorkbenchField(stringResource(R.string.speech_services_vits_package_path), profile.vitsConfig.packagePath, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(packagePath = it)))) }, placeholder = stringResource(R.string.speech_services_vits_package_path_placeholder), hint = stringResource(R.string.speech_services_vits_package_path_hint))
-                    SpeechWorkbenchField(stringResource(R.string.speech_services_vits_speaker_id), profile.vitsConfig.speakerId, { onChange(draft.copy(profile = profile.copy(vitsConfig = profile.vitsConfig.copy(speakerId = it)))) }, hint = stringResource(R.string.speech_services_vits_speaker_id_hint))
-                }
-                else -> {
-                    if (type != VoiceServiceType.SILICONFLOW_TTS) SpeechWorkbenchField(
-                        stringResource(type.urlLabel()), config.urlTemplate, { updateConfig(config.copy(urlTemplate = it)) },
-                        placeholder = stringResource(type.urlPlaceholder()),
-                        hint = if (type == VoiceServiceType.HTTP_TTS) "" else stringResource(type.urlHint()),
-                    )
-                    SpeechWorkbenchField(
-                        stringResource(if (type == VoiceServiceType.DOUBAO_TTS) R.string.speech_services_doubao_token else R.string.speech_services_http_api_key),
-                        config.apiKey, { updateConfig(config.copy(apiKey = it)) }, secret = true,
-                    )
-                    if (type != VoiceServiceType.HTTP_TTS) OnlineTtsVoiceFields(profile, ::updateConfig)
+                    else -> {
+                        if (type != VoiceServiceType.SILICONFLOW_TTS) SpeechWorkbenchField(
+                            stringResource(if (type == VoiceServiceType.HTTP_TTS) R.string.speech_services_http_url_template else R.string.sv_endpoint), config.urlTemplate, { updateConfig(config.copy(urlTemplate = it)) },
+                            placeholder = stringResource(type.urlPlaceholder()),
+                            hint = if (type == VoiceServiceType.HTTP_TTS) "" else stringResource(type.urlHint()),
+                        )
+                        SpeechWorkbenchField(
+                            stringResource(if (type == VoiceServiceType.DOUBAO_TTS) R.string.speech_services_doubao_token else R.string.sv_secret),
+                            config.apiKey, { updateConfig(config.copy(apiKey = it)) }, secret = true,
+                        )
+                        if (type != VoiceServiceType.HTTP_TTS) OnlineTtsVoiceFields(profile, ::updateConfig)
+                    }
                 }
             }
         }
-        if (type == VoiceServiceType.HTTP_TTS) SpeechWorkbenchCard {
-            SpeechWorkbenchFold(stringResource(R.string.advanced_settings), stringResource(R.string.speech_workbench_http_advanced_hint)) {
-                var methodPanel by remember { mutableStateOf(false) }
-                SpeechWorkbenchRow(stringResource(R.string.speech_services_http_method), config.httpMethod, { methodPanel = true })
-                if (methodPanel) SpeechChoicePanel(
-                    title = stringResource(R.string.speech_services_http_method),
-                    choices = listOf(SpeechChoice("GET", "GET"), SpeechChoice("POST", "POST")),
-                    selected = config.httpMethod,
-                    onSelect = { updateConfig(config.copy(httpMethod = it)); methodPanel = false },
-                    onDismiss = { methodPanel = false },
-                )
-                SpeechWorkbenchField(stringResource(R.string.speech_services_http_content_type), config.contentType, { updateConfig(config.copy(contentType = it)) })
-                SpeechWorkbenchField(
-                    stringResource(R.string.speech_services_http_headers), draft.headers, { onChange(draft.copy(headers = it)) }, multiline = true,
-                    error = if (runCatching { parseStringMap(draft.headers) }.isFailure) stringResource(R.string.speech_services_http_headers_error) else null,
-                )
-                if (config.httpMethod == "POST") SpeechWorkbenchField(
-                    stringResource(R.string.speech_services_http_request_body), config.requestBody, { updateConfig(config.copy(requestBody = it)) }, multiline = true, placeholder = stringResource(R.string.speech_services_http_request_body_placeholder),
-                )
-                SpeechWorkbenchField(
-                    stringResource(R.string.speech_services_http_response_pipeline), draft.responsePipeline, { onChange(draft.copy(responsePipeline = it)) }, multiline = true,
-                    hint = stringResource(R.string.speech_services_http_response_pipeline_hint),
-                    error = if (runCatching { HttpTtsResponsePipelineStep.parseList(draft.responsePipeline) }.isFailure) stringResource(R.string.speech_services_http_response_pipeline_error) else null,
-                )
+        if (type == VoiceServiceType.HTTP_TTS) {
+            SpeechWorkbenchRow(stringResource(R.string.sv_request), config.httpMethod, { advanced = true }, icon = Icons.Default.Code)
+            if (advanced) HttpSpeechOptions(draft, { advanced = false }, onChange)
+        }
+        if (type == VoiceServiceType.VITS_TTS) {
+            val label = stringResource(R.string.speech_services_vits_options)
+            val invalid = stringResource(R.string.speech_services_vits_options_error)
+            SpeechWorkbenchRow(label, "JSON", { advanced = true })
+            if (advanced) SpeechTextDialog(label, draft.options, { advanced = false }, multiline = true,
+                validate = { if (runCatching { parseStringMap(it) }.isFailure) invalid else null }) {
+                onChange(draft.copy(options = it))
             }
         }
-        if (type == VoiceServiceType.VITS_TTS) SpeechWorkbenchCard {
-            SpeechWorkbenchFold(stringResource(R.string.speech_services_vits_options), stringResource(R.string.speech_services_vits_options_hint)) {
-                SpeechWorkbenchField(
-                    stringResource(R.string.speech_services_vits_options), draft.options, { onChange(draft.copy(options = it)) }, multiline = true,
-                    error = if (runCatching { parseStringMap(draft.options) }.isFailure) stringResource(R.string.speech_services_vits_options_error) else null,
-                )
+        SpeechDivider()
+        if (adjustments.rate || adjustments.pitch) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.sv_voice), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = { onChange(draft.copy(profile = profile.copy(speechRate = 1f, pitch = 1f))) }) {
+                    Text(stringResource(R.string.reset_to_default))
+                }
             }
-        }
-        SpeechSectionLabel(stringResource(R.string.speech_workbench_voice_style))
-        SpeechWorkbenchCard {
-            if (adjustments.rate || adjustments.pitch) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (adjustments.rate) Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.speech_services_tts_speech_rate_value, profile.speechRate), style = MaterialTheme.typography.bodySmall)
-                        WorkbenchSlider(value = profile.speechRate, onValueChange = { onChange(draft.copy(profile = profile.copy(speechRate = it))) }, valueRange = 0.5f..2.0f, steps = 5)
-                    }
-                    if (adjustments.pitch) Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.speech_services_tts_pitch_value, profile.pitch), style = MaterialTheme.typography.bodySmall)
-                        WorkbenchSlider(value = profile.pitch, onValueChange = { onChange(draft.copy(profile = profile.copy(pitch = it))) }, valueRange = 0.5f..2.0f, steps = 5)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (adjustments.rate) Column(Modifier.weight(1f)) {
+                    SpeechGain(stringResource(R.string.sv_rate), profile.speechRate, if (type == VoiceServiceType.INWORLD_TTS) 1.5f else 2f) {
+                        onChange(draft.copy(profile = profile.copy(speechRate = it)))
                     }
                 }
-                if (type == VoiceServiceType.MIMO_TTS) Text(
-                    stringResource(R.string.speech_workbench_mimo_adjustment_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (adjustments.pitch) Column(Modifier.weight(1f)) {
+                    SpeechGain(stringResource(R.string.sv_pitch), profile.pitch, 2f) {
+                        onChange(draft.copy(profile = profile.copy(pitch = it)))
+                    }
+                }
             }
-            TtsCleanerEditor(profile.cleanerRegexs) { onChange(draft.copy(profile = profile.copy(cleanerRegexs = it))) }
+            if (type == VoiceServiceType.MIMO_TTS) Text(stringResource(R.string.speech_workbench_mimo_adjustment_hint),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        SpeechRules(profile) { onChange(draft.copy(profile = it)) }
     }
-    if (enginePanel) SpeechChoicePanel(
-        title = stringResource(R.string.speech_services_tts_engine),
-        choices = VoiceServiceType.values().map { SpeechChoice(it.name, context.getString(it.titleRes()), context.getString(if (it.local) R.string.speech_workbench_local else R.string.speech_workbench_online)) },
+    if (enginePanel) SpeechProviderPicker(
+        tts = true, added = added,
         selected = type.name,
         onSelect = { name ->
             val selected = VoiceServiceType.valueOf(name)
-            val selectedConfig = if (selected == VoiceServiceType.DOUBAO_TTS && type != selected) config.copy(urlTemplate = DoubaoVoiceProvider.DEFAULT_ENDPOINT_URL, voiceId = DoubaoVoiceProvider.DEFAULT_VOICE_ID, contentType = "application/json") else config
-            onChange(draft.copy(profile = profile.copy(serviceType = selected, httpConfig = selectedConfig)))
+            if (selected != type) onChange(draft.withProvider(selected))
             enginePanel = false
         },
         onDismiss = { enginePanel = false },
@@ -210,10 +182,9 @@ private fun OnlineTtsVoiceFields(profile: TtsProfile, onChange: (TtsHttpConfig) 
     val type = profile.serviceType
     var panel by remember(type) { mutableStateOf<String?>(null) }
     var remoteVoices by remember(type, config.urlTemplate, config.apiKey) { mutableStateOf<List<TtsService.Voice>>(emptyList()) }
-    var models by remember(type, config.urlTemplate, config.apiKey) { mutableStateOf<List<SpeechChoice>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember(type, config.urlTemplate, config.apiKey) { mutableStateOf<String?>(null) }
-    var revision by remember { mutableStateOf(0) }
+    var revision by remember(type, config.urlTemplate, config.apiKey) { mutableStateOf(0) }
     val presets = remember(type) { when (type) {
         VoiceServiceType.SILICONFLOW_TTS -> SiliconFlowVoiceProvider.getAvailableVoices(context)
         VoiceServiceType.MIMO_TTS -> MimoVoiceProvider.AVAILABLE_VOICES
@@ -222,98 +193,34 @@ private fun OnlineTtsVoiceFields(profile: TtsProfile, onChange: (TtsHttpConfig) 
         VoiceServiceType.OPENAI_TTS -> OpenAIVoiceProvider.AVAILABLE_VOICES
         else -> emptyList()
     } }
-    LaunchedEffect(panel, revision, type, config.urlTemplate, config.apiKey) {
+    LaunchedEffect(revision, type, config.urlTemplate, config.apiKey) {
         error = null
-        if (panel == null || type != VoiceServiceType.OPENAI_TTS || config.urlTemplate.isBlank()) return@LaunchedEffect
+        if (revision == 0 || type != VoiceServiceType.OPENAI_TTS || config.urlTemplate.isBlank()) return@LaunchedEffect
         loading = true
         try {
-            if (panel == "model") models = ModelListFetcher.getModelsList(context = context, apiKey = config.apiKey, apiEndpoint = config.urlTemplate, apiProviderType = ApiProviderType.OPENAI_GENERIC).getOrThrow().map { SpeechChoice(it.id, it.name, it.id) }
-            else remoteVoices = VoiceListFetcher.getVoicesList(apiKey = config.apiKey, ttsEndpointUrl = config.urlTemplate).getOrThrow()
+            remoteVoices = VoiceListFetcher.getVoicesList(apiKey = config.apiKey, ttsEndpointUrl = config.urlTemplate).getOrThrow()
         } catch (failure: CancellationException) { throw failure
         } catch (failure: Exception) {
-            AppLogger.e("SpeechTtsChoices", "读取服务模型或音色失败", failure)
+            AppLogger.e("SpeechTtsChoices", "读取服务音色失败", failure)
             error = failure.localizedMessage ?: failure.javaClass.simpleName
         } finally { loading = false }
     }
     SpeechWorkbenchField(
-        stringResource(if (type == VoiceServiceType.DOUBAO_TTS) R.string.speech_services_doubao_appid else R.string.speech_services_openai_model),
+        stringResource(if (type == VoiceServiceType.DOUBAO_TTS) R.string.speech_services_doubao_appid else R.string.model),
         config.modelName, { onChange(config.copy(modelName = it)) },
-        hint = when (type) {
-            VoiceServiceType.SILICONFLOW_TTS -> stringResource(R.string.speech_services_siliconflow_model_name_hint)
-            VoiceServiceType.MINIMAX_TTS -> stringResource(R.string.speech_services_minimax_model_name_hint)
-            VoiceServiceType.MIMO_TTS -> stringResource(R.string.speech_services_mimo_model_name_hint)
-            VoiceServiceType.OPENAI_WS_TTS -> stringResource(R.string.speech_services_openai_ws_model_hint)
-            else -> ""
-        },
-        trailing = if (type == VoiceServiceType.OPENAI_TTS) { { IconButton(onClick = { panel = "model" }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.speech_services_openai_model_select), Modifier.size(20.dp)) } } } else null,
     )
-    SpeechWorkbenchField(
-        stringResource(R.string.speech_services_openai_voice_id), config.voiceId, { onChange(config.copy(voiceId = it)) },
-        multiline = type == VoiceServiceType.MIMO_TTS,
-        hint = when (type) {
-            VoiceServiceType.SILICONFLOW_TTS -> stringResource(R.string.speech_services_siliconflow_voice_id_hint)
-            VoiceServiceType.MINIMAX_TTS -> stringResource(R.string.speech_services_minimax_voice_id_hint)
-            VoiceServiceType.MIMO_TTS -> stringResource(R.string.speech_services_mimo_voice_id_hint)
-            VoiceServiceType.DOUBAO_TTS -> stringResource(R.string.speech_services_doubao_voice_id_hint)
-            VoiceServiceType.OPENAI_WS_TTS -> stringResource(R.string.speech_services_openai_ws_voice_id_hint)
-            else -> ""
-        },
-        trailing = { IconButton(onClick = { panel = "voice" }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.speech_services_openai_voice_select), Modifier.size(20.dp)) } },
-    )
-    val selection = panel
-    if (selection != null) SpeechChoicePanel(
-        title = stringResource(if (selection == "model") R.string.speech_services_openai_model_select else R.string.speech_services_openai_voice_select),
-        choices = if (selection == "model") models else (remoteVoices + presets).distinctBy { it.id }.map { SpeechChoice(it.id, it.name, it.id) },
-        selected = if (selection == "model") config.modelName else config.voiceId,
-        onSelect = { if (selection == "model") onChange(config.copy(modelName = it)) else onChange(config.copy(voiceId = it)); panel = null },
-        onDismiss = { panel = null },
-        manualValue = if (selection == "model") config.modelName else config.voiceId,
-        loading = loading, error = error, onRefresh = if (type == VoiceServiceType.OPENAI_TTS) ({ revision++ }) else null,
+    SpeechAttribute(stringResource(R.string.sv_voice_id), config.voiceId) { panel = "voice" }
+    if (panel != null) SpeechChoicePanel(
+        title = stringResource(R.string.speech_services_openai_voice_select),
+        choices = (remoteVoices + presets).distinctBy { it.id }.map { SpeechChoice(it.id, it.name, it.id) },
+        selected = config.voiceId,
+        onSelect = { onChange(config.copy(voiceId = it)); panel = null },
+        onDismiss = { panel = null }, manualValue = config.voiceId,
+        loading = loading, error = error,
+        onRefresh = if (type == VoiceServiceType.OPENAI_TTS && config.urlTemplate.isNotBlank()) ({ revision++ }) else null,
     )
 }
 
-@Composable
-private fun TtsCleanerEditor(rules: List<String>, onChange: (List<String>) -> Unit) {
-    val context = LocalContext.current
-    var templates by remember { mutableStateOf(false) }
-    SpeechWorkbenchFold(
-        stringResource(R.string.speech_services_tts_cleaner_title),
-        stringResource(R.string.speech_workbench_cleaner_count, rules.count { it.isNotBlank() }),
-    ) {
-        rules.forEachIndexed { index, rule ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                SpeechWorkbenchField(
-                    stringResource(R.string.speech_workbench_rule_number, index + 1), rule, { value -> onChange(rules.toMutableList().apply { this[index] = value }) }, Modifier.weight(1f),
-                    error = if (rule.isNotBlank() && runCatching { Regex(rule) }.isFailure) stringResource(R.string.speech_workbench_regex_error) else null,
-                )
-                IconButton(onClick = { onChange(rules.filterIndexed { i, _ -> i != index }) }) { Icon(Icons.Default.Delete, stringResource(R.string.speech_services_tts_cleaner_delete), Modifier.size(20.dp)) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = { onChange(rules + "") }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.speech_services_tts_cleaner_add)) }
-            TextButton(onClick = { templates = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.speech_services_tts_cleaner_template)) }
-        }
-    }
-    if (templates) SpeechChoicePanel(
-        title = stringResource(R.string.speech_services_tts_cleaner_template),
-        choices = listOf(
-            SpeechChoice("\\*[^*]+\\*", context.getString(R.string.speech_services_tts_cleaner_template_asterisk)),
-            SpeechChoice("\\*\\*[^*]+\\*\\*", context.getString(R.string.speech_services_tts_cleaner_template_double_asterisk)),
-            SpeechChoice("\\([^)]+\\)", context.getString(R.string.speech_services_tts_cleaner_template_parenthesis)),
-            SpeechChoice("（[^）]+）", context.getString(R.string.speech_services_tts_cleaner_template_chinese_parenthesis)),
-            SpeechChoice("<[^>]+>", context.getString(R.string.speech_services_tts_cleaner_template_xml)),
-        ), selected = "", onSelect = { onChange(rules + it); templates = false }, onDismiss = { templates = false },
-    )
-}
-
-private fun VoiceServiceType.urlLabel(): Int = when (this) {
-    VoiceServiceType.HTTP_TTS -> R.string.speech_services_http_url_template
-    VoiceServiceType.MINIMAX_TTS -> R.string.speech_services_minimax_url
-    VoiceServiceType.MIMO_TTS -> R.string.speech_services_mimo_url
-    VoiceServiceType.DOUBAO_TTS -> R.string.speech_services_doubao_url
-    VoiceServiceType.OPENAI_WS_TTS -> R.string.speech_services_openai_ws_url
-    else -> R.string.speech_services_openai_url
-}
 private fun VoiceServiceType.urlPlaceholder(): Int = when (this) {
     VoiceServiceType.HTTP_TTS -> R.string.speech_services_http_url_placeholder
     VoiceServiceType.MINIMAX_TTS -> R.string.speech_services_minimax_url_placeholder
@@ -328,4 +235,38 @@ private fun VoiceServiceType.urlHint(): Int = when (this) {
     VoiceServiceType.DOUBAO_TTS -> R.string.speech_services_doubao_url_hint
     VoiceServiceType.OPENAI_WS_TTS -> R.string.speech_services_openai_ws_url_hint
     else -> R.string.speech_services_openai_url_hint
+}
+
+/** 高级字段在对话框中一并确认，避免把半段 JSON 或取消的请求头写入自动保存队列。 */
+@Composable
+private fun HttpSpeechOptions(original: TtsProfileDraft, dismiss: () -> Unit, apply: (TtsProfileDraft) -> Unit) {
+    var config by remember { mutableStateOf(original.profile.httpConfig) }
+    var headers by remember { mutableStateOf(original.headers) }
+    var pipeline by remember { mutableStateOf(original.responsePipeline) }
+    val validHeaders = remember(headers) { runCatching { parseStringMap(headers) }.isSuccess }
+    val validPipeline = remember(pipeline) { runCatching { HttpTtsResponsePipelineStep.parseList(pipeline) }.isSuccess }
+    SpeechWorkbenchSheet(stringResource(R.string.sv_request), dismiss) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("GET", "POST").forEach { method ->
+                FilterChip(selected = config.httpMethod == method, label = { Text(method) },
+                    onClick = { config = config.copy(httpMethod = method) })
+            }
+        }
+        SpeechWorkbenchField(stringResource(R.string.speech_services_http_content_type), config.contentType,
+            { config = config.copy(contentType = it) })
+        SpeechWorkbenchField(stringResource(R.string.speech_services_http_headers), headers, { headers = it },
+            multiline = true, error = if (!validHeaders) stringResource(R.string.speech_services_http_headers_error) else null)
+        if (config.httpMethod == "POST") SpeechWorkbenchField(
+            stringResource(R.string.speech_services_http_request_body), config.requestBody,
+            { config = config.copy(requestBody = it) }, multiline = true,
+            placeholder = stringResource(R.string.speech_services_http_request_body_placeholder),
+        )
+        SpeechWorkbenchField(stringResource(R.string.speech_services_http_response_pipeline), pipeline, { pipeline = it },
+            multiline = true, hint = stringResource(R.string.speech_services_http_response_pipeline_hint),
+            error = if (!validPipeline) stringResource(R.string.speech_services_http_response_pipeline_error) else null)
+        SpeechActions(dismiss, validHeaders && validPipeline, {
+            apply(original.copy(profile = original.profile.copy(httpConfig = config), headers = headers, responsePipeline = pipeline))
+            dismiss()
+        })
+    }
 }

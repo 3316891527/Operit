@@ -3,7 +3,7 @@ package com.ai.assistance.operit.ui.features.extensions.packages.screens
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
 import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
 
@@ -622,7 +622,7 @@ fun MCPConfigScreen(
                                 }
                             }
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = repoUrlInput,
                                 onValueChange = { repoUrlInput = it },
                                 label = { Text(stringResource(R.string.repo_link)) },
@@ -640,7 +640,7 @@ fun MCPConfigScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = zipFilePath,
                                     onValueChange = { /* 只读 */ },
                                     label = { Text(stringResource(R.string.plugin_zip_file)) },
@@ -659,7 +659,7 @@ fun MCPConfigScreen(
                             // 连接远程服务
                             Text(stringResource(R.string.enter_remote_service_info), style = MaterialTheme.typography.bodyMedium)
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = remoteEndpointInput,
                                 onValueChange = { remoteEndpointInput = it },
                                 label = { Text(stringResource(R.string.host_address)) },
@@ -676,7 +676,7 @@ fun MCPConfigScreen(
                                 expanded = remoteConnectionTypeExpanded,
                                 onExpandedChange = { remoteConnectionTypeExpanded = !remoteConnectionTypeExpanded },
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
@@ -705,7 +705,7 @@ fun MCPConfigScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = remoteBearerToken,
                                 onValueChange = { remoteBearerToken = it },
                                 label = { Text(stringResource(R.string.mcp_remote_bearer_token)) },
@@ -725,7 +725,7 @@ fun MCPConfigScreen(
                             // 配置导入
                             Text(stringResource(R.string.mcp_paste_config_json), style = MaterialTheme.typography.bodyMedium)
 
-                            OutlinedTextField(
+                            OKTextField(
                                 value = configJsonInput,
                                 onValueChange = { configJsonInput = it },
                                 label = { Text(stringResource(R.string.mcp_config_content)) },
@@ -767,7 +767,7 @@ fun MCPConfigScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Text(stringResource(R.string.service_metadata), style = MaterialTheme.typography.titleSmall)
 
-                        OutlinedTextField(
+                        OKTextField(
                             value = pluginNameInput,
                             onValueChange = { newValue ->
                                 // 只允许英文字母、数字和下划线
@@ -1619,13 +1619,13 @@ fun RemoteServerEditDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                OKTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                OKTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.description)) },
@@ -1690,7 +1690,7 @@ fun RemoteServerEditDialog(
                     }
                 }
                 if(isRemote) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = endpoint,
                         onValueChange = { endpoint = it },
                         label = { Text(stringResource(R.string.host_address)) },
@@ -1702,7 +1702,7 @@ fun RemoteServerEditDialog(
                         expanded = expanded,
                         onExpandedChange = { expanded = !expanded },
                     ) {
-                        OutlinedTextField(
+                        OKTextField(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
@@ -1729,7 +1729,7 @@ fun RemoteServerEditDialog(
                         }
                     }
 
-                    OutlinedTextField(
+                    OKTextField(
                         value = bearerToken,
                         onValueChange = { bearerToken = it },
                         label = { Text(stringResource(R.string.mcp_remote_bearer_token)) },
@@ -1824,7 +1824,7 @@ private fun RemoteHeadersEditor(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = header.key,
                         onValueChange = { newKey ->
                             onHeadersChange(
@@ -1837,7 +1837,7 @@ private fun RemoteHeadersEditor(
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
-                    OutlinedTextField(
+                    OKTextField(
                         value = header.value,
                         onValueChange = { newValue ->
                             onHeadersChange(

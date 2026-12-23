@@ -28,5 +28,6 @@
     <string name="external_file_failed">Não foi possível abrir o arquivo. Confira o acesso, o tamanho e o espaço livre.</string>
     <string name="external_file_temporary">A cópia temporária será apagada ao fechar a guia.</string>
     <string name="external_file_no_preview">Sem visualização. Tente o editor de texto ou outro aplicativo.</string>
+    <string name="workspace_encoding_unrepresentable">Alguns caracteres não podem ser codificados em %1$s. O arquivo não foi gravado.</string>
     <string name="workspace_text_memory_low">Memória insuficiente para abrir o texto completo.</string>
 </resources>

@@ -35,7 +35,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -608,7 +608,7 @@ fun ArtifactPublishScreen(
         }
 
         if (isEditMode) {
-            OutlinedTextField(
+            OKTextField(
                 value = selectorDisplayName,
                 onValueChange = {},
                 label = { Text(stringResource(R.string.local_artifact_entry)) },
@@ -635,7 +635,7 @@ fun ArtifactPublishScreen(
                     }
                 }
             ) {
-                OutlinedTextField(
+                OKTextField(
                     value = selectorDisplayName,
                     onValueChange = {},
                     label = { Text(stringResource(R.string.local_artifact_entry)) },
@@ -770,7 +770,7 @@ fun ArtifactPublishScreen(
                     )
                 }
                 if (useGitHubReleaseAsset) {
-                    OutlinedTextField(
+                    OKTextField(
                         value = githubRepositoryUrl,
                         onValueChange = {
                             viewModel.clearPendingMarketRegistrationRetry()
@@ -810,7 +810,7 @@ fun ArtifactPublishScreen(
                             expanded = releaseSelectorExpanded,
                             onExpandedChange = { releaseSelectorExpanded = !releaseSelectorExpanded }
                         ) {
-                            OutlinedTextField(
+                            OKTextField(
                                 value = selectedGitHubRelease?.name.orEmpty().ifBlank { selectedReleaseTag },
                                 onValueChange = {},
                                 label = { Text(stringResource(R.string.artifact_publish_github_release)) },
@@ -856,7 +856,7 @@ fun ArtifactPublishScreen(
                                 expanded = releaseAssetSelectorExpanded,
                                 onExpandedChange = { releaseAssetSelectorExpanded = !releaseAssetSelectorExpanded }
                             ) {
-                                OutlinedTextField(
+                                OKTextField(
                                     value = selectedGitHubReleaseAsset?.name.orEmpty(),
                                     onValueChange = {},
                                     label = { Text(stringResource(R.string.artifact_publish_github_release_asset)) },
@@ -940,7 +940,7 @@ fun ArtifactPublishScreen(
             }
         }
 
-        OutlinedTextField(
+        OKTextField(
             value = displayName,
             onValueChange = {
                 if (!isEditMode && !isDisplayNameLocked) {
@@ -960,7 +960,7 @@ fun ArtifactPublishScreen(
                 }
             }
         )
-        OutlinedTextField(
+        OKTextField(
             value = description,
             onValueChange = {
                 viewModel.clearPendingMarketRegistrationRetry()
@@ -970,7 +970,7 @@ fun ArtifactPublishScreen(
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
         )
-        OutlinedTextField(
+        OKTextField(
             value = detail,
             onValueChange = {
                 viewModel.clearPendingMarketRegistrationRetry()
@@ -1064,7 +1064,7 @@ fun ArtifactPublishScreen(
                 }
             }
         }
-        OutlinedTextField(
+        OKTextField(
             value = effectiveVersion,
             onValueChange = {
                 if (!isEditMode && !isToolPkgVersionLocked) {
@@ -1084,7 +1084,7 @@ fun ArtifactPublishScreen(
             }
         )
         toolPkgApiVersion?.let { apiVersionValue ->
-            OutlinedTextField(
+            OKTextField(
                 value = apiVersionValue,
                 onValueChange = {},
                 label = { Text(stringResource(R.string.toolpkg_api_version_label)) },
@@ -1096,7 +1096,7 @@ fun ArtifactPublishScreen(
                 }
             )
         }
-        OutlinedTextField(
+        OKTextField(
             value = minSupportedAppVersion,
             onValueChange = {
                 viewModel.clearPendingMarketRegistrationRetry()
@@ -1107,7 +1107,7 @@ fun ArtifactPublishScreen(
             singleLine = true,
             supportingText = { Text(stringResource(R.string.min_supported_version_input_hint)) }
         )
-        OutlinedTextField(
+        OKTextField(
             value = maxSupportedAppVersion,
             onValueChange = {
                 viewModel.clearPendingMarketRegistrationRetry()

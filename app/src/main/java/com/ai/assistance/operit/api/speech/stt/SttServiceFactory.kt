@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.api.speech.stt
 
+import com.ai.assistance.operit.api.speech.stt.provider.local.SherpaSpeechProvider
+import com.ai.assistance.operit.api.speech.stt.provider.remote.DeepgramSttProvider
+import com.ai.assistance.operit.api.speech.stt.provider.remote.OpenAISttProvider
+
 import android.content.Context
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreferences
@@ -69,7 +73,7 @@ object SttServiceFactory {
     ): SttService {
         return when (type) {
             SpeechServiceType.SHERPA_NCNN -> acquireLocalSpeechService(context, type)
-            SpeechServiceType.SHERPA_ONNX -> com.ai.assistance.operit.api.speech.stt.SherpaOnnxSpeechProvider(context.applicationContext, httpConfig.localModelKey)
+            SpeechServiceType.SHERPA_ONNX -> com.ai.assistance.operit.api.speech.stt.provider.local.SherpaOnnxSpeechProvider(context.applicationContext, httpConfig.localModelKey)
             SpeechServiceType.OPENAI_STT -> {
                 runBlocking {
                     OpenAISttProvider(

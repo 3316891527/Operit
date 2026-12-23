@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatTapRecorder
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -28,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
@@ -54,12 +54,7 @@ class AttachmentMenuAndroidTest {
     fun menuButtonsTickOncePerUserOpening() {
         val attachmentExpanded = mutableStateOf(false)
         val settingsExpanded = mutableStateOf(false)
-        val feedback = mutableListOf<HapticFeedbackType>()
-        val haptics = object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                feedback += hapticFeedbackType
-            }
-        }
+        val haptics = ChatTapRecorder()
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
@@ -81,16 +76,16 @@ class AttachmentMenuAndroidTest {
 
         compose.runOnIdle { attachmentExpanded.value = true }
         compose.onNodeWithContentDescription(label(R.string.close)).performClick()
-        compose.runOnIdle { assertEquals(emptyList<HapticFeedbackType>(), feedback) }
+        compose.runOnIdle { haptics.assertTicks(0) }
 
         compose.onNodeWithContentDescription(label(R.string.add_attachment)).performClick()
         compose.onNodeWithContentDescription(label(R.string.close)).performClick()
-        compose.runOnIdle { assertEquals(listOf(HapticFeedbackType.SegmentTick), feedback) }
+        compose.runOnIdle { haptics.assertTicks(1) }
 
         compose.onNodeWithContentDescription(label(R.string.settings_options)).performClick()
         compose.onNodeWithContentDescription(label(R.string.close)).performClick()
         compose.runOnIdle {
-            assertEquals(listOf(HapticFeedbackType.SegmentTick, HapticFeedbackType.SegmentTick), feedback)
+            haptics.assertTicks(2)
         }
     }
 
@@ -187,25 +182,30 @@ class AttachmentMenuAndroidTest {
         val visible = mutableStateOf(true)
         var locations = 0
         var memory = 0
+        val taps = ChatTapRecorder()
         compose.setContent {
             MaterialTheme {
-                AttachmentSelector(
-                    menuMotion = rememberComposerMenuMotion(visible.value) { visible.value },
-                    placement = AttachmentMenuPlacement.Popup(MaterialTheme.colorScheme.surface),
-                    onContinueGeneration = { error("禁用时不应继续生成") },
-                    continueGenerationEnabled = false,
-                    onAttachImage = {},
-                    onAttachFile = {},
-                    onAttachScreenContent = {},
-                    onAttachLocation = { locations++ },
-                    onAttachMemory = { memory++ },
-                    onTakePhoto = {},
-                    onDismiss = { visible.value = false },
-                )
+                CompositionLocalProvider(LocalHapticFeedback provides taps) {
+                    AttachmentSelector(
+                        menuMotion = rememberComposerMenuMotion(visible.value) { visible.value },
+                        placement = AttachmentMenuPlacement.Popup(MaterialTheme.colorScheme.surface),
+                        onContinueGeneration = { error("禁用时不应继续生成") },
+                        continueGenerationEnabled = false,
+                        onAttachImage = {},
+                        onAttachFile = {},
+                        onAttachScreenContent = {},
+                        onAttachLocation = { locations++ },
+                        onAttachMemory = { memory++ },
+                        onTakePhoto = {},
+                        onDismiss = { visible.value = false },
+                    )
+                }
             }
         }
 
         compose.onNodeWithText(label(R.string.chat_continue_generation)).assertIsNotEnabled()
+            .performScrollTo().performTouchInput { click() }
+        compose.runOnIdle { taps.assertTicks(0) }
         compose.onNodeWithText(label(R.string.attachment_menu_device_perception)).performClick()
         compose.onNodeWithText(label(R.string.attachment_screen_content)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.attachment_notifications)).assertIsDisplayed()
@@ -216,11 +216,34 @@ class AttachmentMenuAndroidTest {
         compose.onNodeWithText(label(R.string.attachment_location)).performClick()
         compose.onNodeWithText(label(R.string.attachment_location)).assertDoesNotExist()
         compose.runOnIdle {
+            taps.assertTicks(4)
             assertEquals(1, locations)
             visible.value = true
         }
         compose.onNodeWithText(label(R.string.attachment_memory)).performClick()
-        compose.runOnIdle { assertEquals(1, memory) }
+        compose.runOnIdle { assertEquals(1, memory); taps.assertTicks(5) }
+    }
+
+    @Test
+    fun classicQuickActionsTickOnlyOncePerTile() {
+        val taps = ChatTapRecorder()
+        var actions = 0
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalHapticFeedback provides taps) {
+                    AttachmentSelector(
+                        menuMotion = rememberComposerMenuMotion(true) { true },
+                        placement = AttachmentMenuPlacement.Inline,
+                        onContinueGeneration = { actions++ }, continueGenerationEnabled = true,
+                        onVoiceCall = { actions++ }, onAttachImage = {}, onAttachFile = {},
+                        onAttachScreenContent = {}, onTakePhoto = {}, onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(label(R.string.chat_continue_generation)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.floating_voice_call)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(2, actions); taps.assertTicks(2) }
     }
 
     @Test
@@ -231,8 +254,13 @@ class AttachmentMenuAndroidTest {
             AttachmentPackageOption("server_a", "Remote Index", "Remote queries", AttachmentPackageKind.MCP),
         )
         var selected: String? = null
+        val taps = ChatTapRecorder()
         compose.setContent {
-            MaterialTheme { AttachmentPackageList(options, onPackageSelected = { selected = it }) }
+            MaterialTheme {
+                CompositionLocalProvider(LocalHapticFeedback provides taps) {
+                    AttachmentPackageList(options, onPackageSelected = { selected = it })
+                }
+            }
         }
 
         val search = compose.onNode(hasSetTextAction())
@@ -247,7 +275,7 @@ class AttachmentMenuAndroidTest {
         compose.onNodeWithText("Paper Tools").assertIsDisplayed()
         search.performTextReplacement("organization")
         compose.onNodeWithText("Photo Sorter").performClick()
-        compose.runOnIdle { assertEquals("photo_sorter", selected) }
+        compose.runOnIdle { assertEquals("photo_sorter", selected); taps.assertTicks(2) }
     }
 
     private fun label(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

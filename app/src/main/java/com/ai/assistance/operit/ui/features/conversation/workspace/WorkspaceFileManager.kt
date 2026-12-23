@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace
 
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTextField as TextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
@@ -576,10 +576,11 @@ internal fun FileBrowser(
                         archivePath = path
                     }
                     is WorkspaceBrowserOpen.File -> {
-                        val content = if (action.readText) readWorkspaceTextFile(context, path, env) else ""
+                        val text = if (action.readText) readWorkspaceTextFile(context, path, env) else null
                         // 已提取的归档条目有独立缓存；成功打开后再关闭归档窗口。
                         archivePath = null
-                        onFileOpen(OpenFileInfo(path, content, System.currentTimeMillis(), mimeType = action.mime,
+                        onFileOpen(OpenFileInfo(path, text?.content.orEmpty(), System.currentTimeMillis(), mimeType = action.mime,
+                            textEncoding = text?.encoding?.name ?: "UTF8",
                             environment = env, initialLine = initialLine))
                     }
                 }
@@ -704,8 +705,9 @@ internal fun FileBrowser(
                 try {
                     val fileInfo = withContext(Dispatchers.IO) {
                         val file = browserPreferences.hiddenPathsFile(targetEnvironment)
-                        OpenFileInfo(file.path, readWorkspaceTextFile(context, file.path, "android"),
-                            file.lastModified(), mimeType = "text/plain", environment = "android")
+                        val text = readWorkspaceTextFile(context, file.path, "android")
+                        OpenFileInfo(file.path, text.content,
+                            file.lastModified(), mimeType = "text/plain", environment = "android", textEncoding = text.encoding.name)
                     }
                     onFileOpen(fileInfo)
                     OKToast.info(context, R.string.workspace_browser_hidden_file_hint, OKToast.LENGTH_LONG).show()
@@ -713,7 +715,7 @@ internal fun FileBrowser(
                     throw cancel
                 } catch (failure: Exception) {
                     AppLogger.e("WorkspaceFileBrowser", "打开隐藏路径文件失败", failure)
-                    errorMessage = failure.localizedMessage ?: failure.javaClass.simpleName
+                    errorMessage = workspaceFileOpenMessage(context, "", failure)
                 } finally { isOperationLoading = false }
             }
         }
@@ -822,7 +824,7 @@ internal fun FileBrowser(
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text(stringResource(R.string.file_menu_rename)) },
-            text = { OutlinedTextField(renameInput, { renameInput = it }, singleLine = true,
+            text = { OKTextField(renameInput, { renameInput = it }, singleLine = true,
                 label = { Text(stringResource(R.string.file_dialog_new_name)) }) },
             confirmButton = { TextButton(onClick = {
                 val name = renameInput.trim()
@@ -1035,7 +1037,7 @@ internal fun FileBrowser(
                 }
             }
             if (searchVisible) {
-                OutlinedTextField(searchQuery, { searchQuery = it },
+                OKTextField(searchQuery, { searchQuery = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), singleLine = true,
                     label = { Text(stringResource(R.string.workspace_browser_filter_hint)) },
                     trailingIcon = { IconButton(onClick = { searchQuery = ""; searchVisible = false }) {

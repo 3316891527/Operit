@@ -23,7 +23,7 @@ import androidx.compose.material3.Icon
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
-import com.ai.assistance.operit.ui.theme.script.text.ThemeOutlinedTextField as OutlinedTextField
+import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -68,7 +68,7 @@ fun DocumentViewDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
+                OKTextField(
                     value = memoryTitle,
                     onValueChange = onTitleChange,
                     label = { Text(stringResource(R.string.memory_document_title)) },
@@ -88,7 +88,7 @@ fun DocumentViewDialog(
         },
         text = {
             Column(modifier = Modifier.fillMaxSize()) {
-                OutlinedTextField(
+                OKTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     label = { Text(stringResource(R.string.memory_search_in_document)) },
@@ -130,7 +130,7 @@ fun DocumentViewDialog(
                     ) {
                         items(chunks, key = { it.id }) { chunk ->
                             val content = chunkStates[chunk.id] ?: ""
-                            OutlinedTextField(
+                            OKTextField(
                                 value = content,
                                 onValueChange = { newContent -> onChunkChange(chunk.id, newContent) },
                                 modifier = Modifier

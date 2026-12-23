@@ -28,5 +28,6 @@
     <string name="external_file_failed">无法打开外部文件，请检查读取权限、文件大小和可用空间。</string>
     <string name="external_file_temporary">当前使用临时副本，关闭标签后将清理。</string>
     <string name="external_file_no_preview">暂不支持直接预览，可尝试文本编辑器或选择其他应用。</string>
+    <string name="workspace_encoding_unrepresentable">无法使用 %1$s 表示部分字符，文件未写入。</string>
     <string name="workspace_text_memory_low">当前可用内存不足以完整打开此文本。</string>
 </resources>
