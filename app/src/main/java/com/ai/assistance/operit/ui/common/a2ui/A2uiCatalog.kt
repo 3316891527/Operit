@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.a2ui.compose.runtime.*
@@ -10,8 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -183,15 +183,16 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                     maxLines = if (name == "TextArea") properties.bind(maxLines)?.toInt() ?: 8 else 1,
                 )
             }
-            "Switch" -> {
-                val current = properties.bind(checked) ?: false
-                val update = properties.bindUpdater(checked)
-                Row(modifier.fillMaxWidth().heightIn(min = 48.dp).cardChoiceSurface(current).toggleable(
-                    current, enabled = update != null && interactive, role = Role.Switch,
-                    onValueChange = { next -> if (interactive && update != null) change(current, next, -1) { update(next) } },
-                ).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                    Switch(current, onCheckedChange = null, enabled = update != null && interactive)
+            "Switch", "CheckBox" -> {
+                val isSwitch = name == "Switch"
+                val field = if (isSwitch) checked else checkboxValue
+                val current = properties.bind(field) ?: false
+                val update = properties.bindUpdater(field)
+                CardChoiceRow(
+                    title = title, checked = current, enabled = interactive && update != null,
+                    role = if (isSwitch) Role.Switch else Role.Checkbox, modifier = modifier,
+                ) { next ->
+                    if (interactive && update != null) change(current, next, -1) { update(next) }
                 }
             }
             "RadioGroup", "Select", "ChoicePicker" -> {
@@ -200,24 +201,24 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                 val choices = properties.bind(options).orEmpty().take(32)
                 var expanded by remember { mutableStateOf(false) }
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.labelLarge)
+                    CardChoiceLabel(title)
                     if (LocalCardReadOnly.current) Text(current.ifBlank { stringResource(R.string.a2ui_empty_value) })
                     else if (name == "Select") CardSelectorButton(
                         text = current.ifBlank { stringResource(R.string.a2ui_select) },
                         expanded = expanded, enabled = update != null && interactive,
                         onClick = { expanded = !expanded },
                     )
-                    if (!LocalCardReadOnly.current && (name != "Select" || expanded)) choices.forEach { choice ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).cardChoiceSurface(current == choice).selectable(
-                                selected = current == choice, enabled = update != null && interactive, role = Role.RadioButton,
-                                onClick = { if (interactive && update != null) change(current, choice, choices.indexOf(choice)) { update(choice) }; expanded = false },
-                            ).padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            RadioButton(current == choice, onClick = null, enabled = update != null && interactive)
-                            Text(choice, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                    if (!LocalCardReadOnly.current && (name != "Select" || expanded)) {
+                        Column(Modifier.selectableGroup()) {
+                            choices.forEachIndexed { index, choice ->
+                                CardChoiceRow(
+                                    title = choice, checked = current == choice,
+                                    enabled = interactive && update != null, role = Role.RadioButton,
+                                ) {
+                                    if (interactive && update != null) change(current, choice, index) { update(choice) }
+                                    expanded = false
+                                }
+                            }
                         }
                     }
                 }
@@ -233,8 +234,15 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                         Text(cardNumberLabel(current), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                     if (current.isFinite() && min.isFinite() && max.isFinite() && max > min) {
-                        Slider(current.coerceIn(min, max), { next -> if (interactive && update != null) change(current, next, -1) { update(next) } }, enabled = update != null && interactive, valueRange = min..max,
-                            steps = (properties.bind(stepCount)?.toInt() ?: 0).coerceIn(0, 999))
+                        WorkbenchSlider(
+                            value = current.coerceIn(min, max),
+                            onValueChange = { next ->
+                                if (interactive && update != null) change(current, next, -1) { update(next) }
+                            },
+                            enabled = update != null && interactive,
+                            valueRange = min..max,
+                            steps = (properties.bind(stepCount)?.toInt() ?: 0).coerceIn(0, 999),
+                        )
                     } else Text(stringResource(R.string.a2ui_bad_number), color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -288,17 +296,6 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                         }
                         }
                     }
-                }
-            }
-            "CheckBox" -> {
-                val current = properties.bind(checkboxValue) ?: false
-                val update = properties.bindUpdater(checkboxValue)
-                val enabled = interactive && update != null
-                Row(modifier.fillMaxWidth().heightIn(min = 48.dp).cardChoiceSurface(current).toggleable(current, enabled = enabled, role = Role.Checkbox,
-                    onValueChange = { next -> if (enabled) change(current, next, -1) { update?.invoke(next) } }).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Checkbox(current, onCheckedChange = null, enabled = enabled)
-                    Text(title, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             "Table" -> {
