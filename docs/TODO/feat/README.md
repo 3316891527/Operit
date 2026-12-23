@@ -8,6 +8,7 @@
 - [浮动标签输入框](ok-text-field/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)
 - [经典模式 · 轻聊 V2](classic-chat-v2/index.md)
+- [对话模型能力提示](chat-model-capability-hints/index.md)
 
 - [数据与备份工作区](data-backup-workspace/index.md)
 - [模型配置目录与居中编辑](model-workspace-v5/index.md)
