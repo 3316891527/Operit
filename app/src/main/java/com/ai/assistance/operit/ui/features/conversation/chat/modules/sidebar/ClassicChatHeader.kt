@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,13 +25,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.formatUsagePercent
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
 import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
+
+private val ModelEntryMinSize = 48.dp
 
 internal data class ClassicHeader(
     val character: String,
@@ -53,31 +59,43 @@ internal fun ClassicChatHeader(
     actions: @Composable RowScope.() -> Unit,
 ) {
     Column(modifier) {
-        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 63.dp), contentAlignment = Alignment.Center) {
-            // 两侧留出相同宽度。窄屏把百分比放进圆环；分屏或超大字号时分行，不挤掉操作。
-            val scale = LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = state.settingsEndPadding.dp
-            val compact = maxWidth < 430.dp + gap * 2 || scale > 1.15f
-            val capsule = if (compact) 70.dp else 100.dp
-            val side = 72.dp + capsule + gap
-            val stacked = maxWidth < side * 2 + 54.dp * scale
-            val buttons: @Composable () -> Unit = {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    menu()
-                    Spacer(Modifier.weight(1f))
-                    UsageCapsule(state, ink, compact, Modifier.width(capsule).previewTarget("layout:BUTTON"))
-                    Spacer(Modifier.width(gap))
-                    actions()
+            val compact = maxWidth < 430.dp + gap * 2 || LocalDensity.current.fontScale > 1.15f
+            val capsuleWidth = if (compact) 70.dp else 100.dp
+            Layout(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 63.dp),
+                content = {
+                    Box(Modifier.testTag("classic.menu")) { menu() }
+                    CharacterAndModel(state, ink, Modifier.testTag("classic.identity"))
+                    UsageCapsule(state, ink, compact, Modifier.width(capsuleWidth).previewTarget("layout:BUTTON"))
+                    Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+                },
+            ) { measurables, constraints ->
+                val (menuSlot, titleSlot, capsuleSlot, actionsSlot) = measurables
+                // 先量两端的实际占位，不能把整组操作的宽度也预留在菜单侧。
+                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                val start = menuSlot.measure(loose)
+                val end = actionsSlot.measure(loose.offset(horizontal = -start.width))
+                val middle = loose.offset(horizontal = -start.width - end.width)
+                val capsule = capsuleSlot.measure(middle)
+                val available = middle.offset(horizontal = -capsule.width)
+                // 极窄分屏下先收紧自定义间距，尽量保留模型入口的点击空间，不改保存值。
+                val maxGap = (available.maxWidth - ModelEntryMinSize.roundToPx()).coerceAtLeast(0)
+                val gapPx = gap.roundToPx().coerceIn(0, maxGap)
+                val title = titleSlot.measure(available.offset(horizontal = -gapPx))
+                val trailingWidth = capsule.width + gapPx + end.width
+                val width = constraints.constrainWidth(start.width + title.width + trailingWidth)
+                val height = constraints.constrainHeight(maxOf(start.height, title.height, capsule.height, end.height))
+                // 以整条顶栏为中心，只移动与两端重叠的部分；标题过长时在剩余宽度内省略。
+                val capsuleX = width - trailingWidth
+                val titleX = ((width - title.width) / 2).coerceIn(start.width, capsuleX - title.width)
+                layout(width, height) {
+                    start.placeRelative(0, (height - start.height) / 2)
+                    title.placeRelative(titleX, (height - title.height) / 2)
+                    capsule.placeRelative(capsuleX, (height - capsule.height) / 2)
+                    end.placeRelative(width - end.width, (height - end.height) / 2)
                 }
-            }
-            if (stacked) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    buttons()
-                    CharacterAndModel(state, ink, Modifier.fillMaxWidth())
-                }
-            } else {
-                buttons()
-                CharacterAndModel(state, ink, Modifier.padding(horizontal = side))
             }
         }
         HorizontalDivider(color = ink.copy(alpha = .09f), thickness = .5.dp)
@@ -88,7 +106,7 @@ internal fun ClassicChatHeader(
 private fun CharacterAndModel(state: ClassicHeader, ink: Color, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = state.onModel)
-            .heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 4.dp),
+            .sizeIn(minWidth = ModelEntryMinSize, minHeight = ModelEntryMinSize).padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
