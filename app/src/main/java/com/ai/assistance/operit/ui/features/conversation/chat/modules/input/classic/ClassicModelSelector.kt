@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
 
 import com.ai.assistance.operit.ui.common.rememberLightTap
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatModelHint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,6 +109,7 @@ internal fun ClassicModelSelector(
     val groupName = selection.selectedGroup?.name ?: stringResource(R.string.ungrouped)
     val active = configs.firstOrNull { it.id == current.configId }
     var expanded by remember(groupId, active?.id) { mutableStateOf(active?.id) }
+    val modelsByConfig = remember(configs) { configs.associate { it.id to getModelList(it.modelName) } }
     val caption = listOfNotNull(groupName, active?.name, modelLabel).joinToString(" / ")
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
         Text(
@@ -118,6 +120,11 @@ internal fun ClassicModelSelector(
             stringResource(if (bound) R.string.character_card_chat_model_fixed_config else R.string.character_card_chat_model_follow_global),
             fontSize = 11.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant,
         )
+        // 收起当前配置或查看其他配置时，仍能看到已绑定模型的提示，不重复展示展开项。
+        if (active != null && expanded != active.id) {
+            val models = modelsByConfig.getValue(active.id)
+            models.getOrNull(current.classicModelIndex(models))?.let { ChatModelHint(active, it) }
+        }
     }
     if (configs.isEmpty()) {
         Text(
@@ -126,7 +133,6 @@ internal fun ClassicModelSelector(
         )
     }
     key(groupId) {
-        val modelsByConfig = remember(configs) { configs.associate { it.id to getModelList(it.modelName) } }
         val listState = rememberLazyListState(configs.indexOfFirst { it.id == active?.id }.coerceAtLeast(0))
         LazyColumn(
             Modifier.fillMaxWidth().heightIn(max = 216.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerLow),
@@ -172,10 +178,13 @@ internal fun ClassicModelSelector(
                             }.heightIn(min = 40.dp).padding(start = 32.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                model, Modifier.weight(1f), themeTarget = "chat.modelName", fontSize = 13.sp, lineHeight = 18.sp,
-                                color = if (selected) colors.primary else colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    model, themeTarget = "chat.modelName", fontSize = 13.sp, lineHeight = 18.sp,
+                                    color = if (selected) colors.primary else colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                )
+                                ChatModelHint(config, model)
+                            }
                             if (selected) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = colors.primary)
                         }
                     }

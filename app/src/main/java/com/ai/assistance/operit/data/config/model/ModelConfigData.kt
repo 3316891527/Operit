@@ -387,8 +387,44 @@ data class ModelConfigSummary(
         @kotlinx.serialization.Transient internal val modelCapabilities: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
         @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
-)
+        @kotlinx.serialization.Transient internal val defaultContextK: Float = ModelConfigDefaults.DEFAULT_CONTEXT_LENGTH,
+        @kotlinx.serialization.Transient internal val modelContextsK: Map<String, Float> = emptyMap(),
+) {
+    internal fun capabilitiesFor(model: String): Int = modelCapabilities[model] ?: defaultCapabilities
+    internal fun contextKFor(model: String): Float = modelContextsK[model] ?: defaultContextK
+}
 
+private val ModelConfigData.activeContextK: Float
+    get() = if (enableMaxContextMode) maxContextLength else contextLength
+
+/** 只解析有覆盖的型号，每个型号的能力和窗口来自同一次解析，不把请求内容带进列表。 */
+internal fun ModelConfigData.toCatalogSummary(groupId: String?, walletReadingId: String?): ModelConfigSummary {
+    val contexts = mutableMapOf<String, Float>()
+    val masks = modelOverrides.keys.associateWith { model ->
+        val effective = forModel(model)
+        if (effective.activeContextK != activeContextK) contexts[model] = effective.activeContextK
+        effective.capabilityMask()
+    }
+    return ModelConfigSummary(
+        id = id,
+        name = name,
+        groupId = groupId,
+        modelName = modelName,
+        apiEndpoint = apiEndpoint,
+        apiProviderType = apiProviderType,
+        apiProviderTypeId = apiProviderTypeId,
+        thinkingConfigurations = thinkingConfigurations,
+        thinkingOptionId = thinkingOptionId,
+        hasSavedKeys = apiKeys.isNotEmpty(),
+        defaultCapabilities = capabilityMask(),
+        modelCapabilities = masks,
+        defaultContextK = activeContextK,
+        modelContextsK = contexts,
+        walletIdentity = walletIdentity(),
+        walletReadingId = walletReadingId,
+        modelOrder = modelOrder,
+    )
+}
 
 data class ModelConfigSelection(
         val allConfigs: List<ModelConfigSummary> = emptyList(),
