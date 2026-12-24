@@ -70,17 +70,22 @@ class CardP2Test {
         assertTrue(runCatching { CardRowState.set(graph,hidden,"inner","same","done",JsonPrimitive(false),parents=listOf("a")) }.isFailure)
         assertEquals(mapOf("A" to true,"B" to false),values(CardRowState.prepare(graph,Json.parseToJsonElement(data.toString()).jsonObject)))
     }
-    @Test fun nestedExpansionSharesNodeBudget() {
+    @Test fun nestedExpansionKeepsStateQuotaWithoutCountingComponents() {
         val rows = (0..31).joinToString { """{id:"k$it",children:[${(0..31).joinToString { n -> """{id:"c$n",title:"X"}""" }}]}""" }
-        val huge = CardExpress.report(nested.substringAfter('\n').let { "${'$'}/groups=[$rows]\n$it" }
-            .replace("""key="id",child=""", """key="id",maxItems=32,child="""))
+        val large = nested.substringAfter('\n').let { "${'$'}/groups=[$rows]\n$it" }
+            .replace("""key="id",child=""", """key="id",maxItems=32,child=""")
+        val huge = CardExpress.report(large)
         assertEquals(JsonPrimitive(false), huge["valid"])
-        assertTrue(huge.toString(), huge["message"]!!.jsonPrimitive.content.contains("rendered components"))
+        assertTrue(huge.toString(), huge["message"]!!.jsonPrimitive.content.contains("Data model too large"))
+        val readOnly = large.substringBefore("row = CheckBox") + """row = Text(text=item(field="title"))"""
+        val batch = A2uiProtocol.parse(CardExpress.compile(readOnly), true)
+        val expanded = CardRepeat.expand(batch.componentsBySurface.getValue("card"), CardRepeat.initialData(batch.lines, "card"))
+        assertEquals(1024, expanded.values.count { it["text"] == JsonPrimitive("X") })
         assertFalse(valid(nested.replace("""default=false""","""default=false""")
             .replace("child=row)", "child=Column(children=[row,TextField(label=\"Conflict\",value=item_state(field=\"done\",default=\"\"))]))")
             .replace(Regex("""\$\x2fgroups = .*""")) { "${'$'}/groups=[]" }))
     }
-    @Test fun nestedItemCalculationsShareTheRenderedCallBudget() {
+    @Test fun nestedItemCalculationsCanExpandPast128Calls() {
         var expression = """item(field="children")"""
         repeat(3) { expression = """if(condition=equals(a=1,b=1),then=$expression,else=[])""" }
         val source = """
@@ -89,10 +94,9 @@ class CardP2Test {
             inner=Repeat(items=$expression,key="id",child=Text(text="Row"))
         """.trimIndent()
         val report = CardExpress.report(source)
-        assertEquals(JsonPrimitive(false), report["valid"])
-        assertTrue(report.toString(), report["message"]!!.jsonPrimitive.content.contains("calculation count"))
+        assertEquals(report.toString(), JsonPrimitive(true), report["valid"])
     }
-    @Test fun itemAndLeafCalculationsShareOne128CallLimit() {
+    @Test fun itemAndLeafCalculationsDoNotLimitOneAnother() {
         val data = (0..31).joinToString { """{id:"k$it",n:$it}""" }
         val expression = """concat(values=[concat(values=[concat(values=[formatNumber(value=item(field="n"))])])])"""
         val source = """
@@ -102,8 +106,7 @@ class CardP2Test {
         assertTrue(CardExpress.report(source).toString(),valid(source))
         val report=CardExpress.report(source.replace("items=${'$'}/rows",
             """items=arrayFilter(items=${'$'}/rows,field="n",operator="gte",value=0)"""))
-        assertEquals(JsonPrimitive(false),report["valid"])
-        assertTrue(report.toString(),report["message"]!!.jsonPrimitive.content.contains("calculation count"))
+        assertEquals(report.toString(), JsonPrimitive(true), report["valid"])
     }
     @Test fun liveNewRowsInitializeBeforeEvaluatingNestedItems() {
         val source = """

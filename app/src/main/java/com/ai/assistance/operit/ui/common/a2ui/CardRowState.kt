@@ -18,34 +18,33 @@ internal object CardRowState {
     }
     fun declarations(graph: Map<String, JsonObject>, repeat: JsonObject): Map<String, JsonElement> {
         val fields = linkedMapOf<String, JsonElement>()
-        fun scan(value: JsonElement) {
-            when (value) {
-                is JsonObject -> if ("item_state" in value) {
+        fun scan(source: JsonElement) {
+            source.visitObjects { value ->
+                if ("item_state" in value) {
                     require(value.keys == setOf("item_state", "default"))
                     val field = value.getValue("item_state").jsonPrimitive.content
                     val default = value.getValue("default")
                     placeholder(field, default)
                     require(field !in fields || fields[field] == default) { "Conflicting row state defaults" }
                     fields[field] = default
-                } else value.values.forEach(::scan)
-                is JsonArray -> value.forEach(::scan)
-                else -> Unit
+                }
             }
         }
         val visited = mutableSetOf<String>()
-        fun visit(id: String) {
-            if (!visited.add(id)) return
+        val pending = ArrayDeque<String>()
+        pending.addLast(repeat.getValue("child").jsonPrimitive.content)
+        while (pending.isNotEmpty()) {
+            val id = pending.removeLast()
+            if (!visited.add(id)) continue
             val c = graph[id] ?: error("Missing template component")
             if (c["component"]?.jsonPrimitive?.content == "Repeat") {
-                // Its items belongs to this scope; its template belongs to a new scope.
+                // 内层数据源仍在当前作用域，模板另有行作用域。
                 scan(c.getValue("items"))
-                return
+                continue
             }
             scan(c)
-            c["child"]?.jsonPrimitive?.content?.let(::visit)
-            (c["children"] as? JsonArray)?.forEach { visit(it.jsonPrimitive.content) }
+            pending.addAll(A2uiProtocol.references(c))
         }
-        visit(repeat.getValue("child").jsonPrimitive.content)
         return fields
     }
     fun rows(repeat: JsonObject, data: JsonObject): List<Pair<String, JsonObject>> {
@@ -78,7 +77,7 @@ internal object CardRowState {
         var next = data
         val declarations = graph.filterValues { it["component"]?.jsonPrimitive?.content == "Repeat" }
             .mapValues { declarations(graph, it.value) }
-        CardRepeat.expand(graph, data, dataSource = { next }) { id, template, _, key, _ ->
+        if (declarations.isNotEmpty()) CardRepeat.expand(graph, data, dataSource = { next }) { id, template, _, key, _ ->
                 val fields = declarations.getValue(template)
                 fields.forEach { (field, default) ->
                     val path = path(id, key, field)

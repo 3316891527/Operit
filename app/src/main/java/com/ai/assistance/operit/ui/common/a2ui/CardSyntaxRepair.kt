@@ -9,7 +9,6 @@ internal object CardSyntaxRepair {
         error: CardExpress.SyntaxFailure,
         validate: (String) -> CardExpress.Prepared,
     ): CardExpress.Prepared? {
-        if (source.length > CardExpress.MAX_SOURCE) return null
         val candidates = linkedMapOf<String, String>()
         var line = 1
         var column = 1

@@ -75,7 +75,6 @@ internal object A2uiTools {
                 "a2ui_revise" -> {
                     require(!requireStreamingOutput || runtimeContext?.publishA2uiAfterToolResult != null) { "A2UI card output requires an active streaming chat." }
                     val remove = values["remove"]?.let { json ->
-                        require(json.length <= 16_384)
                         Json.parseToJsonElement(json).jsonArray.map {
                             require(it is JsonPrimitive && it.isString) { "Remove names must be strings." }
                             it.content

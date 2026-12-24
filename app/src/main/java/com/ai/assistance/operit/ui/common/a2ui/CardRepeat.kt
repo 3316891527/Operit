@@ -42,24 +42,29 @@ internal object CardRepeat {
     fun evaluate(value: JsonElement, data: JsonObject): JsonElement =
         evaluate(value) { path -> if (path == "/") data else field(data, path.removePrefix("/")) }
 
-    fun evaluate(value: JsonElement, resolve: (String) -> JsonElement): JsonElement = when (value) {
-        is JsonObject -> when {
-            value.keys == setOf("path") -> {
-                val path = value.getValue("path").jsonPrimitive.content
-                resolve(path)
+    fun evaluate(value: JsonElement, resolve: (String) -> JsonElement): JsonElement {
+        if (value is JsonPrimitive) return value
+        val evaluate = DeepRecursiveFunction<JsonElement, JsonElement> { node ->
+            when (node) {
+                is JsonObject -> when {
+                    node.keys == setOf("path") -> {
+                        val path = node.getValue("path").jsonPrimitive.content
+                        resolve(path)
+                    }
+                    "call" in node -> {
+                        val args = node.getValue("args").jsonObject.mapValues { A2uiProtocol.toValue(callRecursive(it.value)) }
+                        require(args.values.none { it == null }) { "Unresolved Repeat calculation" }
+                        @Suppress("UNCHECKED_CAST")
+                        A2uiProtocol.toJson(CardFunctions.evaluate(node.getValue("call").jsonPrimitive.content, args as Map<String, Any>))
+                    }
+                    else -> JsonObject(node.mapValues { callRecursive(it.value) })
+                }
+                is JsonArray -> JsonArray(node.map { callRecursive(it) })
+                else -> node
             }
-            "call" in value -> {
-                val args = value.getValue("args").jsonObject.mapValues { A2uiProtocol.toValue(evaluate(it.value, resolve)) }
-                require(args.values.none { it == null }) { "Unresolved Repeat calculation" }
-                @Suppress("UNCHECKED_CAST")
-                A2uiProtocol.toJson(CardFunctions.evaluate(value.getValue("call").jsonPrimitive.content, args as Map<String, Any>))
-            }
-            else -> JsonObject(value.mapValues { evaluate(it.value, resolve) })
         }
-        is JsonArray -> JsonArray(value.map { evaluate(it, resolve) })
-        else -> value
+        return evaluate(value)
     }
-
     fun initialData(lines: List<String>, surface: String): JsonObject {
         var data = JsonObject(emptyMap())
         lines.forEach { line ->
@@ -86,50 +91,41 @@ internal object CardRepeat {
         onRow: (String, String, JsonObject, String, List<String>) -> Unit,
     ): Map<String, JsonObject> {
         val output = linkedMapOf<String, JsonObject>()
-        var visits = 0
-        var itemCalls = 0
-        fun calls(value: JsonElement): Int = when (value) {
-            is JsonObject -> (if ("call" in value) 1 else 0) + value.values.sumOf { calls(it) }
-            is JsonArray -> value.sumOf { calls(it) }
-            else -> 0
-        }
         fun literal(value: JsonElement): JsonElement {
-            when (value) {
-                is JsonObject -> {
-                    require(value.keys.none { it in setOf("path", "call", "item", "item_state", "event_value", "__proto__", "constructor", "prototype") }) {
-                        "Item data cannot inject bindings or functions"
-                    }
-                    value.values.forEach(::literal)
+            value.visitObjects { obj ->
+                require(obj.keys.none { it in setOf("path", "call", "item", "item_state", "event_value", "__proto__", "constructor", "prototype") }) {
+                    "Item data cannot inject bindings or functions"
                 }
-                is JsonArray -> value.forEach(::literal)
-                else -> Unit
             }
             return value
         }
-        fun substitute(value: JsonElement, item: JsonObject?, scope: String?): JsonElement = when (value) {
-            is JsonObject -> if ("item" in value) {
-                require(value.keys == setOf("item") && item != null) { "item is only available inside Repeat templates" }
-                literal(field(item, value.getValue("item").jsonPrimitive.content))
-            } else if ("item_state" in value) {
-                require(scope != null) { "item_state is only available inside Repeat templates" }
-                buildJsonObject { put("path", CardRowState.path(scope.substringBefore(':'), scope.substringAfter(':'),
-                    value.getValue("item_state").jsonPrimitive.content)) }
-            } else JsonObject(value.mapValues { substitute(it.value, item, scope) })
-            is JsonArray -> JsonArray(value.map { substitute(it, item, scope) })
-            else -> value
+        fun substitute(source: JsonElement, item: JsonObject?, scope: String?): JsonElement {
+            if (source is JsonPrimitive) return source
+            val replace = DeepRecursiveFunction<JsonElement, JsonElement> { value ->
+                when (value) {
+                    is JsonObject -> if ("item" in value) {
+                        require(value.keys == setOf("item") && item != null) { "item is only available inside Repeat templates" }
+                        literal(field(item, value.getValue("item").jsonPrimitive.content))
+                    } else if ("item_state" in value) {
+                        require(scope != null) { "item_state is only available inside Repeat templates" }
+                        buildJsonObject { put("path", CardRowState.path(scope.substringBefore(':'), scope.substringAfter(':'),
+                            value.getValue("item_state").jsonPrimitive.content)) }
+                    } else JsonObject(value.mapValues { callRecursive(it.value) })
+                    is JsonArray -> JsonArray(value.map { callRecursive(it) })
+                    else -> value
+                }
+            }
+            return replace(source)
         }
-        fun visit(id: String, scope: String?, item: JsonObject?, depth: Int, parentKeys: List<String>): String {
-            require(depth <= 12) { "Cyclic or deeply nested components" }
-            require(++visits <= 512) { "Too many rendered components" }
+        data class Visit(val id: String, val scope: String?, val item: JsonObject?, val parents: List<String>)
+        val active = mutableSetOf<String>()
+        val visit = DeepRecursiveFunction<Visit, String> { (id, scope, item, parentKeys) ->
             val resultId = if (scope == null) id else "r_" + A2uiProtocol.fingerprint("$scope:$id").take(48)
-            if (resultId in output) return resultId
+            if (resultId in output) return@DeepRecursiveFunction resultId
+            require(active.add(id)) { "Cyclic components" }
             val definition = graph[id] ?: error("Missing template component")
             val result = if (definition["component"]?.jsonPrimitive?.content == "Repeat") {
                 val resolved = JsonObject(definition + ("items" to substitute(definition.getValue("items"), item, scope)))
-                // Repeat disappears during lowering, so count its per-instance work
-                // before evaluation rather than losing it from the rendered graph budget.
-                itemCalls += calls(resolved.getValue("items"))
-                require(itemCalls <= 128) { "Local calculation count exceeds 128" }
                 val rows = evaluate(resolved.getValue("items"), dataSource()) as? JsonArray ?: error("Repeat items must be an array")
                 val max = definition["maxItems"]?.jsonPrimitive?.int ?: 20
                 require(max in 1..32 && rows.size <= max) { "Repeat exceeds maxItems" }
@@ -142,25 +138,25 @@ internal object CardRepeat {
                         "Repeat keys must be unique nonempty strings"
                     }
                     onRow(resultId, id, resolved, key.content, parentKeys)
-                    JsonPrimitive(visit(definition.getValue("child").jsonPrimitive.content, "$resultId:${key.content}",
-                        obj, depth + 1, parentKeys + key.content))
+                    JsonPrimitive(callRecursive(Visit(definition.getValue("child").jsonPrimitive.content,
+                        "$resultId:${key.content}", obj, parentKeys + key.content)))
                 }
                 buildJsonObject { put("id", resultId); put("component", "Column"); put("children", JsonArray(children)) }
             } else JsonObject(definition.mapValues { (name, value) ->
                 when (name) {
                     "id" -> JsonPrimitive(resultId)
-                    "child" -> JsonPrimitive(visit(value.jsonPrimitive.content, scope, item, depth + 1, parentKeys))
-                    "children" -> JsonArray(value.jsonArray.map { JsonPrimitive(visit(it.jsonPrimitive.content, scope, item, depth + 1, parentKeys)) })
+                    "child" -> JsonPrimitive(callRecursive(Visit(value.jsonPrimitive.content, scope, item, parentKeys)))
+                    "children" -> JsonArray(value.jsonArray.map {
+                        JsonPrimitive(callRecursive(Visit(it.jsonPrimitive.content, scope, item, parentKeys)))
+                    })
                     else -> substitute(value, item, scope)
                 }
             })
-            require(output.size < 512) { "Too many rendered components" }
+            active.remove(id)
             output[resultId] = result
-            return resultId
+            resultId
         }
-        visit("root", null, null, 0, emptyList())
-        require(itemCalls + output.values.sumOf { calls(it) } <= 128) { "Local calculation count exceeds 128" }
-        require(JsonArray(output.values.toList()).toString().length <= A2uiProtocol.MAX_SOURCE) { "Expanded Repeat is too large" }
+        visit(Visit("root", null, null, emptyList()))
         return output
     }
 }

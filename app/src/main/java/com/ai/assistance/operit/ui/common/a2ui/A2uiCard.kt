@@ -170,7 +170,8 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                 resolveLocalCardContext(surface, event.componentId, component, event.context, change)
                                 else event.context
                             val payload = A2uiProtocol.toJson(actionContext)
-                            require(payload.toString().length <= A2uiProtocol.MAX_STATE)
+                            // 复制只读原文，不写入表单状态或提交队列。
+                            if (event.type != "copy") require(payload.toString().length <= A2uiProtocol.MAX_STATE)
                             when (if (change) "local_action" else event.type) {
                                 "local_action" -> when (actionContext["op"]) {
                                     "set", "add" -> {
@@ -226,7 +227,6 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                 }
                                 "copy" -> {
                                     val text = event.context["text"] as? String ?: error("Missing text")
-                                    require(text.length <= 8192)
                                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                         .setPrimaryClip(ClipData.newPlainText("", text))
                                     notice = copiedText
@@ -568,7 +568,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
             }
             if (hasIssue && showSource) {
                 error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                EnhancedCodeBlock(source.take(A2uiProtocol.MAX_SOURCE), "json")
+                EnhancedCodeBlock(source, "json")
             }
         }
         }

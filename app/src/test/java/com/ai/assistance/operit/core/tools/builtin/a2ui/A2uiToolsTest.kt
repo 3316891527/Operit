@@ -52,6 +52,34 @@ class A2uiToolsTest {
         assertTrue(A2uiProtocol.parse(document, true).complete)
     }
 
+    @Test fun longSourceRevisionAndDeliveryPreserveTheCompleteDocument() = withRun { context ->
+        val text = "长".repeat(530_000)
+        val input = """root=Text(text="$text")"""
+        val result = call("a2ui_prepare", context, "source" to input)
+        assertTrue(result.success)
+        val first = payload(result).getValue("reference").jsonPrimitive.content
+        val revised = call("a2ui_revise", context, "reference" to first, "changes" to input.replace("长", "新"))
+        assertTrue(revised.success)
+        val document = payload(revised).getValue("compiled_json").jsonPrimitive.content
+        val root = A2uiProtocol.parse(document, true).componentsBySurface.getValue("card").getValue("root")
+        assertEquals("新".repeat(text.length), root.getValue("text").jsonPrimitive.content)
+    }
+
+    @Test fun revisionCanRemoveALargeListOfNamedDeclarations() = withRun { context ->
+        val names = List(300) { "name${it}_" + "a".repeat(52) }
+        val declarations = names.joinToString("\n") { "$it=Text(text=\"x\")" }
+        val input = declarations + "\nroot=List(children=[${names.joinToString()}])"
+        val result = call("a2ui_prepare", context, "source" to input)
+        assertTrue(result.success)
+        val remove = JsonArray(names.map { JsonPrimitive(it) }).toString()
+        assertTrue(remove.length > 16_384)
+        val updated = call("a2ui_revise", context, "reference" to payload(result).getValue("reference").jsonPrimitive.content,
+            "changes" to source, "remove" to remove)
+        assertTrue(updated.success)
+        val document = payload(updated).getValue("compiled_json").jsonPrimitive.content
+        assertEquals(setOf("root"), A2uiProtocol.parse(document, true).componentsBySurface.getValue("card").keys)
+    }
+
     @Test fun generationRequiresTrustedRuntimeContext() {
         val result = call("a2ui_prepare", null, "source" to source)
         assertFalse(result.success)
