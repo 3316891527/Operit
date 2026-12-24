@@ -72,10 +72,10 @@ import com.ai.assistance.operit.data.preferences.WaifuPreferences
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentChatInputSection
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicChatInputSection
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputEvents
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputHookContext
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputHookRegistry
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputSubmitActions
+import com.ai.assistance.operit.core.chat.input.ChatInputEvents
+import com.ai.assistance.operit.core.chat.input.ChatInputHookContext
+import com.ai.assistance.operit.core.chat.input.ChatInputHookRegistry
+import com.ai.assistance.operit.core.chat.input.ChatInputSubmitActions
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicChatSettingsBar
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.PendingQueueMessageItem
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageStyleConfig

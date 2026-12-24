@@ -70,11 +70,11 @@ import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.MemoryAutoSaveCandidateRepository
 import com.ai.assistance.operit.ui.common.icons.MaterialIconNameResolver
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleHookParams
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleDefinition
+import com.ai.assistance.operit.core.chat.input.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.core.chat.input.pluginMenuItems
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleSlots
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPromptManagerDialog

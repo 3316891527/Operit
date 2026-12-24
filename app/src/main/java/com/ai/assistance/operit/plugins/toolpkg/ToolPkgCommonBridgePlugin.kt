@@ -21,10 +21,10 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_INPUT
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_MESSAGE_PROCESSING
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_XML_RENDER
 import com.ai.assistance.operit.plugins.OperitPlugin
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePlugin
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleDefinition
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleHookParams
+import com.ai.assistance.operit.core.chat.input.InputMenuTogglePlugin
+import com.ai.assistance.operit.core.chat.input.InputMenuTogglePluginRegistry
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgXmlRenderHookComposeDslResult
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgXmlRenderHookObjectResult

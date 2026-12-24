@@ -7,9 +7,9 @@ import com.ai.assistance.operit.data.theme.script.ThemeAppearanceMode
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.data.theme.script.forMode
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleDefinition
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleSlots
+import com.ai.assistance.operit.core.chat.input.pluginMenuItems
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.withSharedInputPlaceholder
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

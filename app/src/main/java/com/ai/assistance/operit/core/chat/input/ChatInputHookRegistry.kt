@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common
+package com.ai.assistance.operit.core.chat.input
 
 import android.content.Context
 import com.ai.assistance.operit.util.logging.AppLogger

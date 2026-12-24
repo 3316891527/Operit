@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.core.application
 
-import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
+import com.ai.assistance.operit.ui.host.PresentationBindings
 
 import android.app.Application
 import android.content.Context
@@ -130,9 +130,7 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
         super.onCreate()
         processStartedAtElapsedMs = SystemClock.elapsedRealtime()
-        com.ai.assistance.operit.ui.common.oktoast.OKToast.initialize(this)
-        // 后台服务也会发起权限请求，进程创建时绑定，不依赖任何页面先打开。
-        PermissionRequestOverlay.install(this)
+        PresentationBindings.install(this)
         val startTime = System.currentTimeMillis()
         appStartupTimeMs = startTime
         instance = this

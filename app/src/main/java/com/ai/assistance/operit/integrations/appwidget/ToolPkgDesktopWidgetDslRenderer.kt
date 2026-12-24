@@ -28,7 +28,7 @@ import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
-import com.ai.assistance.operit.ui.common.composedsl.normalizeToken
+import com.ai.assistance.operit.core.tools.packTool.uidsl.normalizeToken
 import com.ai.assistance.operit.util.logging.AppLogger
 
 private const val WIDGET_DSL_TAG = "ToolPkgDesktopWidgetDsl"

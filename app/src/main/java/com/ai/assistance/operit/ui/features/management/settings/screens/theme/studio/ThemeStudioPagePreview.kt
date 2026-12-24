@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.main.LocalAppNavigationModel
-import com.ai.assistance.operit.ui.main.navigation.RouteRuntime
+import com.ai.assistance.operit.core.navigation.RouteRuntime
 import com.ai.assistance.operit.ui.main.screens.Screen
 import com.ai.assistance.operit.ui.main.screens.themePageId
 import com.ai.assistance.operit.ui.theme.script.themePreviewFocus

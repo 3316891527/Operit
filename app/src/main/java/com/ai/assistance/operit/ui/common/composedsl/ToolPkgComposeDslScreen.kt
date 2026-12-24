@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.common.composedsl
 
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslDebugSnapshot
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslDebugSnapshotStore
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslLayoutSnapshot
+import com.ai.assistance.operit.core.tools.packTool.uidsl.normalizeToken
+
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
@@ -163,7 +168,6 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
-import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.javascript.JsJavaBridgeDelegates
 import com.ai.assistance.operit.core.tools.javascript.extractJsExecutionErrorMessage
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
@@ -635,12 +639,6 @@ private fun buildComposeDslExecutionContextKey(
     routeInstanceId: String
 ): String =
     "toolpkg_compose_dsl:${containerPackageName.trim().ifBlank { "default" }}:${uiModuleId.trim().ifBlank { "default" }}:${routeInstanceId.trim().ifBlank { "default" }}"
-
-internal fun normalizeToken(raw: String): String =
-    raw.lowercase(Locale.ROOT)
-        .replace("-", "")
-        .replace("_", "")
-        .trim()
 
 private fun buildZeroArgGetterByToken(
     ownerClass: Class<*>,

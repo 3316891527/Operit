@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common
+package com.ai.assistance.operit.core.chat.input
 
 import androidx.annotation.StringRes
 import java.util.concurrent.CopyOnWriteArrayList
