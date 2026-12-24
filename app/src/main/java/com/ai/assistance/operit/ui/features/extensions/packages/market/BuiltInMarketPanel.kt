@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
+import com.ai.assistance.operit.ui.features.extensions.packages.management.HubButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +29,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (String) -> Unit) {
+internal fun BuiltInMarketPanel(
+    query: String,
+    type: String,
+    onOpenDetail: (String) -> Unit,
+    onExitBuiltIn: (() -> Unit)?,
+) {
     val skills = rememberAuthoringSkills(type, query)
     if (type == "skill") {
         // 技能检查只访问资料仓库，不加载插件目录或离线资源清单。
@@ -68,8 +74,18 @@ internal fun BuiltInMarketPanel(query: String, type: String, onOpenDetail: (Stri
         catch (failure: Exception) { AppLogger.e("BuiltInMarket", "Catalog could not be loaded", failure); error = failure.message }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-            ExtensionUpdateToolbar(manager, checkScope)
+        if (onExitBuiltIn != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HubButton(stringResource(R.string.builtin), "package", active = true, onClick = onExitBuiltIn)
+                ExtensionUpdateRow(manager, checkScope, Modifier.weight(1f), singleLine = true)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                ExtensionUpdateToolbar(manager, checkScope)
+            }
         }
         listOfNotNull(error).forEach { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
