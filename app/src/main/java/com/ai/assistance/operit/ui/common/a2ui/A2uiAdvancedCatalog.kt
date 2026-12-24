@@ -4,9 +4,7 @@ import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.a2ui.compose.runtime.*
 import androidx.a2ui.compose.ui.A2uiComponent
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
@@ -14,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
@@ -94,12 +93,13 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                 val update = properties.bindUpdater(value)
                 val choices = properties.bind(options).orEmpty().take(32)
                 Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        choices.forEach { choice ->
-                            FilterChip(selected = current == choice, onClick = { if (interactive && update != null) change(current, choice, choices.indexOf(choice)) { update(choice) } },
-                                label = { Text(choice) }, shape = CardControlShape, enabled = update != null && interactive)
-                        }
+                    CardChoiceLabel(title)
+                    CardPillStrip(
+                        labels = choices, selected = choices.indexOf(current),
+                        enabled = update != null && interactive, role = Role.RadioButton,
+                    ) { index ->
+                        val choice = choices[index]
+                        if (interactive && update != null) change(current, choice, index) { update(choice) }
                     }
                 }
             }
@@ -131,12 +131,13 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                 }
                 val show = name != "Conditional" || properties.bind(visible) == true
                 if (show) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (name == "Tabs") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        refs.forEachIndexed { i, _ ->
-                            FilterChip(selected == i, onClick = { select(i) }, label = { Text(titles.getOrNull(i) ?: "${i + 1}") }, shape = CardControlShape, enabled = canNavigate)
-                        }
-                    }
+                    if (name == "Tabs") {
+                        CardChoiceLabel(title)
+                        CardPillStrip(
+                            labels = refs.indices.map { titles.getOrNull(it) ?: "${it + 1}" },
+                            selected = selected, enabled = canNavigate, role = Role.Tab, onSelect = { select(it) },
+                        )
+                    } else if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
                     if (name == "Carousel" && refs.isNotEmpty()) {
                         val pager = rememberPagerState(initialPage = selected, pageCount = { refs.size })
                         LaunchedEffect(current, refs.map { it.id }) {

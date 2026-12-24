@@ -6,6 +6,7 @@
 
 ## 计划索引
 - [浮动标签输入框](ok-text-field/index.md)
+- [A2UI 常用选择控件](a2ui-light-controls/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)
 - [经典模式 · 轻聊 V2](classic-chat-v2/index.md)
 

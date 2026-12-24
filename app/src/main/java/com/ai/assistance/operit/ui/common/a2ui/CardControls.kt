@@ -4,8 +4,6 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
@@ -30,18 +27,6 @@ import com.ai.assistance.operit.R
 internal val CardControlShape = RoundedCornerShape(12.dp)
 internal val CardContainerShape = RoundedCornerShape(16.dp)
 
-/** 选项行保留整行点击和原有读屏角色，底色与描边跟随当前卡片的局部色板。 */
-@Composable
-internal fun Modifier.cardChoiceSurface(selected: Boolean): Modifier {
-    val scheme = MaterialTheme.colorScheme
-    return clip(CardControlShape)
-        .background(if (selected) scheme.primary.copy(alpha = .10f) else scheme.surfaceContainerHigh)
-        .border(
-            BorderStroke(1.dp, if (selected) scheme.primary.copy(alpha = .55f) else scheme.outlineVariant.copy(alpha = .55f)),
-            CardControlShape,
-        )
-}
-
 /** 功能控件的边界保留至少 3:1 对比度，不能为淡化外框牺牲可辨识性。 */
 @Composable
 private fun cardControlOutline(): Color {
@@ -51,7 +36,7 @@ private fun cardControlOutline(): Color {
     return ensureReadableOn(scheme.outline, ground, 3.0)
 }
 
-/** 输入背景与选项行共用轻底色，焦点和错误继续使用 Material 原生状态颜色。 */
+/** 输入框保留轻底色，焦点和错误继续使用原生状态颜色。 */
 @Composable
 internal fun cardFieldColors(): TextFieldColors {
     val scheme = MaterialTheme.colorScheme
