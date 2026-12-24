@@ -22,7 +22,7 @@ import com.ai.assistance.operit.services.core.MessageCoordinationDelegate
 import com.ai.assistance.operit.services.core.MessageProcessingDelegate
 import com.ai.assistance.operit.services.core.TokenStatisticsDelegate
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
-import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.UiStateDelegate
+import com.ai.assistance.operit.core.chat.ChatSessionSignals
 import com.ai.assistance.operit.core.workspace.process.WorkspaceChangeTracker
 import com.ai.assistance.operit.util.stream.SharedStream
 import kotlinx.coroutines.*
@@ -55,7 +55,7 @@ class ChatServiceCore(
     private lateinit var apiConfigDelegate: ApiConfigDelegate
     private lateinit var tokenStatisticsDelegate: TokenStatisticsDelegate
     private lateinit var attachmentDelegate: AttachmentDelegate
-    private lateinit var uiStateDelegate: UiStateDelegate
+    internal val sessionSignals = ChatSessionSignals()
     private lateinit var messageCoordinationDelegate: MessageCoordinationDelegate
 
     private class MessageSpeechBinding(
@@ -89,7 +89,6 @@ class ChatServiceCore(
     
     private fun initializeDelegates() {
         // 初始化 UI 状态委托
-        uiStateDelegate = UiStateDelegate()
         
         // 初始化 API 配置委托
         apiConfigDelegate = ApiConfigDelegate(
@@ -284,7 +283,7 @@ class ChatServiceCore(
             tokenStatsDelegate = tokenStatisticsDelegate,
             apiConfigDelegate = apiConfigDelegate,
             attachmentDelegate = attachmentDelegate,
-            uiStateDelegate = uiStateDelegate,
+            sessionSignals = sessionSignals,
             getEnhancedAiService = { enhancedAiService },
             uiBridge = uiBridge
         )
@@ -549,8 +548,6 @@ class ChatServiceCore(
 
     // ========== 其他方法 ==========
 
-    /** 获取 UiStateDelegate 实例 */
-    fun getUiStateDelegate(): UiStateDelegate = uiStateDelegate
 
     fun getApiConfigDelegate(): ApiConfigDelegate = apiConfigDelegate
 

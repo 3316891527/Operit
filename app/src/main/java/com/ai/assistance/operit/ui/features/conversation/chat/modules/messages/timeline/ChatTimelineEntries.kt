@@ -11,8 +11,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuReplyNode
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuStandaloneNode
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessContent
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.waifuJoinsPrevious
 import androidx.compose.runtime.collectAsState
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardStateStore

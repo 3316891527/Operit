@@ -98,7 +98,7 @@ import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreference
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.character.ActivePrompt
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
 import com.ai.assistance.operit.core.workspace.CommandConfig
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceCommandExecutionState
@@ -605,7 +605,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     private fun initializeDelegates() {
         mainChatCore = chatRuntimeHolder.getCore(ChatRuntimeSlot.MAIN)
-        uiStateDelegate = mainChatCore.getUiStateDelegate()
+        uiStateDelegate = UiStateDelegate(mainChatCore.sessionSignals)
         tokenStatsDelegate = mainChatCore.getTokenStatisticsDelegate()
         apiConfigDelegate = mainChatCore.getApiConfigDelegate()
         attachmentDelegate = mainChatCore.getAttachmentDelegate()

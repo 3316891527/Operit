@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

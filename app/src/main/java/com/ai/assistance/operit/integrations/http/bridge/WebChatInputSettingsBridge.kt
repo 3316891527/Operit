@@ -16,7 +16,7 @@ internal class WebChatInputSettingsBridge(
 ) {
     suspend fun resolveState(): WebInputSettingsState {
         val apiConfigDelegate = core.getApiConfigDelegate()
-        val permissionLevel = core.getUiStateDelegate().masterPermissionLevel.first()
+        val permissionLevel = core.sessionSignals.masterPermissionLevel.first()
         val currentWindowTokens = core.currentWindowSizeFlow.first()
         val baseContextLengthK = apiConfigDelegate.effectiveBaseContextLength.first()
         val maxContextLengthK = apiConfigDelegate.effectiveMaxContextLengthSetting.first()
@@ -41,7 +41,7 @@ internal class WebChatInputSettingsBridge(
 
     suspend fun update(request: WebUpdateInputSettingsRequest): WebInputSettingsState {
         val apiConfigDelegate = core.getApiConfigDelegate()
-        val uiStateDelegate = core.getUiStateDelegate()
+        val sessionSignals = core.sessionSignals
         val toolPermissionSystem = ToolPermissionSystem.getInstance(appContext)
 
         request.enableThinkingMode?.let { target ->
@@ -86,9 +86,9 @@ internal class WebChatInputSettingsBridge(
         }
         request.permissionLevel?.trim()?.takeIf { it.isNotBlank() }?.let { rawValue ->
             val target = PermissionLevel.fromString(rawValue.uppercase(Locale.US))
-            if (uiStateDelegate.masterPermissionLevel.value != target) {
+            if (sessionSignals.masterPermissionLevel.value != target) {
                 toolPermissionSystem.saveMasterSwitch(target)
-                uiStateDelegate.updateMasterPermissionLevel(target)
+                sessionSignals.updateMasterPermissionLevel(target)
             }
         }
 

@@ -1,15 +1,15 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.waifu
+package com.ai.assistance.operit.core.chat.waifu
 
 import android.content.Context
 import android.net.Uri
 import com.ai.assistance.operit.core.chat.context.ChatUtils
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
-import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
+import com.ai.assistance.operit.core.chat.protocol.isChatImageReference
 import com.ai.assistance.operit.core.chat.protocol.CodeExampleContext
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.WaifuPreferences
 import com.ai.assistance.operit.data.repository.CustomEmojiRepository
-import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
+import com.ai.assistance.operit.core.chat.protocol.XmlTagCatalog
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.markdown.canCloseStableTextAtBlockBoundary
@@ -1287,7 +1287,7 @@ object WaifuMessageProcessor {
         if (normalizedTagName.isBlank() || isInternalWaifuXmlTag(normalizedTagName)) {
             return false
         }
-        return XmlRenderPluginRegistry.supports(normalizedTagName)
+        return XmlTagCatalog.supports(normalizedTagName)
     }
 
     private fun isInternalWaifuXmlTag(tagName: String): Boolean = tagName in setOf(

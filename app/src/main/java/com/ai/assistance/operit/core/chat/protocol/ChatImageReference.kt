@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.markdown
+package com.ai.assistance.operit.core.chat.protocol
 
 // 只识别图片池的空引用；历史回放不依赖池内文件，也不把有正文或附加属性的链接当作协议。
 private const val IMAGE_POOL_ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"

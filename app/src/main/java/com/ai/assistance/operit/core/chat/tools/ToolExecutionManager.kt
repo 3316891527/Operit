@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.chat.tools
 
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+
 import com.ai.assistance.operit.core.agent.isActive
 import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
 import com.ai.assistance.operit.core.chat.a2ui.CardFences
@@ -34,7 +36,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
-import com.ai.assistance.operit.ui.common.displays.MessageContentParser
 import com.ai.assistance.operit.core.chat.protocol.ToolCallMarkup
 import com.ai.assistance.operit.core.chat.protocol.XmlEscaper
 import com.ai.assistance.operit.util.android.LocaleUtils
@@ -350,7 +351,7 @@ object ToolExecutionManager {
             val toolName = toolMatch.groupValues[2]
             val toolBody = toolMatch.groupValues[3]
             val parameters = mutableListOf<ToolParameter>()
-            MessageContentParser.toolParamPattern.findAll(toolBody).forEach { paramMatch ->
+            ChatMarkupRegex.toolParamPattern.findAll(toolBody).forEach { paramMatch ->
                 parameters.add(
                     ToolParameter(
                         paramMatch.groupValues[1],

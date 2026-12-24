@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.waifu
+package com.ai.assistance.operit.core.chat.waifu
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 

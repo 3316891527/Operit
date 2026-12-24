@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import com.ai.assistance.operit.core.chat.protocol.isChatImageReference
+
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.util.markdown.MarkdownFence
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable

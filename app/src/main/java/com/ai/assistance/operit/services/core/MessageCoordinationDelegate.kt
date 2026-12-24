@@ -30,7 +30,7 @@ import com.ai.assistance.operit.data.character.CharacterCardChatModelBindingMode
 import com.ai.assistance.operit.data.character.CharacterCardMemoryProfileBindingMode
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.core.tools.runtime.ToolProgressBus
-import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.UiStateDelegate
+import com.ai.assistance.operit.core.chat.ChatSessionSignals
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
@@ -70,7 +70,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 消息协调委托类
  * 负责消息发送、自动总结、附件清理等核心协调逻辑
  */
-class MessageCoordinationDelegate(
+class MessageCoordinationDelegate internal constructor(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
     private val chatHistoryDelegate: ChatHistoryDelegate,
@@ -78,7 +78,7 @@ class MessageCoordinationDelegate(
     private val tokenStatsDelegate: TokenStatisticsDelegate,
     private val apiConfigDelegate: ApiConfigDelegate,
     private val attachmentDelegate: AttachmentDelegate,
-    private val uiStateDelegate: UiStateDelegate,
+    private val sessionSignals: ChatSessionSignals,
     private val getEnhancedAiService: () -> EnhancedAIService?,
     private var uiBridge: ChatServiceUiBridge
 ) {
@@ -444,7 +444,7 @@ class MessageCoordinationDelegate(
     private suspend fun reportSendFailure(error: Exception) {
         AppLogger.e(TAG, "发送消息时出错", error)
         withContext(Dispatchers.Main) {
-            uiStateDelegate.showErrorMessage(
+            sessionSignals.showErrorMessage(
                 context.getString(R.string.message_send_failed, error.message.orEmpty())
             )
         }
@@ -485,7 +485,7 @@ class MessageCoordinationDelegate(
                 if (chatHistoryDelegate.currentChatId.value == null) {
                     toolResponseStart?.fail(context.getString(R.string.chat_cannot_create_new))
                     AppLogger.e(TAG, "创建新对话超时，无法发送消息")
-                    uiStateDelegate.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
+                    sessionSignals.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
                     return@launchMessageSend
                 }
 
@@ -986,7 +986,7 @@ class MessageCoordinationDelegate(
             AppLogger.e(TAG, "解析角色卡对话模型绑定失败", e)
             val reason = e.message ?: context.getString(R.string.role_card_chat_model_binding_parse_failed)
             turnOptions.toolResponseStart?.fail(reason)
-            uiStateDelegate.showErrorMessage(reason)
+            sessionSignals.showErrorMessage(reason)
             return null
         }
         val resolvedModelBinding = resolvedOverrides.first
@@ -1127,7 +1127,7 @@ class MessageCoordinationDelegate(
                     if (_isSendTriggeredSummarizing.value || _isSummarizing.value) {
                         val error = context.getString(R.string.chat_summarizing_please_wait)
                         toolResponseStart?.fail(error)
-                        uiStateDelegate.showErrorMessage(error)
+                        sessionSignals.showErrorMessage(error)
                         return false
                     }
                     return true
@@ -1293,7 +1293,7 @@ class MessageCoordinationDelegate(
         ) ?: run {
             AppLogger.w(TAG, "回答规划失败，终止本轮群组编排")
             val message = context.getString(R.string.role_response_planner_failed)
-            uiStateDelegate.showErrorMessage(message)
+            sessionSignals.showErrorMessage(message)
             messageProcessingDelegate.setInputProcessingStateForChat(
                 chatId,
                 InputProcessingState.Error(message)
@@ -1755,7 +1755,7 @@ class MessageCoordinationDelegate(
                         val message = context.getString(R.string.summary_continuation_wait_failed)
                         AppLogger.w(TAG, "等待旧回合退出超时: chatId=$chatId, phase=${messageProcessingDelegate.currentSendPhase(chatId)}")
                         messageProcessingDelegate.setInputProcessingStateForChat(chatId, InputProcessingState.Error(message))
-                        uiStateDelegate.showErrorMessage(message)
+                        sessionSignals.showErrorMessage(message)
                     }
                     removePendingAutoContinuation(chatId)
                     messageProcessingDelegate.setSuppressIdleCompletedStateForChat(chatId, false)
@@ -2058,7 +2058,7 @@ class MessageCoordinationDelegate(
 
     private fun reportBusyAutomaticSummary(chatId: String?) {
         val message = context.getString(R.string.chat_auto_summary_busy)
-        uiStateDelegate.showErrorMessage(message)
+        sessionSignals.showErrorMessage(message)
         if (chatId != null &&
             chatId != _summarizingChatId.value &&
             chatId != _sendTriggeredSummarizingChatId.value

@@ -1,7 +1,10 @@
 package com.ai.assistance.operit.plugins.toolpkg
 
+import com.ai.assistance.operit.core.chat.protocol.ScriptXmlContent
+import com.ai.assistance.operit.core.chat.protocol.ScriptXmlHandler
+import com.ai.assistance.operit.core.chat.protocol.XmlTagCatalog
+
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.chat.logMessageTiming
 import com.ai.assistance.operit.core.chat.messageTimingNow
@@ -18,15 +21,11 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_INPUT
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_MESSAGE_PROCESSING
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_XML_RENDER
 import com.ai.assistance.operit.plugins.OperitPlugin
-import com.ai.assistance.operit.ui.common.markdown.XmlRenderPlugin
-import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
-import com.ai.assistance.operit.ui.common.markdown.XmlRenderResult
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePlugin
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
 import com.ai.assistance.operit.util.logging.AppLogger
-import com.ai.assistance.operit.util.stream.Stream
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgXmlRenderHookComposeDslResult
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgXmlRenderHookObjectResult
 import com.ai.assistance.operit.core.tools.javascript.extractJsExecutionErrorMessage
@@ -450,7 +449,7 @@ private class RegisteredMessageProcessingController(
     }
 }
 
-private object ToolPkgXmlRenderBridgePlugin : XmlRenderPlugin {
+private object ToolPkgXmlRenderBridgePlugin : ScriptXmlHandler {
     override val id: String = "builtin.toolpkg.xml-render-bridge"
     @Volatile
     private var hooksByTag: Map<String, List<ToolPkgXmlRenderHookRegistration>> = emptyMap()
@@ -462,7 +461,7 @@ private object ToolPkgXmlRenderBridgePlugin : XmlRenderPlugin {
             return
         }
         hooksByTag = updatedHooksByTag
-        XmlRenderPluginRegistry.notifyChanged()
+        XmlTagCatalog.notifyChanged()
     }
 
     override fun supports(tagName: String): Boolean {
@@ -477,9 +476,7 @@ private object ToolPkgXmlRenderBridgePlugin : XmlRenderPlugin {
         context: Context,
         xmlContent: String,
         tagName: String,
-        textColor: Color,
-        xmlStream: Stream<String>?
-    ): XmlRenderResult? {
+    ): ScriptXmlContent? {
         val manager = packageManager(context)
         val hooks = hooksByTag[tagName.trim().lowercase()].orEmpty()
         for (hook in hooks) {
@@ -529,7 +526,7 @@ private object ToolPkgXmlRenderBridgePlugin : XmlRenderPlugin {
             }
             val composeDsl = parsed.composeDsl
             if (composeDsl != null) {
-                return XmlRenderResult.ComposeDslScreen(
+                return ScriptXmlContent.ComposeDslScreen(
                     containerPackageName = hook.containerPackageName,
                     screenPath = composeDsl.screen,
                     state = composeDsl.state,
@@ -539,7 +536,7 @@ private object ToolPkgXmlRenderBridgePlugin : XmlRenderPlugin {
             }
             val text = parsed.text?.ifBlank { parsed.content.orEmpty() }?.trim().orEmpty()
             if (text.isNotBlank()) {
-                return XmlRenderResult.Text(text)
+                return ScriptXmlContent.Text(text)
             }
         }
         return null
@@ -898,7 +895,7 @@ object ToolPkgCommonBridgePlugin : OperitPlugin {
             return
         }
         MessageProcessingPluginRegistry.register(ToolPkgMessageProcessingBridgePlugin)
-        XmlRenderPluginRegistry.register(ToolPkgXmlRenderBridgePlugin)
+        XmlTagCatalog.register(ToolPkgXmlRenderBridgePlugin)
         InputMenuTogglePluginRegistry.register(ToolPkgInputMenuToggleBridgePlugin)
         ToolPkgPromptHookBridge.register()
         ToolPkgSummaryHookBridge.register()

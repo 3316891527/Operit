@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPlugin
