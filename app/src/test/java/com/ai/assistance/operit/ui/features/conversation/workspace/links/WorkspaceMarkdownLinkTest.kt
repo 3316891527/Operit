@@ -12,6 +12,13 @@ class WorkspaceMarkdownLinkTest {
         WorkspaceMarkdownLink.File(WorkspaceFileLink(path, environment, line, anchor))
 
     @Test
+    fun sandboxLinksNeverBecomeExternalOrInheritTheDocumentEnvironment() {
+        for (address in listOf("sandbox:/mnt/data/报告.html", "<SANDBOX:/mnt/data/a.csv>", "sandbox://host/file")) {
+            assertEquals(WorkspaceMarkdownLink.Sandbox(address), resolve(address, "repo:docs"))
+            assertNull(parseWorkspaceFileLink(address))
+        }
+    }
+    @Test
     fun relativeFilesUseTheDocumentDirectory() {
         for (url in listOf("target.md", "./target.md", ".\\target.md")) {
             assertEquals(file("/work/docs/target.md"), resolve(url))

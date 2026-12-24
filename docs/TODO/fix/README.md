@@ -16,6 +16,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [沙箱附件链接预览](sandbox-file-preview/index.md)
 
 - [模型请求能力、切换服务和市场标题](model-capabilities-theme/index.md)
 - [个人化唤醒与 Java 桥扫描缓冲的内存开销](wake-scanner-memory/index.md)

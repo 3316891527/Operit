@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import com.ai.assistance.operit.ui.common.markdown.links.rememberSandboxLinkHandler
 import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardStateStore
@@ -1302,7 +1303,7 @@ internal fun UnifiedMarkdownCanvas(
     val anchorNames = remember(nodes.toList(), headings) { markdownAnchorNames(nodes, headings) }
     val linkScope = rememberCoroutineScope()
     val linkContext = LocalContext.current
-    val handleLink: (String) -> Unit = { url ->
+    val handleLink = rememberSandboxLinkHandler { url ->
         if (url.startsWith('#')) linkScope.launch { anchors.reveal(url.drop(1)) }
         else if (onLinkClick != null) onLinkClick(url) else openMarkdownLink(linkContext, url)
     }

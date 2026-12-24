@@ -6719,6 +6719,11 @@
     <string name="artifact_publish_github_release">GitHub Release</string>
     <string name="artifact_publish_github_release_asset">Release 자산</string>
     <string name="markdown_link_not_openable">이 링크는 문서 내부의 참조를 가리켜서 열 수 없습니다</string>
+    <string name="sandbox_invalid_address">첨부 파일 링크가 잘못되었습니다. 로컬 /mnt/data/ 디렉터리 바로 아래에 있는 파일만 미리 볼 수 있습니다.</string>
+    <string name="sandbox_unreadable">로컬 터미널에 첨부 파일이 없거나 읽을 수 없습니다.</string>
+    <string name="sandbox_preview_limit">첨부 파일이 %1$d MiB를 초과하여 미리 볼 수 없습니다.</string>
+    <string name="sandbox_unsupported">이 파일 형식은 미리 보기를 지원하지 않습니다.</string>
+    <string name="sandbox_empty">이 파일에 표시할 내용이 없습니다.</string>
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>
     <string name="codex_login_title">Codex 로그인</string>

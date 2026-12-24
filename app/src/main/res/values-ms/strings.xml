@@ -6870,6 +6870,11 @@
     <string name="artifact_publish_github_release">Siaran GitHub</string>
     <string name="artifact_publish_github_release_asset">Aset Siaran</string>
     <string name="markdown_link_not_openable">Pautan ini menghala ke rujukan dalam dokumen dan tidak boleh dibuka</string>
+    <string name="sandbox_invalid_address">Pautan lampiran tidak sah. Hanya fail yang berada terus dalam direktori setempat /mnt/data/ boleh dipratonton.</string>
+    <string name="sandbox_unreadable">Lampiran tidak ditemui dalam terminal setempat atau tidak dapat dibaca.</string>
+    <string name="sandbox_preview_limit">Lampiran melebihi %1$d MiB dan tidak boleh dipratonton.</string>
+    <string name="sandbox_unsupported">Pratonton tidak disokong untuk jenis fail ini.</string>
+    <string name="sandbox_empty">Fail ini tiada kandungan untuk dipaparkan.</string>
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>
     <string name="codex_login_title">Log masuk Codex</string>
