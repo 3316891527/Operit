@@ -917,7 +917,6 @@
 }
 
 .bubble-message-composable.ai.is-wide .bubble-message-header,
-.bubble-message-composable.ai.is-wide .bubble-assistant-message,
 .bubble-message-composable.ai.is-wide .chat-message-attachments {
   width: 100%;
   min-width: 0;
@@ -937,6 +936,12 @@
   width: auto;
   min-width: 0;
   max-width: min(85%, 760px);
+}
+
+.bubble-message-composable.ai.is-wide .bubble-assistant-message {
+  width: fit-content;
+  min-width: 0;
+  max-width: min(100%, 760px);
 }
 
 .bubble-message-composable.user.is-wide .bubble-user-message {

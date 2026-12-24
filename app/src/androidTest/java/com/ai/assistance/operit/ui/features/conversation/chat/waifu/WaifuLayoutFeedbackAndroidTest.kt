@@ -1,9 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,8 +13,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -25,10 +30,14 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.ToolCollapseMode
+import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownRenderFragment
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleAiMessageComposable
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleUserMessageComposable
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.ChatTimelineEntry
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.LocalChatMessageSlice
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.rememberChatTimelineEntries
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.waifuTimelineJoinsPrevious
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.stream.MutableSharedStreamImpl
 import java.util.concurrent.atomic.AtomicReference
@@ -153,16 +162,241 @@ class WaifuLayoutFeedbackAndroidTest {
         }
     }
 
+    @Test
+    fun wideRepliesWrapShortTextAndUseTheAvailableWidthForLongLines() {
+        val messages = listOf(reply("Hi!"), reply("How can I help?"), reply("宽".repeat(48)))
+        compose.setContent { WideReplyTimeline(messages) }
+        awaitRows(3)
+        val short = bubbleWidthFraction(0)
+        val medium = bubbleWidthFraction(1)
+        val long = bubbleWidthFraction(2)
+        assertTrue(short in .05f..0.45f)
+        assertTrue(medium > short && medium < long)
+        assertTrue(long in .85f..1f)
+    }
+
+    @Test
+    fun thinkingInTheSameRecordCannotStretchTheShortReply() {
+        val messages = listOf(reply("<think>思考</think>Hi!"))
+        compose.setContent { WideReplyTimeline(messages) }
+        awaitRows(2)
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        assertTrue(bubbleWidthFraction(1) in .05f..0.45f)
+    }
+
+    @Composable
+    private fun WideReplyTimeline(messages: List<ChatMessage>) {
+        val theme = ThemePreferenceSnapshot(
+            source = "test",
+            values = ThemePreferenceValues.defaultVisual()
+                .withBoolean("bubble_ai_wide_layout_enabled", true)
+                .withBoolean("bubble_user_wide_layout_enabled", false)
+                .withBoolean("show_role_name", false),
+        )
+        MaterialTheme {
+            CompositionLocalProvider(LocalThemePreferenceSnapshot provides theme) {
+                val entries = rememberChatTimelineEntries(
+                    messages, "waifu-wrap-width", showThinkingProcess = true, showStatusTags = true,
+                    toolCollapseMode = ToolCollapseMode.ALL, waifuEnabled = true,
+                )
+                SideEffect { rendered.set(entries) }
+                Column(Modifier.width(300.dp)) {
+                    entries.forEachIndexed { index, entry ->
+                        val message = messages[entry.messageIndex]
+                        val slice = requireNotNull(entry.slice)
+                        val joined = waifuTimelineJoinsPrevious(messages, entries.getOrNull(index - 1), entry, true)
+                        key(entry.key) {
+                            Box(Modifier.fillMaxWidth().background(Color.White).testTag("row-$index")) {
+                                CompositionLocalProvider(
+                                    LocalChatMessageSlice provides slice,
+                                    LocalMarkdownRenderFragment provides slice.fragment,
+                                ) {
+                                    WaifuReplyAvatarRow(
+                                        enabled = true, message = message, joinedToPrevious = joined,
+                                        processOnly = entry.waifuProcess, bubbleStyle = true, onAvatarLongPress = null,
+                                    ) {
+                                        if (entry.waifuProcess) Box(Modifier.fillMaxWidth().height(18.dp))
+                                        else BubbleAiMessageComposable(
+                                            message = message, backgroundColor = Color.Red, textColor = Color.Black,
+                                            bubbleRoundedCornersEnabled = false, enableDialogs = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun bubbleWidthFraction(index: Int): Float {
+        val image = compose.onNodeWithTag("row-$index").captureToImage().asAndroidBitmap()
+        // 在底部内边距采样，既避开文字也避开头像。检查的是实际背景，不是满宽的外层容器。
+        val y = image.height - with(compose.density) { 8.dp.roundToPx() }
+        val pixels = (0 until image.width).filter { x ->
+            val pixel = image.getPixel(x, y)
+            android.graphics.Color.red(pixel) > android.graphics.Color.green(pixel) + 30
+        }
+        assertTrue(pixels.isNotEmpty())
+        assertTrue(pixels.first() <= 2)
+        return (pixels.last() + 1f) / image.width
+    }
+
+    @Test
+    fun wideBubblesShareOneAvatarWithThinkingAndDoNotIndentTheReply() {
+        val messages = listOf(reply("<think>思考</think>"), reply("正文。"), reply("下一句。"))
+        val visible = mutableStateOf(true)
+        compose.setContent { Timeline(messages, showRoleName = false, showThinking = visible.value, wide = true) }
+        awaitRows(3)
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        assertAvatars(2, 1)
+        val avatar = avatarBounds(0)
+        val thought = bounds("body-0")
+        assertTrue(thought.left > avatar.right)
+        assertEquals(avatar.center.y, thought.center.y, 1f)
+        assertTrue(bounds("body-1").top >= avatar.bottom)
+        assertFullRow(1)
+        assertFullRow(2)
+        assertTrue(avatarBounds(2).bottom < bounds("body-2").top)
+
+        compose.runOnIdle { visible.value = false }
+        awaitRows(2)
+        assertAvatars(0, 1)
+        assertAvatars(1, 1)
+        assertTrue(avatarBounds(0).bottom < bounds("body-0").top)
+        assertFullRow(0)
+    }
+
+    @Test
+    fun hidingTheAiAvatarKeepsThinkingAndTitleWithoutAnEmptyColumnOrHeader() {
+        val messages = listOf(reply("<think>思考</think>"), reply("正文。"))
+        val wide = mutableStateOf(false)
+        val visible = mutableStateOf(false)
+        val title = mutableStateOf(true)
+        compose.setContent {
+            Timeline(messages, showRoleName = title.value, wide = wide.value, aiAvatar = visible.value)
+        }
+        awaitRows(2)
+        for (enabled in listOf(false, true)) {
+            compose.runOnIdle { wide.value = enabled }
+            assertAvatars(0, 0)
+            assertAvatars(1, 0)
+            assertFullRow(0)
+            assertFullRow(1)
+            compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(1)
+            assertEquals(bounds("body-0").bottom, bounds("body-1").top, .1f)
+        }
+        compose.runOnIdle { title.value = false }
+        compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(bounds("row-0").top, bounds("body-0").top, .1f)
+        compose.runOnIdle { visible.value = true }
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        assertTrue(bounds("body-0").left > avatarBounds(0).right)
+        assertFullRow(1)
+    }
+
+    @Test
+    fun nativeBubblesRespectAllAvatarPairsInBothLayouts() {
+        val settings = mutableStateOf(ThemePreferenceValues.defaultVisual())
+        val userMessage = ChatMessage(sender = "user", content = "你好", sentAt = 90L)
+        val answer = reply("Hi!")
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalIsThemePagePreview provides true,
+                    LocalThemePreferenceSnapshot provides ThemePreferenceSnapshot("test", values = settings.value),
+                ) {
+                    Column {
+                        BubbleUserMessageComposable(userMessage, Color.Blue, Color.White, enableDialogs = false)
+                        BubbleAiMessageComposable(answer, Color.Red, Color.Black, enableDialogs = false)
+                    }
+                }
+            }
+        }
+        val flags = listOf(false, true)
+        for (wide in flags) for (user in flags) for (ai in flags) {
+            compose.runOnIdle {
+                settings.value = ThemePreferenceValues.defaultVisual()
+                    .withBoolean("bubble_user_show_avatar", user)
+                    .withBoolean("bubble_ai_show_avatar", ai)
+                    .withBoolean("bubble_user_wide_layout_enabled", wide)
+                    .withBoolean("bubble_ai_wide_layout_enabled", !wide)
+            }
+            compose.onAllNodes(hasContentDescription("User Avatar"), useUnmergedTree = true)
+                .assertCountEquals(if (user) 1 else 0)
+            compose.onAllNodes(hasContentDescription("AI Avatar"), useUnmergedTree = true)
+                .assertCountEquals(if (ai) 1 else 0)
+        }
+    }
+
+    @Test
+    fun wideSettingOnlyMovesBubbleAvatarsAndKeepsOneTitleInMixedHistory() {
+        val messages = listOf(reply("<think>思考</think>正文。"))
+        val wide = mutableStateOf(true)
+        val bubble = mutableStateOf(true)
+        compose.setContent { Timeline(messages, wide = wide.value, bubbleStyle = bubble.value) }
+        awaitRows(2)
+        assertAvatars(0, 1)
+        assertAvatars(1, 0)
+        compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(1)
+        assertTrue(bounds("body-0").left > avatarBounds(0).right)
+        assertFullRow(1)
+        compose.runOnIdle { wide.value = false }
+        assertAvatars(0, 0)
+        assertAvatars(1, 1)
+        assertTrue(bounds("body-1").left > avatarBounds(1).right)
+        compose.runOnIdle { wide.value = true; bubble.value = false }
+        assertAvatars(0, 0)
+        assertAvatars(1, 1)
+        assertTrue(bounds("body-1").left > avatarBounds(1).right)
+    }
+
+    @Test
+    fun wideStandaloneAndLongReplyKeepTheirOwnAvatarBoundaries() {
+        val message = reply("![图片](file:///layout-fixture.png)" + "正文".repeat(2_100))
+        compose.setContent { Timeline(listOf(message), wide = true) }
+        awaitRows(3)
+        assertAvatars(0, 1)
+        assertAvatars(1, 1)
+        assertAvatars(2, 0)
+        assertFullRow(1)
+        assertFullRow(2)
+        compose.onAllNodes(hasText(role), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    private fun avatarBounds(row: Int) = compose.onNode(
+        hasContentDescription("AI Avatar") and hasAnyAncestor(hasTestTag("row-$row")), useUnmergedTree = true,
+    ).fetchSemanticsNode().boundsInRoot
+
+    private fun assertFullRow(row: Int) {
+        val shell = bounds("row-$row")
+        val body = bounds("body-$row")
+        assertEquals(shell.left, body.left, .1f)
+        assertEquals(shell.right, body.right, .1f)
+    }
+
     @Composable
     private fun Timeline(
         messages: List<ChatMessage>,
         showRoleName: Boolean = true,
         waifuEnabled: Boolean = true,
         showThinking: Boolean = true,
+        wide: Boolean = false,
+        bubbleStyle: Boolean = true,
+        aiAvatar: Boolean = true,
     ) {
         val theme = ThemePreferenceSnapshot(
             source = "test",
-            values = ThemePreferenceValues.defaultVisual().withBoolean("show_role_name", showRoleName),
+            values = ThemePreferenceValues.defaultVisual()
+                .withBoolean("show_role_name", showRoleName)
+                .withBoolean("bubble_ai_show_avatar", aiAvatar)
+                .withBoolean("bubble_ai_wide_layout_enabled", wide),
         )
         MaterialTheme {
             CompositionLocalProvider(LocalThemePreferenceSnapshot provides theme) {
@@ -181,7 +415,7 @@ class WaifuLayoutFeedbackAndroidTest {
                                     WaifuReplyAvatarRow(
                                         enabled = waifuEnabled, message = message,
                                         processOnly = entry.waifuProcess, joinedToPrevious = joined,
-                                        onAvatarLongPress = null,
+                                        bubbleStyle = bubbleStyle, onAvatarLongPress = null,
                                     ) {
                                         // 分块与标题走生产入口，正文使用固定高度方便检查相邻布局。
                                         Box(Modifier.fillMaxWidth().height(18.dp).testTag("body-$index"))

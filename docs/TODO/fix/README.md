@@ -44,6 +44,7 @@
 - [角色卡模型索引偏好类型修复](character-card-numeric-preferences/index.md)
 - [只记录当前对话绑定的工作区](workspace-write-monitor-lock/index.md)
 - [Waifu 头像对齐回复正文](waifu-avatar-body-alignment/index.md)
+- [Waifu 宽气泡与包代理工具名](waifu-wide-bubbles-proxy/index.md)
 
 - [工作区文件列表的大文件大小显示](workspace-file-size-units/index.md)
 

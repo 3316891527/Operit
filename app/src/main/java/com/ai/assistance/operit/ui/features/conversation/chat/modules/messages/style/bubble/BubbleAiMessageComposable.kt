@@ -115,7 +115,6 @@ fun BubbleAiMessageComposable(
     heightMemory: ChatMessageHeightMemory? = null,
     enableDialogs: Boolean = true,
     onAvatarLongPressMention: ((String) -> Unit)? = null,
-    forceShowAvatar: Boolean = false,
 ) {
     val slice = LocalChatMessageSlice.current
     val waifuLayout = com.ai.assistance.operit.ui.features.conversation.chat.waifu.LocalWaifuMessageLayout.current
@@ -129,8 +128,9 @@ fun BubbleAiMessageComposable(
         .float(ThemeTransparencyPreferences.BUBBLE_AI)?.coerceIn(0f, 1f)
     val messageDecorationOpacity = backgroundOpacity ?: backgroundColor.alpha
     val effectiveBackgroundColor = themeScriptFill("assistantMessage", backgroundColor, messageDecorationOpacity)
-    val bubbleShowAvatar = waifuLayout == null && (forceShowAvatar || themeSnapshot.bubbleShowAvatar)
-    val bubbleWideLayoutEnabled = waifuLayout == null && themeSnapshot.bubbleWideLayoutEnabled
+    val bubbleShowAvatar = waifuLayout == null && themeSnapshot.bubbleAiShowAvatar
+    // Waifu 外层只接管头像和标题，正文仍按气泡主题选择宽布局。
+    val bubbleWideLayoutEnabled = themeSnapshot.bubbleAiWideLayoutEnabled
     val showThinkingProcess = themeSnapshot.showThinkingProcess
     val showStatusTags = themeSnapshot.showStatusTags
     val effectiveShowThinkingProcess = if (forceShowThinkingProcess) true else showThinkingProcess
@@ -267,7 +267,12 @@ fun BubbleAiMessageComposable(
         }
     }
     val renderNodes = rendererState?.renderNodes ?: slice?.renderNodes.orEmpty()
-    val shouldUseExpandedBubbleLayout = renderNodes.any { node -> node.type in ExpandedBubbleLayoutNodeTypes }
+    // 思考、工具或图片可以与短回复同属一条记录，但不属于同一个气泡。
+    // 只有同一气泡拆成多行懒加载片段时才需要固定宽度，以免上下边缘错位。
+    val fitWideReply = bubbleWideLayoutEnabled && waifuLayout != null &&
+        (slice == null || (slice.shellFirst && slice.shellLast))
+    val shouldUseExpandedBubbleLayout = !fitWideReply &&
+        (slice?.split == true || renderNodes.any { node -> node.type in ExpandedBubbleLayoutNodeTypes })
     val sizeTrackingModifier =
         if (isHidden) {
             Modifier
@@ -329,9 +334,7 @@ fun BubbleAiMessageComposable(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (bubbleShowAvatar || waifuLayout != null) 0.dp else 8.dp,
-                    top = if (slice?.shellFirst != false) 4.dp else 0.dp,
-                    end = 0.dp,
+                    top = if (slice?.shellFirst != false && (waifuLayout == null || waifuLayout.joinedToPrevious)) 4.dp else 0.dp,
                     bottom = if (slice?.last != false) 4.dp else 0.dp,
                 )
                 .then(sizeTrackingModifier)
@@ -419,12 +422,11 @@ fun BubbleAiMessageComposable(
                         } else {
                             RoundedCornerShape(0.dp)
                         }
-                    val bubbleModifier =
-                        if (slice?.split == true) {
-                            Modifier.width(maxBubbleWidth)
-                        } else {
-                            Modifier.widthIn(max = maxBubbleWidth).defaultMinSize(minHeight = 44.dp)
-                        }
+                    val bubbleModifier = if (slice?.split == true && !fitWideReply) {
+                        Modifier.width(maxBubbleWidth)
+                    } else {
+                        Modifier.widthIn(max = maxBubbleWidth).defaultMinSize(minHeight = 44.dp)
+                    }
                     val renderContent: @Composable () -> Unit = {
                         CompositionLocalProvider(LocalAiMessageTextDecorators provides true) {
                             key(message.timestamp) {

@@ -457,7 +457,10 @@ private class ChatMarkdownFragment(
                     is ThinkToolsRow.Content -> {
                         val indentation = if (item.waifuProcess) Modifier.waifuProcessRail(textColor)
                             else Modifier.padding(start = if (item.inGroup) 24.dp else 0.dp)
-                        Box(Modifier.fillMaxWidth().then(indentation)) {
+                        // 气泡外壳允许按内容测量时，不能在分片内部再次把短句撑到整行。
+                        val fillRow = fillMaxWidth || item.inGroup || item.waifuProcess
+                        val rowWidth = if (fillRow) Modifier.fillMaxWidth() else Modifier
+                        Box(rowWidth.then(indentation)) {
                             // 已出现的块离屏后重新进入时不重播淡入，避免快速滑动时闪烁。
                             AnimatedNode(
                                 nodeKey = item.key,
@@ -470,7 +473,7 @@ private class ChatMarkdownFragment(
                                 xmlRenderer = xmlRenderer,
                                 xmlStream = streamingState?.xmlNodeStreams?.get(item.index),
                                 enableDialogs = enableDialogs,
-                                fillMaxWidth = true,
+                                fillMaxWidth = fillRow,
                                 isLastNode = item.index == nodes.lastIndex,
                             )
                         }
