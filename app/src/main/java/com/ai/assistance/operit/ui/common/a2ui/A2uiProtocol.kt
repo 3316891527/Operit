@@ -4,13 +4,9 @@ import java.net.URI
 import java.security.MessageDigest
 import kotlinx.serialization.json.*
 
-/**
- * Resource limits around the official A2UI parser, not a replacement protocol.
- * Repeat templates are lowered to bounded static graphs before the official renderer.
- */
+/** 校验卡片结构与行为，重复模板展开后按原生渲染器的契约再次检查。 */
 internal object A2uiProtocol {
     const val CATALOG = "https://operit.ai/a2ui/catalog/v1"
-    const val MAX_SOURCE = 131_072
     const val MAX_STATE = 32_768
     const val MARKER = "_operit_ready"
     val actions = setOf("local_action", "ai_submit", "tool_action", "open_url", "copy")
@@ -37,7 +33,7 @@ internal object A2uiProtocol {
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    /** Same bounded validator used by the renderer. No rendering, persistence or actions. */
+    /** 与渲染端共用校验逻辑，不执行渲染、持久化或操作。 */
     fun validationReport(source: String): JsonObject = try {
         val batch = parse(source, true)
         buildJsonObject {
@@ -76,24 +72,22 @@ internal object A2uiProtocol {
                 return "Renderer schema mismatch: ${it.component}.${it.field}. Query a2ui_catalog."
             }
         val known = setOf(
-            "Card exceeds 128 KiB character limit", "Too many updates", "Expected A2UI v0.9",
+            "Expected A2UI v0.9", "Card processing exhausted the thread stack",
             "Expected one A2UI event per line", "Invalid surface ID", "Unsupported catalog",
             "Duplicate or too many surfaces", "Use the app theme", "Create the surface first",
-            "Too many components", "Invalid or duplicate component ID", "Unsupported component",
+            "Invalid or duplicate component ID", "Unsupported component",
             "Initial data must not contain function calls", "Data model too large", "Unknown surface",
             "Unsupported A2UI event", "Missing root component", "Functions cannot change component structure",
             "Invalid weight", "Invalid slider range", "Invalid slider steps", "Grid columns must be 1 to 4",
             "Grid spans require explicit columns and one integer span per child",
             "Row weights need one integer 0..12 per child and at least one positive weight",
-            "Use up to 32 static child IDs", "Duplicate children", "Only event actions are allowed",
-            "Unsupported action", "Table too large", "Invalid table rows", "Cyclic or deeply nested components",
-            "Too many rendered components", "Invalid data path", "Reserved or array-index data path",
-            "JSON too deeply nested", "Object too large", "Too many local calculations",
-            "Local calculation count exceeds 128",
-            "Unsupported expression or reserved field", "Array too large", "Text too long",
+            "Use static child IDs", "Duplicate children", "Only event actions are allowed",
+            "Unsupported action", "Table too large", "Invalid table rows", "Cyclic components",
+            "Invalid data path", "Reserved or array-index data path",
+            "Unsupported expression or reserved field",
             "Unsupported function property", "Unsupported local function", "Function args must be an object",
             "Invalid function arguments", "Incorrect return type", "Decimal places must be 0 to 6",
-            "Too many strings", "Unknown calculator key",
+            "Unknown calculator key",
             "Invalid style token", "Style tokens must be literal", "Invalid layout size", "Invalid layout boolean",
             "Scroll needs a bounded height", "Vector needs a short accessibility label", "Vector needs 1-64 shapes",
             "Invalid vector shape", "Unsupported vector shape", "Unknown vector property", "Invalid vector tone",
@@ -107,9 +101,9 @@ internal object A2uiProtocol {
             "minLines must not exceed maxLines", "Invalid step index",
             "Repeat cannot be nested", "Repeat exceeds maxItems", "Repeat items must be an array",
             "Repeat items must be objects", "Repeat keys must be unique nonempty strings",
-            "item is only available inside Repeat templates", "Expanded Repeat is too large",
+            "item is only available inside Repeat templates",
             "Html html must be a literal string", "Html css must be a literal string",
-            "Html and CSS must each fit 8192 characters; HTML cannot be empty", "Html exceeds 256 elements",
+            "HTML cannot be empty",
             "Unsupported Html tag; use offline HTML/CSS without scripts, frames, images or links",
             "Unsupported Html attribute; event handlers and resource URLs are not supported",
             "Html inputs support only radio/checkbox visual toggles; use native fields for user data",
@@ -127,17 +121,20 @@ internal object A2uiProtocol {
         if (generateSequence<Throwable>(error) { it.cause }.take(8).any { it is kotlinx.serialization.SerializationException })
             "invalid_json" else "invalid_card"
 
-    fun parse(source: String, closed: Boolean): Batch {
-        require(source.length <= MAX_SOURCE) { "Card exceeds 128 KiB character limit" }
+    // 第三方 JSON 编解码器可能使用线程栈。实际栈耗尽时只报告本卡失败，不预估深度。
+    fun parse(source: String, closed: Boolean): Batch = try {
+        parseDocument(source, closed)
+    } catch (e: StackOverflowError) {
+        throw IllegalArgumentException("Card processing exhausted the thread stack", e)
+    }
+
+    private fun parseDocument(source: String, closed: Boolean): Batch {
         val lines = source.lines().toMutableList()
         if (!closed && !source.endsWith('\n')) lines.removeLastOrNull()
         val completeLines = lines.filter { it.isNotBlank() }
-        require(completeLines.size <= 256) { "Too many updates" }
         val surfaces = linkedMapOf<String, MutableMap<String, JsonObject>>()
-        val callCount = intArrayOf(0)
         lines.withIndex().filter { it.value.isNotBlank() }.forEach { (index, line) ->
             try {
-            checkJsonDepth(line)
             val event = json.parseToJsonElement(line).jsonObject
             require(event["version"]?.jsonPrimitive?.content == "v0.9") { "Expected A2UI v0.9" }
             require(event.size == 2) { "Expected one A2UI event per line" }
@@ -145,7 +142,7 @@ internal object A2uiProtocol {
             val body = event[kind]!!.jsonObject
             val surfaceId = body["surfaceId"]?.jsonPrimitive?.content.orEmpty()
             require(idPattern.matches(surfaceId)) { "Invalid surface ID" }
-            checkValue(body, callCount = callCount)
+            checkValue(body)
             when (kind) {
                 "createSurface" -> {
                     require(body["catalogId"]?.jsonPrimitive?.content == CATALOG) { "Unsupported catalog" }
@@ -156,7 +153,6 @@ internal object A2uiProtocol {
                 "updateComponents" -> {
                     val graph = requireNotNull(surfaces[surfaceId]) { "Create the surface first" }
                     val updates = body["components"]!!.jsonArray
-                    require(updates.size <= 128) { "Too many components" }
                     val ids = mutableSetOf<String>()
                     updates.forEach { item ->
                         val component = item.jsonObject
@@ -169,7 +165,6 @@ internal object A2uiProtocol {
                         validateComponent(component)
                         graph[id] = component
                     }
-                    require(graph.size <= 128) { "Too many components" }
                     validateGraph(graph, requireReferences = false)
                 }
                 "updateDataModel" -> {
@@ -199,20 +194,14 @@ internal object A2uiProtocol {
 
     private fun validateComponent(c: JsonObject, validateDisplay: Boolean = true) {
         val kind = c["component"]?.jsonPrimitive?.content.orEmpty()
-        fun validateEventValues(value: JsonElement, allowed: Boolean) {
-            when (value) {
-                is JsonObject -> {
-                    if ("event_value" in value) require(allowed && value.keys == setOf("event_value") &&
-                        (value["event_value"] as? JsonPrimitive)?.content in setOf("value", "previous", "index")) {
-                        "event_value is only available in onChange context"
-                    }
-                    value.values.forEach { validateEventValues(it, allowed) }
+        c.forEach { (key, value) ->
+            value.visitObjects { obj ->
+                if ("event_value" in obj) require(key == "onChange" && obj.keys == setOf("event_value") &&
+                    (obj["event_value"] as? JsonPrimitive)?.content in setOf("value", "previous", "index")) {
+                    "event_value is only available in onChange context"
                 }
-                is JsonArray -> value.forEach { validateEventValues(it, allowed) }
-                else -> Unit
             }
         }
-        c.forEach { (key, value) -> validateEventValues(value, key == "onChange") }
         CardAuthoringCatalog.enums.forEach { (key, allowed) ->
             if (key.substringBefore('.') == kind) c[key.substringAfter('.')]?.let { value ->
                 if (value is JsonPrimitive) require(value.isString && value.content in allowed) { "Invalid style token" }
@@ -281,8 +270,8 @@ internal object A2uiProtocol {
                 }) { "Grid spans require explicit columns and one integer span per child" }
         }
         c["children"]?.let {
-            require(it is JsonArray && it.size <= 32 && it.all { child -> child is JsonPrimitive && child.isString }) {
-                "Use up to 32 static child IDs"
+            require(it is JsonArray && it.all { child -> child is JsonPrimitive && child.isString }) {
+                "Use static child IDs"
             }
             require(it.distinct().size == it.size) { "Duplicate children" }
         }
@@ -311,6 +300,7 @@ internal object A2uiProtocol {
         }
         if (c["component"]?.jsonPrimitive?.content == "Table") {
             require(("rows" in c) != ("children" in c) && "child" !in c) { "Table requires exactly one of rows or children" }
+            c["children"]?.let { require(it.jsonArray.size <= 32) { "Invalid table rows" } }
             val columns = c["columns"]!!.jsonArray
             require(columns.size in 1..8) { "Table too large" }
             c["columnWidths"]?.let { widths ->
@@ -327,19 +317,16 @@ internal object A2uiProtocol {
         }
     }
 
-    private fun containsItem(value: JsonElement): Boolean = when (value) {
-        is JsonObject -> "item" in value || "item_state" in value || value.values.any(::containsItem)
-        is JsonArray -> value.any(::containsItem)
-        else -> false
+    private fun containsItem(value: JsonElement): Boolean {
+        value.visitObjects { if ("item" in it || "item_state" in it) return true }
+        return false
     }
 
     fun validateExpanded(graph: Map<String, JsonObject>, data: JsonObject) = validateExpanded(graph, data, false)
 
     fun validateExpanded(graph: Map<String, JsonObject>, data: JsonObject, strictInitial: Boolean) {
-        require(graph.size <= 512) { "Too many rendered components" }
-        val calls = intArrayOf(0)
         graph.values.forEach { c ->
-            checkValue(c, callCount = calls)
+            checkValue(c)
             require(!containsItem(c)) { "item is only available inside Repeat templates" }
             validateComponent(c, validateDisplay = strictInitial)
             val kind = c.getValue("component").jsonPrimitive.content
@@ -391,105 +378,76 @@ internal object A2uiProtocol {
             listOfNotNull(c["child"]?.jsonPrimitive?.content, c["trigger"]?.jsonPrimitive?.content)
 
     private fun validateGraph(graph: Map<String, JsonObject>, requireReferences: Boolean) {
-        // Count expanded occurrences, not just unique IDs: a small DAG can render exponentially.
-        var htmlCount = 0
-        fun visit(id: String, ancestors: Set<String>, depth: Int, parent: JsonObject? = null,
-                  triggerContent: Boolean = false): Int {
-            require(depth <= 12 && id !in ancestors) { "Cyclic or deeply nested components" }
+        // 自底向上汇总子树。共享子图只分析一次，WebView 实例仍按每条引用边累计。
+        data class Summary(val html: Int, val popover: Boolean, val displayOnly: Boolean)
+        val displayTypes = setOf("Text", "Icon", "Heading", "Header", "InfoRow", "Display", "Badge", "Progress",
+            "Divider", "Code", "Vector", "Flow", "Row", "Column", "Grid", "Stack", "Layer", "Frame", "Panel", "Card", "Conditional", "List")
+        val completed = mutableMapOf<String, Summary>()
+        val active = mutableSetOf<String>()
+        val visit = DeepRecursiveFunction<String, Summary> { id ->
+            completed[id]?.let { return@DeepRecursiveFunction it }
             val node = graph[id]
             if (node == null) {
                 require(!requireReferences) { "Missing child: $id" }
-                return 1
+                return@DeepRecursiveFunction Summary(0, false, true)
             }
+            require(active.add(id)) { "Cyclic components" }
             val kind = node.getValue("component").jsonPrimitive.content
-            val parentKind = parent?.get("component")?.jsonPrimitive?.content
-            // 每条边单独检查；同一个 ID 可有多个父节点。全图起点不代表实际父子关系。
-            if (parent != null || id == "root") {
-                if (kind == "Layer") require(parentKind == "Stack") { "Layer must be a direct Stack child" }
-                if (kind == "TableRow") require(parentKind == "Table") { "TableRow must be a direct Table child" }
-                if (parentKind == "Table") require(kind == "TableRow" &&
-                    node.getValue("children").jsonArray.size == parent.getValue("columns").jsonArray.size) {
-                    "Table children must be matching TableRow components"
-                }
+            if (id == "root") {
+                require(kind != "Layer") { "Layer must be a direct Stack child" }
+                require(kind != "TableRow") { "TableRow must be a direct Table child" }
             }
-            if (kind == "Html") {
-                htmlCount++
-                require(htmlCount <= 4) { "Use at most four Html visuals per card" }
-            }
-            if (node["component"]?.jsonPrimitive?.content == "Popover")
-                require(ancestors.none { graph[it]?.get("component")?.jsonPrimitive?.content == "Popover" }) {
-                    "Popovers cannot be nested"
+            var html = if (kind == "Html") 1 else 0
+            var popover = kind == "Popover"
+            var displayOnly = kind in displayTypes
+            references(node).forEach { childId ->
+                val child = callRecursive(childId)
+                // 共享子树命中缓存时，仍逐边检查父子关系和入口权限。
+                graph[childId]?.let { target ->
+                    val childKind = target.getValue("component").jsonPrimitive.content
+                    if (childKind == "Layer") require(kind == "Stack") { "Layer must be a direct Stack child" }
+                    if (childKind == "TableRow") require(kind == "Table") { "TableRow must be a direct Table child" }
+                    if (kind == "Table") require(childKind == "TableRow" &&
+                        target.getValue("children").jsonArray.size == node.getValue("columns").jsonArray.size) {
+                        "Table children must be matching TableRow components"
+                    }
                 }
-            if (triggerContent || ancestors.any { graph[it]?.get("component")?.jsonPrimitive?.content == "Pressable" })
-                require(node["component"]?.jsonPrimitive?.content in setOf("Text", "Icon", "Heading",
-                    "Header", "InfoRow", "Display", "Badge", "Progress", "Divider", "Code", "Vector", "Flow",
-                    "Row", "Column", "Grid", "Stack", "Layer", "Frame", "Panel", "Card", "Conditional", "List")) {
-                    if (triggerContent) "Popover trigger must be display-only"
-                    else "Pressable content must not contain interactive controls"
+                if (node["trigger"]?.jsonPrimitive?.content == childId) require(child.displayOnly) {
+                    "Popover trigger must be display-only"
                 }
-            var count = 1
-            references(node).forEach {
-                count += visit(it, ancestors + id, depth + 1, node,
-                    triggerContent || node["trigger"]?.jsonPrimitive?.content == it)
-                require(count <= 512) { "Too many rendered components" }
+                html += child.html
+                require(html <= 4) { "Use at most four Html visuals per card" }
+                require(kind != "Popover" || !child.popover) { "Popovers cannot be nested" }
+                require(kind != "Pressable" || child.displayOnly) { "Pressable content must not contain interactive controls" }
+                popover = popover || child.popover
+                displayOnly = displayOnly && child.displayOnly
             }
-            return count
+            active.remove(id)
+            Summary(html, popover, displayOnly).also { completed[id] = it }
         }
-        graph.keys.forEach { htmlCount = 0; visit(it, emptySet(), 0) }
+        graph.keys.forEach { if (it !in completed) visit(it) }
     }
 
     fun validatePath(path: String) {
-        require(path.startsWith("/") && path.length <= 256 && path.count { it == '/' } <= 12) { "Invalid data path" }
+        require(path.startsWith("/") && path.length <= 256) { "Invalid data path" }
         require(path.split('/').none { it == MARKER || it.all(Char::isDigit) && it.isNotEmpty() }) {
             "Reserved or array-index data path"
         }
     }
 
-    private fun containsCall(value: JsonElement): Boolean = when (value) {
-        is JsonObject -> "call" in value || value.values.any(::containsCall)
-        is JsonArray -> value.any(::containsCall)
-        else -> false
+    private fun containsCall(value: JsonElement): Boolean {
+        value.visitObjects { if ("call" in it) return true }
+        return false
     }
 
-    private fun checkValue(value: JsonElement, depth: Int = 0, callCount: IntArray = intArrayOf(0)) {
-        require(depth <= 20) { "JSON too deeply nested" }
-        when (value) {
-            is JsonObject -> {
-                require(value.size <= 128) { "Object too large" }
-                if ("call" in value) {
-                    require(++callCount[0] <= 128) { "Local calculation count exceeds 128" }
-                    CardFunctions.validate(value)
+    private fun checkValue(value: JsonElement) {
+        value.visitObjects { obj ->
+            if ("call" in obj) CardFunctions.validate(obj)
+            obj.forEach { (key, child) ->
+                require(key.length <= 256 && key !in setOf(MARKER, "validationRegexp", "callableFrom")) {
+                    "Unsupported expression or reserved field"
                 }
-                value.forEach { (key, child) ->
-                    require(key.length <= 256 && key !in setOf(MARKER, "validationRegexp", "callableFrom")) {
-                        "Unsupported expression or reserved field"
-                    }
-                    if (key == "path") validatePath(child.jsonPrimitive.content)
-                    checkValue(child, depth + 1, callCount)
-                }
-            }
-            is JsonArray -> {
-                require(value.size <= 128) { "Array too large" }
-                value.forEach { checkValue(it, depth + 1, callCount) }
-            }
-            is JsonPrimitive -> require(value.content.length <= 8192) { "Text too long" }
-        }
-    }
-
-    // Bound nesting before any recursive JSON parser sees untrusted input.
-    private fun checkJsonDepth(text: String) {
-        var depth = 0
-        var quoted = false
-        var escape = false
-        for (char in text) {
-            if (quoted) {
-                if (escape) escape = false
-                else if (char == '\\') escape = true
-                else if (char == '"') quoted = false
-            } else when (char) {
-                '"' -> quoted = true
-                '{', '[' -> { depth++; require(depth <= 24) { "JSON too deeply nested" } }
-                '}', ']' -> depth--
+                if (key == "path") validatePath(child.jsonPrimitive.content)
             }
         }
     }
@@ -500,33 +458,66 @@ internal object A2uiProtocol {
             !uri.host.isNullOrBlank() && uri.userInfo == null
     }.getOrDefault(false)
 
-    fun toJson(value: Any?, depth: Int = 0): JsonElement {
-        require(depth <= 16) { "State too deeply nested" }
-        return when (value) {
-            null -> JsonNull
-            is Map<*, *> -> {
-                require(value.size <= 128) { "State object too large" }
-                JsonObject(value.entries.associate { (key, item) ->
-                    require(key is String && key.length <= 256)
-                    key to toJson(item, depth + 1)
-                })
+    fun toJson(value: Any?): JsonElement {
+        // 只拒绝当前路径上的循环，允许多个字段引用同一份正常数据。
+        if (value !is List<*> && value !is Map<*, *>) return scalar(value)
+        val active = java.util.IdentityHashMap<Any, Boolean>()
+        val convert = DeepRecursiveFunction<Any?, JsonElement> { item ->
+            when (item) {
+                is Map<*, *> -> {
+                    require(active.put(item, true) == null) { "Cyclic state" }
+                    val fields = item.entries.associate { (key, child) ->
+                        require(key is String && key.length <= 256)
+                        key to callRecursive(child)
+                    }
+                    active.remove(item)
+                    JsonObject(fields)
+                }
+                is List<*> -> {
+                    require(active.put(item, true) == null) { "Cyclic state" }
+                    val items = item.map { callRecursive(it) }
+                    active.remove(item)
+                    JsonArray(items)
+                }
+                else -> scalar(item)
             }
-            is List<*> -> {
-                require(value.size <= 128) { "State array too large" }
-                JsonArray(value.map { toJson(it, depth + 1) })
-            }
-            is String -> { require(value.length <= 8192); JsonPrimitive(value) }
-            is Boolean -> JsonPrimitive(value)
-            is Number -> { require(value.toDouble().isFinite()); JsonPrimitive(value) }
-            else -> error("Unsupported state value")
         }
+        return convert(value)
     }
 
-    fun toValue(value: JsonElement): Any? = when (value) {
-        is JsonObject -> value.mapValues { toValue(it.value) }
-        is JsonArray -> value.map(::toValue)
-        JsonNull -> null
-        is JsonPrimitive -> if (value.isString) value.content
-            else value.booleanOrNull ?: value.longOrNull ?: value.double
+    private fun scalar(value: Any?): JsonPrimitive = when (value) {
+        null -> JsonNull
+        is String -> JsonPrimitive(value)
+        is Boolean -> JsonPrimitive(value)
+        is Number -> { require(value.toDouble().isFinite()); JsonPrimitive(value) }
+        else -> error("Unsupported state value")
+    }
+
+    fun toValue(value: JsonElement): Any? = decode(value)
+    private val decode = DeepRecursiveFunction<JsonElement, Any?> { value ->
+        when (value) {
+            is JsonObject -> value.mapValues { callRecursive(it.value) }
+            is JsonArray -> value.map { callRecursive(it) }
+            JsonNull -> null
+            is JsonPrimitive -> if (value.isString) value.content
+                else value.booleanOrNull ?: value.longOrNull ?: value.double
+        }
+    }
+}
+
+/** 统一遍历嵌套表达式、事件和行模板；标量只由所属字段校验。 */
+internal inline fun JsonElement.visitObjects(block: (JsonObject) -> Unit) {
+    if (this is JsonPrimitive) return
+    val pending = ArrayDeque<JsonElement>()
+    pending.addLast(this)
+    while (pending.isNotEmpty()) {
+        when (val value = pending.removeLast()) {
+            is JsonObject -> {
+                block(value)
+                value.values.forEach { if (it !is JsonPrimitive) pending.addLast(it) }
+            }
+            is JsonArray -> value.forEach { if (it !is JsonPrimitive) pending.addLast(it) }
+            is JsonPrimitive -> Unit
+        }
     }
 }

@@ -3,12 +3,11 @@ package com.ai.assistance.operit.ui.common.a2ui
 import kotlinx.serialization.json.*
 
 /**
- * Bounded Kotlin implementation of the A2UI Express named-argument subset.
+ * Kotlin implementation of the A2UI Express named-argument subset.
  * No evaluation, scripts, imports, lifecycle commands or remote catalogs.
  * The AndroidX v0.9 runtime consumes the compiled document, never this syntax.
  */
 internal object CardExpress {
-    const val MAX_SOURCE = 65_536
     private val forbidden = setOf("__proto__", "constructor", "prototype", A2uiProtocol.MARKER)
     open class Failure(val line: Int, val column: Int, val reason: String) : IllegalArgumentException(reason)
     internal class SyntaxFailure(line: Int, column: Int, reason: String) : Failure(line, column, reason)
@@ -16,7 +15,11 @@ internal object CardExpress {
     private data class Node(
         val token: Token, val kind: String, val fields: Map<String, Node> = emptyMap(),
         val items: List<Node> = emptyList(),
-    )
+    ) {
+        // 子节点先构造，避免类型检查和模板校验反复递归扫描同一棵树。
+        val usesItem: Boolean = kind == "call" && (token.text == "item" || token.text == "item_state") ||
+            fields.values.any { it.usesItem } || items.any { it.usesItem }
+    }
 
     fun report(source: String): JsonObject = try {
         val result = prepare(source)
@@ -35,9 +38,10 @@ internal object CardExpress {
         buildJsonObject { put("valid", false); put("code", "invalid_card"); put("message", "Card exceeds protocol limits or contains invalid component data.") }
     }
 
-    fun compile(source: String): String {
-        if (source.length > MAX_SOURCE) throw Failure(1, 1, "Card source exceeds 65536 characters.")
-        return Compiler(Parser(source).parse()).compile()
+    fun compile(source: String): String = try {
+        Compiler(Parser(source).parse()).compile()
+    } catch (_: StackOverflowError) {
+        throw Failure(1, 1, "Card processing exhausted the thread stack.")
     }
 
     internal data class Prepared(val source: String, val document: String, val repair: String? = null)
@@ -60,8 +64,6 @@ internal object CardExpress {
 
     /** Edit named declarations, then validate the complete result before publishing a new revision. */
     fun revise(source: String, changes: String, remove: List<String>): Pair<String, String> {
-        if (source.length > MAX_SOURCE || changes.length > MAX_SOURCE || remove.size > 128)
-            throw Failure(1, 1, "Revision exceeds source limits.")
         val base = Parser(source).parse().toMutableMap()
         val patch = Parser(changes).parse()
         if (patch.isEmpty() && remove.isEmpty()) throw Failure(1, 1, "Revision is empty.")
@@ -70,14 +72,38 @@ internal object CardExpress {
             base.remove(it)
         }
         base.putAll(patch)
-        fun render(n: Node): String = when (n.kind) {
-            "string" -> JsonPrimitive(n.token.text).toString()
-            "array" -> n.items.joinToString(", ", "[", "]", transform = ::render)
-            "object" -> n.fields.entries.joinToString(", ", "{", "}") { "${JsonPrimitive(it.key)}: ${render(it.value)}" }
-            "call" -> n.fields.entries.joinToString(", ", "${n.token.text}(", ")") { "${it.key}=${render(it.value)}" }
-            else -> n.token.text
+        val text = StringBuilder()
+        val render = DeepRecursiveFunction<Node, Unit> { node ->
+            when (node.kind) {
+                "string" -> text.append(JsonPrimitive(node.token.text))
+                "array" -> {
+                    text.append('[')
+                    node.items.forEachIndexed { index, item ->
+                        if (index != 0) text.append(", ")
+                        callRecursive(item)
+                    }
+                    text.append(']')
+                }
+                "object", "call" -> {
+                    val obj = node.kind == "object"
+                    if (obj) text.append('{') else text.append(node.token.text).append('(')
+                    node.fields.entries.forEachIndexed { index, (key, value) ->
+                        if (index != 0) text.append(", ")
+                        if (obj) text.append(JsonPrimitive(key)).append(": ") else text.append(key).append('=')
+                        callRecursive(value)
+                    }
+                    text.append(if (obj) '}' else ')')
+                }
+                else -> text.append(node.token.text)
+            }
+            Unit
         }
-        val revised = base.entries.joinToString("\n") { "${it.key} = ${render(it.value)}" }
+        base.forEach { (key, node) ->
+            if (text.isNotEmpty()) text.append('\n')
+            text.append(key).append(" = ")
+            render(node)
+        }
+        val revised = text.toString()
         return revised to compile(revised)
     }
 
@@ -91,7 +117,6 @@ internal object CardExpress {
         private var offset = 0
         private var line = 1
         private var column = 1
-        private var nodes = 0
         private var next = read()
         private fun advance(): Char {
             val c = source[offset++]
@@ -117,7 +142,6 @@ internal object CardExpress {
                 val raw = source.substring(start, offset)
                 val text = try { Json.parseToJsonElement(raw).jsonPrimitive.content }
                 catch (_: Exception) { fail(Token("", row, col), "Invalid string escape.") }
-                if (text.length > 8192) fail(Token("", row, col), "String exceeds 8192 characters.")
                 return Token(text, row, col, true)
             }
             if (first.isLetter() || first == '_' || first == '$' || first.isDigit() || first == '-') {
@@ -147,29 +171,28 @@ internal object CardExpress {
                 if (name.quoted || !(name.text.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) || name.text.startsWith("$/")))
                     fail(name, "Expected a component name or absolute state path.")
                 if (!name.text.startsWith("$/")) safeName(name)
-                if (statements.size >= 256 || name.text in statements) fail(name, "Duplicate declaration or too many declarations.")
+                if (name.text in statements) fail(name, "Duplicate declaration.")
                 expect("=")
-                statements[name.text] = value(0)
+                statements[name.text] = value(Unit)
                 if (next.text.isNotEmpty() && next.line == lineOfEnd) fail(next, "Put each declaration on a new line.")
             }
             return statements
         }
         private var lineOfEnd = 1
-        private fun value(depth: Int): Node {
-            if (depth > 20 || ++nodes > 4096) fail(next, "Expression is too complex.")
+        // 使用堆上的解析帧，嵌套数组、对象和函数调用不逐层消耗 JVM 调用栈。
+        private val value = DeepRecursiveFunction<Unit, Node> {
             val t = take()
-            if (t.quoted) { lineOfEnd = t.line; return Node(t, "string") }
+            if (t.quoted) { lineOfEnd = t.line; return@DeepRecursiveFunction Node(t, "string") }
             val node = when (t.text) {
                 "[" -> {
                     val items = mutableListOf<Node>()
                     while (!isNext("]")) {
-                        if (items.size >= 128) fail(next, "Array exceeds 128 items.")
-                        items += value(depth + 1)
+                        items += callRecursive(Unit)
                         if (isNext("]")) break
                         expect(",")
                     }
                     lineOfEnd = take().line
-                    return Node(t, "array", items = items)
+                    return@DeepRecursiveFunction Node(t, "array", items = items)
                 }
                 "{" -> {
                     val fields = linkedMapOf<String, Node>()
@@ -178,13 +201,13 @@ internal object CardExpress {
                         safeName(key)
                         if (!key.quoted && !key.text.matches(Regex("[\\p{L}_][\\p{L}\\p{N}_]*")))
                             fail(key, "Invalid object key.")
-                        if (fields.size >= 128 || key.text in fields) fail(key, "Duplicate key or too many fields.")
-                        expect(":"); fields[key.text] = value(depth + 1)
+                        if (key.text in fields) fail(key, "Duplicate key.")
+                        expect(":"); fields[key.text] = callRecursive(Unit)
                         if (isNext("}")) break
                         expect(",")
                     }
                     lineOfEnd = take().line
-                    return Node(t, "object", fields)
+                    return@DeepRecursiveFunction Node(t, "object", fields)
                 }
                 "true", "false", "null" -> Node(t, "literal")
                 "" -> fail(t, "Unexpected end of source.")
@@ -201,20 +224,20 @@ internal object CardExpress {
                                 if (key.quoted || !key.text.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")))
                                     fail(key, "Use named arguments: field=value.")
                                 safeName(key)
-                                if (args.size >= 32 || key.text in args) fail(key, "Duplicate argument or too many arguments.")
-                                expect("="); args[key.text] = value(depth + 1)
+                                if (key.text in args) fail(key, "Duplicate argument.")
+                                expect("="); args[key.text] = callRecursive(Unit)
                                 if (isNext(")")) break
                                 expect(",")
                             }
                             lineOfEnd = take().line
-                            return Node(t, "call", args)
+                            return@DeepRecursiveFunction Node(t, "call", args)
                         } else Node(t, "ref")
                     }
                     else -> fail(t, "Unsupported syntax. Use named arguments, literals and absolute state paths.")
                 }
             }
             lineOfEnd = t.line
-            return node
+            node
         }
     }
 
@@ -225,8 +248,7 @@ internal object CardExpress {
         private val bindings = mutableListOf<Node>()
         private var inline = 0
         private var changeContext = false
-        private fun hasItem(n: Node): Boolean = n.kind == "call" && n.token.text in setOf("item", "item_state") ||
-            n.fields.values.any(::hasItem) || n.items.any(::hasItem)
+        private fun hasItem(n: Node): Boolean = n.usesItem
         private fun path(node: Node): String {
             val path = node.token.text.removePrefix("$")
             try { A2uiProtocol.validatePath(path) } catch (_: Exception) { fail(node.token, "Invalid state path.") }
@@ -241,10 +263,10 @@ internal object CardExpress {
                     fail(value.token, "Initialize each state branch once; overlapping paths are not allowed.")
                 state[p] = json(value, literal = true)
             }
-            if (state.entries.sumOf { it.key.length + it.value.toString().length } > A2uiProtocol.MAX_STATE)
+            if (state.entries.sumOf { it.key.length.toLong() + it.value.toString().length } > A2uiProtocol.MAX_STATE)
                 throw Failure(1, 1, "Initial data exceeds 32K characters.")
             val root = declarations["root"] ?: throw Failure(1, 1, "Declare root = Card(...) or another root component.")
-            component(root, "root", 0)
+            component(root to "root")
             declarations.filterKeys { !it.startsWith("$/") }.forEach { (id, node) ->
                 if (id !in components) fail(node.token, "Unused component declaration; include it in root.")
             }
@@ -272,10 +294,9 @@ internal object CardExpress {
             if (report["valid"]?.jsonPrimitive?.boolean != true) fail(root.token, report["message"]!!.jsonPrimitive.content)
             return source
         }
-        private fun component(node: Node, id: String, depth: Int): String {
-            if (id in components) return id
-            if (depth > 12 || !resolving.add(id)) fail(node.token, "Cyclic or deeply nested components.")
-            if (components.size + resolving.size > 128) fail(node.token, "Too many components.")
+        private val component = DeepRecursiveFunction<Pair<Node, String>, String> { (node, id) ->
+            if (id in components) return@DeepRecursiveFunction id
+            if (!resolving.add(id)) fail(node.token, "Cyclic components.")
             if (node.kind != "call") fail(node.token, "Expected a component constructor.")
             val fields = CardAuthoringCatalog.components[node.token.text]
                 ?: fail(node.token, "Unknown component. Query a2ui_catalog.")
@@ -290,10 +311,10 @@ internal object CardExpress {
                 fields.forEach { field ->
                     val value = node.fields[field.name] ?: return@forEach
                     val compiled = when (field.type) {
-                        "child" -> JsonPrimitive(child(value, depth + 1))
+                        "child" -> JsonPrimitive(callRecursive(child(value)))
                         "children" -> {
-                            if (value.kind != "array" || value.items.size > 32) fail(value.token, "Use up to 32 child components.")
-                            JsonArray(value.items.map { JsonPrimitive(child(it, depth + 1)) })
+                            if (value.kind != "array") fail(value.token, "Use an array of child components.")
+                            JsonArray(value.items.map { JsonPrimitive(callRecursive(child(it))) })
                         }
                         "action" -> {
                             if (value.kind != "call" || value.token.text != "Event") fail(value.token, "Use Event(name=..., context={...}).")
@@ -356,27 +377,34 @@ internal object CardExpress {
             }
             components[id] = result
             resolving.remove(id)
-            return id
+            id
         }
-        private fun child(node: Node, depth: Int): String {
+        private fun child(node: Node): Pair<Node, String> {
             if (node.kind == "ref") {
                 val name = node.token.text
                 val target = declarations[name] ?: fail(node.token, "Undefined child component.")
-                return component(target, name, depth)
+                return target to name
             }
             if (node.kind != "call") fail(node.token, "Expected an inline component or component name.")
             var id: String
             do { id = "inline_${++inline}" } while (id in declarations || id in components || id in resolving)
-            return component(node, id, depth)
+            return node to id
         }
         private fun checkType(node: Node, type: String, field: String) {
             // Item types are checked against every row after template expansion.
             if (hasItem(node)) return
-            // Both branches must fit even when only one is selected by the initial condition.
-            if (node.kind == "call" && node.token.text == "if") {
-                node.fields["then"]?.let { checkType(it, type, field) }
-                node.fields["else"]?.let { checkType(it, type, field) }
+            val pending = ArrayDeque<Node>()
+            pending.addLast(node)
+            while (pending.isNotEmpty()) {
+                val branch = pending.removeLast()
+                if (branch.kind == "call" && branch.token.text == "if") {
+                    pending.addLast(branch.fields.getValue("then"))
+                    pending.addLast(branch.fields.getValue("else"))
+                }
+                checkInitialType(branch, type, field)
             }
+        }
+        private fun checkInitialType(node: Node, type: String, field: String) {
             val value = initial(node)
             val matches = when (type) {
                 "string" -> value is JsonPrimitive && value.isString
@@ -387,68 +415,78 @@ internal object CardExpress {
             }
             if (!matches) fail(node.token, "$field requires an initialized $type value.")
         }
-        private fun initial(node: Node): JsonElement = when (node.kind) {
-            "path" -> {
-                val p = path(node)
-                val branch = state.keys.firstOrNull { p == it || p.startsWith("$it/") }
-                    ?: fail(node.token, "State binding is not initialized.")
-                var value = state[branch]
-                p.removePrefix(branch).split('/').filter(String::isNotEmpty).forEach { value = (value as? JsonObject)?.get(it) }
-                value ?: fail(node.token, "State binding is not initialized.")
-            }
-            "call" -> {
-                val args = node.fields.mapValues { A2uiProtocol.toValue(initial(it.value)) }
-                if (args.values.any { it == null }) JsonNull
-                else {
-                    @Suppress("UNCHECKED_CAST")
-                    A2uiProtocol.toJson(CardFunctions.evaluate(node.token.text, args as Map<String, Any>))
+        private val initialValues = java.util.IdentityHashMap<Node, JsonElement>()
+        private fun initial(node: Node): JsonElement = evaluateInitial(node)
+        private val evaluateInitial = DeepRecursiveFunction<Node, JsonElement> { node ->
+            initialValues[node]?.let { return@DeepRecursiveFunction it }
+            val result = when (node.kind) {
+                "path" -> {
+                    val p = path(node)
+                    val branch = state.keys.firstOrNull { p == it || p.startsWith("$it/") }
+                        ?: fail(node.token, "State binding is not initialized.")
+                    var value = state[branch]
+                    p.removePrefix(branch).split('/').filter(String::isNotEmpty).forEach { value = (value as? JsonObject)?.get(it) }
+                    value ?: fail(node.token, "State binding is not initialized.")
                 }
+                "call" -> {
+                    val args = node.fields.mapValues { A2uiProtocol.toValue(callRecursive(it.value)) }
+                    if (args.values.any { it == null }) JsonNull
+                    else {
+                        @Suppress("UNCHECKED_CAST")
+                        A2uiProtocol.toJson(CardFunctions.evaluate(node.token.text, args as Map<String, Any>))
+                    }
+                }
+                "array" -> JsonArray(node.items.map { callRecursive(it) })
+                "object" -> JsonObject(node.fields.mapValues { callRecursive(it.value) })
+                else -> json(node, literal = true)
             }
-            "array" -> JsonArray(node.items.map(::initial))
-            "object" -> JsonObject(node.fields.mapValues { initial(it.value) })
-            else -> json(node, literal = true)
+            initialValues[node] = result
+            result
         }
-        private fun json(node: Node, literal: Boolean = false): JsonElement = when (node.kind) {
-            "string" -> JsonPrimitive(node.token.text)
-            "literal" -> Json.parseToJsonElement(node.token.text).also {
-                if (it is JsonPrimitive && it != JsonNull && it.booleanOrNull == null &&
-                    it.doubleOrNull?.isFinite() != true) fail(node.token, "Invalid number.")
-            }
-            "array" -> JsonArray(node.items.map { json(it, literal) })
-            "object" -> JsonObject(node.fields.mapValues { json(it.value, literal) })
-            "path" -> {
-                if (literal) fail(node.token, "Initial state must contain only literal data.")
-                bindings += node
-                buildJsonObject { put("path", path(node)) }
-            }
-            "call" -> {
-                if (literal) fail(node.token, "Initial state must contain only literal data.")
-                if (node.token.text == "item") {
-                    val field = node.fields["field"]
-                    if (node.fields.keys != setOf("field") || field?.kind != "string")
-                        fail(node.token, "Use item(field=\"fieldName\") inside a Repeat template.")
-                    buildJsonObject { put("item", field.token.text) }
-                } else if (node.token.text == "item_state") {
-                    val field = node.fields["field"]
-                    val default = node.fields["default"]
-                    if (node.fields.keys != setOf("field", "default") || field?.kind != "string" || default == null)
-                        fail(node.token, "Use item_state(field=\"done\", default=false) in a Repeat template.")
-                    try { CardRowState.placeholder(field.token.text, json(default, literal = true)) }
-                    catch (_: Exception) { fail(node.token, "item_state requires a named field and a scalar default.") }
-                } else if (node.token.text == "event_value") {
-                    val field = node.fields["field"]
-                    if (!changeContext || node.fields.keys != setOf("field") || field?.kind != "string" ||
-                        field.token.text !in setOf("value", "previous", "index"))
-                        fail(node.token, "event_value(field=\"value\"|\"previous\"|\"index\") is only available in onChange.")
-                    buildJsonObject { put("event_value", field.token.text) }
-                } else {
-                val spec = CardFunctions.specs[node.token.text] ?: fail(node.token, "Unknown local function.")
-                if (!node.fields.keys.containsAll(spec.required) || node.fields.keys.any { it !in spec.required + spec.optional })
-                    fail(node.token, "Missing or unknown function argument.")
-                buildJsonObject { put("call", node.token.text); put("args", JsonObject(node.fields.mapValues { json(it.value) })) }
+        private fun json(node: Node, literal: Boolean = false): JsonElement = encode(node to literal)
+        private val encode = DeepRecursiveFunction<Pair<Node, Boolean>, JsonElement> { (node, literal) ->
+            when (node.kind) {
+                "string" -> JsonPrimitive(node.token.text)
+                "literal" -> Json.parseToJsonElement(node.token.text).also {
+                    if (it is JsonPrimitive && it != JsonNull && it.booleanOrNull == null &&
+                        it.doubleOrNull?.isFinite() != true) fail(node.token, "Invalid number.")
                 }
+                "array" -> JsonArray(node.items.map { callRecursive(it to literal) })
+                "object" -> JsonObject(node.fields.mapValues { callRecursive(it.value to literal) })
+                "path" -> {
+                    if (literal) fail(node.token, "Initial state must contain only literal data.")
+                    bindings += node
+                    buildJsonObject { put("path", path(node)) }
+                }
+                "call" -> {
+                    if (literal) fail(node.token, "Initial state must contain only literal data.")
+                    if (node.token.text == "item") {
+                        val field = node.fields["field"]
+                        if (node.fields.keys != setOf("field") || field?.kind != "string")
+                            fail(node.token, "Use item(field=\"fieldName\") inside a Repeat template.")
+                        buildJsonObject { put("item", field.token.text) }
+                    } else if (node.token.text == "item_state") {
+                        val field = node.fields["field"]
+                        val default = node.fields["default"]
+                        if (node.fields.keys != setOf("field", "default") || field?.kind != "string" || default == null)
+                            fail(node.token, "Use item_state(field=\"done\", default=false) in a Repeat template.")
+                        try { CardRowState.placeholder(field.token.text, callRecursive(default to true)) }
+                        catch (_: Exception) { fail(node.token, "item_state requires a named field and a scalar default.") }
+                    } else if (node.token.text == "event_value") {
+                        val field = node.fields["field"]
+                        if (!changeContext || node.fields.keys != setOf("field") || field?.kind != "string" ||
+                            field.token.text !in setOf("value", "previous", "index"))
+                            fail(node.token, "event_value(field=\"value\"|\"previous\"|\"index\") is only available in onChange.")
+                        buildJsonObject { put("event_value", field.token.text) }
+                    } else {
+                    val spec = CardFunctions.specs[node.token.text] ?: fail(node.token, "Unknown local function.")
+                    if (!node.fields.keys.containsAll(spec.required) || node.fields.keys.any { it !in spec.required + spec.optional })
+                        fail(node.token, "Missing or unknown function argument.")
+                    buildJsonObject { put("call", node.token.text); put("args", JsonObject(node.fields.mapValues { callRecursive(it.value to false) })) }
+                    }
+                }
+                else -> fail(node.token, "Bare names are only allowed in child slots; quote text values.")
             }
-            else -> fail(node.token, "Bare names are only allowed in child slots; quote text values.")
         }
     }
 }

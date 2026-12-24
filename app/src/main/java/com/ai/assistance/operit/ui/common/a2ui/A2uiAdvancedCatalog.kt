@@ -78,7 +78,7 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
                         Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     } else {
                         CardFieldLabel(title)
-                        OKTextField(current, { next -> if (interactive && update != null && next.length <= 8192) mutationGuard { update(next) } },
+                        OKTextField(current, { next -> if (interactive && update != null) mutationGuard { update(next) } },
                             modifier = Modifier.fillMaxWidth().cardFieldName(title), enabled = interactive,
                             readOnly = update == null, minLines = 4, maxLines = 12, contentPadding = PaddingValues(12.dp),
                             shape = CardControlShape, colors = cardFieldColors())

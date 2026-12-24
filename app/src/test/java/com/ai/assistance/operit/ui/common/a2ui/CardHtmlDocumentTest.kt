@@ -21,16 +21,16 @@ class CardHtmlDocumentTest {
         assertTrue(doc.select("meta[http-equiv=Content-Security-Policy]").attr("content").contains("default-src 'none'"))
     }
 
-    @Test fun rejectsExecutableContentNavigationAndUnboundedMarkup() {
+    @Test fun rejectsExecutableContentNavigationAndEmptyMarkup() {
         for (html in listOf("<script>alert(1)</script>", "<iframe src='file:///x'></iframe>",
             "<div onclick='go()'>x</div>", "<a href='https://example.com'>Go</a>",
             "<form action='https://example.com'><button>Send</button></form>",
             "<input type='text'>", "<meta http-equiv='refresh' content='0;url=https://example.com'>",
-            "<svg><use href='file:///x'/></svg>", "<div></div>".repeat(256))) {
+            "<svg><use href='file:///x'/></svg>")) {
             assertEquals(html.take(80), JsonPrimitive(false), report(html)["valid"])
         }
         assertEquals(JsonPrimitive(false), report("")["valid"])
-        assertEquals(JsonPrimitive(false), report("<p>x</p>", "a".repeat(8193))["valid"])
+        assertEquals(JsonPrimitive(true), report("<p>x</p>", "a".repeat(8193))["valid"])
         assertEquals(JsonPrimitive(false), CardExpress.report(
             "${'$'}/html=\"<p>x</p>\"\nroot=Html(label=\"x\",html=${'$'}/html)")["valid"])
     }
@@ -47,7 +47,13 @@ class CardHtmlDocumentTest {
     @Test fun diagnosticsExplainUnsupportedMarkupAndPagesUseIndependentMeasurementTokens() {
         assertTrue(report("<script>oops</script>")["message"]!!.jsonPrimitive.content.contains("Unsupported Html tag"))
         assertTrue(report("<p onclick='x()'>x</p>")["message"]!!.jsonPrimitive.content.contains("Unsupported Html attribute"))
-        assertTrue(report("<div></div>".repeat(256))["message"]!!.jsonPrimitive.content.contains("256 elements"))
+        val html = "<div>长内容</div>".repeat(900)
+        val css = ".card { padding: 4px; }".repeat(500)
+        assertEquals(JsonPrimitive(true), report(html, css)["valid"])
+        assertEquals(JsonPrimitive(false), report(html + "<script>oops</script>", css)["valid"])
+        val large = Jsoup.parse(CardHtmlDocument.document(html, css, "#111111", "#ffffff", "#4488ff", false))
+        assertEquals(900, large.body().select("div").size)
+        assertTrue(large.select("style").html().contains(css))
         val a = Jsoup.parse(CardHtmlDocument.document("<p>x</p>", "", "#111111", "#ffffff", "#4488ff", false, "page-one"))
         val b = Jsoup.parse(CardHtmlDocument.document("<p>x</p>", "", "#111111", "#ffffff", "#4488ff", false, "page-two"))
         val nonce = a.select("script").attr("nonce")

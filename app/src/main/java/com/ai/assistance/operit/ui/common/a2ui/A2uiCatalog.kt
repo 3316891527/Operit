@@ -165,7 +165,7 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
                     CardFieldLabel(title, isError = fieldError.isNotBlank())
                     OKTextField(
                         value = current, onValueChange = { next ->
-                            if (interactive && update != null && next.length <= 8192 &&
+                            if (interactive && update != null &&
                                 (fieldMask != "digits" || next.all { it in '0'..'9' })) change(current, next, -1) { update(next) }
                         },
                         readOnly = update == null || !interactive, enabled = interactive,

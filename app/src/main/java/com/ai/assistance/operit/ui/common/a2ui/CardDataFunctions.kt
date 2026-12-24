@@ -5,17 +5,34 @@ import java.time.temporal.ChronoUnit
 
 /** Collection operations are field-based, not executable lambdas. */
 internal object CardDataFunctions {
-    private fun bounded(value: Any?, depth: Int = 0): Boolean = depth <= 12 && when (value) {
-        null, is Boolean -> true
-        is String -> value.length <= 8192
-        is Number -> value.toDouble().isFinite() && kotlin.math.abs(value.toDouble()) <= 1e12
-        is List<*> -> value.size <= 128 && value.all { bounded(it, depth + 1) }
-        is Map<*, *> -> value.size <= 128 && value.all { (k, v) -> k is String && k !in setOf("__proto__", "constructor", "prototype") && bounded(v, depth + 1) }
-        else -> false
+    // 计算值不一定会写入状态；只检查数据类型、保留键及数值有效性。
+    private fun validValue(value: Any?): Boolean {
+        val visiting = java.util.IdentityHashMap<Any, Boolean>()
+        val valid = DeepRecursiveFunction<Any?, Boolean> { item ->
+            when (item) {
+                null, is Boolean, is String -> true
+                is Number -> item.toDouble().isFinite() && kotlin.math.abs(item.toDouble()) <= 1e12
+                is List<*>, is Map<*, *> -> {
+                    // 用对象身份区分循环与共享数据，不递归计算容器的哈希。
+                    when (visiting[item]) {
+                        true -> return@DeepRecursiveFunction false
+                        false -> return@DeepRecursiveFunction true
+                        null -> visiting[item] = true
+                    }
+                    val result = if (item is List<*>) item.all { callRecursive(it) }
+                    else (item as Map<*, *>).all { (key, child) ->
+                        key is String && key.length <= 256 && key !in setOf("__proto__", "constructor", "prototype") &&
+                            callRecursive(child)
+                    }
+                    if (result) visiting[item] = false
+                    result
+                }
+                else -> false
+            }
+        }
+        return valid(value)
     }
-    fun safeValue(value: Any?): Any? = value?.takeIf {
-        bounded(it) && runCatching { A2uiProtocol.toJson(it).toString().length <= 32768 }.getOrDefault(false)
-    }
+    fun safeValue(value: Any?): Any? = value?.takeIf(::validValue)
     private fun number(value: Any?): Double? = when (value) {
         is Number -> value.toDouble()
         is String -> value.toDoubleOrNull()
@@ -26,16 +43,16 @@ internal object CardDataFunctions {
     private fun field(item: Any?, path: String?): Any? {
         if (path == null) return item
         val parts = path.split('/')
-        if (parts.size > 12 || parts.any { !it.matches(Regex("[\\p{L}_][\\p{L}\\p{N}_]*")) || it in setOf("__proto__", "constructor", "prototype") }) return null
+        if (parts.any { !it.matches(Regex("[\\p{L}_][\\p{L}\\p{N}_]*")) || it in setOf("__proto__", "constructor", "prototype") }) return null
         var value = item
         for (p in parts) value = (value as? Map<*, *>)?.get(p) ?: return null
         return value
     }
     fun evaluate(name: String, args: Map<String, Any>): Any? = runCatching {
-        if (args.values.any { !bounded(it) }) return null
+        if (args.values.any { !validValue(it) }) return null
         val result: Any? = when (name) {
             "arraySort", "arrayFind", "arrayUpdateByKey" -> {
-                val items = (args["items"] as? List<*>)?.takeIf { safeValue(it) != null } ?: return null
+                val items = args["items"] as? List<*> ?: return null
                 fun scalar(value: Any?) = value is String || value is Boolean || value is Number
                 fun equal(a: Any?, b: Any?) = if (a is Number && b is Number) number(a) == number(b) else a == b
                 when (name) {
@@ -78,13 +95,15 @@ internal object CardDataFunctions {
                         if (!scalar(target)) return null
                         val rows = items.map { it as? Map<*, *> ?: return null }
                         val keys = rows.map { field(it, key)?.takeIf(::scalar) ?: return null }
-                        if (keys.indices.any { i -> keys.take(i).any { equal(it, keys[i]) } }) return null
+                        // 与数字比较的既有语义一致，不逐项复制并扫描前缀。
+                        val seen = hashSetOf<Any?>()
+                        if (keys.any { !seen.add(if (it is Number) number(it) else it) }) return null
                         rows.mapIndexed { i, row -> if (equal(keys[i], target)) row + patch else row }
                     }
                 }
             }
             "arrayLength", "arrayMap", "arrayFilter", "arraySum", "arrayAverage", "arrayJoin" -> {
-                val items = (args["items"] as? List<*>)?.takeIf { safeValue(it) != null } ?: return null
+                val items = args["items"] as? List<*> ?: return null
                 val path = if ("field" in args) args["field"] as? String ?: return null else null
                 when (name) {
                     "arrayLength" -> items.size
@@ -122,9 +141,11 @@ internal object CardDataFunctions {
                         if (name == "arraySum") sum else sum / values.size
                     }
                     else -> {
-                        val separator = (args["separator"] as? String)?.takeIf { it.length <= 256 } ?: return null
+                        val separator = args["separator"] as? String ?: return null
                         if (items.any { it !is String && it !is Number && it !is Boolean }) return null
-                        if (items.sumOf { it.toString().length } + separator.length * (items.size - 1).coerceAtLeast(0) > 8192) return null
+                        // 结果必须能由 JVM 字符串表示；先用长整数计算，避免长度溢出。
+                        if (items.sumOf { it.toString().length.toLong() } + separator.length.toLong() *
+                            (items.size - 1).coerceAtLeast(0) > Int.MAX_VALUE) return null
                         items.joinToString(separator)
                     }
                 }
@@ -138,7 +159,7 @@ internal object CardDataFunctions {
                 val text = args["text"] as? String ?: return null
                 val search = (args["search"] as? String)?.takeIf(String::isNotEmpty) ?: return null
                 val replacement = args["replacement"] as? String ?: return null
-                // Bound before allocating: a small repeated needle must not produce a huge string.
+                // 按非重叠匹配次数检查 JVM 字符串长度溢出。
                 var from = 0
                 var count = 0
                 while (true) {
@@ -146,7 +167,7 @@ internal object CardDataFunctions {
                     if (found < 0) break
                     count++; from = found + search.length
                 }
-                if (text.length.toLong() + count.toLong() * (replacement.length - search.length) > 8192) return null
+                if (text.length.toLong() + count.toLong() * (replacement.length - search.length) > Int.MAX_VALUE) return null
                 text.replace(search, replacement)
             }
             "dateAddDays" -> {

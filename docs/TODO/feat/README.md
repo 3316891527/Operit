@@ -53,6 +53,7 @@
 - [DeepSeek Harness Runtime ToolPkg](deepseek_harness_runtime_20260814/index.md) · `deepseek_harness_runtime_20260814`
 - [显示与行为定稿落地](display-behavior/index.md) · `display-behavior`
 - [原生 A2UI 与包体优化](distribution-a2ui/index.md) · `distribution-a2ui`
+- [A2UI 声明长度与层级](a2ui-authoring-limits/index.md)
 - [个人发行版设置与消息体验整理](distribution-settings-and-native-translation/index.md) · `distribution-settings-and-native-translation`
 - [动态思考选项](dynamic_thinking_options_20260824/index.md) · `dynamic_thinking_options_20260824`
 - [提供商思考参数适配](provider-thinking-parameters/index.md)
