@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 import kotlinx.serialization.json.*
 
@@ -11,7 +11,7 @@ internal object CardRepeat {
 
     fun lowerLines(batch: A2uiProtocol.Batch): List<String> {
         val lowered = batch.componentsBySurface.mapValues { (id, graph) ->
-            expand(graph, CardRowState.prepare(graph, initialData(batch.lines, id), CardLiveStore.isLive(id)))
+            expand(graph, CardRowState.prepare(graph, initialData(batch.lines, id), CardLiveRules.isLive(id)))
         }
         return batch.lines.map { line ->
             val event = Json.parseToJsonElement(line).jsonObject
@@ -22,7 +22,7 @@ internal object CardRepeat {
                 put("updateComponents", JsonObject(body + ("components" to JsonArray(lowered.getValue(id).values.toList()))))
             }.toString()
         } + batch.componentsBySurface.mapNotNull { (id, graph) ->
-            val data = CardRowState.prepare(graph, initialData(batch.lines, id), CardLiveStore.isLive(id))
+            val data = CardRowState.prepare(graph, initialData(batch.lines, id), CardLiveRules.isLive(id))
             data[CardRowState.ROOT]?.let { rows -> buildJsonObject {
                 put("version", "v0.9")
                 put("updateDataModel", buildJsonObject {

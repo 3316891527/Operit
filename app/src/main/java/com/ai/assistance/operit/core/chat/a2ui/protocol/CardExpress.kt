@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 import kotlinx.serialization.json.*
 

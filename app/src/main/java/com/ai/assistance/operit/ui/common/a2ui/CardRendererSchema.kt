@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardAuthoringCatalog
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardSchemaCheck
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardSchemaFailure
+
 import android.annotation.SuppressLint
 import androidx.a2ui.engine.catalog.A2uiCoreCatalog
 import androidx.a2ui.engine.schema.A2uiCoreSchemaValidator
@@ -15,15 +20,12 @@ import kotlinx.serialization.json.JsonObject
  * is deliberate and stays inside this object.
  */
 @SuppressLint("RestrictedApi")
-internal object CardRendererSchema {
+internal class CardRendererSchema : CardSchemaCheck {
     // The AndroidX Compose catalog factory implements both public catalog interfaces.
     private val catalog by lazy { operitA2uiCatalog as A2uiCoreCatalog }
     private val validator by lazy { A2uiCoreSchemaValidator(catalog) }
 
-    class Failure(val component: String, val field: String) :
-        IllegalArgumentException("Renderer schema mismatch: $component.$field")
-
-    fun validate(graph: Map<String, JsonObject>) {
+    override fun validate(graph: Map<String, JsonObject>) {
         CardRepeat.payloads(graph).forEach { payload ->
             val definition = requireNotNull(catalog.componentDefinitions[payload.type])
             try {
@@ -34,7 +36,7 @@ internal object CardRendererSchema {
                     ?.substringBefore('/')?.takeIf { candidate ->
                         CardAuthoringCatalog.components[payload.type].orEmpty().any { it.name == candidate }
                     } ?: "properties"
-                throw Failure(payload.type, field)
+                throw CardSchemaFailure(payload.type, field)
             }
         }
     }

@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardHtmlDocument
+
 import android.content.Context
 import android.os.Handler
 import android.os.Looper

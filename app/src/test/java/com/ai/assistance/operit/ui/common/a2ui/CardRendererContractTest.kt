@@ -1,11 +1,23 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardIconIndex
+
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardAuthoringCatalog
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRowState
+
 import androidx.a2ui.engine.schema.A2uiCoreSchemaValidator
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class CardRendererContractTest {
+    @Test fun iconAliasesMatchRenderer() {
+        org.junit.Assert.assertEquals(CardIconIndex.aliases, cardFlowIcons.keys)
+    }
+
     @Test fun sharedOutlinedIconsAcceptNewNamesLegacyAliasAndBindings() {
         androidx.a2ui.compose.ui.catalog.A2uiBasicCatalogV1.Icon.BuiltIn.entries.forEach {
             assertTrue("Missing legacy icon ${it.value}", it.value in cardFlowIcons)

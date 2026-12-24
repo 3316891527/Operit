@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 /** Public authoring contract; shared by the compiler and the on-demand model guide.
  * Named arguments avoid depending on the ordering of AndroidX property lists.

@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 import java.net.URI
 import com.ai.assistance.operit.core.chat.a2ui.CardStateKey
@@ -66,7 +66,7 @@ internal object A2uiProtocol {
     // Only relay our fixed diagnostics, never parser excerpts or arbitrary model text.
     private fun safeDiagnosticReason(error: Exception): String {
         generateSequence<Throwable>(error) { it.cause }.take(8)
-            .filterIsInstance<CardRendererSchema.Failure>().firstOrNull()?.let {
+            .filterIsInstance<CardSchemaFailure>().firstOrNull()?.let {
                 return "Renderer schema mismatch: ${it.component}.${it.field}. Query a2ui_catalog."
             }
         val known = setOf(
@@ -184,7 +184,7 @@ internal object A2uiProtocol {
             val it = graph
             require("root" in it) { "Missing root component" }
             validateGraph(it, requireReferences = true)
-            val data = CardRowState.prepare(it, CardRepeat.initialData(completeLines, surface), CardLiveStore.isLive(surface))
+            val data = CardRowState.prepare(it, CardRepeat.initialData(completeLines, surface), CardLiveRules.isLive(surface))
             validateExpanded(CardRepeat.expand(it, data), data, strictInitial = true)
         }
         return Batch(completeLines, surfaces.keys.toSet(), closed, surfaces.mapValues { it.value.toMap() })
@@ -368,7 +368,7 @@ internal object A2uiProtocol {
         validateGraph(graph, true)
         // Also used by prepare_card: passing our protocol checks must not mask a
         // component payload that AndroidX will reject when the card is displayed.
-        CardRendererSchema.validate(graph)
+        CardSchemaCheck.renderer.validate(graph)
     }
 
     fun references(c: JsonObject): List<String> =

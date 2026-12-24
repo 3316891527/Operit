@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 /** Repairs punctuation only. The strict compiler remains the acceptance and resource boundary. */
 internal object CardSyntaxRepair {

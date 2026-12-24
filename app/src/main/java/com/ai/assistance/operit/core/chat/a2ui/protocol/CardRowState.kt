@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.protocol
 
 import kotlinx.serialization.json.*
 
@@ -88,7 +88,7 @@ internal object CardRowState {
         }
         // Includes hidden rows: filters must not silently erase user edits.
         A2uiProtocol.toJson(A2uiProtocol.toValue(next))
-        require((if (live) CardLiveStore.userData(next) else next).toString().length <= A2uiProtocol.MAX_STATE) { "Data model too large" }
+        require((if (live) CardLiveRules.userData(next) else next).toString().length <= A2uiProtocol.MAX_STATE) { "Data model too large" }
         return next
     }
     fun set(graph: Map<String, JsonObject>, data: JsonObject, repeatId: String, key: String,

@@ -1,11 +1,12 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.runtime
+
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardLiveRules
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec
 import com.ai.assistance.operit.util.markdown.MarkdownFence
 import java.util.UUID
-import com.ai.assistance.operit.ui.common.a2ui.submission.CardSubmissionStore
 import kotlinx.serialization.json.*
 
 /** Temporary capabilities: never resolve another run's card or use history as a fallback.
@@ -37,7 +38,7 @@ internal object CardDelivery {
         val id = UUID.randomUUID().toString()
         val surface = when {
             waitChat != null -> CardSubmissionStore.surface(id, live = liveChat != null)
-            liveChat != null -> CardLiveStore.surface(id)
+            liveChat != null -> CardLiveRules.surface(id)
             else -> null
         }
         val stored = if (surface == null) document else document.lines().filter(String::isNotBlank).joinToString("\n") { line ->

@@ -1,4 +1,9 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.core.chat.a2ui.runtime
+
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardLiveRules
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
 
 import com.ai.assistance.operit.data.chat.a2ui.A2uiStateStore
 
@@ -13,11 +18,7 @@ internal object CardLiveStore {
         val file: File, val state: MutableStateFlow<JsonObject>, var published: Boolean = false, var failed: Boolean = false)
     private val entries = mutableMapOf<String, Entry>()
 
-    fun isLive(surface: String) = surface.matches(Regex("(live|await_live)_[0-9a-f]{32}"))
-    fun surface(reference: String) = "live_${reference.replace("-", "")}"
     private fun fingerprint(document: String) = A2uiProtocol.fingerprint(document.trimEnd('\r', '\n'))
-    fun userData(data: JsonObject) = JsonObject(data.filterKeys { it != "agent" })
-    fun protectedPath(path: String) = path == "/" || path == "/agent" || path.startsWith("/agent/")
 
     fun validate(source: String, data: JsonObject) {
         require(data.toString().length <= 8192) { "Agent data exceeds 8K characters" }
@@ -28,7 +29,7 @@ internal object CardLiveStore {
         source: String, document: String) {
         val batch = A2uiProtocol.parse(document, true)
         val id = batch.surfaceIds.single()
-        require(isLive(id))
+        require(CardLiveRules.isLive(id))
         // 缺少 Agent 数据属于源码输入错误，不能误报为聊天轮次失效。
         val data = requireNotNull(CardRepeat.initialData(batch.lines, id)["agent"] as? JsonObject) {
             "Live source must initialize $/agent as an object, for example $/agent={progress:10}."
@@ -44,7 +45,7 @@ internal object CardLiveStore {
                 else -> null
             }
             val path = (writable?.let { c[it] } as? JsonObject)?.get("path")?.jsonPrimitive?.content
-            require(path == null || !protectedPath(path)) { "User controls cannot write Agent data" }
+            require(path == null || !CardLiveRules.protectedPath(path)) { "User controls cannot write Agent data" }
         }
         val fingerprint = fingerprint(document)
         entries[id] = Entry(run, reference, chat, source, fingerprint, File(directory, "$id.json"),
@@ -96,7 +97,7 @@ internal object CardLiveStore {
     }
 
     suspend fun read(directory: File, document: String, id: String): JsonObject? {
-        if (!isLive(id)) return null
+        if (!CardLiveRules.isLive(id)) return null
         return A2uiStateStore.read(File(directory, "$id.json"))?.takeIf {
             it["fingerprint"]?.jsonPrimitive?.content == fingerprint(document)
         }
