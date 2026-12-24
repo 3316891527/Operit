@@ -46,9 +46,8 @@ import com.ai.assistance.operit.data.updates.UpdateStatus
 import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.ui.main.navigation.AppNavigationViewModel
 import com.ai.assistance.operit.ui.features.support.onboarding.screens.WelcomeScreen
-import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingState
+import com.ai.assistance.operit.core.tools.mcp.McpLoadingState
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.LocalMcpLoadingState
-import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingStateRegistry
 import com.ai.assistance.operit.ui.theme.OperitTheme
 import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.core.diagnostics.AnrMonitor
@@ -90,7 +89,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var mcpRepository: MCPRepository
 
     // ======== 模型上下文协议后台加载状态 ========
-    private val mcpLoadingState = McpLoadingState()
+    private val mcpLoadingState = McpLoadingState
 
     // ======== 双击返回退出相关变量 ========
     private var backPressedTime: Long = 0
@@ -225,10 +224,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // 后台检查已配置且启用的服务，整个加载过程不挂载界面浮层。
-        mcpLoadingState.setAppContext(this)
-        McpLoadingStateRegistry.bind(mcpLoadingState, lifecycleScope)
-
-        mcpLoadingState.startConfiguredServers(applicationContext, lifecycleScope)
+        mcpLoadingState.startConfiguredServers(applicationContext)
 
         // 设置初始界面
         setAppContent()
@@ -474,11 +470,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         AppLogger.d(TAG, "onDestroy called")
-
-        McpLoadingStateRegistry.unbind(mcpLoadingState)
-
-        // 主界面销毁时取消其加载批次，停止尚未完成的服务启动。
-        mcpLoadingState.cancel()
 
         // 主界面销毁时，确保关闭虚拟屏幕 Overlay 并断开 Shower WebSocket 连接
         try {

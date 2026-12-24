@@ -1,9 +1,11 @@
-package com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading
+package com.ai.assistance.operit.core.tools.mcp
 
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.mcp.MCPManager
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
 import com.ai.assistance.operit.data.mcp.MCPLocalServer
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import com.ai.assistance.operit.data.mcp.plugins.MCPStarter
@@ -12,11 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /** 表示模型上下文协议服务的加载状态。 */
 enum class McpLoadingStatus {
@@ -43,7 +43,20 @@ data class McpLoadingItem(
  *
  * 管理后台加载与主动重启的运行状态、结果和日志，不持有加载界面。
  */
-class McpLoadingState {
+internal enum class McpStartStatus { EMPTY, ALREADY_RUNNING, SUCCESS, PARTIAL, FAILED, CANCELLED }
+
+internal data class McpStartResult(
+    val status: McpStartStatus,
+    val message: String,
+    val plugins: List<McpLoadingItem>,
+    val logs: Map<String, String>,
+    val started: Int,
+    val total: Int,
+    val progress: Float,
+)
+
+internal object McpLoadingState {
+    private val batches = McpStartBatch<McpStartResult>(CoroutineScope(SupervisorJob() + Dispatchers.IO))
     // 进度值 (0.0f - 1.0f)
     private val _progress = MutableStateFlow(0f)
     val progress: StateFlow<Float> = _progress
@@ -73,16 +86,8 @@ class McpLoadingState {
     // 应用上下文，用于获取模型上下文协议相关服务
     private var appContext: Context? = null
 
-    private val mcpInitInProgress = AtomicBoolean(false)
-    private var mcpInitJob: Job? = null
-
     // 保护模型上下文协议服务状态与日志的并发更新，避免回调互相覆盖
     private val pluginStateLock = Any()
-
-    // 设置应用上下文
-    fun setAppContext(context: Context) {
-        this.appContext = context.applicationContext
-    }
 
     /** 更新进度信息 */
     fun updateProgress(progress: Float) {
@@ -238,88 +243,75 @@ class McpLoadingState {
         }
     }
 
-    fun cancel() {
-        mcpInitJob?.cancel()
+    fun snapshot(status: McpStartStatus): McpStartResult = synchronized(pluginStateLock) {
+        McpStartResult(status, message.value, plugins.value, pluginLogs.value,
+            pluginsStarted.value, pluginsTotal.value, progress.value)
     }
 
-    /** 自动加载保持静默，管理页手动启动时明确反馈进度与结果。 */
-    fun startConfiguredServers(
-        context: Context,
-        lifecycleScope: CoroutineScope,
-        showFeedback: Boolean = false,
-    ) {
-        if (!mcpInitInProgress.compareAndSet(false, true)) {
-            AppLogger.d("McpLoadingState", "模型上下文协议服务正在加载，复用当前批次")
-            if (showFeedback) OKToast.info(context, R.string.mcp_starting_services).show()
-            return
-        }
+    fun startConfiguredServers(context: Context, checkSessions: Boolean = false): Deferred<McpStartResult> {
+        val application = context.applicationContext
+        return batches.start { result -> start(application, checkSessions, result) }
+    }
 
-        if (showFeedback) OKToast.info(context, R.string.mcp_starting_services).show()
+    private suspend fun start(context: Context, checkSessions: Boolean, result: CompletableDeferred<McpStartResult>) {
+        appContext = context
         resetProgress()
         _isLoading.value = true
         val startupFinished = AtomicBoolean(false)
-        mcpInitJob = lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                updateMessage(context.getString(R.string.plugin_loading_list))
-                updateProgress(0.05f)
-                val mcpLocalServer = MCPLocalServer.getInstance(context)
-                val mcpRepository = MCPRepository(context)
-                mcpRepository.refreshPluginList()
-                val installedPlugins = mcpRepository.installedPluginIds.first()
-                val (pluginsToStart, disabledPlugins) = installedPlugins.partition(mcpLocalServer::isServerEnabled)
-                setPlugins(pluginsToStart)
+        fun finish(status: McpStartStatus) {
+            if (!startupFinished.compareAndSet(false, true)) return
+            _isLoading.value = false
+            result.complete(snapshot(status))
+        }
+        try {
+            updateMessage(context.getString(R.string.plugin_loading_list))
+            updateProgress(0.05f)
+            val mcpLocalServer = MCPLocalServer.getInstance(context)
+            val mcpRepository = MCPRepository(context)
+            mcpRepository.refreshPluginList()
+            val installedPlugins = mcpRepository.installedPluginIds.first()
+            val (pluginsToStart, disabledPlugins) = installedPlugins.partition(mcpLocalServer::isServerEnabled)
+            setPlugins(pluginsToStart)
 
-                if (pluginsToStart.isEmpty()) {
-                    mcpRepository.unregisterToolsForPlugins(disabledPlugins)
-                    AppLogger.d("McpLoadingState", "没有可启动的模型上下文协议服务")
-                    updateMessage(context.getString(R.string.plugin_no_plugins_to_start))
-                    updateProgress(1f)
-                    if (showFeedback) OKToast.info(context, _message.value).show()
-                    return@launch
-                }
-
-                // 手动点击时核对当前会话，不能用工具缓存或历史时间戳推断已经启动。
-                if (showFeedback && pluginsToStart.all { MCPManager.getInstance(context).isSessionActive(it) }) {
-                    mcpRepository.unregisterToolsForPlugins(disabledPlugins)
-                    val alreadyStarted = context.getString(R.string.mcp_services_already_started)
-                    pluginsToStart.forEach { setPluginSuccess(it, alreadyStarted) }
-                    updateMessage(alreadyStarted)
-                    updateProgress(1f)
-                    OKToast.info(context, alreadyStarted).show()
-                    return@launch
-                }
-
-                updateMessage(context.getString(R.string.plugin_preparing, pluginsToStart.size))
-                updateProgress(0.35f)
-                val mcpStarter = MCPStarter(context)
-                val listener = createPluginStartProgressListener(mcpLocalServer, context, showFeedback, startupFinished)
-                val startupJob = mcpStarter.startAllDeployedPlugins(listener)
-                try {
-                    startupJob.join()
-                } catch (cancelled: CancellationException) {
-                    startupJob.cancel()
-                    throw cancelled
-                }
-            } catch (cancelled: CancellationException) {
-                if (showFeedback && !startupFinished.get()) {
-                    OKToast.info(context, R.string.mcp_start_services_cancelled).show()
-                }
-                throw cancelled
-            } catch (error: Exception) {
-                AppLogger.e("McpLoadingState", "加载模型上下文协议服务失败", error)
-                updateMessage(error.message ?: context.getString(R.string.plugin_loading_failed))
+            if (pluginsToStart.isEmpty()) {
+                mcpRepository.unregisterToolsForPlugins(disabledPlugins)
+                AppLogger.d("McpLoadingState", "没有可启动的模型上下文协议服务")
+                updateMessage(context.getString(R.string.plugin_no_plugins_to_start))
                 updateProgress(1f)
-                if (showFeedback && !startupFinished.get()) {
-                    OKToast.error(
-                        context,
-                        context.getString(R.string.mcp_start_services_error, _message.value),
-                        OKToast.LENGTH_LONG,
-                    ).show()
-                }
-            } finally {
-                _isLoading.value = false
-                mcpInitInProgress.set(false)
+                finish(McpStartStatus.EMPTY)
+                return
             }
+
+            // 手动点击时核对当前会话，不能用工具缓存或历史时间戳推断已经启动。
+            if (checkSessions && pluginsToStart.all { MCPManager.getInstance(context).isSessionActive(it) }) {
+                mcpRepository.unregisterToolsForPlugins(disabledPlugins)
+                val alreadyStarted = context.getString(R.string.mcp_services_already_started)
+                pluginsToStart.forEach { setPluginSuccess(it, alreadyStarted) }
+                updateMessage(alreadyStarted)
+                updateProgress(1f)
+                finish(McpStartStatus.ALREADY_RUNNING)
+                return
+            }
+
+            updateMessage(context.getString(R.string.plugin_preparing, pluginsToStart.size))
+            updateProgress(0.35f)
+            val mcpStarter = MCPStarter(context)
+            val listener = createPluginStartProgressListener(mcpLocalServer, context, startupFinished, ::finish)
+            val startupJob = mcpStarter.startAllDeployedPlugins(listener)
+            startupJob.join()
+            if (!startupFinished.get()) {
+                updateMessage(context.getString(R.string.mcp_start_services_failed))
+                finish(if (startupJob.isCancelled) McpStartStatus.CANCELLED else McpStartStatus.FAILED)
+            }
+        } catch (error: CancellationException) {
+            finish(McpStartStatus.CANCELLED)
+            throw error
+        } catch (error: Exception) {
+            if (startupFinished.get()) return
+            AppLogger.e("McpLoadingState", "加载模型上下文协议服务失败", error)
+            updateMessage(error.message ?: context.getString(R.string.plugin_loading_failed))
+            updateProgress(1f)
+            finish(McpStartStatus.FAILED)
         }
     }
 
@@ -327,11 +319,12 @@ class McpLoadingState {
     private fun createPluginStartProgressListener(
             mcpLocalServer: MCPLocalServer,
             context: Context,
-            showFeedback: Boolean,
             startupFinished: AtomicBoolean,
+            finish: (McpStartStatus) -> Unit,
     ): MCPStarter.PluginStartProgressListener {
         return object : MCPStarter.PluginStartProgressListener {
             override fun onPluginStarting(pluginId: String, index: Int, total: Int) {
+                if (startupFinished.get()) return
                 // 在这里检查模型上下文协议服务是否被启用
                 val isEnabled = mcpLocalServer.isServerEnabled(pluginId) // 从配置读取
 
@@ -354,6 +347,7 @@ class McpLoadingState {
             }
 
             override fun onPluginRegistered(pluginId: String, serviceName: String, success: Boolean) {
+                if (startupFinished.get()) return
                 updatePluginRegistration(pluginId, serviceName, success)
                 if (!success) {
                     val lastLogLine = _pluginLogs.value[pluginId]?.lineSequence()?.lastOrNull().orEmpty()
@@ -369,6 +363,7 @@ class McpLoadingState {
                     total: Int,
                     failureDetail: String?
             ) {
+                if (startupFinished.get()) return
                 // 记录模型上下文协议服务加载结果
                 if (success) {
                     setPluginSuccess(pluginId)
@@ -387,6 +382,7 @@ class McpLoadingState {
             }
 
             override fun onPluginLog(pluginId: String, message: String) {
+                if (startupFinished.get()) return
                 appendPluginLog(pluginId, message)
                 val brief = message.lineSequence().firstOrNull().orEmpty().take(160)
                 updatePluginMessage(pluginId, brief)
@@ -398,8 +394,7 @@ class McpLoadingState {
                     status: MCPStarter.PluginInitStatus
             ) {
                 // 后续描述生成不改变启动结果，同一批次只汇总一次。
-                if (!startupFinished.compareAndSet(false, true)) return
-                // 自动加载只更新状态；手动启动在完成验证时立即给出结果。
+                if (startupFinished.get()) return
                 when (status) {
                     MCPStarter.PluginInitStatus.TERMINAL_SERVICE_UNAVAILABLE -> {
                         updateMessage(context.getString(R.string.plugin_terminal_service_unavailable))
@@ -443,31 +438,13 @@ class McpLoadingState {
                 }
 
                 updateProgress(1.0f)
-                if (showFeedback) {
-                    when {
-                        status != MCPStarter.PluginInitStatus.SUCCESS ->
-                            OKToast.error(context, _message.value, OKToast.LENGTH_LONG).show()
-                        totalCount == 0 ->
-                            OKToast.info(context, R.string.plugin_no_plugins_to_start).show()
-                        successCount == totalCount ->
-                            OKToast.success(
-                                context,
-                                context.getString(R.string.mcp_start_services_success, successCount),
-                            ).show()
-                        successCount > 0 ->
-                            OKToast.warning(
-                                context,
-                                context.getString(R.string.mcp_start_services_partial, successCount, totalCount - successCount),
-                                OKToast.LENGTH_LONG,
-                            ).show()
-                        else ->
-                            OKToast.error(
-                                context,
-                                context.getString(R.string.mcp_start_services_all_failed, totalCount),
-                                OKToast.LENGTH_LONG,
-                            ).show()
-                    }
-                }
+                finish(when {
+                    status != MCPStarter.PluginInitStatus.SUCCESS -> McpStartStatus.FAILED
+                    totalCount == 0 -> McpStartStatus.EMPTY
+                    successCount == totalCount -> McpStartStatus.SUCCESS
+                    successCount > 0 -> McpStartStatus.PARTIAL
+                    else -> McpStartStatus.FAILED
+                })
             }
         }
     }
