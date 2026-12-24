@@ -43,3 +43,15 @@
 - 注册表和 ToolPkg 桥接统一归入 `core.extensions`，A2A、外部聊天和 HTTP 归入 `api`。外部文件识别归 `core.files.external`，交互入口归 `ui.main.files`。
 - 文档提供器、小组件、Tasker 和外部广播实现归 `services`。`services/compat` 只有保留原始 Android 组件、Glance、Tasker 运行器和脚本静态入口的兼容类，刻意保留旧包声明。否则已有桌面绑定、自动化和已发布脚本会找不到原来的类。Manifest、组件配置和 authority 不变。
 - 同步移动测试。仓库根目录的插件示例、构建工具不在此次应用源码归并范围。
+
+## 验证与约束
+
+在第一阶段基线与第二阶段候选上使用同一口径：按 `app/src/main/java` 的包声明排除应用 `ui` 自身，只统计对 `com.ai.assistance.operit.ui` 的引用。显式导入由 115 条（51 个文件）减少到 18 条（9 个文件），全限定名引用由 10 处减少到 2 处。`api`、`data` 为零；`core` 仅剩应用装配、编辑器初始化、崩溃报告及浏览器窗口宿主。此指标不代表不再使用 Android 或 Compose。
+
+`ci/test/test_ui_boundaries.py` 由现有 PR 检查发现。例外绑定文件与具体目标；词法检查覆盖导入、别名和直接全限定名，忽略注释与字面量，不代替编译器或反射检查。
+
+- 隔离 JVM：卡片编译、AndroidX 校验和渲染相关 136 项；工作区 16 项；MCP 共享批次和模拟服务 5 项；XML 标签与窗口绑定 2 项；请求正文和插件队列 8 项。使用本地宿主替身，不连接实际服务。
+- 在仓库执行 `python3 -B -m unittest discover -s ci/test -p 'test_*.py'`；Android 验证使用累计分支的 `assembleDebug` 和 Android Tests 工作流。
+- 真机重点：首次打开前和页面重建时启动 MCP，确认重复请求不会重复启动；卡片导入、实时修订、表单提交和历史回放；工作区解绑再绑定、终端与备份；语音和 Waifu 分段；桌面小组件、文档提供器、Tasker 与已安装脚本；浮层截屏、暂停和退出。
+
+[DONE] 已完成代码迁移与本地隔离复核；未在设备上执行验收。
