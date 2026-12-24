@@ -1,11 +1,12 @@
 package com.ai.assistance.operit.services.core
+
+import com.ai.assistance.operit.core.application.OperationFeedback
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.config.model.RequestOverrides
 import com.ai.assistance.operit.data.config.model.atBinding
 import com.ai.assistance.operit.data.config.model.withOverride
 
 import android.content.Context
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.api.chat.EnhancedAIService
@@ -612,9 +613,9 @@ class ApiConfigDelegate(
                 AppLogger.e(TAG, "更新思考档位失败", error)
                 withContext(Dispatchers.Main) {
                     if (error is IllegalArgumentException) {
-                        OKToast.warning(context, R.string.thinking_option_not_supported, OKToast.LENGTH_LONG).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Warning, context.getText(R.string.thinking_option_not_supported), extended = true)
                     } else {
-                        OKToast.error(context, R.string.thinking_option_update_failed, OKToast.LENGTH_LONG).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getText(R.string.thinking_option_update_failed), extended = true)
                     }
                 }
             },

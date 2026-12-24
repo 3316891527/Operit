@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.web.session.browser
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -559,13 +560,11 @@ internal fun StandardBrowserSessionTools.configureWebView(
                 session.pendingFileChooserCallback = null
                 notifySessionStateChanged(session)
                 closeSession(session.id)
-                OKToast.error(context,
-                    if (detail.didCrash()) {
+                OperationFeedback.post(OperationFeedback.Kind.Error, if (detail.didCrash()) {
                         context.getString(R.string.web_session_render_process_crashed)
                     } else {
                         context.getString(R.string.web_session_render_process_gone)
-                    }
-                ).show()
+                    })
                 return true
             }
         }
@@ -769,13 +768,13 @@ internal fun StandardBrowserSessionTools.createBrowserHostCallbacks(
 
         override fun onOpenDownloadedFile(taskId: String) {
             if (!openDownloadedFile(taskId)) {
-                OKToast.error(context, appContext.getString(R.string.web_session_download_open_failed)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Error, appContext.getString(R.string.web_session_download_open_failed))
             }
         }
 
         override fun onOpenDownloadLocation(taskId: String) {
             if (!openDownloadLocation(taskId)) {
-                OKToast.error(context, appContext.getString(R.string.web_session_download_location_open_failed)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Error, appContext.getString(R.string.web_session_download_location_open_failed))
             }
         }
 
@@ -917,7 +916,7 @@ internal fun StandardBrowserSessionTools.handleUserscriptDownloadOnMain(
 ) {
     val session = sessionById(sessionId) ?: getActiveSessionOnMain()
     if (session == null) {
-        OKToast.error(context, context.getString(R.string.web_session_userscript_download_failed)).show()
+        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.web_session_userscript_download_failed))
         return
     }
     handleRegularDownload(
@@ -1270,7 +1269,7 @@ internal fun StandardBrowserSessionTools.handleIntentSchemeOnMain(
     val intent =
         runCatching { Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME) }.getOrElse { error ->
             AppLogger.w(WEBVIEW_SUPPORT_TAG, "Failed to parse intent url: ${error.message}")
-            OKToast.error(context, context.getString(R.string.web_session_external_open_failed, rawUrl)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.web_session_external_open_failed, rawUrl))
             return true
         }
 
@@ -1317,7 +1316,7 @@ internal fun StandardBrowserSessionTools.confirmExternalOpenRequest(requestId: S
     clearPendingExternalOpenRequest()
     refreshSessionUiOnMain()
     if (!launchBrowserExternalIntent(request.intent)) {
-        OKToast.error(context, context.getString(R.string.web_session_external_open_failed, request.target)).show()
+        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.web_session_external_open_failed, request.target))
     }
 }
 
@@ -1375,7 +1374,7 @@ internal fun StandardBrowserSessionTools.handleWebPermissionRequest(request: Per
                 request.grant(grantableResources)
             } else {
                 request.deny()
-                OKToast.warning(context, context.getString(R.string.web_session_permission_denied)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.web_session_permission_denied))
             }
         }
     }
@@ -1400,7 +1399,7 @@ internal fun StandardBrowserSessionTools.handleGeolocationPermissionRequest(
         StandardBrowserSessionTools.mainHandler.post {
             callback.invoke(origin, granted, false)
             if (!granted) {
-                OKToast.warning(context, context.getString(R.string.web_session_location_permission_denied)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.web_session_location_permission_denied))
             }
         }
     }

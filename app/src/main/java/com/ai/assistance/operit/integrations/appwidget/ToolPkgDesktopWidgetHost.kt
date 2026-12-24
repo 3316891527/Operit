@@ -1,19 +1,20 @@
 package com.ai.assistance.operit.integrations.appwidget
 
+import com.ai.assistance.operit.core.navigation.AppEntry
+
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
-import com.ai.assistance.operit.ui.main.MainActivity
 import kotlinx.coroutines.runBlocking
 import androidx.glance.appwidget.updateAll
 import com.ai.assistance.operit.integrations.appwidget.ToolPkgDesktopGlanceWidget
 import com.ai.assistance.operit.integrations.appwidget.ToolPkgDesktopWidgetConfigActivity
 
 object ToolPkgDesktopWidgetHost {
-    const val EXTRA_OPEN_ROUTE_ID = "com.ai.assistance.operit.extra.OPEN_ROUTE_ID"
-    const val EXTRA_OPEN_ROUTE_ARGS_JSON = "com.ai.assistance.operit.extra.OPEN_ROUTE_ARGS_JSON"
+    const val EXTRA_OPEN_ROUTE_ID = AppEntry.EXTRA_OPEN_ROUTE_ID
+    const val EXTRA_OPEN_ROUTE_ARGS_JSON = AppEntry.EXTRA_OPEN_ROUTE_ARGS_JSON
 
     private const val PREFS_NAME = "toolpkg_desktop_widget_host"
     private const val KEY_PREFIX_SELECTION = "selection:"
@@ -103,7 +104,7 @@ object ToolPkgDesktopWidgetHost {
         routeId: String,
         routeArgsJson: String? = null
     ): Intent {
-        return Intent(context, MainActivity::class.java).apply {
+        return AppEntry.intent(context).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_ROUTE_ID, routeId)
             routeArgsJson?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_OPEN_ROUTE_ARGS_JSON, it) }

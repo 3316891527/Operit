@@ -181,7 +181,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.P
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPromptManagerDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.rememberMentionVisualTransformation
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported

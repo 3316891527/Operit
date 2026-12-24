@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.common.displays
 
+import com.ai.assistance.operit.core.tools.agent.PhoneAgentStatus
+
+import com.ai.assistance.operit.core.tools.agent.AgentDisplay
+
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
@@ -80,7 +84,7 @@ import com.ai.assistance.operit.R
 import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.res.stringResource
 
-class VirtualDisplayOverlay private constructor(private val context: Context, private val agentId: String) {
+class VirtualDisplayOverlay private constructor(private val context: Context, private val agentId: String) : AgentDisplay {
 
     companion object {
         private val instances = ConcurrentHashMap<String, VirtualDisplayOverlay>()
@@ -141,7 +145,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
     private var rainbowBorderVisible by mutableStateOf(false)
     private var automationCurrentStep by mutableStateOf<Int?>(null)
     private var automationTotalSteps by mutableStateOf<Int?>(null)
-    private var automationStatus by mutableStateOf<PhoneAgentUiStatus?>(null)
+    private var automationStatus by mutableStateOf<PhoneAgentStatus?>(null)
     private var automationIsPaused by mutableStateOf(false)
     private var automationVisible by mutableStateOf(false)
     private var automationOnTogglePauseResume: ((Boolean) -> Unit)? = null
@@ -217,7 +221,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
         }
     }
 
-    fun show(displayId: Int) {
+    override fun show(displayId: Int) {
         runOnMainThread {
             val hadView = overlayView != null
             this.displayId = displayId
@@ -246,17 +250,17 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
         }
     }
 
-    fun updateCurrentAppPackageName(packageName: String?) {
+    override fun updateCurrentAppPackageName(packageName: String?) {
         runOnMainThread {
             currentAppPackageName = packageName
         }
     }
 
-    suspend fun captureCurrentFramePng(): ByteArray? = surfaceView?.captureCurrentFramePng()
+    override suspend fun captureCurrentFramePng(): ByteArray? = surfaceView?.captureCurrentFramePng()
 
-    fun showAutomationControls(
+    override fun showAutomationControls(
         totalSteps: Int,
-        initialStatus: PhoneAgentUiStatus,
+        initialStatus: PhoneAgentStatus,
         onTogglePauseResume: (Boolean) -> Unit,
         onExit: () -> Unit
     ) {
@@ -271,7 +275,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
         }
     }
 
-    fun updateAutomationProgress(currentStep: Int, totalSteps: Int, status: PhoneAgentUiStatus) {
+    override fun updateAutomationProgress(currentStep: Int, totalSteps: Int, status: PhoneAgentStatus) {
         runOnMainThread {
             automationTotalSteps = totalSteps
             automationCurrentStep = if (currentStep <= 0) 1 else currentStep
@@ -279,7 +283,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
         }
     }
 
-    fun hideAutomationControls() {
+    override fun hideAutomationControls() {
         runOnMainThread {
             automationVisible = false
             automationOnTogglePauseResume = null
@@ -322,7 +326,7 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
         }
     }
 
-    fun setShowerBorderVisible(visible: Boolean) {
+    override fun setShowerBorderVisible(visible: Boolean) {
         runOnMainThread {
             rainbowBorderVisible = visible
         }
@@ -1222,12 +1226,12 @@ class VirtualDisplayOverlay private constructor(private val context: Context, pr
 
     @Composable
     private fun AutomationControlBar(
-        status: PhoneAgentUiStatus,
+        status: PhoneAgentStatus,
         isPaused: Boolean,
         onTogglePauseResume: (Boolean) -> Unit,
         onExit: () -> Unit
     ) {
-        val visibleStatus = if (isPaused) PhoneAgentUiStatus.Paused else status
+        val visibleStatus = if (isPaused) PhoneAgentStatus.Paused else status
         Card(
             modifier = Modifier
                 .wrapContentWidth()

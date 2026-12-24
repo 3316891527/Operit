@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.application
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
 import com.ai.assistance.operit.ui.host.PresentationBindings
 
 import android.app.Application
@@ -62,7 +64,6 @@ import com.ai.assistance.operit.data.serialization.SerializationSetup
 import com.ai.assistance.operit.util.text.TextSegmenter
 import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import com.ai.assistance.operit.core.tools.agent.ShowerController
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.ai.assistance.operit.core.tools.system.shower.OperitShowerShellRunner
 import com.ai.assistance.showerclient.ShowerEnvironment
@@ -686,7 +687,7 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
 
         // 在应用终止时，关闭虚拟屏幕 Overlay 并断开 Shower WebSocket 连接
         try {
-            VirtualDisplayOverlay.hideAll()
+            AutomationHost.current.hideAll()
         } catch (e: Exception) {
             AppLogger.e(TAG, "终止时隐藏 VirtualDisplayOverlay 失败: ${e.message}", e)
         }

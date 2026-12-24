@@ -1,7 +1,6 @@
 package com.ai.assistance.operit.integrations.http
 
 import android.content.Context
-import android.graphics.Color
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.ai.assistance.operit.R
@@ -48,7 +47,6 @@ import com.ai.assistance.operit.services.core.resolveDisplayPageRanges
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.StructuredAssistantContentParser
-import com.ai.assistance.operit.ui.theme.resolveThemeColorScheme
 import fi.iki.elonen.NanoHTTPD
 import java.io.BufferedWriter
 import java.io.ByteArrayInputStream
@@ -78,7 +76,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.ai.assistance.operit.util.stream.SharedStream
-import androidx.compose.ui.graphics.toArgb
 
 class WebChatHttpBridge(
     context: Context,
@@ -2362,7 +2359,6 @@ class WebChatHttpBridge(
         val globalUserAvatarUri = displayPreferencesManager.globalUserAvatarUri.first()
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-        val colorScheme = resolveThemeColorScheme(appContext, snapshot)
         return WebThemeSnapshot(
             source = snapshot.source,
             sourceId = snapshot.sourceId,
@@ -2371,21 +2367,7 @@ class WebChatHttpBridge(
             useCustomColors = snapshot.useCustomColors,
             primaryColor = colorToCss(snapshot.customPrimaryColor),
             secondaryColor = colorToCss(snapshot.customSecondaryColor),
-            palette = WebThemePalette(
-                backgroundColor = composeColorToCss(colorScheme.background),
-                surfaceColor = composeColorToCss(colorScheme.surface),
-                surfaceVariantColor = composeColorToCss(colorScheme.surfaceVariant),
-                surfaceContainerColor = composeColorToCss(colorScheme.surfaceContainer),
-                surfaceContainerHighColor = composeColorToCss(colorScheme.surfaceContainerHigh),
-                primaryColor = composeColorToCss(colorScheme.primary),
-                secondaryColor = composeColorToCss(colorScheme.secondary),
-                primaryContainerColor = composeColorToCss(colorScheme.primaryContainer),
-                onPrimaryContainerColor = composeColorToCss(colorScheme.onPrimaryContainer),
-                onSurfaceColor = composeColorToCss(colorScheme.onSurface),
-                onSurfaceVariantColor = composeColorToCss(colorScheme.onSurfaceVariant),
-                outlineColor = composeColorToCss(colorScheme.outline),
-                outlineVariantColor = composeColorToCss(colorScheme.outlineVariant)
-            ),
+            palette = WebPaletteAdapter.resolve(appContext, snapshot),
             background = WebThemeBackground(
                 type = when {
                     !snapshot.useBackgroundImage || snapshot.backgroundImageUri.isNullOrBlank() -> "none"
@@ -2715,25 +2697,6 @@ class WebChatHttpBridge(
         }
         val raw = uri.removePrefix(segmentPrefix).removeSuffix(suffix)
         return raw.takeIf { it.isNotBlank() && !it.contains('/') }
-    }
-
-    private fun colorToCss(color: Int?): String? {
-        if (color == null) {
-            return null
-        }
-        val alpha = Color.alpha(color) / 255f
-        val red = Color.red(color)
-        val green = Color.green(color)
-        val blue = Color.blue(color)
-        return if (alpha >= 0.999f) {
-            String.format(Locale.US, "#%02X%02X%02X", red, green, blue)
-        } else {
-            String.format(Locale.US, "rgba(%d, %d, %d, %.3f)", red, green, blue, alpha)
-        }
-    }
-
-    private fun composeColorToCss(color: androidx.compose.ui.graphics.Color): String {
-        return requireNotNull(colorToCss(color.toArgb()))
     }
 
     private inline fun <reified T> jsonResponse(

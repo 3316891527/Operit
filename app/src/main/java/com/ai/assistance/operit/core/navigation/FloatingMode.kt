@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.floating
+package com.ai.assistance.operit.core.navigation
 
 enum class FloatingMode {
     WINDOW,

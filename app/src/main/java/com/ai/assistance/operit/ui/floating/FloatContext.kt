@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.floating
 
+import com.ai.assistance.operit.core.navigation.FloatingMode
+
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity

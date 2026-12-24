@@ -30,7 +30,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 
 /**
  * Voice Assistant Widget using Glance (Jetpack Compose for Widgets)

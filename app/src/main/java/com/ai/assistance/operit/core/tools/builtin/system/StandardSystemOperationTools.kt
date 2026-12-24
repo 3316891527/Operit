@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.core.tools.builtin.system
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
+import com.ai.assistance.operit.core.navigation.AppEntry
+
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -63,7 +66,7 @@ open class StandardSystemOperationTools(private val context: Context) {
 
         private const val AI_REPLY_CHANNEL_ID = "AI_REPLY_CHANNEL"
         private const val AI_REPLY_CHANNEL_NAME = "Chat Completion Reminder"
-        private const val EXTRA_OPEN_CHAT_ID = "open_chat_id"
+        private const val EXTRA_OPEN_CHAT_ID = AppEntry.EXTRA_OPEN_CHAT_ID
     }
 
     private fun isOperitInternalPath(path: String): Boolean {
@@ -125,7 +128,7 @@ open class StandardSystemOperationTools(private val context: Context) {
 
         return try {
             Handler(Looper.getMainLooper()).post {
-                OKToast.info(context.applicationContext, message, OKToast.LENGTH_SHORT).show()
+                OperationFeedback.post(OperationFeedback.Kind.Info, message)
             }
             ToolResult(toolName = tool.name, success = true, result = StringResultData("OK"))
         } catch (e: Exception) {

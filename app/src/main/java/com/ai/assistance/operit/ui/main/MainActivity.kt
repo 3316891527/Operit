@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.main
 
+import com.ai.assistance.operit.core.navigation.AppEntry
+
 import com.ai.assistance.operit.integrations.files.ExternalFileRequest
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
@@ -62,14 +64,13 @@ import com.ai.assistance.operit.data.mcp.MCPRepository
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.res.stringResource
-import com.ai.assistance.operit.integrations.appwidget.ToolPkgDesktopWidgetHost
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_RESTORE_COMPLETED_NOTICE = "operit.restore_completed_notice"
         const val ACTION_OPEN_SETTINGS_SHORTCUT = "com.ai.assistance.operit.action.OPEN_SETTINGS_SHORTCUT"
-        const val EXTRA_OPEN_CHAT_ID = "open_chat_id"
+        const val EXTRA_OPEN_CHAT_ID = AppEntry.EXTRA_OPEN_CHAT_ID
     }
 
     private val TAG = "MainActivity"
@@ -273,12 +274,12 @@ class MainActivity : ComponentActivity() {
         }
 
         val pendingWidgetRouteId =
-            intent?.getStringExtra(ToolPkgDesktopWidgetHost.EXTRA_OPEN_ROUTE_ID)?.trim().orEmpty()
+            intent?.getStringExtra(AppEntry.EXTRA_OPEN_ROUTE_ID)?.trim().orEmpty()
         if (pendingWidgetRouteId.isNotBlank()) {
             pendingRouteId = pendingWidgetRouteId
             pendingRouteArgs =
                 parseRouteArgsJson(
-                    intent?.getStringExtra(ToolPkgDesktopWidgetHost.EXTRA_OPEN_ROUTE_ARGS_JSON)
+                    intent?.getStringExtra(AppEntry.EXTRA_OPEN_ROUTE_ARGS_JSON)
                 )
             pendingRouteRequestId = System.currentTimeMillis()
             AppLogger.d(TAG, "Shortcut requested opening route: $pendingWidgetRouteId")

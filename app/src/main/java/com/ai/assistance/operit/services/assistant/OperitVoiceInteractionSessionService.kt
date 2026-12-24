@@ -10,7 +10,7 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import android.view.View
 import android.widget.FrameLayout
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 
 /**
  * Operit 语音交互会话服务

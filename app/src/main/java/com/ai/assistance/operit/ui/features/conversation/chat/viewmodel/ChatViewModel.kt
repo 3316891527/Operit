@@ -57,7 +57,7 @@ import com.ai.assistance.operit.data.repository.MessageTranslationRepository
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import java.io.IOException
