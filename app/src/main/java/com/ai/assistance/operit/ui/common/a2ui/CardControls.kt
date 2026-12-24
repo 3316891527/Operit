@@ -8,6 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,8 +38,9 @@ internal val CardContainerShape = RoundedCornerShape(16.dp)
 private fun cardControlOutline(): Color {
     val scheme = MaterialTheme.colorScheme
     val backdrop = LocalA2uiBackdrop.current
-    val ground = scheme.surfaceContainerHigh.compositeOver(if (backdrop.isSpecified) backdrop else scheme.surface)
-    return ensureReadableOn(scheme.outline, ground, 3.0)
+    val ground = if (backdrop.isSpecified) backdrop else scheme.surface
+    val quiet = scheme.outline.copy(alpha = .55f).compositeOver(ground)
+    return ensureReadableOn(quiet, ground, 3.0)
 }
 
 /** 输入框保留轻底色，焦点和错误继续使用原生状态颜色。 */
@@ -42,7 +49,7 @@ internal fun cardFieldColors(): TextFieldColors {
     val scheme = MaterialTheme.colorScheme
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = scheme.surfaceContainerHigh,
-        unfocusedContainerColor = scheme.surfaceContainerHigh,
+        unfocusedContainerColor = Color.Transparent,
         disabledContainerColor = scheme.surfaceContainerHigh,
         errorContainerColor = scheme.surfaceContainerHigh,
         unfocusedBorderColor = cardControlOutline(),
@@ -50,10 +57,25 @@ internal fun cardFieldColors(): TextFieldColors {
     )
 }
 
-/** 选择器与折叠区共用整行标题和状态箭头，长标签自然换行而不裁掉正文。 */
+/** 可编辑时由输入节点读出标题，避免把外置标题重复读两次。 */
+@Composable
+internal fun CardFieldLabel(title: String, isError: Boolean = false) {
+    if (title.isNotBlank()) Text(
+        title, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+internal fun Modifier.cardFieldName(title: String): Modifier =
+    if (title.isBlank()) this else semantics { contentDescription = title }
+
+internal enum class CardEntry { Select, Calendar, Disclosure }
+
+/** 选择值与展开标题共用读屏和整行触摸区，但只有选择值需要轻底色。 */
 @Composable
 internal fun CardSelectorButton(
     text: String,
+    kind: CardEntry = CardEntry.Select,
     expanded: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -65,21 +87,27 @@ internal fun CardSelectorButton(
         label = "card-selector-arrow",
     )
     val state = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = state },
-        shape = CardControlShape,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = BorderStroke(1.dp, cardControlOutline()),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-    ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Start)
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.Outlined.ExpandMore, contentDescription = null,
-            modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation })
+    val heading = kind == CardEntry.Disclosure
+    val colors = MaterialTheme.colorScheme
+    val ink = colors.onSurface.copy(alpha = if (enabled) 1f else .38f)
+    Surface(modifier.fillMaxWidth(), shape = CardControlShape,
+        color = if (heading) Color.Transparent else colors.surfaceContainerHigh) {
+        Row(
+            Modifier
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { stateDescription = state }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = if (heading) 0.dp else 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (kind == CardEntry.Calendar) Icon(
+                Icons.Outlined.CalendarToday, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp),
+            )
+            Text(text, Modifier.weight(1f), color = ink, textAlign = TextAlign.Start,
+                style = if (heading) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = ink,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation })
+        }
     }
 }
