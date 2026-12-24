@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import com.ai.assistance.operit.api.speech.emptyTtsConfig
+import com.ai.assistance.operit.api.speech.emptySttConfig
+import com.ai.assistance.operit.api.speech.tts.provider.remote.DeepSeekVoice
 import com.ai.assistance.operit.api.speech.stt.SttServiceFactory
 import com.ai.assistance.operit.api.speech.stt.SttServiceFactory.SpeechServiceType
 import com.ai.assistance.operit.api.speech.tts.TtsServiceFactory
@@ -31,6 +34,7 @@ internal sealed class SpeechForm(val id: String, val name: String, val type: Str
             when (profile.serviceType) {
                 SpeechServiceType.SHERPA_NCNN -> true
                 SpeechServiceType.SHERPA_ONNX -> localModelKey.isNotBlank()
+                SpeechServiceType.DEEPSEEK_STT -> apiKey.isNotBlank()
                 SpeechServiceType.OPENAI_STT, SpeechServiceType.DEEPGRAM_STT ->
                     endpointUrl.isHttp() && apiKey.isNotBlank() && modelName.isNotBlank() &&
                         (profile.serviceType != SpeechServiceType.OPENAI_STT || endpointUrl.contains("/audio/transcriptions"))
@@ -51,6 +55,7 @@ internal fun TtsProfile.readyForSpeech(): Boolean = with(httpConfig) {
         VoiceServiceType.OPENAI_TTS -> urlTemplate.isHttp() && urlTemplate.contains("/audio/speech") && credentials && voiceId.isNotBlank()
         VoiceServiceType.OPENAI_WS_TTS -> (urlTemplate.startsWith("wss://") || urlTemplate.startsWith("ws://")) && credentials && voiceId.isNotBlank()
         VoiceServiceType.ELEVENLABS_TTS -> credentials && voiceId.trim() !in listOf("", ".", "..")
+        VoiceServiceType.DEEPSEEK_TTS -> apiKey.isNotBlank() && DeepSeekVoice.accepts(voiceId)
         VoiceServiceType.DEEPGRAM_TTS -> credentials
         VoiceServiceType.AZURE_TTS -> credentials && voiceId.isNotBlank() && urlTemplate.isNotBlank()
         VoiceServiceType.INWORLD_TTS -> credentials && voiceId.isNotBlank()
@@ -65,21 +70,24 @@ internal fun TtsProfileDraft.withProvider(selected: VoiceServiceType): TtsProfil
     if (selected == profile.serviceType) return this
     return TtsProfileDraft(profile.copy(
         serviceType = selected,
-        httpConfig = SpeechServicesPreferences.DEFAULT_HTTP_TTS_PRESET,
+        httpConfig = emptyTtsConfig(selected),
         vitsConfig = SpeechServicesPreferences.DEFAULT_VITS_TTS_PACKAGE_CONFIG,
         speechRate = if (selected == VoiceServiceType.INWORLD_TTS) profile.speechRate.coerceIn(.5f, 1.5f) else profile.speechRate,
     ))
 }
 
 internal fun newSpeechForm(tts: Boolean, type: String, name: String): SpeechForm =
-    if (tts) SpeechForm.Read(TtsProfileDraft(TtsProfile(
-        id = "", name = name, serviceType = VoiceServiceType.valueOf(type),
-        httpConfig = SpeechServicesPreferences.DEFAULT_HTTP_TTS_PRESET,
-        vitsConfig = SpeechServicesPreferences.DEFAULT_VITS_TTS_PACKAGE_CONFIG,
-        cleanerRegexs = SpeechServicesPreferences.DEFAULT_TTS_CLEANER_REGEXS,
-        speechRate = SpeechServicesPreferences.DEFAULT_TTS_SPEECH_RATE,
-        pitch = SpeechServicesPreferences.DEFAULT_TTS_PITCH, createdAt = 0L, updatedAt = 0L,
-    ))) else {
+    if (tts) {
+        val service = VoiceServiceType.valueOf(type)
+        SpeechForm.Read(TtsProfileDraft(TtsProfile(
+            id = "", name = name, serviceType = service,
+            httpConfig = emptyTtsConfig(service),
+            vitsConfig = SpeechServicesPreferences.DEFAULT_VITS_TTS_PACKAGE_CONFIG,
+            cleanerRegexs = SpeechServicesPreferences.DEFAULT_TTS_CLEANER_REGEXS,
+            speechRate = SpeechServicesPreferences.DEFAULT_TTS_SPEECH_RATE,
+            pitch = SpeechServicesPreferences.DEFAULT_TTS_PITCH, createdAt = 0L, updatedAt = 0L,
+        )))
+    } else {
         val service = SpeechServiceType.valueOf(type)
         SpeechForm.Listen(SttProfile("", name, service, emptySttConfig(service), 0L, 0L))
     }

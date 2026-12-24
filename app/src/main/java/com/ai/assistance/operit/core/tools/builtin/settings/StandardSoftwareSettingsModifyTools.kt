@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.settings
 
+import com.ai.assistance.operit.api.speech.emptyTtsConfig
+import com.ai.assistance.operit.api.speech.emptySttConfig
 import com.ai.assistance.operit.data.config.model.ModelConfigDefaults
 
 import android.content.Context
@@ -579,14 +581,12 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
             val currentTtsProfile = profilePrefs.getCurrentTtsProfile()
             val currentSttProfile = profilePrefs.getCurrentSttProfile()
             val currentTtsServiceType = currentTtsProfile.serviceType
-            val currentTtsHttpConfig = currentTtsProfile.httpConfig
             val currentTtsVitsConfig = currentTtsProfile.vitsConfig
             val currentTtsCleanerRegexs = currentTtsProfile.cleanerRegexs
             val currentTtsSpeechRate = currentTtsProfile.speechRate
             val currentTtsPitch = currentTtsProfile.pitch
 
             val currentSttServiceType = currentSttProfile.serviceType
-            val currentSttHttpConfig = currentSttProfile.httpConfig
 
             val hasField = { name: String -> tool.parameters.any { it.name == name } }
 
@@ -609,6 +609,16 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                             } ?: throw IllegalArgumentException("Invalid stt_service_type: $raw")
                     }
                 } ?: currentSttServiceType
+
+            // 工具切入或切出固定端点时只接受本次显式给出的凭据，不继承另一家的密钥和模板。
+            val deepSeekTts = TtsServiceFactory.VoiceServiceType.DEEPSEEK_TTS
+            val deepSeekStt = SttServiceFactory.SpeechServiceType.DEEPSEEK_STT
+            val currentTtsHttpConfig = if ((ttsServiceType == deepSeekTts) != (currentTtsServiceType == deepSeekTts)) {
+                emptyTtsConfig(ttsServiceType)
+            } else currentTtsProfile.httpConfig
+            val currentSttHttpConfig = if ((sttServiceType == deepSeekStt) != (currentSttServiceType == deepSeekStt)) {
+                emptySttConfig(sttServiceType)
+            } else currentSttProfile.httpConfig
 
             val ttsHeaders =
                 if (hasField("tts_headers")) {

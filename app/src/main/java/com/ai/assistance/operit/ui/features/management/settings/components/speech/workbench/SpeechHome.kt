@@ -26,7 +26,7 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 @Composable
 internal fun SpeechHomeHeader(tab: Int, enabled: Boolean, onTab: (Int) -> Unit, create: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.sv_title), Modifier.weight(1f), fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.sv_title), Modifier.weight(1f), fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         if (tab != 2) Button(onClick = create, enabled = enabled, shape = RoundedCornerShape(9.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
             Icon(Icons.Default.Add, null, Modifier.size(16.dp))
@@ -101,7 +101,7 @@ internal fun SpeechHome(
                 stringResource(if (local) R.string.sv_stream else R.string.sv_chunk),
                 { info = true }, icon = Icons.Default.Mic)
             if (info) SpeechWorkbenchSheet(stringResource(R.string.sv_dictation), { info = false }) {
-                Text(stringResource(if (local) R.string.sv_stream_info else R.string.sv_chunk_info))
+                Text(stringResource(if (local) R.string.sv_stream_info else R.string.sv_chunk_info), color = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.sv_test_info), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
@@ -140,7 +140,7 @@ internal fun SpeechDetails(
             else -> form.name
         }
         Text(heading, Modifier.weight(1f), fontSize = 21.sp, maxLines = 2,
-            fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
+            fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary)
         if (!staged) {
             if (current) {
                 Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -168,7 +168,7 @@ internal fun SpeechDetails(
                 onValueChange = { asCurrent = it }), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Switch(asCurrent, onCheckedChange = null, enabled = !busy)
-                Text(stringResource(R.string.sv_activate), fontSize = 13.sp)
+                Text(stringResource(R.string.sv_activate), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
             }
             Button(onClick = { commit(asCurrent) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(9.dp),
                 enabled = !busy && invalidName == null && form.ready(), contentPadding = PaddingValues(horizontal = 8.dp)) {

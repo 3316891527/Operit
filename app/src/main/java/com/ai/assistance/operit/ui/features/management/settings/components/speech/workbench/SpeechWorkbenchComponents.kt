@@ -131,7 +131,7 @@ internal fun SpeechWorkbenchRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (icon != null) Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary)
             if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (value.isNotBlank()) Text(value, Modifier.widthIn(max = 150.dp), maxLines = 1,
@@ -146,7 +146,7 @@ internal fun SpeechWorkbenchFold(title: String, detail: String = "", content: @C
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, stringResource(if (expanded) R.string.collapse else R.string.expand), Modifier.size(20.dp))
@@ -174,7 +174,7 @@ internal fun SpeechWorkbenchSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 IconButton(onClick = dismiss, enabled = dismissEnabled) { Icon(Icons.Default.Close, stringResource(android.R.string.cancel)) }
             }
             if (scrollable) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
@@ -245,7 +245,7 @@ internal fun SpeechChoicePanel(
                     ) {
                         Row(Modifier.heightIn(min = 56.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(choice.title, style = MaterialTheme.typography.bodyMedium)
+                                Text(choice.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                                 if (choice.description.isNotBlank()) Text(choice.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (choice.id == selected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -263,6 +263,7 @@ internal fun SpeechChoicePanel(
 internal fun VoiceServiceType.titleRes(): Int = when (this) {
     VoiceServiceType.SIMPLE_TTS -> R.string.sv_system_tts
     VoiceServiceType.ELEVENLABS_TTS -> R.string.partner_elevenlabs_tts
+    VoiceServiceType.DEEPSEEK_TTS -> R.string.sv_deepseek
     VoiceServiceType.DEEPGRAM_TTS -> R.string.partner_deepgram_tts
     VoiceServiceType.AZURE_TTS -> R.string.partner_azure_tts
     VoiceServiceType.INWORLD_TTS -> R.string.partner_inworld_tts
@@ -281,5 +282,6 @@ internal fun SpeechServiceType.titleRes(): Int = when (this) {
     SpeechServiceType.SHERPA_ONNX -> R.string.sv_sherpa_stt
     SpeechServiceType.SHERPA_NCNN -> R.string.sv_ncnn
     SpeechServiceType.OPENAI_STT -> R.string.sv_compatible
+    SpeechServiceType.DEEPSEEK_STT -> R.string.sv_deepseek
     SpeechServiceType.DEEPGRAM_STT -> R.string.partner_deepgram_tts
 }

@@ -56,7 +56,7 @@ internal fun SpeechTransport(
                         null, Modifier.size(19.dp), tint = colors.onPrimary)
                 }
             }
-            Text(label, fontSize = 13.sp)
+            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
         }
         Canvas(Modifier.weight(1f).height(30.dp)) {
             val step = size.width / samples.size
