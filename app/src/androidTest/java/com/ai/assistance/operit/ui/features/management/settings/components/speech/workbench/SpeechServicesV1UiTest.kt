@@ -36,9 +36,9 @@ class SpeechServicesV1UiTest {
     private val first = SpeechEntry("a", "Alpha", "SIMPLE_TTS", "", true, "")
     private val second = SpeechEntry("b", "Beta", "SIMPLE_TTS", "", true, "")
 
-    @Test fun transparentContentUsesPrimaryEvenWhenTheParentSuppliesBlack() {
-        val dark = darkColorScheme(primary = Color(0xFFA797FA))
-        val light = lightColorScheme(primary = Color(0xFF3254A5))
+    @Test fun transparentContentUsesOnSurfaceEvenWhenTheParentSuppliesBlack() {
+        val dark = darkColorScheme(primary = Color(0xFFA797FA), onSurface = Color(0xFFF3F2F5))
+        val light = lightColorScheme(primary = Color(0xFF3254A5), onSurface = Color(0xFF202124))
         val scheme = mutableStateOf(dark)
         compose.setContent {
             MaterialTheme(colorScheme = scheme.value) {
@@ -57,7 +57,7 @@ class SpeechServicesV1UiTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(title, useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
-                assertEquals(colors.primary, layouts.single().layoutInput.style.color)
+                assertEquals(colors.onSurface, layouts.single().layoutInput.style.color)
             }
         }
     }

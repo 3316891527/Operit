@@ -71,7 +71,7 @@ internal fun TtsAutoReadSetting() {
         ) {
             Icon(Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.auto_read_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.auto_read_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     stringResource(R.string.sv_auto_hint),
                     style = MaterialTheme.typography.bodySmall,

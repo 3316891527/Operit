@@ -188,7 +188,7 @@ internal fun SpeechRecognitionPreview(
     var languagePanel by remember(state) { mutableStateOf(false) }
     Column(modifier) {
         if (!hasPermission) {
-            Text(stringResource(R.string.microphone_permission_required), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.microphone_permission_required), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             FilledTonalButton(onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
                 Text(stringResource(R.string.request_microphone_permission))
             }
@@ -249,14 +249,14 @@ internal fun SpeechRecognitionPreview(
                     }
                 },
             )
-            if (state.busy && !state.ownsRecording) Text(stringResource(R.string.speech_services_test_stt_busy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            if (state.busy && !state.ownsRecording) Text(stringResource(R.string.speech_services_test_stt_busy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
         }
         if (state.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-            SelectionContainer(Modifier.weight(1f)) { Text(state.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+            SelectionContainer(Modifier.weight(1f)) { Text(state.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
             IconButton(onClick = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("recognized_text", state.text))
-            }) { Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_text), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
+            }) { Icon(Icons.Default.ContentCopy, stringResource(R.string.copy_text), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
