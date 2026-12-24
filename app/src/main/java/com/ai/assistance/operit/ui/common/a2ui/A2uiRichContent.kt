@@ -20,7 +20,7 @@ internal fun CardRichText(runs: List<*>, modifier: Modifier, onOpenUrl: (String)
         buildAnnotatedString {
             runs.take(64).forEach { item ->
                 val run = item as? Map<*, *> ?: return@forEach
-                val text = (run["text"] as? String).orEmpty().take(8192)
+                val text = (run["text"] as? String).orEmpty()
                 val url = (run["url"] as? String)?.takeIf(A2uiProtocol::safeUrl)
                 val highlight = run["highlight"] == true
                 val base = if (url != null) colors.primary

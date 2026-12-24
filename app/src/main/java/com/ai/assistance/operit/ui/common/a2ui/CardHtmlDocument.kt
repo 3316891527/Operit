@@ -26,14 +26,14 @@ internal object CardHtmlDocument {
                 "Html $name must be a literal string"
             }
         }
-        fragment(component.getValue("html").jsonPrimitive.content, component["css"]?.jsonPrimitive?.content.orEmpty())
+        fragment(component.getValue("html").jsonPrimitive.content)
     }
 
-    private fun fragment(html: String, css: String): String {
-        require(html.isNotBlank() && html.length <= 8192 && css.length <= 8192) { "Html and CSS must each fit 8192 characters; HTML cannot be empty" }
+    private fun fragment(html: String): String {
+        require(html.isNotBlank()) { "HTML cannot be empty" }
         val body = Jsoup.parseBodyFragment(html).body()
-        require(body.getAllElements().size <= 256) { "Html exceeds 256 elements" }
-        for (element in body.getAllElements().drop(1)) {
+        for (element in body.getAllElements()) {
+            if (element === body) continue
             require(element.normalName() in tags) { "Unsupported Html tag; use offline HTML/CSS without scripts, frames, images or links" }
             for (attr in element.attributes()) {
                 val key = attr.key.lowercase()
@@ -50,7 +50,7 @@ internal object CardHtmlDocument {
 
     fun document(html: String, css: String, ink: String, surface: String, accent: String, dark: Boolean,
         heightToken: String = UUID.randomUUID().toString()): String {
-        val content = fragment(html, css)
+        val content = fragment(html)
         val nonce = UUID.randomUUID().toString()
         require(heightToken.matches(Regex("[a-zA-Z0-9-]+"))) { "Invalid internal height token" }
         return """<!doctype html><html><head>

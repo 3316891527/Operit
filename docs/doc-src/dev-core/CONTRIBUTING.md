@@ -66,6 +66,7 @@ CANDIDATE_SHA="HEAD"
 
 python3 -B -m unittest discover -s ci/test -p 'test_*.py'
 python3 -B ci/script/check_repo_hygiene.py --base "$BASE_SHA" --candidate "$CANDIDATE_SHA"
+python3 -B ci/script/check_compose_colors.py --base "$BASE_SHA" --candidate "$CANDIDATE_SHA"
 python3 -B ci/script/check_markdown_links.py --base "$BASE_SHA" --candidate "$CANDIDATE_SHA"
 python3 -B ci/script/check_localizations.py --base "$BASE_SHA" --candidate "$CANDIDATE_SHA"
 npm --prefix app/web-chat run typecheck
@@ -144,6 +145,7 @@ PR 会进入 [PR Check workflow](../../../.github/workflows/pr-check.yml)，并�
 GitHub 为 PR 与当前 `dev` 生成的 merge candidate 上：
 
 - 快速检查：差异空白、冲突标记、JSON/XML/YAML、Actions、本地 Markdown 链接和门禁单元测试
+- [Compose 正文颜色](../../TODO/ci/compose-content-color/1-gate.md)：新增的容器清空内容色、无浅色配对的固定黑色及独立窗口裸继承会阻断；普通布局的跨组件继承仅提示核对
 - 本地化：按 locale 和资源 key 归责类型、重复项、占位符及 locale 配置错误
 - 翻译资源：执行 AAPT2 resource compile，不启动完整 Android 构建
 - Kotlin/Java：由 `Android JVM tests` job 执行 JVM 单测

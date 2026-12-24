@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.themesharing
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
 import kotlinx.serialization.json.*
@@ -60,12 +61,14 @@ internal object ThemeTransferSchema {
             "bubble_ai_use_custom_font",
             "bubble_ai_use_image",
             "bubble_rounded_corners_enabled",
-            "bubble_show_avatar",
+            BubbleSideSetting.AVATAR.user,
+            BubbleSideSetting.AVATAR.ai,
             "bubble_user_bubble_liquid_glass",
             "bubble_user_bubble_water_glass",
             "bubble_user_use_custom_font",
             "bubble_user_use_image",
-            "bubble_wide_layout_enabled",
+            BubbleSideSetting.WIDE.user,
+            BubbleSideSetting.WIDE.ai,
             "chat_header_overlay_mode",
             "chat_header_transparent",
             "chat_input_floating",
@@ -367,7 +370,14 @@ internal object ThemeTransferSchema {
             val author = text(root.getValue("author"))
             checkValue(name.isNotBlank() && name.length <= 80 && author.length <= 80)
             checkValue((name + author).none { it.isISOControl() })
-            val config = root.getValue("config") as? JsonObject ?: invalid()
+            val rawConfig = root.getValue("config") as? JsonObject ?: invalid()
+            // 即使分侧值已经齐全，也要校验即将移除的旧键，不能让错误类型绕过校验。
+            for (setting in BubbleSideSetting.entries) {
+                val element = rawConfig[setting.legacy] ?: continue
+                val legacy = element as? JsonPrimitive ?: invalid()
+                checkValue(!legacy.isString && legacy.booleanOrNull != null)
+            }
+            val config = BubbleSideSetting.expandLegacy(rawConfig)
             val allowed = if (full) allKeys else ordinaryKeys
             checkValue(config.keys.all { it in allowed })
             val fontFields = fontPrefixes.flatMap { fontKeys(it) }.toSet()

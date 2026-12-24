@@ -2420,8 +2420,13 @@ class WebChatHttpBridge(
             showInputProcessingStatus = snapshot.showInputProcessingStatus,
             display = displayPreferences,
             bubble = WebBubbleTheme(
-                showAvatar = snapshot.bubbleShowAvatar,
-                wideLayout = snapshot.bubbleWideLayoutEnabled,
+                // 旧网页只识别双侧总开关。新版按双方各自的设置排版。
+                showAvatar = snapshot.bubbleUserShowAvatar && snapshot.bubbleAiShowAvatar,
+                userShowAvatar = snapshot.bubbleUserShowAvatar,
+                assistantShowAvatar = snapshot.bubbleAiShowAvatar,
+                wideLayout = snapshot.bubbleUserWideLayoutEnabled && snapshot.bubbleAiWideLayoutEnabled,
+                userWideLayout = snapshot.bubbleUserWideLayoutEnabled,
+                assistantWideLayout = snapshot.bubbleAiWideLayoutEnabled,
                 cursorUserFollowTheme = snapshot.cursorUserBubbleFollowTheme,
                 cursorUserColor = colorToCss(snapshot.cursorUserBubbleColor),
                 userBubbleColor = colorToCss(snapshot.bubbleUserBubbleColor),

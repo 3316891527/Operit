@@ -34,7 +34,7 @@ class CardSyntaxRepairTest {
         assertFalse(CardExpress.report("root = Text(text=\"truncated")["valid"]!!.jsonPrimitive.boolean)
     }
 
-    @Test fun invalidMeaningAndResourceLimitsStillFail() {
+    @Test fun invalidMeaningStillFailsButLongLiteralsCanBeRepaired() {
         for (source in listOf(
             """root = Text(text=eval(value="x")))""",
             """root = Text(text=$/missing))""",
@@ -42,7 +42,7 @@ class CardSyntaxRepairTest {
             """root = Text(text="ok",unknown=1))""",
         )) assertFalse(source, CardExpress.report(source)["valid"]!!.jsonPrimitive.boolean)
         val oversized = """root = Text(text="${"x".repeat(8193)}"))"""
-        assertFalse(CardExpress.report(oversized)["valid"]!!.jsonPrimitive.boolean)
+        repaired(oversized, oversized.dropLast(1))
     }
 
     @Test fun refusesAmbiguousOrUnsearchedCandidates() {
@@ -70,14 +70,13 @@ class CardSyntaxRepairTest {
         assertNull(third.repair)
     }
 
-    @Test fun completeDocumentStillHasCalculationCountBudget() {
+    @Test fun completeDocumentAcceptsMoreThan128Calls() {
         var formula = "1"
         repeat(4) { formula = "add(a=1,b=$formula)" }
         val child = "Text(text=formatNumber(value=$formula))"
         fun source(count: Int) = "root = Column(children=[${List(count) { child }.joinToString(",")}])"
         assertTrue(CardExpress.report(source(25))["valid"]!!.jsonPrimitive.boolean)
         val report = CardExpress.report(source(26))
-        assertFalse(report["valid"]!!.jsonPrimitive.boolean)
-        assertTrue(report.toString(), report["message"]!!.jsonPrimitive.content.contains("count exceeds 128"))
+        assertTrue(report.toString(), report["valid"]!!.jsonPrimitive.boolean)
     }
 }

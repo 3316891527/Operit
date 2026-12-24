@@ -1,4 +1,6 @@
 # 缺陷、崩溃与性能修复
+
+- [深色主题正文继承](readable-content-color/index.md)
 - [工作区文本编码与大文件打开](workspace-text-io/index.md)
 - [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
 
@@ -31,6 +33,7 @@
 - [编辑器滚动指示条显示和长度](workspace-editor-scrollbar/index.md)
 - [主题源码可读性与制作资料更新](theme-source-authoring-refresh/index.md)
 - [返回流式对话时工具块反复展开](chat-tool-collapse-on-return/index.md)
+- [经典聊天顶栏单排避让](classic-header-single-row/index.md)
 - [工具组批量挂载时的主线程工作](tool-group-render-burst/index.md)
 - [冷启动首批会话消息](chat-startup-first-message/index.md)
 
@@ -44,6 +47,7 @@
 - [角色卡模型索引偏好类型修复](character-card-numeric-preferences/index.md)
 - [只记录当前对话绑定的工作区](workspace-write-monitor-lock/index.md)
 - [Waifu 头像对齐回复正文](waifu-avatar-body-alignment/index.md)
+- [Waifu 宽气泡与包代理工具名](waifu-wide-bubbles-proxy/index.md)
 
 - [工作区文件列表的大文件大小显示](workspace-file-size-units/index.md)
 

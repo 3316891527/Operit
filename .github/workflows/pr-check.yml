@@ -121,6 +121,14 @@ jobs:
             --base "${{ steps.plan.outputs.base_sha }}" \
             --candidate "${{ steps.plan.outputs.candidate_sha }}"
 
+      - name: Check Compose content colors
+        id: compose-colors
+        continue-on-error: true
+        run: |
+          python3 -B ci/script/check_compose_colors.py \
+            --base "${{ steps.plan.outputs.base_sha }}" \
+            --candidate "${{ steps.plan.outputs.candidate_sha }}"
+
       - name: Check Markdown links
         id: markdown
         continue-on-error: true
@@ -193,6 +201,7 @@ jobs:
           PLAN_OUTCOME: ${{ steps.plan.outcome }}
           GATE_TESTS_OUTCOME: ${{ steps.gate-tests.outcome }}
           HYGIENE_OUTCOME: ${{ steps.hygiene.outcome }}
+          COMPOSE_COLORS_OUTCOME: ${{ steps.compose-colors.outcome }}
           MARKDOWN_OUTCOME: ${{ steps.markdown.outcome }}
           LOCALIZATION_OUTCOME: ${{ steps.localization.outcome }}
           YAML_OUTCOME: ${{ steps.yaml.outcome }}
@@ -225,6 +234,7 @@ jobs:
           check_stage candidate true "$PLAN_OUTCOME"
           check_stage gate-tests true "$GATE_TESTS_OUTCOME"
           check_stage hygiene true "$HYGIENE_OUTCOME"
+          check_stage compose-colors true "$COMPOSE_COLORS_OUTCOME"
           check_stage markdown true "$MARKDOWN_OUTCOME"
           check_stage localization "$LOCALIZATION_REQUIRED" "$LOCALIZATION_OUTCOME"
           check_stage yaml "$YAML_REQUIRED" "$YAML_OUTCOME"

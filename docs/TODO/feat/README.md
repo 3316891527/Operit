@@ -6,11 +6,14 @@
 
 ## 计划索引
 - [浮动标签输入框](ok-text-field/index.md)
+- [A2UI 常用选择控件](a2ui-light-controls/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)
 - [经典模式 · 轻聊 V2](classic-chat-v2/index.md)
+- [对话模型能力提示](chat-model-capability-hints/index.md)
 
 - [数据与备份工作区](data-backup-workspace/index.md)
 - [模型配置目录与居中编辑](model-workspace-v5/index.md)
+- [A2UI 表单与内容卡片](a2ui-form-content/index.md)
 - [数据救援界面与终端迁移](data-rescue-blue-gray/index.md)
 
 - [GPT-6.3 Astra 思考预设](astra-thinking/index.md)
@@ -23,6 +26,7 @@
 - [终端工具输出精简](terminal-output-compression/index.md)
 
 - [Markdown 代码块与离线图表预览](markdown-mermaid-preview/index.md)
+- [A2UI 原生叠层与组合表格](a2ui-native-layout/index.md)
 - [聊天语音、主题背景与编辑器滚动集成验收](chat-theme-editor-polish/index.md)
 - [子代理交互 HTML 原型](subagent-interaction-prototype/index.md)
 - [主代理自动委派与子代理协作](subagent-collaboration/index.md)
@@ -50,6 +54,7 @@
 - [DeepSeek Harness Runtime ToolPkg](deepseek_harness_runtime_20260814/index.md) · `deepseek_harness_runtime_20260814`
 - [显示与行为定稿落地](display-behavior/index.md) · `display-behavior`
 - [原生 A2UI 与包体优化](distribution-a2ui/index.md) · `distribution-a2ui`
+- [A2UI 声明长度与层级](a2ui-authoring-limits/index.md)
 - [个人发行版设置与消息体验整理](distribution-settings-and-native-translation/index.md) · `distribution-settings-and-native-translation`
 - [动态思考选项](dynamic_thinking_options_20260824/index.md) · `dynamic_thinking_options_20260824`
 - [提供商思考参数适配](provider-thinking-parameters/index.md)
@@ -112,6 +117,7 @@
 - [语音服务原生工作区](speech-services-workbench/index.md)：按已选 HTML 设计重构 TTS、STT 和唤醒配置
 - [云端朗读适配契约](verified-speech-providers/index.md)
 - [语音服务 V1：配置目录、试听与唤醒](speech-services-v1/index.md)
+- [DeepSeek 语音服务与工作台主题色](speech-deepseek-theme/index.md)
 
 - [补丁 18：工作区文件属性](patch18-workspace-properties/index.md)
 

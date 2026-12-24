@@ -42,8 +42,8 @@ internal fun PersonalWakeEnrollmentDialog(wakePrefs: WakeWordPreferences, onDism
         onDispose { owner.lifecycle.removeObserver(observer); job?.cancel() }
     }
     SpeechWorkbenchSheet(stringResource(R.string.sv_enroll), onDismiss, dismissEnabled = !saving) {
-        Text(stringResource(R.string.sv_read_phrase, phrase), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.sv_samples, samples.size), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.sv_read_phrase, phrase), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(R.string.sv_samples, samples.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
         Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(3) { index ->
                 val tint = if (index < samples.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant

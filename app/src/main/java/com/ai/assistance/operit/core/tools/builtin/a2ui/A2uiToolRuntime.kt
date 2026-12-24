@@ -36,7 +36,6 @@ internal object A2uiToolRuntime {
         return try {
             require(waitTimeoutSeconds in 0..600) { "Wait timeout must be between 0 and 600 seconds." }
             require(waitTimeoutSeconds == 0 || context?.publishA2ui != null) { "Waiting cards require an active streaming chat." }
-            require(source.length <= 65_536) { "Express source exceeds 65536 characters." }
             val report = CardExpress.report(source)
             if (report["valid"]?.jsonPrimitive?.booleanOrNull != true) return report
             val chat = requireNotNull(context?.callerChatId)
@@ -108,8 +107,8 @@ internal object A2uiToolRuntime {
     ): JsonObject {
         val run = activeRun(context) ?: return inactive()
         return try {
-            require(reference.length <= 80 && changes.length <= 65_536)
-            require(remove.size <= 128 && remove.all { it.length <= 256 })
+            require(reference.length <= 80)
+            require(remove.all { it.length <= 256 })
             val source = CardDelivery.source(run, reference)
                 ?: return failure("unknown_reference", "Reference is not from this active turn.")
             val prepared = CardExpress.prepareRevision(source, changes, remove)

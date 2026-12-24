@@ -225,18 +225,7 @@ class SpeechServicesPreferences(private val context: Context) {
         dataStore.edit { prefs ->
             prefs[STT_SERVICE_TYPE] = serviceType.name
 
-            when (serviceType) {
-                SttServiceFactory.SpeechServiceType.SHERPA_ONNX,
-                SttServiceFactory.SpeechServiceType.SHERPA_NCNN -> {
-                    httpConfig?.let { prefs[STT_HTTP_CONFIG] = serializerJson.encodeToString(it) }
-                }
-                SttServiceFactory.SpeechServiceType.OPENAI_STT -> {
-                    httpConfig?.let { prefs[STT_HTTP_CONFIG] = serializerJson.encodeToString(it) }
-                }
-                SttServiceFactory.SpeechServiceType.DEEPGRAM_STT -> {
-                    httpConfig?.let { prefs[STT_HTTP_CONFIG] = serializerJson.encodeToString(it) }
-                }
-            }
+            httpConfig?.let { prefs[STT_HTTP_CONFIG] = serializerJson.encodeToString(it) }
         }
     }
 }

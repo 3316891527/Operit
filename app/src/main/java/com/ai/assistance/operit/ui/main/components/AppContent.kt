@@ -365,7 +365,9 @@ fun AppContent(
                     )
                 }
             },
-            containerColor = Color.Transparent
+            containerColor = Color.Transparent,
+            // 透明容器不能从底色推导正文色，与主题预览使用相同的背景区域规则。
+            contentColor = themeScriptContentColor("background", MaterialTheme.colorScheme.onBackground),
         ) { innerPadding ->
             // 主内容区域
             // 添加底部导航栏的 padding，确保内容不会被导航栏遮挡

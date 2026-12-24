@@ -42,8 +42,6 @@ internal class ThemeChangeIndex(private val context: Context) {
         label("chat_input_transparent", R.string.theme_input_background_transparency)
         label("chat_input_opacity", R.string.theme_input_background_transparency)
         label("thinking_particle_color", R.string.theme_thinking_particle_color_title)
-        label("bubble_show_avatar", R.string.chat_style_bubble_show_avatar)
-        label("bubble_wide_layout_enabled", R.string.chat_style_bubble_wide_layout)
         label("bubble_image_render_mode", R.string.chat_style_bubble_image_render_mode_title)
         label("user_chat_style", R.string.theme_workbench_user_message)
         label("ai_chat_style", R.string.theme_workbench_ai_message)
@@ -94,6 +92,8 @@ internal class ThemeChangeIndex(private val context: Context) {
             val title = text(if (user) R.string.theme_workbench_user_message else R.string.theme_workbench_ai_message) + " · "
             val prefix = if (user) "bubble_user_" else "bubble_ai_"
             val padding = if (user) "bubble_" else prefix
+            put(prefix + "wide_layout_enabled", title + text(R.string.chat_style_bubble_wide_layout))
+            put(prefix + "show_avatar", title + text(R.string.chat_style_bubble_show_avatar))
             put(padding + "rounded_corners_enabled", title + text(R.string.chat_style_bubble_rounded_corners))
             put(padding + "content_padding_left", title + text(R.string.chat_style_bubble_padding_left))
             put(padding + "content_padding_right", title + text(R.string.chat_style_bubble_padding_right))

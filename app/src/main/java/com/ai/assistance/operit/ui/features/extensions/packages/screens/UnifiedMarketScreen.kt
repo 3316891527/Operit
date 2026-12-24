@@ -321,8 +321,10 @@ private fun MarketTypedListPane(
         tabStates.SaveableStateProvider(viewKey) {
             var page by rememberSaveable { mutableStateOf(0) }
             if (builtIn && supportsBuiltIn && onOpenBuiltInDetail != null) {
-                Box(Modifier.padding(horizontal = 20.dp)) { controls() }
-                BuiltInMarketPanel(query, tab.wireType, onOpenBuiltInDetail)
+                val inlineUpdates = tab == MarketHomeTab.PACKAGE || tab == MarketHomeTab.SCRIPT
+                if (!inlineUpdates) Box(Modifier.padding(horizontal = 20.dp)) { controls() }
+                BuiltInMarketPanel(query, tab.wireType, onOpenBuiltInDetail,
+                    onExitBuiltIn = if (inlineUpdates) ({ builtIn = false }) else null)
             } else {
                 MarketBrowseSection(
                     items = entries, isLoading = loading, isLoadingMore = loadingMore, hasMore = hasMore,

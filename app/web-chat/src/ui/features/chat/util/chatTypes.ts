@@ -159,7 +159,11 @@ export interface WebBubbleImageTheme {
 
 export interface WebBubbleTheme {
   show_avatar: boolean;
+  user_show_avatar: boolean;
+  assistant_show_avatar: boolean;
   wide_layout: boolean;
+  user_wide_layout: boolean;
+  assistant_wide_layout: boolean;
   cursor_user_follow_theme: boolean;
   cursor_user_color?: string | null;
   user_bubble_color?: string | null;

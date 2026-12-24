@@ -172,7 +172,7 @@ private fun WakeToggle(icon: ImageVector, label: Int, checked: Boolean, hint: St
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(label), fontSize = 14.sp)
+            Text(stringResource(label), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
             if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked, onCheckedChange = null)

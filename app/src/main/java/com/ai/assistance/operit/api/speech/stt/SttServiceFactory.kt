@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.api.speech.stt
 
+import com.ai.assistance.operit.api.speech.stt.provider.remote.DeepSeekAsr
+import com.ai.assistance.operit.api.speech.stt.provider.remote.WavSttProvider
 import com.ai.assistance.operit.api.speech.stt.provider.local.SherpaSpeechProvider
 import com.ai.assistance.operit.api.speech.stt.provider.remote.DeepgramSttProvider
 import com.ai.assistance.operit.api.speech.stt.provider.remote.OpenAISttProvider
@@ -23,6 +25,7 @@ object SttServiceFactory {
         SHERPA_ONNX,
         OPENAI_STT,
         DEEPGRAM_STT,
+        DEEPSEEK_STT,
     }
 
     /**
@@ -50,6 +53,7 @@ object SttServiceFactory {
             SpeechServiceType.SHERPA_ONNX,
             SpeechServiceType.OPENAI_STT,
             SpeechServiceType.DEEPGRAM_STT,
+            SpeechServiceType.DEEPSEEK_STT,
             -> SpeechServiceType.SHERPA_NCNN
             else -> selectedType
         }
@@ -84,6 +88,7 @@ object SttServiceFactory {
                     )
                 }
             }
+            SpeechServiceType.DEEPSEEK_STT -> WavSttProvider(context.applicationContext, DeepSeekAsr(httpConfig.apiKey))
             SpeechServiceType.DEEPGRAM_STT -> {
                 runBlocking {
                     DeepgramSttProvider(

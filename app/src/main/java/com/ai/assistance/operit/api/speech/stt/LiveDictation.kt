@@ -50,7 +50,7 @@ internal class LiveDictation {
             when (type) {
                 SpeechServiceType.SHERPA_NCNN, SpeechServiceType.SHERPA_ONNX ->
                     stream(context, service, language, type, ::publish)
-                SpeechServiceType.OPENAI_STT, SpeechServiceType.DEEPGRAM_STT ->
+                SpeechServiceType.OPENAI_STT, SpeechServiceType.DEEPGRAM_STT, SpeechServiceType.DEEPSEEK_STT ->
                     segments(context, service, language, ::publish)
             }
             check(transcript.text.isNotBlank()) { context.getString(R.string.voice_message_no_text) }

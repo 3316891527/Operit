@@ -7,4 +7,12 @@
     <string name="partner_azure_locale">语言代码</string>
     <string name="partner_basic_hint">填写控制台提供的 Base64 凭据，无需 Basic 前缀。语速范围 0.5–1.5 倍。</string>
     <string name="partner_tts_http_error">语音合成失败（HTTP %1$d）</string>
+    <string name="sv_deepseek">DeepSeek</string>
+    <string name="sv_deepseek_stella">海星 · 女声</string>
+    <string name="sv_deepseek_tide">暗潮 · 男声</string>
+    <string name="sv_deepseek_asr_hint">自动识别语言。每段录音最长 120 秒，不超过 8 MiB。</string>
+    <string name="sv_deepseek_asr_limit">录音超出 DeepSeek 限制，请缩短至 120 秒、8 MiB 以内。</string>
+    <string name="sv_deepseek_key_required">请填写 DeepSeek API Key。</string>
+    <string name="sv_deepseek_asr_error">DeepSeek 语音识别请求失败</string>
+    <string name="sv_deepseek_voice_required">请选择海星或暗潮音色。</string>
 </resources>

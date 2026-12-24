@@ -73,7 +73,7 @@ internal fun SpeechRules(profile: TtsProfile, update: (TtsProfile) -> Unit) {
             }
         }
         else -> SpeechWorkbenchSheet(stringResource(R.string.sv_rules), { open = false }) {
-            Text(stringResource(R.string.sv_rules_scope, profile.name), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.sv_rules_scope, profile.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
             rules.forEachIndexed { i, item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SpeechWorkbenchRow(label(i), "", { editing = i }, description = item.pattern, modifier = Modifier.weight(1f))

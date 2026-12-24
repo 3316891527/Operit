@@ -18,9 +18,7 @@ internal object CardDelivery {
     // 仅标识真实的轮次失效，卡片内容错误由输入校验单独报告。
     class InactiveRunException : IllegalStateException("Card generation is unavailable outside an active chat turn.")
 
-    private data class Revision(val document: String, val source: String, var superseded: Boolean = false) {
-        val size get() = document.length + source.length
-    }
+    private data class Revision(val document: String, val source: String, var superseded: Boolean = false)
     private val runs = mutableMapOf<String, MutableMap<String, Revision>>()
     @Synchronized fun begin(run: String) {
         if (runs.size < 64) runs.putIfAbsent(run, linkedMapOf())
@@ -49,11 +47,8 @@ internal object CardDelivery {
             JsonObject(event + (kind to JsonObject(body + ("surfaceId" to JsonPrimitive(surface))))).toString()
         }
         val revision = Revision(stored, source)
-        require(cards.size < 16 && cards.values.sumOf { it.size } + revision.size <= 524_288) {
+        require(cards.size < 16) {
             "Too many cards in this turn."
-        }
-        require(runs.values.sumOf { map -> map.values.sumOf { it.size } } + revision.size <= 4_194_304) {
-            "Card generation is busy. Try again after other tasks finish."
         }
         if (liveChat != null) CardLiveStore.register(run, id, liveChat, requireNotNull(liveDirectory), source, stored)
         if (waitChat != null) CardSubmissionStore.current.register(run, id, waitChat, stored, waitTimeoutMillis)
@@ -117,7 +112,7 @@ internal object CardDelivery {
 internal object CardTranscript {
     private const val MAX_SUMMARY = 1200
     private val structural = setOf(
-        "version", "surfaceId", "catalogId", "id", "component", "child", "children", "path", "call",
+        "version", "surfaceId", "catalogId", "id", "component", "child", "children", "trigger", "path", "call",
         "action", "event", "context", "columnWidths", "maxHeight", "minItemWidth", "steps", "min", "max",
         "variant", "tone", "icon", "type", "weight", "align", "justify", "css", "key", "template",
         "style", "size", "color", "background", "span", "gap", "padding", "url", "src", "fit", "shape",
@@ -184,7 +179,7 @@ internal object CardTranscript {
 internal class CardReferenceExpander(private val resolve: (String) -> String?) {
     private data class Snapshot(val pending: String, val reference: String?, val referenceHeader: String,
         val referenceFence: MarkdownFence?, val start: Boolean, val fence: MarkdownFence?,
-        val tag: String, val hidden: Int, val expanded: Int)
+        val tag: String, val hidden: Int)
     private val pending = StringBuilder()
     private var reference: String? = null
     private var referenceHeader = ""
@@ -193,18 +188,17 @@ internal class CardReferenceExpander(private val resolve: (String) -> String?) {
     private var fence: MarkdownFence? = null
     private val tag = StringBuilder()
     private var hidden = 0
-    private var expanded = 0
     private val snapshots = mutableMapOf<String, Snapshot>()
     fun savepoint(id: String) {
         snapshots[id] = Snapshot(pending.toString(), reference, referenceHeader, referenceFence,
-            start, fence, tag.toString(), hidden, expanded)
+            start, fence, tag.toString(), hidden)
     }
     fun rollback(id: String) {
         val state = snapshots[id] ?: return
         pending.clear().append(state.pending)
         reference = state.reference; referenceHeader = state.referenceHeader
         referenceFence = state.referenceFence; start = state.start; fence = state.fence
-        tag.clear().append(state.tag); hidden = state.hidden; expanded = state.expanded
+        tag.clear().append(state.tag); hidden = state.hidden
     }
 
     fun push(chunk: String): String {
@@ -307,8 +301,7 @@ internal class CardReferenceExpander(private val resolve: (String) -> String?) {
             val id = reference!!.trim()
             reference = null; referenceFence = null; start = raw.endsWith('\n')
             val source = if (id.matches(CardDelivery.REFERENCE)) resolve(id) else null
-            if (source == null || expanded + source.length > 524_288) return original
-            expanded += source.length
+            if (source == null) return original
             return "```a2ui\n$source\n```" + if (start) "\n" else ""
         }
         reference += raw

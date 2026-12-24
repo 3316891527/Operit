@@ -76,7 +76,7 @@ class ThemeTransferTest {
         val restored = ThemeShareCode.decode(ThemeShareCode.encode(source))
         assertEquals("雾青极客版", restored.name)
         assertEquals(source, restored)
-        assertEquals(130, restored.fields.size)
+        assertEquals(132, restored.fields.size)
         assertEquals(1.2f, restored.layout.aiMarkdownLineHeightMultiplier)
     }
 
@@ -436,6 +436,83 @@ class ThemeTransferTest {
     fun rejectsInvalidUtf8() {
         failure(ThemeTransferError.INVALID_CONFIG) {
             ThemeTransferSchema.decode(byteArrayOf(0xC3.toByte(), 0x28), false)
+        }
+    }
+
+    @Test
+    fun avatarAndWidthCombinationsSurviveBothShareFormats() {
+        val flags = listOf(false, true)
+        for (full in flags) for (user in flags) for (ai in flags) {
+            for (userWide in flags) for (aiWide in flags) {
+                fun settings(invert: Boolean) = ThemePreferenceValues.defaultVisual()
+                    .withBoolean("bubble_user_show_avatar", user != invert)
+                    .withBoolean("bubble_ai_show_avatar", ai != invert)
+                    .withBoolean("bubble_user_wide_layout_enabled", userWide != invert)
+                    .withBoolean("bubble_ai_wide_layout_enabled", aiWide != invert)
+                val source = document(full, settings(invert = false))
+                val decoded = if (full) ThemeTransferSchema.decode(ThemeTransferSchema.encode(source), true)
+                    else ThemeShareCode.decode(ThemeShareCode.encode(source))
+                val merged = ThemeTransferSchema.merge(settings(invert = true), decoded)
+                assertEquals(user, merged.boolean("bubble_user_show_avatar"))
+                assertEquals(ai, merged.boolean("bubble_ai_show_avatar"))
+                assertEquals(userWide, merged.boolean("bubble_user_wide_layout_enabled"))
+                assertEquals(aiWide, merged.boolean("bubble_ai_wide_layout_enabled"))
+                assertFalse("bubble_show_avatar" in decoded.fields)
+                assertFalse("bubble_wide_layout_enabled" in decoded.fields)
+            }
+        }
+    }
+
+    @Test
+    fun oldAvatarSettingOnlyFillsMissingSidesAndRequiresARealBoolean() {
+        for (full in listOf(false, true)) {
+            val source = document(full)
+            fun oldDocument(avatar: JsonElement?, explicitUser: Boolean? = null) = edit(source) { root ->
+                root["config"] = JsonObject(root.getValue("config").jsonObject.toMutableMap().apply {
+                    remove("bubble_user_show_avatar")
+                    remove("bubble_ai_show_avatar")
+                    if (avatar != null) put("bubble_show_avatar", avatar)
+                    if (explicitUser != null) put("bubble_user_show_avatar", JsonPrimitive(explicitUser))
+                    remove("bubble_user_wide_layout_enabled")
+                    remove("bubble_ai_wide_layout_enabled")
+                    put("bubble_wide_layout_enabled", JsonPrimitive(true))
+                })
+            }
+            for (visible in listOf(false, true)) for (explicit in listOf(null, !visible)) {
+                val old = ThemeTransferSchema.decode(oldDocument(JsonPrimitive(visible), explicit), full)
+                val merged = ThemeTransferSchema.merge(ThemePreferenceValues.defaultVisual(), old)
+                assertEquals(explicit ?: visible, merged.boolean("bubble_user_show_avatar"))
+                assertEquals(visible, merged.boolean("bubble_ai_show_avatar"))
+                assertEquals(true, merged.boolean("bubble_ai_wide_layout_enabled"))
+                assertFalse("bubble_show_avatar" in old.fields)
+            }
+            failure(ThemeTransferError.INVALID_CONFIG) { ThemeTransferSchema.decode(oldDocument(null, false), full) }
+            failure(ThemeTransferError.INVALID_CONFIG) {
+                ThemeTransferSchema.decode(editConfig(source, "bubble_show_avatar", JsonPrimitive("false")), full)
+            }
+        }
+    }
+
+    @Test
+    fun legacyWidthIsAppliedToBothSidesButAnIncompleteNewDocumentIsRejected() {
+        for (full in listOf(false, true)) {
+            val source = document(full)
+            fun oldDocument(flag: JsonElement?) = edit(source) { root ->
+                root["config"] = JsonObject(root.getValue("config").jsonObject.toMutableMap().apply {
+                    remove("bubble_user_wide_layout_enabled")
+                    remove("bubble_ai_wide_layout_enabled")
+                    if (flag != null) put("bubble_wide_layout_enabled", flag)
+                })
+            }
+            for (enabled in listOf(false, true)) {
+                val old = ThemeTransferSchema.decode(oldDocument(JsonPrimitive(enabled)), full)
+                val target = ThemePreferenceValues.defaultVisual().withBoolean("bubble_ai_wide_layout_enabled", true)
+                val merged = ThemeTransferSchema.merge(target, old)
+                assertEquals(enabled, merged.boolean("bubble_user_wide_layout_enabled"))
+                assertEquals(enabled, merged.boolean("bubble_ai_wide_layout_enabled"))
+            }
+            failure(ThemeTransferError.INVALID_CONFIG) { ThemeTransferSchema.decode(oldDocument(null), full) }
+            failure(ThemeTransferError.INVALID_CONFIG) { ThemeTransferSchema.decode(oldDocument(JsonPrimitive("true")), full) }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.commands.theme.editor
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import java.util.Locale
 import org.json.JSONArray
@@ -71,7 +72,7 @@ internal object ThemeCommandFields {
         number("background", "background_blur_radius", 0f..25f, "dp")
         choice("messages", "user_chat_style", "cursor", "bubble")
         choice("messages", "ai_chat_style", "cursor", "bubble")
-        bool("messages", "bubble_show_avatar", "bubble_wide_layout_enabled", "cursor_user_bubble_follow_theme")
+        bool("messages", "cursor_user_bubble_follow_theme")
         for (prefix in listOf("cursor_user_bubble", "bubble_user_bubble", "bubble_ai_bubble")) {
             bool("messages", prefix + "_liquid_glass", prefix + "_water_glass")
         }
@@ -85,7 +86,7 @@ internal object ThemeCommandFields {
         choice("messages", "bubble_image_render_mode", "tiled_nine_slice", "nine_patch")
         for (side in listOf("user", "ai")) {
             val prefix = "bubble_${side}_"
-            bool("messages", prefix + "use_image")
+            bool("messages", prefix + "use_image", prefix + "show_avatar", prefix + "wide_layout_enabled")
             resource("messages", prefix + "image_uri")
             for (edge in listOf("left", "top", "right", "bottom")) {
                 number("messages", prefix + "image_crop_" + edge, 0f..0.45f, "ratio")
@@ -162,6 +163,15 @@ internal object ThemeCommandFields {
         val keys = changes.keys()
         while (keys.hasNext()) {
             val name = keys.next()
+            // 旧命令对共用键的写入仍表示同时设置双方，不允许与分侧写入混用。
+            val shared = BubbleSideSetting.entries.firstOrNull { it.legacy == name }
+            if (shared != null) {
+                require(!changes.has(shared.user) && !changes.has(shared.ai)) { "Conflicting fields: $name" }
+                val value = normalize(byName.getValue(shared.user), changes.get(name), normalized = false)
+                result[shared.user] = value
+                result[shared.ai] = value
+                continue
+            }
             val field = requireNotNull(byName[name]) { "Unknown theme field: $name" }
             result[name] = normalize(field, changes.get(name), normalized = false)
         }

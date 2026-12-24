@@ -11,7 +11,7 @@ class A2uiCalculationsTest {
         assertNull(CardFunctions.evaluate("multiply", mapOf("a" to 1e12, "b" to 1e12)))
         assertNull(CardFunctions.evaluate("equals", mapOf("a" to Double.NaN, "b" to Double.NaN)))
         assertEquals(true, CardFunctions.evaluate("equals", mapOf("a" to 4, "b" to 4.0)))
-        assertNull(CardFunctions.evaluate("concat", mapOf("values" to listOf("a".repeat(8192), "b"))))
+        assertEquals("a".repeat(8192) + "b", CardFunctions.evaluate("concat", mapOf("values" to listOf("a".repeat(8192), "b"))))
         assertNull(CardFunctions.evaluate("formatNumber", mapOf("value" to 5, "decimals" to 9)))
         assertNull(CardFunctions.evaluate("openUrl", mapOf("value" to "https://example.com")))
     }
