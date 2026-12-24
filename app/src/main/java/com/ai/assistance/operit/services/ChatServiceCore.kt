@@ -23,7 +23,7 @@ import com.ai.assistance.operit.services.core.MessageProcessingDelegate
 import com.ai.assistance.operit.services.core.TokenStatisticsDelegate
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.UiStateDelegate
-import com.ai.assistance.operit.ui.features.conversation.workspace.process.WorkspaceChangeTracker
+import com.ai.assistance.operit.core.workspace.process.WorkspaceChangeTracker
 import com.ai.assistance.operit.util.stream.SharedStream
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
@@ -167,7 +167,7 @@ class ChatServiceCore(
         }
 
         coroutineScope.launch {
-            val monitor = com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceFileMonitor.get(context)
+            val monitor = com.ai.assistance.operit.core.workspace.changes.WorkspaceFileMonitor.get(context)
             try {
                 combine(
                     chatHistoryDelegate.currentChatId,

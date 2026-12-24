@@ -1,5 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.git
 
+import com.ai.assistance.operit.core.workspace.changes.CHANGE_SNAPSHOT_LIMIT
+import com.ai.assistance.operit.core.workspace.changes.ReviewContent
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.changes.decodeChangeText
+import com.ai.assistance.operit.core.workspace.changes.snapshot
+import com.ai.assistance.operit.core.workspace.git.WorkspaceGitCommand
+
 import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 import com.ai.assistance.operit.core.workspace.changes.changeEnvironment
 import com.ai.assistance.operit.core.workspace.changes.changePath

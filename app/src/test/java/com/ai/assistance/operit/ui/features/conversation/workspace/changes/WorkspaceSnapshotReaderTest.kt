@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.SnapshotPackStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceSnapshotReader
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
 import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
 import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord

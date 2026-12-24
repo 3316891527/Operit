@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceFileMonitor
+
 import com.ai.assistance.operit.core.workspace.changes.TerminalChangeOrigin
 import com.ai.assistance.operit.core.workspace.changes.TerminalFileJournal
 import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordingScope

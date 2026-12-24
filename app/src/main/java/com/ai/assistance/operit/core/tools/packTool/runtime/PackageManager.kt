@@ -37,7 +37,7 @@ import com.ai.assistance.operit.data.preferences.androidPermissionPreferences
 import com.ai.assistance.operit.core.tools.prompt.PackageToolPromptCategory
 import com.ai.assistance.operit.core.tools.prompt.ToolPrompt
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceConfig
+import com.ai.assistance.operit.core.workspace.WorkspaceConfig
 import com.ai.assistance.operit.integrations.appwidget.ToolPkgDesktopWidgetHost
 import com.ai.assistance.operit.util.files.OperitPaths
 import com.ai.assistance.operit.util.ToolPkgWasmRuntime

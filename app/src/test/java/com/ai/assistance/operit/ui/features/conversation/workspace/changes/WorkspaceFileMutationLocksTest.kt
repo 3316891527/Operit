@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceFileMutationLocks
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
 
 import kotlinx.coroutines.*

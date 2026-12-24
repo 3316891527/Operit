@@ -1,5 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservationReader
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservationWriter
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservedFile
+import com.ai.assistance.operit.core.workspace.changes.anyObservationAncestor
+import com.ai.assistance.operit.core.workspace.changes.scanTerminalFiles
+import com.ai.assistance.operit.core.workspace.changes.selectedObservationPaths
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
 
 import java.io.File

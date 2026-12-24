@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.SnapshotPackIndex
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryIndex
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryQuery
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
 import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
 import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord

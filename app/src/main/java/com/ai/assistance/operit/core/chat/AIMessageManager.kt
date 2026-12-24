@@ -38,8 +38,8 @@ import com.ai.assistance.operit.core.chat.message.ChatMessageTimestampAllocator
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.data.preferences.ApiPreferences
-import com.ai.assistance.operit.ui.features.conversation.workspace.process.WorkspaceAttachmentProcessor
-import com.ai.assistance.operit.ui.features.conversation.workspace.process.WorkspaceChangeTracker
+import com.ai.assistance.operit.core.workspace.process.WorkspaceAttachmentProcessor
+import com.ai.assistance.operit.core.workspace.process.WorkspaceChangeTracker
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import com.ai.assistance.operit.core.chat.context.ChatUtils

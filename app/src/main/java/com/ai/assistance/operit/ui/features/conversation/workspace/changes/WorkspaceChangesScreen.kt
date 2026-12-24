@@ -1,6 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeReviewSource
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.ReviewFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceFileMonitor
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryIndex
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryPage
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryQuery
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordPage
+import com.ai.assistance.operit.core.workspace.changes.reviewSnapshotKey
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
 import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
 import com.ai.assistance.operit.core.workspace.changes.SnapshotKind

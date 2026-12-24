@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
+
 import org.junit.Assert.*
 import java.io.IOException
 import net.lingala.zip4j.exception.ZipException

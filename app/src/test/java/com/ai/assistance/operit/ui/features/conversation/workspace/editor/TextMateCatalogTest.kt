@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateCatalog
+import com.ai.assistance.operit.core.workspace.language.TextMateCatalog
 import org.junit.Assert.*
 import org.junit.Test
 import com.google.gson.JsonParser

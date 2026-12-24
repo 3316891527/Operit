@@ -1,7 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfigParser
+import com.ai.assistance.operit.core.workspace.files.matchesWorkspaceText
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForContent
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForPath
+import com.ai.assistance.operit.core.workspace.files.workspaceShouldOpenAsDirectPreview
+
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfiguration
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfigParser
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserOpen
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceOpenAs
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.action

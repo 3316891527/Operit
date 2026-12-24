@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

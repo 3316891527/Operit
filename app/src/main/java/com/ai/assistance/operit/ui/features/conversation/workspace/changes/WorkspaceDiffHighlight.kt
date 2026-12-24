@@ -1,12 +1,18 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewContent
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffDocument
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
+import com.ai.assistance.operit.core.workspace.changes.snapshot
+
 import android.content.Context
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorLineIndex
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTextMateHighlighter
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTextSnapshot
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.HighlightSnapshot
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateCatalog
+import com.ai.assistance.operit.core.workspace.language.TextMateCatalog
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateGrammarRegistry
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

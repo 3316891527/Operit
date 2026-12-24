@@ -10,11 +10,11 @@ import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkName
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.isWorkspaceApk
+import com.ai.assistance.operit.core.workspace.files.workspaceApkName
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForFile
 import com.ai.assistance.operit.util.files.FileUtils
 import java.io.File
 import java.util.UUID
@@ -170,7 +170,7 @@ internal object ExternalFileResolver {
             val detected = try {
                 workspaceMimeTypeForFile(context, usable.path, "android")
             } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) {
-                com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath(usable.path)
+                com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForPath(usable.path)
             }
             val effective = if (detected == "application/octet-stream" && mime.isNotBlank()) mime else detected
             val route = externalWorkspaceRoute(usable.name, effective) { FileUtils.isTextLike(usable) }

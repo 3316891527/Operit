@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

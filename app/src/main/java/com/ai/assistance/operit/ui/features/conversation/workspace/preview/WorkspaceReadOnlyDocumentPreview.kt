@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.files.isPdf
+import com.ai.assistance.operit.core.workspace.files.isSpreadsheetDocument
+import com.ai.assistance.operit.core.workspace.files.isWordDocument
+import com.ai.assistance.operit.core.workspace.files.resolvedMimeType
+
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -38,7 +43,7 @@ import com.ai.assistance.operit.core.files.transfer.BinaryFileIo
 import com.ai.assistance.operit.core.tools.builtin.ToolGetter
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.document.DocumentConversionUtil
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Locale

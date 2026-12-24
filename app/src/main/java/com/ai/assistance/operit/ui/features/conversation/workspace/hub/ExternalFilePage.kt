@@ -23,8 +23,8 @@ import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.integrations.files.ExternalFile
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.workspace.FileBrowser
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.LocalWorkspaceBrowserActive
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceFileIcon

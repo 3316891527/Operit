@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservedFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryQuery
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
 import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
 import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord

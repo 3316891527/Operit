@@ -32,8 +32,8 @@ import com.ai.assistance.operit.ui.common.markdown.MarkdownRenderMode
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardStateStore
 import com.ai.assistance.operit.ui.common.markdown.links.openMarkdownLink
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
-import com.ai.assistance.operit.ui.features.conversation.workspace.key
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLink
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceMarkdownLink
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.resolveWorkspaceMarkdownLink

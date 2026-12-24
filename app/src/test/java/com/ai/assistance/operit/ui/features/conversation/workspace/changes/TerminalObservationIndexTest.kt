@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.TerminalIndexDatabase
+import com.ai.assistance.operit.core.workspace.changes.TerminalIndexRows
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservationIndex
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservedFile
+import com.ai.assistance.operit.core.workspace.changes.snapshot
+
 import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
 import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 

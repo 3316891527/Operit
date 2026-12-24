@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.SnapshotPackStore
+import com.ai.assistance.operit.core.workspace.changes.TerminalIndexDatabase
+import com.ai.assistance.operit.core.workspace.changes.TerminalIndexRows
+
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile

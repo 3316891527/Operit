@@ -1,8 +1,8 @@
 package com.ai.assistance.operit.integrations.files
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.isWorkspaceApk
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
 import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject

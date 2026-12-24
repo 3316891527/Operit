@@ -1,9 +1,9 @@
 package com.ai.assistance.operit.integrations.files
 
 import com.ai.assistance.operit.core.tools.packTool.install.PackageTemplateFactory
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkName
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.isWorkspaceApk
+import com.ai.assistance.operit.core.workspace.files.workspaceApkName
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

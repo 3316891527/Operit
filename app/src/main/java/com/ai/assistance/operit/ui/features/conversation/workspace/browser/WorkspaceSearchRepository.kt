@@ -11,7 +11,7 @@ import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.terminal.utils.SSHFileConnectionManager
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.SafWorkspacePropertySource
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertiesTarget
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.FilterInputStream

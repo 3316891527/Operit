@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties
 
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
+
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.terminal.provider.filesystem.PRootMountMapping

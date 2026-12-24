@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+import com.ai.assistance.operit.core.workspace.files.reopenAs
+
 import androidx.compose.material.icons.automirrored.filled.Toc
 
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
@@ -48,7 +52,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceNavigationTab
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryAction
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryRequest
@@ -77,7 +81,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorKeyCommand
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.LanguageDetector
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -99,17 +103,17 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.preview.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceFontPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceImagePreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceSqlitePreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.delimitedPreviewSeparator
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isFontPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isSqlitePreview
+import com.ai.assistance.operit.core.workspace.files.delimitedPreviewSeparator
+import com.ai.assistance.operit.core.workspace.files.isFontPreview
+import com.ai.assistance.operit.core.workspace.files.isSqlitePreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceReadOnlyDocumentPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isAudio
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isHtml
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isImage
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isMarkdown
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isReadOnlyDocumentPreviewable
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isReadOnlyPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isVideo
+import com.ai.assistance.operit.core.workspace.files.isAudio
+import com.ai.assistance.operit.core.workspace.files.isHtml
+import com.ai.assistance.operit.core.workspace.files.isImage
+import com.ai.assistance.operit.core.workspace.files.isMarkdown
+import com.ai.assistance.operit.core.workspace.files.isReadOnlyDocumentPreviewable
+import com.ai.assistance.operit.core.workspace.files.isReadOnlyPreview
+import com.ai.assistance.operit.core.workspace.files.isVideo
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.rememberWorkspacePreviewFileState
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspacePreviewUriFromFile
 

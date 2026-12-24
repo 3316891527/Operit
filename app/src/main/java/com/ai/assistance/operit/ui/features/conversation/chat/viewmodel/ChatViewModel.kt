@@ -99,12 +99,12 @@ import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
-import com.ai.assistance.operit.ui.features.conversation.workspace.CommandConfig
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.CommandConfig
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceCommandExecutionState
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceConfigReader
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshBus
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshEvent
+import com.ai.assistance.operit.core.workspace.WorkspaceConfigReader
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshBus
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshEvent
 import com.ai.assistance.operit.ui.features.conversation.workspace.toWorkspaceCommandOutputEntries
 import com.ai.assistance.operit.core.tools.system.terminal.Terminal
 import com.ai.assistance.operit.core.speech.text.TtsCleaner
