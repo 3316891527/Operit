@@ -4,7 +4,7 @@ import com.ai.assistance.operit.core.tools.agent.AutomationHost
 
 import com.ai.assistance.operit.core.application.OperationFeedback
 import com.ai.assistance.operit.core.navigation.AppEntry
-import com.ai.assistance.operit.integrations.http.WebPaletteAdapter
+import com.ai.assistance.operit.api.http.WebPaletteAdapter
 import com.ai.assistance.operit.ui.main.MainActivity
 
 import android.app.Application

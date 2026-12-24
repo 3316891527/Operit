@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.data.config.model
 
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 
 internal fun getBuiltInProviderDisplayName(provider: ApiProviderType, context: android.content.Context): String {
     return when (provider) {

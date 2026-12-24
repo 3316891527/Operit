@@ -9,10 +9,10 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import android.view.WindowManager
 import com.ai.assistance.operit.api.chat.AIForegroundService
 import com.ai.assistance.operit.data.preferences.ApiPreferences
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleEvent
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookParams
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookPluginRegistry
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpAutoStarter
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleEvent
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookParams
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookPluginRegistry
+import com.ai.assistance.operit.api.http.ExternalChatHttpAutoStarter
 import com.ai.assistance.operit.core.tools.agent.ShowerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

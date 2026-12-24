@@ -7,7 +7,6 @@ import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
 import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
 import com.ai.assistance.operit.core.workspace.changes.reviewSnapshotKey
 
-import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
 
 /** 来源和快照版本共同确定缓存，文件切换不重新读取或分词。 */
 internal data class ReviewCacheKey(val file: ReviewFile, val recordId: String?)

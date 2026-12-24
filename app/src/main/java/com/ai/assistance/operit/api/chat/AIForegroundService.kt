@@ -45,9 +45,9 @@ import com.ai.assistance.operit.core.application.ActivityLifecycleManager
 import com.ai.assistance.operit.core.application.ForegroundServiceCompat
 import com.ai.assistance.operit.data.preferences.ExternalHttpApiConfig
 import com.ai.assistance.operit.data.preferences.ExternalHttpApiPreferences
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpServer
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpState
-import com.ai.assistance.operit.integrations.http.commands.WebChatForegroundControl
+import com.ai.assistance.operit.api.http.ExternalChatHttpServer
+import com.ai.assistance.operit.api.http.ExternalChatHttpState
+import com.ai.assistance.operit.api.http.commands.WebChatForegroundControl
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.services.UIDebuggerService
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager

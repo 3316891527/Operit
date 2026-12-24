@@ -7,7 +7,6 @@ import com.ai.assistance.operit.core.workspace.language.EditorHighlightStyle
 import com.ai.assistance.operit.core.workspace.language.EditorLanguageHighlight
 import com.ai.assistance.operit.core.workspace.language.EditorStyleResolver
 
-import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.HighlightSnapshot
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.TextMateTestResources
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTextMateHighlighter

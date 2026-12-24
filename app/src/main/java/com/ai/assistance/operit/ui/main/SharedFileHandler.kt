@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.main
 
-import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+import com.ai.assistance.operit.core.files.external.ExternalFileRequest
 
 import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow

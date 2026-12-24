@@ -35,7 +35,7 @@ import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.core.chat.message.ChatMessageTimestampAllocator
-import com.ai.assistance.operit.plugins.toolpkg.ToolPkgChatMessageHookBridge
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgChatMessageHookBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull

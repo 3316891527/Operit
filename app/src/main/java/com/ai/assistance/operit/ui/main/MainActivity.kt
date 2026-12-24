@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.main
 
 import com.ai.assistance.operit.core.navigation.AppEntry
 
-import com.ai.assistance.operit.integrations.files.ExternalFileRequest
+import com.ai.assistance.operit.core.files.external.ExternalFileRequest
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
 
         initializeComponents()
         if (savedInstanceState == null) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            com.ai.assistance.operit.integrations.files.ExternalFileResolver.prune(applicationContext)
+            com.ai.assistance.operit.core.files.external.ExternalFileResolver.prune(applicationContext)
         }
         anrMonitor.start()
         configureDisplaySettings()

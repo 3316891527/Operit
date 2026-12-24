@@ -4,7 +4,7 @@ import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.ai.assistance.operit.integrations.files.ExternalFile
+import com.ai.assistance.operit.core.files.external.ExternalFile
 
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
@@ -102,7 +102,6 @@ import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
 import com.ai.assistance.operit.core.workspace.CommandConfig
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceCommandExecutionState
-import com.ai.assistance.operit.core.workspace.WorkspaceConfigReader
 import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshBus
 import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshEvent
 import com.ai.assistance.operit.ui.features.conversation.workspace.toWorkspaceCommandOutputEntries

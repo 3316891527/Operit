@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.model.ChatHistory
-import com.ai.assistance.operit.integrations.files.ExternalFile
+import com.ai.assistance.operit.core.files.external.ExternalFile
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.workspace.FileBrowser
 import com.ai.assistance.operit.core.workspace.files.OpenFileInfo

@@ -88,9 +88,9 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
-import com.ai.assistance.operit.plugins.chatview.ChatViewEvent
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookParams
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookPluginRegistry
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewEvent
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookParams
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookPluginRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.UUID

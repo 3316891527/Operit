@@ -3,8 +3,8 @@ package com.ai.assistance.operit.ui.host
 import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
-import com.ai.assistance.operit.integrations.http.WebThemePalette
-import com.ai.assistance.operit.integrations.http.colorToCss
+import com.ai.assistance.operit.api.http.WebThemePalette
+import com.ai.assistance.operit.api.http.colorToCss
 import com.ai.assistance.operit.ui.theme.resolveThemeColorScheme
 
 internal fun webColors(context: Context, snapshot: ThemePreferenceSnapshot): WebThemePalette {
