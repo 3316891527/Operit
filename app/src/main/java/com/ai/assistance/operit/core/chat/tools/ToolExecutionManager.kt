@@ -2,7 +2,7 @@ package com.ai.assistance.operit.core.chat.tools
 
 import com.ai.assistance.operit.core.agent.isActive
 import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
-import com.ai.assistance.operit.ui.common.a2ui.CardFences
+import com.ai.assistance.operit.core.chat.a2ui.CardFences
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.util.logging.AppLogger

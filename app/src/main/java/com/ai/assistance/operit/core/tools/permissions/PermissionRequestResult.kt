@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.permissions
+package com.ai.assistance.operit.core.tools.permissions
 
 /**
  * 工具权限请求结果

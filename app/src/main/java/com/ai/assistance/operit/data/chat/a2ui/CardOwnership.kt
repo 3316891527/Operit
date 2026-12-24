@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.data.chat.a2ui
 
 import com.ai.assistance.operit.data.model.ChatMessage
 

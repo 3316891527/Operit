@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 /** 外部清理内容对象后索引仍可存在；缺失快照必须标记为不可阅览，不能生成空文件差异。 */
 internal class WorkspaceSnapshotReader(private val objects: SnapshotPackStore) {
     private data class SnapshotText(val kind: SnapshotKind, val text: String?, val cleared: Boolean = false)

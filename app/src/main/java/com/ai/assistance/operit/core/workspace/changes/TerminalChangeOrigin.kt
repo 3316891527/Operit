@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.workspace.changes
+package com.ai.assistance.operit.core.workspace.changes
 
 /** 来源随实际执行传递；文件事件不依据包名或命令文本猜测调用者。 */
 internal data class TerminalChangeOrigin(

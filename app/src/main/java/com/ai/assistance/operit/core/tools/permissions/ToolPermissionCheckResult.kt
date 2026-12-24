@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.permissions
+package com.ai.assistance.operit.core.tools.permissions
 
 import androidx.annotation.StringRes
 import com.ai.assistance.operit.R

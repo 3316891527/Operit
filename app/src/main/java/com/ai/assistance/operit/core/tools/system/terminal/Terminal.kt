@@ -21,8 +21,8 @@ import kotlinx.coroutines.withTimeout
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
 import com.ai.assistance.operit.terminal.provider.type.TerminalType
 import com.ai.assistance.operit.terminal.provider.filesystem.LocalFileSystemProvider
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.TerminalFileJournal
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.TerminalChangeOrigin
+import com.ai.assistance.operit.core.workspace.changes.TerminalFileJournal
+import com.ai.assistance.operit.core.workspace.changes.TerminalChangeOrigin
 import java.util.UUID
 
 /**

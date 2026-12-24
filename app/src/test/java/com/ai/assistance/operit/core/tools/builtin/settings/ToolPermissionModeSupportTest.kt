@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.core.tools.builtin.settings
 
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

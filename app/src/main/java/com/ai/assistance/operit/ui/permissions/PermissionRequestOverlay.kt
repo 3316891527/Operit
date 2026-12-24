@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.permissions
 
+import com.ai.assistance.operit.core.tools.permissions.PermissionRequestResult
+
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionPrompt
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
+
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.app.AlertDialog
@@ -330,7 +335,17 @@ private fun ParameterItem(param: ToolParameter) {
     }
 }
 
-class PermissionRequestOverlay(private val context: Context) {
+internal class PermissionRequestOverlay(private val context: Context) : ToolPermissionPrompt {
+    companion object {
+        lateinit var shared: PermissionRequestOverlay
+            private set
+
+        fun install(context: Context) {
+            shared = PermissionRequestOverlay(context.applicationContext)
+            ToolPermissionSystem.prompt = shared
+        }
+    }
+
     private val TAG = "PermissionRequestOverlay"
     private var windowManager: WindowManager? = null
     private var overlayView: ComposeView? = null
@@ -347,14 +362,14 @@ class PermissionRequestOverlay(private val context: Context) {
     /**
      * 检查是否有悬浮窗权限
      */
-    fun hasOverlayPermission(): Boolean {
+    override fun hasOverlayPermission(): Boolean {
         return Settings.canDrawOverlays(context)
     }
 
     /**
      * 请求悬浮窗权限
      */
-    fun requestOverlayPermission() {
+    override fun requestOverlayPermission() {
         if (!hasOverlayPermission()) {
             try {
                 // 不使用对话框，直接跳转到设置页面
@@ -379,7 +394,7 @@ class PermissionRequestOverlay(private val context: Context) {
         }
     }
 
-    fun show(
+    override fun show(
         tool: AITool,
         operationDescription: String,
         onResult: (PermissionRequestResult) -> Unit

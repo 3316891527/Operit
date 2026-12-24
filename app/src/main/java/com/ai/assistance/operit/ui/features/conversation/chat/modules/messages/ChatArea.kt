@@ -764,7 +764,7 @@ private fun MessageItem(
         CompositionLocalProvider(
             com.ai.assistance.operit.ui.common.a2ui.LocalA2uiOwner provides
                 if (message.sender == "ai" && !message.isVariantPreview && currentChatId.isNotBlank()) {
-                    com.ai.assistance.operit.ui.common.a2ui.A2uiOwner(
+                    com.ai.assistance.operit.data.chat.a2ui.A2uiOwner(
                         currentChatId, message.timestamp, message.selectedVariantIndex, message.content,
                     )
                 } else null,

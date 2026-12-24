@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 
 import androidx.compose.foundation.layout.*

@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.changePathContains
+import com.ai.assistance.operit.core.workspace.changes.relativeChangePath
+
 import kotlinx.coroutines.CompletableDeferred
 
 /** 仅同一物理路径或祖先目录互斥，无关文件不等待下载、复制或解压结束。 */

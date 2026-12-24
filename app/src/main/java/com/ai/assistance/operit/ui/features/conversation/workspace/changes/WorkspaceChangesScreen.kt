@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.TerminalFileJournal
+import com.ai.assistance.operit.core.workspace.changes.historyLocation
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background

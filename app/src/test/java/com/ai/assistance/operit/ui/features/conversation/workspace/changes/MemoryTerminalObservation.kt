@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+
 import java.io.File
 
 /** 小规模扫描语义测试使用内存适配器，生产实现仅持有磁盘索引。 */

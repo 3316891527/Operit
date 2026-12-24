@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.common.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
 
 @Composable
 internal fun rememberCardSubmissionStatus(

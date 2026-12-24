@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.git
 
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.DiffLineKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ReviewContent
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceDiff
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer

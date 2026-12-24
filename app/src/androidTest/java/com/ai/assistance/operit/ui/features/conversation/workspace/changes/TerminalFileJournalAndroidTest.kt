@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.TerminalChangeOrigin
+import com.ai.assistance.operit.core.workspace.changes.TerminalFileJournal
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordingScope
+
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry

@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import kotlinx.serialization.Serializable
 
 @Serializable

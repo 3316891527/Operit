@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordingScope
+import com.ai.assistance.operit.core.workspace.changes.boundMutationLocations
+import com.ai.assistance.operit.core.workspace.changes.changePathContains
+
 import android.content.Context
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
 import com.ai.assistance.operit.core.tools.FileOperationData

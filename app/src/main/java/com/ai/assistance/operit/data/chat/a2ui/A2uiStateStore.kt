@@ -1,4 +1,6 @@
-package com.ai.assistance.operit.ui.common.a2ui
+package com.ai.assistance.operit.data.chat.a2ui
+
+import com.ai.assistance.operit.core.chat.a2ui.CardStateKey
 
 import android.content.Context
 import androidx.core.util.AtomicFile
@@ -27,10 +29,10 @@ internal object A2uiStateStore {
     val failures = MutableStateFlow<Set<File>>(emptySet())
     private var started = false
 
-    // 功能尚未正式发布，普通卡片与 live 快照统一使用 files/a2ui。
+    // 普通卡片与 live 快照统一使用 files/a2ui。
     fun file(context: Context, owner: A2uiOwner, source: String, surface: String): File {
-        val chat = A2uiProtocol.fingerprint(owner.chatId)
-        val key = A2uiProtocol.fingerprint("$surface:$source")
+        val chat = CardStateKey.fingerprint(owner.chatId)
+        val key = CardStateKey.fingerprint("$surface:$source")
         return File(context.filesDir, "a2ui/$chat/${owner.timestamp}_${owner.variant}_$key.json").also {
             synchronized(pending) { tracked.add(it); deletedFiles.remove(it) }
         }
@@ -42,7 +44,7 @@ internal object A2uiStateStore {
             val text = queued ?: ioMutex.withLock {
                 AtomicFile(file).openRead().use {
                     // State limit is in UTF-16 characters; UTF-8 may take up to 4 bytes each.
-                    require(it.channel.size() <= A2uiProtocol.MAX_STATE * 12L)
+                    require(it.channel.size() <= CardStateKey.MAX_STATE * 12L)
                     it.bufferedReader().readText()
                 }
             }
@@ -52,7 +54,7 @@ internal object A2uiStateStore {
 
     fun save(file: File, record: JsonObject) {
         val text = record.toString()
-        require(text.length <= A2uiProtocol.MAX_STATE * 3)
+        require(text.length <= CardStateKey.MAX_STATE * 3)
         synchronized(pending) {
             if (file.parentFile in deleted || file in deletedFiles) return
             pending[file] = text
@@ -95,7 +97,7 @@ internal object A2uiStateStore {
     /** Live tool updates acknowledge only after an atomic write, serialized with chat deletion. */
     fun writeNow(file: File, record: JsonObject) = runBlocking(Dispatchers.IO) {
         val text = record.toString()
-        require(text.length <= A2uiProtocol.MAX_STATE * 3)
+        require(text.length <= CardStateKey.MAX_STATE * 3)
         ioMutex.withLock {
             check(synchronized(pending) { file.parentFile !in deleted && file !in deletedFiles }) { "Chat was deleted" }
             file.parentFile?.mkdirs()
@@ -113,7 +115,7 @@ internal object A2uiStateStore {
     }
 
     private fun directory(context: Context, chatId: String) =
-        File(context.filesDir, "a2ui/${A2uiProtocol.fingerprint(chatId)}")
+        File(context.filesDir, "a2ui/${CardStateKey.fingerprint(chatId)}")
 
     /**
      * Branches copy messages with their original timestamps, so the same state file names resolve
@@ -194,7 +196,7 @@ internal object A2uiStateStore {
 
     /** 批量删除仅扫描卡片目录和聊天元数据，不读取消息全文。 */
     suspend fun deleteMissingChats(context: Context, chatIds: Set<String>) = withContext(Dispatchers.IO) {
-        val valid = chatIds.mapTo(mutableSetOf(), A2uiProtocol::fingerprint)
+        val valid = chatIds.mapTo(mutableSetOf(), CardStateKey::fingerprint)
         val root = File(context.filesDir, "a2ui")
         root.listFiles().orEmpty().filter { it.isDirectory && it.name !in valid }.forEach { dir ->
             synchronized(pending) {

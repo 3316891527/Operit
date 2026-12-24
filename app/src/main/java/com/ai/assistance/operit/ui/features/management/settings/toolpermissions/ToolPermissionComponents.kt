@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 
 @Composable
 internal fun permissionLabel(level: PermissionLevel): String =

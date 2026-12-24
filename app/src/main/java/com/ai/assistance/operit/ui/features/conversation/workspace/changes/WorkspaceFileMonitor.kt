@@ -1,5 +1,17 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.TerminalBindingMonitor
+import com.ai.assistance.operit.core.workspace.changes.TerminalChangeOrigin
+import com.ai.assistance.operit.core.workspace.changes.TerminalFileJournal
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordingScope
+import com.ai.assistance.operit.core.workspace.changes.changePath
+import com.ai.assistance.operit.core.workspace.changes.changePathContains
+import com.ai.assistance.operit.core.workspace.changes.relativeChangePath
+
 import android.content.Context
 import com.ai.assistance.operit.terminal.TerminalManager
 import com.ai.assistance.operit.terminal.provider.filesystem.PRootMountMapping
@@ -25,7 +37,7 @@ internal class WorkspaceFileMonitor internal constructor(
     storeProvider: () -> WorkspaceChangeStore = { WorkspaceChangeStore.get(context) },
     private val beforeScan: suspend () -> Unit = {},
     private val originProvider: (String, ChangeLocation) -> TerminalChangeOrigin? = TerminalFileJournal::originFor,
-) {
+) : TerminalBindingMonitor {
     private data class Binding(val chatId: String, val location: ChangeLocation)
     private class State(val binding: Binding, val key: String, val local: File?) {
         @Volatile var initialized = false
@@ -83,12 +95,12 @@ internal class WorkspaceFileMonitor internal constructor(
 
     fun hasBinding(recording: WorkspaceRecordingScope): Boolean = bindingIdentity(recording) != null
 
-    fun bindingIdentity(recording: WorkspaceRecordingScope): Any? = activeStates.firstOrNull {
+    override fun bindingIdentity(recording: WorkspaceRecordingScope): Any? = activeStates.firstOrNull {
         recording.matches(it.binding.chatId, it.binding.location) && it.job.isActive
     }
 
     /** 命令收尾只请求绑定目录核对；解绑后直接结束，不能重新启动旧观察。 */
-    suspend fun reconcile(recording: WorkspaceRecordingScope, identity: Any? = null) {
+    override suspend fun reconcile(recording: WorkspaceRecordingScope, identity: Any?) {
         val state = activeStates.firstOrNull { recording.matches(it.binding.chatId, it.binding.location) } ?: return
         if (identity != null && state !== identity) return
         val completion = CompletableDeferred<Unit>()
@@ -351,6 +363,10 @@ internal class WorkspaceFileMonitor internal constructor(
 
     companion object {
         @Volatile private var instance: WorkspaceFileMonitor? = null
+            set(value) {
+                TerminalFileJournal.activeMonitor = value
+                field = value
+            }
         fun existing(): WorkspaceFileMonitor? = instance
         fun acknowledgeExisting(records: List<FileChangeRecord>) { instance?.acknowledge(records) }
         fun invalidateExisting(locations: List<ChangeLocation>) { instance?.invalidate(locations) }

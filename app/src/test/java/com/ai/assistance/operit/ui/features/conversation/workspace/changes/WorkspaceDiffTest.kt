@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.changeEnvironment
+import com.ai.assistance.operit.core.workspace.changes.changePath
+import com.ai.assistance.operit.core.workspace.changes.changePathContains
+
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

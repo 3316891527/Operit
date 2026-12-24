@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.ai.assistance.operit.integrations.files.ExternalFile
@@ -56,8 +58,8 @@ import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.floating.FloatingMode
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1617,7 +1619,7 @@ class ChatViewModel(context: Context) : ViewModel() {
     }
 
     fun submitA2ui(
-        owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner,
+        owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner,
         text: String,
     ): Boolean = messageCoordinationDelegate.trySendA2ui(owner, text)
 
@@ -2656,7 +2658,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     /** 设置权限系统的颜色方案 */
     fun setPermissionSystemColorScheme(colorScheme: ColorScheme?) {
-        toolPermissionSystem.setColorScheme(colorScheme)
+        PermissionRequestOverlay.shared.setColorScheme(colorScheme)
     }
 
     fun launchFloatingModeIn(

@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.git
 
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ReviewContent
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.reviewDiffSupported
 import java.io.File
 import org.junit.Assert.*

@@ -43,7 +43,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.icons.rememberImageAssetPainter
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseCard
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseCardModel
-import com.ai.assistance.operit.ui.features.extensions.packages.market.ToolPkgLogoAsset
+import com.ai.assistance.operit.core.market.ToolPkgLogoAsset
 import com.ai.assistance.operit.ui.features.extensions.packages.market.UnifiedMarketDetailHeader
 import com.ai.assistance.operit.ui.features.extensions.packages.market.UnifiedMarketDetailHeaderCard
 import com.ai.assistance.operit.ui.features.extensions.packages.market.UnifiedMarketDetailMetric

@@ -5,7 +5,7 @@ import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
-import com.ai.assistance.operit.ui.common.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
 import com.ai.assistance.operit.ui.common.a2ui.A2uiProtocol
 import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
 import com.ai.assistance.operit.ui.common.a2ui.CardLiveStore

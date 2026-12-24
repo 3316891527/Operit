@@ -636,7 +636,7 @@ class MessageCoordinationDelegate(
 
     /** 卡片提交沿用正常请求管线，同时保留聊天框草稿、附件与回复目标。 */
     fun trySendA2ui(
-        owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner,
+        owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner,
         text: String,
     ): Boolean {
         if (text.isBlank() || text.length > 40_000 || !canSubmitA2ui(owner)) return false
@@ -659,14 +659,14 @@ class MessageCoordinationDelegate(
         return true
     }
 
-    private fun canSubmitA2ui(owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner): Boolean {
+    private fun canSubmitA2ui(owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner): Boolean {
         if (chatHistoryDelegate.currentChatId.value != owner.chatId ||
             messageProcessingDelegate.isChatLoading(owner.chatId) ||
             (isSummarizing.value && summarizingChatId.value == owner.chatId) ||
             (isSendTriggeredSummarizing.value && sendTriggeredSummarizingChatId.value == owner.chatId)) return false
         val message = chatHistoryDelegate.chatHistory.value.firstOrNull { it.timestamp == owner.timestamp }
             ?: return false
-        return com.ai.assistance.operit.ui.common.a2ui.matchesA2uiOwner(
+        return com.ai.assistance.operit.data.chat.a2ui.matchesA2uiOwner(
             chatHistoryDelegate.currentChatId.value, message, owner,
         )
     }
@@ -856,7 +856,7 @@ class MessageCoordinationDelegate(
         replyToMessageOverride: ChatMessage? = null,
         onDeferredRejected: () -> Unit = {},
         consumeComposerState: Boolean = true,
-        a2uiOwner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner? = null,
+        a2uiOwner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner? = null,
         canSubmitVoice: (() -> Boolean)? = null,
         onConfigurationRejected: () -> Unit = {},
         canSubmitQueued: (() -> Boolean)? = null,

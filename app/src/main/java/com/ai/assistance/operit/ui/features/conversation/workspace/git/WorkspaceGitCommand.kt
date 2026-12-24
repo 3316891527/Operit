@@ -7,7 +7,7 @@ import com.ai.assistance.operit.data.resources.OfflineResources
 import com.ai.assistance.operit.terminal.provider.type.LocalTerminalProvider
 import com.ai.assistance.operit.terminal.utils.SSHFileConnectionManager
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 import java.util.UUID
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceInventoryReader
 import kotlinx.coroutines.NonCancellable

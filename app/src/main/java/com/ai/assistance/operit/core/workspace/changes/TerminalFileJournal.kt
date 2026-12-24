@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.workspace.changes
+package com.ai.assistance.operit.core.workspace.changes
 
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** 终端只提供已绑定工作区的来源身份，不再创建观察根、基线或独立扫描。 */
 internal class TerminalFileJournal internal constructor(
-    private val monitorProvider: () -> WorkspaceFileMonitor? = WorkspaceFileMonitor::existing,
+    private val monitorProvider: () -> TerminalBindingMonitor? = { activeMonitor },
 ) {
     internal class Execution(val origin: TerminalChangeOrigin, val workspace: WorkspaceRecordingScope, val identity: Any)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -28,7 +28,7 @@ internal class TerminalFileJournal internal constructor(
     /** 完成事件直接返回，绑定目录的核对由唯一观察器在后台执行。 */
     fun finish(execution: Execution): Job = scope.launch {
         try {
-            if (executions[execution.origin.executionId] === execution) monitorProvider()?.reconcile(execution.workspace)
+            if (executions[execution.origin.executionId] === execution) monitorProvider()?.reconcile(execution.workspace, execution.identity)
         }
         finally { executions.remove(execution.origin.executionId, execution) }
     }
@@ -62,6 +62,8 @@ internal class TerminalFileJournal internal constructor(
     }
 
     companion object {
+        // 观察器随工作区绑定而存在；终端只取当前实例，不能触发创建或恢复。
+        @Volatile internal var activeMonitor: TerminalBindingMonitor? = null
         @Volatile private var instance: TerminalFileJournal? = null
         fun forgetBinding(chatId: String, location: ChangeLocation) { instance?.forget(chatId, location) }
         fun originFor(chatId: String, location: ChangeLocation): TerminalChangeOrigin? = instance?.origin(chatId, location)

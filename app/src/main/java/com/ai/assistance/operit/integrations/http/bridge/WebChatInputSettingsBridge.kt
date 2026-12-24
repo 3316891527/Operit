@@ -4,8 +4,8 @@ import android.content.Context
 import com.ai.assistance.operit.integrations.http.WebInputSettingsState
 import com.ai.assistance.operit.integrations.http.WebUpdateInputSettingsRequest
 import com.ai.assistance.operit.services.ChatServiceCore
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first

@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui.submission
 
-import com.ai.assistance.operit.ui.common.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
 import com.ai.assistance.operit.ui.common.a2ui.CardExpress
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async

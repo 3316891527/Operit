@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import com.ai.assistance.operit.data.config.model.getBuiltInProviderDisplayName
+import com.ai.assistance.operit.data.config.model.getProviderDisplayName
+
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke

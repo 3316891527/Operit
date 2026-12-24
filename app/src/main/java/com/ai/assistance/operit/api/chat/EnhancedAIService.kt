@@ -40,7 +40,7 @@ import com.ai.assistance.operit.core.chat.context.RequestWindowSnapshot
 import com.ai.assistance.operit.core.chat.hooks.PromptHookContext
 import com.ai.assistance.operit.core.chat.hooks.PromptHookRegistry
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
-import com.ai.assistance.operit.ui.common.a2ui.CardFences
+import com.ai.assistance.operit.core.chat.a2ui.CardFences
 import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
 import com.ai.assistance.operit.ui.common.a2ui.expandCardReferences
 import com.ai.assistance.operit.ui.common.a2ui.CardTranscript

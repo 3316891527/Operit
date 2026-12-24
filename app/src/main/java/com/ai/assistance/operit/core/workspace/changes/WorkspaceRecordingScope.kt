@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.workspace.changes
+package com.ai.assistance.operit.core.workspace.changes
 
 /** 记录范围只来自对话明确绑定的目录，不能从命令位置或文件目标推导新工作区。 */
 internal data class WorkspaceRecordingScope(val chatId: String, val path: String, val environment: String) {

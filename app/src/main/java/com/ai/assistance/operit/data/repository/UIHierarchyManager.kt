@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.data.repository
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.content.ComponentName
 import android.content.Context
@@ -105,16 +104,12 @@ object UIHierarchyManager {
     /**
      * 启动安装流程来安装提供者应用
      */
-    fun launchProviderInstall(context: Context) {
+    internal fun launchProviderInstall(context: Context, onError: (String) -> Unit) {
         GlobalScope.launch(Dispatchers.IO) {
             val apkFile = extractProviderApkFromAssets(context)
             if (apkFile == null) {
                 withContext(Dispatchers.Main) {
-                    OKToast.error(
-                        context,
-                        context.getString(R.string.toast_apk_extract_failed),
-                        OKToast.LENGTH_SHORT
-                    ).show()
+                    onError(context.getString(R.string.toast_apk_extract_failed))
                 }
                 return@launch
             }
@@ -143,11 +138,7 @@ object UIHierarchyManager {
                     context.startActivity(installIntent)
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "启动安装界面失败", e)
-                    OKToast.error(
-                        context,
-                        context.getString(R.string.toast_operation_failed, e.message ?: ""),
-                        OKToast.LENGTH_SHORT
-                    ).show()
+                    onError(context.getString(R.string.toast_operation_failed, e.message ?: ""))
                 }
             }
         }

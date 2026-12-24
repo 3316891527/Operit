@@ -81,7 +81,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.comm
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPermissionSegments
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.chatPermissionLabel
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.ai.assistance.operit.R

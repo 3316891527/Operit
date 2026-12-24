@@ -1,13 +1,13 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
 import java.net.URI
-import java.security.MessageDigest
+import com.ai.assistance.operit.core.chat.a2ui.CardStateKey
 import kotlinx.serialization.json.*
 
 /** 校验卡片结构与行为，重复模板展开后按原生渲染器的契约再次检查。 */
 internal object A2uiProtocol {
     const val CATALOG = "https://operit.ai/a2ui/catalog/v1"
-    const val MAX_STATE = 32_768
+    const val MAX_STATE = CardStateKey.MAX_STATE
     const val MARKER = "_operit_ready"
     val actions = setOf("local_action", "ai_submit", "tool_action", "open_url", "copy")
     val components = setOf(
@@ -29,9 +29,7 @@ internal object A2uiProtocol {
         val componentsBySurface: Map<String, Map<String, JsonObject>>,
     )
 
-    fun fingerprint(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+    fun fingerprint(text: String): String = CardStateKey.fingerprint(text)
 
     /** 与渲染端共用校验逻辑，不执行渲染、持久化或操作。 */
     fun validationReport(source: String): JsonObject = try {
