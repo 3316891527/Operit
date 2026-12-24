@@ -101,7 +101,7 @@ class ChatModelHintAndroidTest {
         compose.runOnIdle { assertEquals(listOf(FunctionConfigMapping("multi", 1, modelId = "second")), selected) }
     }
 
-    @Test fun agentShowsSingleAndExpandedModelsWithoutRepeatingTheCurrentHint() {
+    @Test fun agentShowsHintsOnlyOnModelRows() {
         val single = ModelConfigSummary("solo", "Solo", modelName = "first", defaultContextK = 64f,
             defaultCapabilities = RequestCapability.IMAGE)
         val configs = listOf(profile, single)
@@ -115,7 +115,8 @@ class ChatModelHintAndroidTest {
                 onExpandedChange = {}, allowCollapse = false, onManageClick = {}, onInfoClick = {},
             )
         }
-        window("1005k").assertIsDisplayed()
+        window("1005k").assertDoesNotExist()
+        separators().assertCountEquals(1)
         window("64k").assertIsDisplayed()
         window("512").assertDoesNotExist()
         compose.onNodeWithText("Multi").performClick()
@@ -123,6 +124,12 @@ class ChatModelHintAndroidTest {
         window("64k").assertIsDisplayed()
         window("512").assertIsDisplayed()
         separators().assertCountEquals(2)
+        compose.onNodeWithText("Multi").performClick()
+        window("1005k").assertDoesNotExist()
+        window("512").assertDoesNotExist()
+        window("64k").assertIsDisplayed()
+        separators().assertCountEquals(1)
+        compose.onNodeWithText("Multi").performClick()
         compose.onNodeWithText("second").performClick()
         compose.onNodeWithText("Solo").performClick()
         compose.runOnIdle { assertEquals(listOf("multi" to 1, "solo" to 0), choices) }

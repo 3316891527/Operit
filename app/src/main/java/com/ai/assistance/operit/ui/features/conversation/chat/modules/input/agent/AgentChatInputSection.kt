@@ -1885,8 +1885,6 @@ internal fun AgentModelSelectorItem(
     val currentModels = remember(currentConfig?.modelName) { getModelList(currentConfig?.modelName.orEmpty()) }
     val currentIndex = getValidModelIndex(currentModels, currentConfigMapping.modelIndex, currentConfigMapping.modelId)
     val currentModelName = currentModels.getOrNull(currentIndex).orEmpty()
-    val currentHasRow = expanded && availableConfigs.any { it.id == currentConfigMapping.configId } &&
-        (currentModels.size == 1 || expandedConfigId == currentConfigMapping.configId)
 
     val selectedModelName = currentModelName.ifEmpty { stringResource(R.string.not_selected) }
     val displayModelName = if (boundConfigGroupName != null) {
@@ -1950,12 +1948,6 @@ internal fun AgentModelSelectorItem(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-            }
-            // 多模型配置默认收起。仅在当前型号没有独立可见行时，在摘要中展示一次。
-            if (!currentHasRow && currentConfig != null && currentModelName.isNotBlank() &&
-                (currentConfigMapping.modelId == null || currentConfigMapping.modelId == currentModelName)
-            ) {
-                ChatModelHint(currentConfig, currentModelName)
             }
         }
         if (allowCollapse) {
