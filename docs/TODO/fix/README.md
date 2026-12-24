@@ -1,5 +1,6 @@
 # 缺陷、崩溃与性能修复
 
+- [消息时间分配与外部时间戳隔离](message-time-isolation/index.md)
 - [深色主题正文继承](readable-content-color/index.md)
 - [工作区文本编码与大文件打开](workspace-text-io/index.md)
 - [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
