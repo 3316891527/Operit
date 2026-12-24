@@ -280,12 +280,19 @@ object ChatMarkupRegex {
     fun generateRandomToolResultTagName(): String = "tool_result_${generateRandomTagCode()}"
 
     private const val GEMINI_META = """<meta provider="$GEMINI_THOUGHT_SIGNATURE_PROVIDER">"""
+    private const val GEMINI_CALL_META = """<meta provider="$GEMINI_THOUGHT_SIGNATURE_PROVIDER" call="""
     private const val REASONING_META = """<meta provider="$OPENAI_RESPONSES_REASONING_PROVIDER">"""
     private const val OUTPUT_ITEM_META = """<meta provider="$OPENAI_RESPONSES_OUTPUT_ITEM_PROVIDER">"""
     private const val META_END = "</meta>"
 
     fun geminiThoughtSignatureMetaTag(signatureBase64: String): String =
         GEMINI_META + signatureBase64 + META_END
+
+    // 调用标记来自本地生成的工具标签，旧版只有 provider 的片段仍可解析。
+    internal fun geminiThoughtSignatureMetaTag(signatureBase64: String, toolTag: String): String {
+        require(isToolTagName(toolTag))
+        return GEMINI_META.dropLast(1) + " call=\"$toolTag\">" + signatureBase64 + META_END
+    }
 
     fun openAiResponsesReasoningMetaTag(payloadBase64: String): String =
         REASONING_META + payloadBase64 + META_END
@@ -297,7 +304,8 @@ object ChatMarkupRegex {
     internal fun protocolMetaEnd(text: String, offset: Int): Int {
         if (!text.startsWith(REASONING_META, offset) &&
             !text.startsWith(OUTPUT_ITEM_META, offset) &&
-            !text.startsWith(GEMINI_META, offset)
+            !text.startsWith(GEMINI_META, offset) &&
+            !text.startsWith(GEMINI_CALL_META, offset)
         ) return -1
         val close = text.indexOf('<', offset + 1)
         if (close < 0 || !text.startsWith(META_END, close)) return -1

@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.provider.google
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.protocol.gemini.content.appendGeminiThoughtSignatureMeta
 import com.ai.assistance.operit.api.chat.keypool.SingleApiKeyProvider
 import com.ai.assistance.operit.api.chat.protocol.gemini.GeminiEmptyContentsException
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
@@ -182,6 +183,45 @@ class GeminiContentsSerializationTest {
         assertEquals(2, callParts.length())
         assertEquals("reading now", callParts.getJSONObject(0).getString("text"))
         assertTrue(callParts.getJSONObject(1).has("functionCall"))
+    }
+
+    @Test
+    fun `consecutive signed calls retain their own part across a result boundary`() {
+        fun signed(tag: String, signature: String): String = buildString {
+            append("""<$tag name="use_package"><param name="name">sample</param></$tag>""")
+            appendGeminiThoughtSignatureMeta(this, signature, tag)
+        }
+        val reply = PromptTurn(PromptTurnKind.TOOL_RESULT,
+            """<tool_result name="use_package"><content>ok</content></tool_result>""")
+        val contents = buildContents(listOf(
+            PromptTurn(PromptTurnKind.USER, "test"),
+            PromptTurn(PromptTurnKind.ASSISTANT, signed("tool_aa", "one")), reply,
+            PromptTurn(PromptTurnKind.ASSISTANT, signed("tool_bb", "two")), reply,
+        ), enableToolCall = true)
+        assertEquals(listOf("user", "model", "user", "model", "user"), roles(contents))
+        assertEquals("one", parts(contents, 1).getJSONObject(0).getString("thoughtSignature"))
+        assertEquals("two", parts(contents, 3).getJSONObject(0).getString("thoughtSignature"))
+        assertFalse(contents.toString().contains("gemini:thought_signature"))
+    }
+
+    @Test
+    fun `split assistant metadata stays attached across identical parallel tool names`() {
+        fun tool(tag: String) = PromptTurn(PromptTurnKind.TOOL_CALL, """<$tag name="echo"></$tag>""")
+        fun meta(tag: String, value: String) = PromptTurn(PromptTurnKind.ASSISTANT, buildString {
+            appendGeminiThoughtSignatureMeta(this, value, tag)
+        })
+        val contents = buildContents(listOf(
+            PromptTurn(PromptTurnKind.USER, "go"),
+            tool("tool_a"), meta("tool_a", "alpha"), tool("tool_b"), tool("tool_c"), meta("tool_c", "omega"),
+            PromptTurn(PromptTurnKind.TOOL_RESULT,
+                """<tool_result name="echo"><content>ping</content></tool_result>""".repeat(3)),
+        ), enableToolCall = true)
+        val calls = parts(contents, 1)
+        assertEquals(3, calls.length())
+        assertEquals("alpha", calls.getJSONObject(0).getString("thoughtSignature"))
+        assertFalse(calls.getJSONObject(1).has("thoughtSignature"))
+        assertEquals("omega", calls.getJSONObject(2).getString("thoughtSignature"))
+        assertEquals(3, parts(contents, 2).length())
     }
 
     @Test

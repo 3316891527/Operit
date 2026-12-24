@@ -6,6 +6,7 @@
 
 - [Token 统计样本与来源覆盖](token-stats-sample-coverage/index.md)
 
+- [Gemini 工具签名与连接探测](gemini-tool-turns/index.md)
 - [Token 统计运行质量、计价与配置显示修补](token-statistics-quality-pricing/index.md)
 
 - [语音服务设置键盘留白与试听按钮](speech-workbench-ime/index.md)

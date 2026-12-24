@@ -214,10 +214,11 @@ object ModelConfigConnectionTester {
                             )
                         )
 
-                    suspend fun runToolCallTest(toolName: String) {
+                    suspend fun probe(history: List<PromptTurn>): String {
+                        val reply = StringBuilder()
                         service.sendMessage(
                             context = context,
-                            chatHistory = buildToolCallProbeHistory(toolName),
+                            chatHistory = history,
                             modelParameters = parameters,
                             enableThinking = testThinking.enableThinking,
                             thinkingOptionId = testThinking.thinkingOptionId,
@@ -226,10 +227,19 @@ object ModelConfigConnectionTester {
                             onNonFatalError = onNotice,
                             enableRetry = false,
                             recordTokenUsage = false,
-                        ).collect { }
+                        ).collect { reply.append(it) }
+                        return reply.toString()
                     }
-                    runToolCallTest("echo")
-                    ModelConnectionTestOutcome.PASSED
+                    if (configForTest.apiProviderType == ApiProviderType.GOOGLE ||
+                        configForTest.apiProviderType == ApiProviderType.GEMINI_GENERIC ||
+                        configForTest.apiProviderType == ApiProviderType.ANTIGRAVITY
+                    ) {
+                        if (probeGeminiEcho(::probe)) ModelConnectionTestOutcome.PASSED
+                        else ModelConnectionTestOutcome.UNVERIFIED
+                    } else {
+                        probe(buildToolCallProbeHistory("echo"))
+                        ModelConnectionTestOutcome.PASSED
+                    }
                 }
             }
 
