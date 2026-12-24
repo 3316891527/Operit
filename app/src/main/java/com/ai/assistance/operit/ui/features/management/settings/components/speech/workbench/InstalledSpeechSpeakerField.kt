@@ -65,7 +65,7 @@ internal fun InstalledSpeechSpeakerField(modelKey: String, speakerId: String, on
             onSelect = { onSelect(it); choosing = false },
             onDismiss = { choosing = false },
             onRefresh = { revision++ },
-            footer = { Text(stringResource(R.string.hub_speaker_picker_hint), color = MaterialTheme.colorScheme.primary) },
+            footer = { Text(stringResource(R.string.hub_speaker_picker_hint), color = MaterialTheme.colorScheme.onSurface) },
         )
     }
 }

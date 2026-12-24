@@ -237,7 +237,7 @@ fun SpeechServicesWorkbench(initialTabIndex: Int) {
                 }
             }
             SpeechPanel.Discard -> SpeechWorkbenchSheet(stringResource(R.string.sv_discard), dismiss) {
-                Text(stringResource(R.string.sv_discard_hint), color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.sv_discard_hint), color = MaterialTheme.colorScheme.onSurface)
                 SpeechActions(dismiss, !busy, { staged = null; panel = null }, R.string.sv_drop)
             }
             null -> Unit

@@ -106,7 +106,7 @@ internal fun SpeechMark(key: String, size: Dp = 25.dp) {
                     moveTo(10*u,19*u); lineTo(14*u,12*u)
                 }, colors.primary, style = Stroke(width = u*1.7f))
             }
-            key == "ELEVENLABS_TTS" -> Text("Ⅱ", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            key == "ELEVENLABS_TTS" -> Text("Ⅱ", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             else -> Icon(when (key) {
                 "SIMPLE_TTS" -> Icons.Default.Android
                 "SHERPA_NCNN" -> Icons.Default.Memory
@@ -132,7 +132,7 @@ internal fun SpeechEntryRow(entry: SpeechEntry, selected: Boolean = false, onCli
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(entry.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 if (speechGroup(entry.type) == R.string.sv_device) Text(stringResource(R.string.sv_local),
                     Modifier.border(.5.dp, colors.outlineVariant, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
                     fontSize = 11.sp, color = colors.onSurfaceVariant)
@@ -159,7 +159,7 @@ internal fun SpeechProviderPicker(
     val colors = MaterialTheme.colorScheme
     SpeechWorkbenchSheet(stringResource(if (tts) R.string.sv_tts_providers else R.string.sv_stt_providers) + "  ${filtered.size}", onDismiss) {
         SpeechWorkbenchField(stringResource(R.string.search), query, { query = it }, placeholder = stringResource(R.string.sv_search_hint))
-        if (filtered.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices), color = MaterialTheme.colorScheme.primary)
+        if (filtered.isEmpty()) Text(stringResource(R.string.speech_workbench_empty_choices), color = MaterialTheme.colorScheme.onSurface)
         listOf(R.string.sv_cloud, R.string.sv_device, R.string.sv_generic).forEach { group ->
             val items = filtered.filter { speechGroup(it.first) == group }
             if (items.isNotEmpty()) {
@@ -175,7 +175,7 @@ internal fun SpeechProviderPicker(
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     SpeechMark(key, 21.dp)
                                     Column(Modifier.weight(1f, fill = false)) {
-                                        Text(label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                                        Text(label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                                         val subtitle = providerSubtitle(context, key)
                                         if (subtitle.isNotBlank()) Text(subtitle, fontSize = 11.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
                                     }
@@ -190,7 +190,7 @@ internal fun SpeechProviderPicker(
         }
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AddedDot(); Text(stringResource(R.string.sv_added), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            AddedDot(); Text(stringResource(R.string.sv_added), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
