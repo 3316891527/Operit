@@ -5582,6 +5582,8 @@
     <string name="skill_error_only_support_zip">Hanya mendukung file .zip</string>
     <string name="skill_error_cannot_access_dir">Tidak dapat mengakses direktori skills: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Gagal membuat direktori sementara: %1$s</string>
+    <string name="skill_scan_depth">Kedalaman pindai</string>
+    <string name="skill_depth_hint">Pindai hingga tingkat %1$d. Folder langsung di bawah skills adalah tingkat 1.</string>
     <string name="skill_error_import_invalid_path">Gagal mengimpor: jalur tidak normal</string>
     <string name="skill_error_import_path_not_found">Gagal mengimpor: jalur tidak ditemukan: %1$s</string>
     <string name="skill_error_import_no_skill_md">Gagal mengimpor: SKILL.md tidak ditemukan di dalam zip</string>

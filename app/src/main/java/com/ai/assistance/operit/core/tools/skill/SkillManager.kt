@@ -41,6 +41,15 @@ class SkillManager private constructor(private val context: Context) {
         return getSkillsRootDir().absolutePath
     }
 
+    private val discovery by lazy { context.getSharedPreferences("skill_discovery", Context.MODE_PRIVATE) }
+    internal var scanDepth: Int
+        get() = discovery.getInt("depth", DEFAULT_SKILL_DEPTH).coerceIn(1, MAX_SKILL_DEPTH)
+        set(value) {
+            require(value in 1..MAX_SKILL_DEPTH)
+            discovery.edit().putInt("depth", value).apply()
+        }
+
+    @Synchronized
     fun refreshAvailableSkills() {
         availableSkills.clear()
         skillLoadErrors.clear()
@@ -58,28 +67,21 @@ class SkillManager private constructor(private val context: Context) {
             return
         }
 
-        val children = skillsDir.listFiles() ?: emptyArray()
-        for (child in children) {
-            if (!child.isDirectory) continue
-
-            val skillFile = skillFileIn(child)
-
-            if (!skillFile.exists() || !skillFile.isFile) {
-                skillLoadErrors[child.name] = context.getString(
-                    R.string.skill_error_missing_skill_md,
-                    child.absolutePath
-                )
-                continue
-            }
-
+        val result = SkillDiscovery.scan(skillsDir, scanDepth)
+        for (dir in result.missing) {
+            skillLoadErrors[dir.name] = context.getString(R.string.skill_error_missing_skill_md, dir.absolutePath)
+        }
+        for (skillFile in result.manifests) {
+            val child = requireNotNull(skillFile.parentFile)
+            val relative = child.relativeTo(skillsDir).invariantSeparatorsPath
             try {
                 val (name, description) = parseSkillMetadata(skillFile)
                 val skillName = name.ifBlank { child.name }
                 val skillDesc = description.ifBlank { "" }
 
                 if (availableSkills.containsKey(skillName)) {
-                    val existingDirName = availableSkills[skillName]?.directory?.name ?: skillName
-                    skillLoadErrors[child.name] = context.getString(
+                    val existingDirName = availableSkills.getValue(skillName).directory.relativeTo(skillsDir).invariantSeparatorsPath
+                    skillLoadErrors[relative] = context.getString(
                         R.string.skill_error_duplicate_scanned_name,
                         skillName,
                         existingDirName
@@ -95,7 +97,7 @@ class SkillManager private constructor(private val context: Context) {
                 )
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error loading skill from ${skillFile.absolutePath}", e)
-                skillLoadErrors[child.name] = context.getString(
+                skillLoadErrors[relative] = context.getString(
                     R.string.skill_error_scan_failed,
                     e.message ?: e.javaClass.simpleName
                 )
@@ -107,14 +109,8 @@ class SkillManager private constructor(private val context: Context) {
     internal fun installedNameInDirectory(directoryName: String): String? {
         require(directoryName.isNotBlank() && directoryName !in setOf(".", "..") && File(directoryName).name == directoryName)
         val directory = File(getSkillsRootDir(create = false), directoryName)
-        val skillFile = skillFileIn(directory)
-        if (!skillFile.isFile) return null
+        val skillFile = SkillDiscovery.manifest(directory) ?: return null
         return parseSkillMetadata(skillFile).first
-    }
-
-    private fun skillFileIn(directory: File): File {
-        val primary = File(directory, "SKILL.md")
-        return if (primary.exists()) primary else File(directory, "skill.md")
     }
 
     private fun parseSkillMetadata(skillFile: File): Pair<String, String> {
@@ -166,21 +162,25 @@ class SkillManager private constructor(private val context: Context) {
         return value
     }
 
+    @Synchronized
     fun getAvailableSkills(): Map<String, SkillPackage> {
         refreshAvailableSkills()
         return availableSkills.toMap()
     }
 
+    @Synchronized
     fun getAvailableSkillsSnapshot(): Pair<Map<String, SkillPackage>, Map<String, String>> {
         refreshAvailableSkills()
         return availableSkills.toMap() to skillLoadErrors.toMap()
     }
 
+    @Synchronized
     fun getSkillLoadErrors(): Map<String, String> {
         refreshAvailableSkills()
         return skillLoadErrors.toMap()
     }
 
+    @Synchronized
     fun readSkillContent(skillName: String): String? {
         refreshAvailableSkills()
         val skill = availableSkills[skillName] ?: return null
@@ -192,10 +192,15 @@ class SkillManager private constructor(private val context: Context) {
         }
     }
 
-    fun deleteSkill(skillName: String): Boolean {
+    fun deleteSkill(skillName: String): Boolean = deleteSelectedSkill(skillName, null)
+
+    @Synchronized
+    internal fun deleteSelectedSkill(skillName: String, expectedDirectory: File?): Boolean {
         refreshAvailableSkills()
         val skill = availableSkills[skillName] ?: return false
         return try {
+            if (expectedDirectory != null && expectedDirectory != skill.directory) return false
+            if (!SkillDiscovery.canDeleteDirectory(skill.directory)) return false
             val ok = skill.directory.deleteRecursively()
             if (ok) {
                 availableSkills.remove(skillName)
@@ -207,6 +212,7 @@ class SkillManager private constructor(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun getSkillSystemPrompt(skillName: String): String? {
         refreshAvailableSkills()
         val skill = availableSkills[skillName] ?: return null
@@ -228,39 +234,12 @@ class SkillManager private constructor(private val context: Context) {
         sb.appendLine("SKILL.md path: ${skill.skillFile.absolutePath}")
         sb.appendLine("Skill directory: ${skill.directory.absolutePath}")
         sb.appendLine("Directory structure:")
-        sb.appendLine(buildDirectoryTreeText(skill.directory))
+        sb.appendLine(SkillDiscovery.tree(skill.directory))
         sb.appendLine()
         sb.appendLine("SKILL.md:")
         sb.appendLine(content)
 
         return sb.toString()
-    }
-
-    private fun buildDirectoryTreeText(rootDir: File): String {
-        val sb = StringBuilder()
-
-        fun walk(dir: File, indent: String) {
-            val children = dir.listFiles()
-                ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-                ?: emptyList()
-
-            for (child in children) {
-                sb.append(indent)
-                sb.append("- ")
-                sb.append(child.name)
-                if (child.isDirectory) {
-                    sb.appendLine("/")
-                    walk(child, indent + "  ")
-                } else {
-                    sb.appendLine()
-                }
-            }
-        }
-
-        walk(rootDir, indent = "")
-
-        if (sb.length == 0) return "(empty directory)"
-        return sb.toString().trimEnd()
     }
 
     fun importSkillFromZip(zipFile: File): String {
@@ -276,6 +255,7 @@ class SkillManager private constructor(private val context: Context) {
         return importSkillFromZipDetailed(zipFile, subDirPathInZip).message
     }
 
+    @Synchronized
     fun importSkillFromZipDetailed(zipFile: File, subDirPathInZip: String?): SkillImportResult {
         if (!zipFile.exists() || !zipFile.canRead()) {
             return SkillImportResult(context.getString(R.string.skill_error_cannot_read_file, zipFile.absolutePath), null)
@@ -335,23 +315,17 @@ class SkillManager private constructor(private val context: Context) {
                 resolvedCanonical
             }
 
-            val directSkillFile = if (searchRoot.isDirectory) {
-                File(searchRoot, "SKILL.md").let { primary ->
-                    if (primary.exists()) primary else File(searchRoot, "skill.md")
-                }.takeIf { it.exists() && it.isFile }
-            } else {
-                null
-            }
-
-            val skillMdCandidates = if (directSkillFile != null) {
-                listOf(directSkillFile)
-            } else {
-                searchRoot.walkTopDown()
-                    .filter { it.isFile && (it.name.equals("SKILL.md", ignoreCase = true) || it.name.equals("skill.md", ignoreCase = true)) }
-                    .take(10)
-                    .toList()
-            }
-
+            // 单层仓库包装目录不算合集本身，根清单的名称仍按原来的元数据处理。
+            val installRoot = if (searchRoot == tmpDir && tmpDir.listFiles()?.size == 1 && zipRootDir != tmpDir) {
+                zipRootDir
+            } else searchRoot
+            val direct = SkillDiscovery.manifest(installRoot)
+            // 区分单技能与合集；只需发现第二个清单，不必把整个仓库读进内存。
+            val skillMdCandidates = if (direct != null) listOf(direct) else installRoot.walkTopDown()
+                .onEnter { it == installRoot || SkillDiscovery.isResourceName(it.name) }
+                .filter { it.isFile && (it.name == "SKILL.md" || it.name == "skill.md") }
+                .map { it.parentFile }.filterNotNull().distinct().take(2)
+                .mapNotNull(SkillDiscovery::manifest).toList()
             if (skillMdCandidates.isEmpty()) {
                 cleanupTmp()
                 return SkillImportResult(if (normalizedSubDir == null) {
@@ -361,37 +335,30 @@ class SkillManager private constructor(private val context: Context) {
                 }, null)
             }
 
-            val selectedSkillFile = skillMdCandidates.first()
-            val selectedSkillDir = selectedSkillFile.parentFile ?: run {
-                cleanupTmp()
-                return SkillImportResult(context.getString(R.string.skill_error_import_skill_md_path_invalid), null)
-            }
-
-            val (metaName, metaDesc) = parseSkillMetadata(selectedSkillFile)
+            val collection = skillMdCandidates.size > 1
+            val selectedSkillDir = if (collection) installRoot else requireNotNull(skillMdCandidates.first().parentFile)
+            val (metaName, metaDesc) = if (collection) "" to "" else parseSkillMetadata(skillMdCandidates.first())
             val baseName = metaName.ifBlank {
-                val isTmpRoot = try {
-                    selectedSkillDir.canonicalFile == tmpDir.canonicalFile
-                } catch (_: Exception) {
-                    selectedSkillDir.absolutePath == tmpDir.absolutePath
-                }
-                if (isTmpRoot) {
-                    zipFile.nameWithoutExtension
-                } else {
-                    selectedSkillDir.name.ifBlank { zipFile.nameWithoutExtension }
-                }
+                if (selectedSkillDir == tmpDir) zipFile.nameWithoutExtension else selectedSkillDir.name
+            }.trim()
+            if (baseName.isEmpty() || baseName == "." || baseName == ".." || File(baseName).name != baseName || '/' in baseName ||
+                !SkillDiscovery.isResourceName(baseName)) {
+                cleanupTmp()
+                return SkillImportResult(context.getString(R.string.skill_error_import_invalid_path), null)
             }
-            val finalDir = File(skillsRoot, baseName.trim().ifBlank { "skill" })
-
+            val finalDir = File(skillsRoot, baseName)
             if (finalDir.exists()) {
                 cleanupTmp()
                 return SkillImportResult(context.getString(R.string.skill_error_import_duplicate_name, finalDir.name), null)
             }
 
-            // Copy the detected skill directory to final location
-            selectedSkillDir.copyRecursively(finalDir, overwrite = false)
+            // 暂存和安装目录在同一个卷。扫描只看见完整提交的目录。
+            if (!selectedSkillDir.renameTo(finalDir)) {
+                cleanupTmp()
+                return SkillImportResult(context.getString(R.string.skill_error_import_failed, baseName), null)
+            }
             cleanupTmp()
 
-            // refresh cache
             refreshAvailableSkills()
 
             val desc = metaDesc.ifBlank { "" }

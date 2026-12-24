@@ -77,6 +77,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.skill.SkillPackage
+import com.ai.assistance.operit.core.tools.skill.SkillDiscovery
+import com.ai.assistance.operit.core.tools.skill.MAX_SKILL_DEPTH
+import com.ai.assistance.operit.ui.components.slider.WorkbenchSlider
+import kotlin.math.roundToInt
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
 import com.ai.assistance.operit.data.skill.SkillRepository
@@ -120,6 +124,7 @@ fun SkillConfigScreen(
 
     var skillFilter by rememberSaveable { mutableStateOf(PluginFilter.ALL) }
     var showOrder by remember { mutableStateOf(false) }
+    var depthEditor by rememberSaveable { mutableStateOf<Int?>(null) }
     var enabledNames by remember { mutableStateOf(emptySet<String>()) }
     var showImportDialog by remember { mutableStateOf(false) }
     var importTabIndex by remember { mutableStateOf(0) }
@@ -200,6 +205,7 @@ fun SkillConfigScreen(
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HubFilter(counts, skillFilter) { skillFilter = it }
                     HubButton(stringResource(R.string.model_keys_reorder), "grip-vertical") { showOrder = true }
+                    HubButton(stringResource(R.string.skill_scan_depth), "layers") { depthEditor = skillRepository.scanDepth }
                 }
                 TextButton(enabled = !isLoading && !isImporting, onClick = {
                     scope.launch {
@@ -662,6 +668,29 @@ fun SkillConfigScreen(
         )
     }
 
+    depthEditor?.let { depth ->
+        AlertDialog(
+            onDismissRequest = { depthEditor = null },
+            title = { Text(stringResource(R.string.skill_scan_depth), color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.skill_depth_hint, depth), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    WorkbenchSlider(
+                        value = depth.toFloat(), onValueChange = { depthEditor = it.roundToInt() },
+                        valueRange = 1f..MAX_SKILL_DEPTH.toFloat(), steps = MAX_SKILL_DEPTH - 2,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !isLoading && !isImporting, onClick = {
+                    skillRepository.scanDepth = depth
+                    depthEditor = null
+                    scope.launch { refreshSkills() }
+                }) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { depthEditor = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (showSkillLoadErrorsDialog) {
         SkillLoadErrorsDialog(
             errors = skillLoadErrors,
@@ -688,7 +717,9 @@ fun SkillConfigScreen(
             onDelete = {
                 val skillName = skill.name
                 scope.launch {
-                    val ok = skillRepository.deleteSkill(skillName)
+                    val ok = withContext(Dispatchers.IO) {
+                        skillRepository.deleteSelectedSkill(skillName, skill.directory)
+                    }
                     if (ok) {
                         skill.authoringGuide()?.let(AuthoringSkillUpdates::clear)
                         refreshSkills()
@@ -762,11 +793,7 @@ private fun buildSkillDetailDialogData(
     var folderCount = 0
     val previewLimit = 18
 
-    fun sortedChildren(parent: File): List<File> {
-        return parent.listFiles()
-            ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-            ?: emptyList()
-    }
+    fun sortedChildren(parent: File): List<File> = SkillDiscovery.ownChildren(parent)
 
     fun addPreviewLine(depth: Int, label: String) {
         if (previewLines.size < previewLimit) {

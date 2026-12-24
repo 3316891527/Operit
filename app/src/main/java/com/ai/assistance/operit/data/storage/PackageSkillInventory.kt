@@ -179,8 +179,10 @@ class PackageSkillInventory(context: Context) {
     }
 
     private fun scanSkills(): List<ExtensionItem> {
-        return skillManager.getAvailableSkills().values.map { skill ->
-            val stats = skill.directory.computeStorageStats()
+        val skills = skillManager.getAvailableSkills().values
+        val roots = skills.mapTo(mutableSetOf()) { it.directory }
+        return skills.map { skill ->
+            val stats = skill.directory.computeStorageStats { it !in roots }
             ExtensionItem(
                 id = "skill:${skill.name}",
                 category = ExtensionCategory.SKILL,
@@ -255,7 +257,7 @@ class PackageSkillInventory(context: Context) {
                 val pluginId = entry.id.removePrefix("mcp:")
                 mcpRepository.uninstallMCPServer(pluginId) || deletePath(entry.path)
             }
-            ExtensionCategory.SKILL -> skillManager.deleteSkill(entry.name) || deletePath(entry.path)
+            ExtensionCategory.SKILL -> skillManager.deleteSelectedSkill(entry.name, entry.path)
             ExtensionCategory.PLUGIN_DATA -> false
             ExtensionCategory.DEV_PACKAGE,
             ExtensionCategory.THEME,

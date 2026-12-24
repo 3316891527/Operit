@@ -6398,6 +6398,8 @@
     <string name="skill_error_only_support_zip">Only .zip files are supported</string>
     <string name="skill_error_cannot_access_dir">Cannot access skills directory: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Failed to create temp directory: %1$s</string>
+    <string name="skill_scan_depth">Scan depth</string>
+    <string name="skill_depth_hint">Scan through level %1$d. Direct folders under skills are level 1.</string>
     <string name="skill_error_import_invalid_path">Import failed: invalid path</string>
     <string name="skill_error_import_path_not_found">Import failed: path not found: %1$s</string>
     <string name="skill_error_import_no_skill_md">Import failed: SKILL.md not found in zip</string>

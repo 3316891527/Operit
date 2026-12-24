@@ -7285,6 +7285,8 @@
     <string name="skill_error_cannot_read_file">ファイルを読み込めません：%1$s</string>
     <string name="skill_error_cannot_access_dir">skills フォルダーにアクセスできません：%1$s</string>
     <string name="skill_error_create_tmp_dir_failed">一時フォルダーを作成できませんでした：%1$s</string>
+    <string name="skill_scan_depth">検索の深さ</string>
+    <string name="skill_depth_hint">%1$d 階層まで検索します。skills 直下のフォルダが第 1 階層です。</string>
     <string name="skill_error_import_invalid_path">インポートに失敗しました。パスが不正です。</string>
     <string name="skill_error_import_path_not_found">インポートに失敗しました。パスが見つかりません：%1$s</string>
     <string name="skill_error_import_no_skill_md">インポートに失敗しました。ZIP 内に SKILL.md がありません。</string>

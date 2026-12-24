@@ -5188,6 +5188,8 @@
     <string name="skill_error_only_support_zip">Somente arquivos .zip são suportados</string>
     <string name="skill_error_cannot_access_dir">Não foi possível acessar o diretório de habilidades: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Falha ao criar diretório temporário: %1$s</string>
+    <string name="skill_scan_depth">Profundidade</string>
+    <string name="skill_depth_hint">Buscar até o nível %1$d. As pastas diretamente em skills estão no nível 1.</string>
     <string name="skill_error_import_invalid_path">Falha na importação: exceção de caminho</string>
     <string name="skill_error_import_path_not_found">Falha na importação: Caminho não encontrado: %1$s</string>
     <string name="skill_error_import_no_skill_md">Falha na importação: SKILL.md não encontrado no zip</string>

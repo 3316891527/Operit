@@ -6496,6 +6496,8 @@
     <string name="skill_error_only_support_zip">Se acceptă doar .zip Document</string>
     <string name="skill_error_cannot_access_dir">Nu se poate accesa skills Cuprins: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Eroare la crearea directorului temporar: %1$s</string>
+    <string name="skill_scan_depth">Adâncime</string>
+    <string name="skill_depth_hint">Scanare până la nivelul %1$d. Directoarele imediat sub skills sunt la nivelul 1.</string>
     <string name="skill_error_import_invalid_path">Eroare la import: eroare de cale</string>
     <string name="skill_error_import_path_not_found">Eroare la import: nu s-a găsit calea:%1$s</string>
     <string name="skill_error_import_no_skill_md">Eroare la import:zip Nu s-a găsit nimic în interior SKILL.md</string>
