@@ -149,7 +149,7 @@ internal object CardRepeat {
             } else JsonObject(definition.mapValues { (name, value) ->
                 when (name) {
                     "id" -> JsonPrimitive(resultId)
-                    "child" -> JsonPrimitive(visit(value.jsonPrimitive.content, scope, item, depth + 1, parentKeys))
+                    "child", "trigger" -> JsonPrimitive(visit(value.jsonPrimitive.content, scope, item, depth + 1, parentKeys))
                     "children" -> JsonArray(value.jsonArray.map { JsonPrimitive(visit(it.jsonPrimitive.content, scope, item, depth + 1, parentKeys)) })
                     else -> substitute(value, item, scope)
                 }

@@ -51,7 +51,8 @@ internal val operitA2uiCatalog by lazy {
     A2uiCatalog(
         catalogId = A2uiProtocol.CATALOG,
         components = run {
-            listOf(CardIcon, CardHtml, FramedCard, CardDivider, CardButton, CardPressable, CardVector, CardPopover, CardTooltip, CardStepper, CardFormula, CardFlow) +
+            listOf(CardIcon, CardHtml, FramedCard, CardDivider, CardButton, CardPressable, CardVector,
+                    CardPopover, CardTooltip, CardStepper, CardFormula, CardFlow, CardStack, CardLayer, CardTableRow) +
                 listOf("Text", "Row", "Column", "List", "Panel", "Scroll", "Frame").map(::CardLayoutComponent) +
                 listOf(
                     "Heading", "Header", "InfoRow", "Display", "Badge", "Progress", "Code", "Table", "Switch", "RadioGroup",
@@ -305,21 +306,40 @@ private class OperitCardComponent(override val name: String) : A2uiComponent {
             }
             "Table" -> {
                 val headers = properties.bind(columns).orEmpty()
+                val body = properties.bindChildReferences(children)
                 val data = properties.bind(rows) as? List<*>
-                if (data == null || data.size > 32 || data.any { it !is List<*> || it.size != headers.size ||
-                        it.any { cell -> cell is List<*> || cell is Map<*, *> } }) {
+                if (body == null && (data == null || data.size > 32 || data.any { it !is List<*> || it.size != headers.size ||
+                        it.any { cell -> cell is List<*> || cell is Map<*, *> } })) {
                     Text(stringResource(R.string.a2ui_bad_table), color = MaterialTheme.colorScheme.error)
                     return
                 }
                 val columnWidths = (properties.bind(widths) as? List<*>)?.map { (it as Number).toInt() }
                     ?: List(headers.size) { 140 }
                 val height = properties.bind(tableHeight)?.toInt()
-                Column(modifier.horizontalScroll(rememberScrollState())) {
-                    Row { headers.forEachIndexed { i, heading -> Text(heading, Modifier.width(columnWidths[i].dp).padding(8.dp), style = MaterialTheme.typography.labelLarge) } }
+                // 横向滚动由整张表共享；仅表体受最大高度约束，表头不随表体上下移动。
+                Column(modifier.horizontalScroll(rememberScrollState()).width(columnWidths.sum().dp)) {
+                    Row {
+                        headers.forEachIndexed { i, heading ->
+                            Text(heading, Modifier.width(columnWidths[i].dp).padding(8.dp),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     HorizontalDivider()
                     Column(if (height != null) Modifier.heightIn(max = height.dp).verticalScroll(rememberScrollState()) else Modifier) {
-                        data.take(32).forEach { row ->
-                            Row { (row as? List<*>).orEmpty().take(8).forEachIndexed { i, cell -> Text(cell?.toString().orEmpty(), Modifier.width(columnWidths[i].dp).padding(8.dp)) } }
+                        if (body != null) CompositionLocalProvider(
+                            LocalCardTableWidths provides columnWidths, LocalCardRowFill provides null,
+                            LocalCardRowItem provides false,
+                        ) {
+                            body.forEach { ref -> key(ref.id, ref.baseDataPath) { CardChild(ref.id) } }
+                        } else {
+                            requireNotNull(data).forEach { row ->
+                                Row {
+                                    (row as List<*>).forEachIndexed { i, cell ->
+                                        Text(cell?.toString().orEmpty(), Modifier.width(columnWidths[i].dp).padding(8.dp),
+                                            color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -20,7 +20,9 @@ internal object CardAuthoringCatalog {
         "Panel" to "child:child padding?:string radius?:string background?:string border?:boolean maxWidth?:number",
         "Scroll" to "child:child maxHeight:number",
         "Frame" to "child:child minWidth?:number maxWidth?:number minHeight?:number maxHeight?:number aspectRatio?:number",
-        "Popover" to "label:string child:child",
+        "Stack" to "children:children",
+        "Layer" to "align:string child:child",
+        "Popover" to "label:string child:child trigger?:child",
         "Tooltip" to "label:string text:string",
         "Stepper" to "label:string labels:array current:number",
         "Formula" to "label:string text:string",
@@ -36,7 +38,8 @@ internal object CardAuthoringCatalog {
         "InfoRow" to "label:string text:string tone?:string",
         "Badge" to "text:string tone?:string", "Code" to "text:string",
         "Progress" to "number:number label?:string",
-        "Table" to "columns:array rows:array columnWidths?:array maxHeight?:number",
+        "Table" to "columns:array rows?:array children?:children columnWidths?:array maxHeight?:number",
+        "TableRow" to "children:children",
         "Grid" to "children:children columnCount?:number columnSpans?:array minItemWidth?:number",
         "Form" to "label:string children:children",
         "Expandable" to "label:string children:children expanded:boolean",
@@ -75,6 +78,8 @@ internal object CardAuthoringCatalog {
         "TextField.inputType" to setOf("text", "number"),
         "TextArea.inputType" to setOf("text", "number"),
         "TextField.mask" to setOf("none", "password", "digits"),
+        "Layer.align" to setOf("topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd",
+            "bottomStart", "bottomCenter", "bottomEnd"),
         "Display.align" to setOf("start", "end"),
         "Flow.direction" to setOf("auto", "horizontal", "vertical"),
         "Header.tone" to setOf("neutral", "success", "info", "warning", "error"),
@@ -112,6 +117,11 @@ internal object CardAuthoringCatalog {
     // These are the actual snippets sent to models; renderer contract tests compile
     // them through the same protocol and schema checks as a2ui_prepare.
     val authoringExamples = linkedMapOf(
+        "stack_and_cells" to """
+            detail = Popover(label="Details",trigger=Badge(text="Info"),child=Text(text="Clear skies"))
+            tile = Stack(children=[Frame(minWidth=120,minHeight=72,child=Text(text="Orion")),Layer(align="bottomEnd",child=detail)])
+            root = Table(columns=["Target","Status"],children=[TableRow(children=[tile,Badge(text="Ready",tone="success")])])
+        """.trimIndent(),
         "dynamic_table_cells" to """
             $/minutes = 40
             root = Table(columns=["Topic","Minutes"],rows=[["GPU",formatNumber(value=$/minutes,decimals=0)]])
@@ -139,6 +149,8 @@ internal object CardAuthoringCatalog {
         appendLine("Pressable(label=...,child=...,action=...,selected=...,disabled=...) makes display-only content clickable; nested interactive descendants are rejected. Completed nodes should remain clickable. Input onChange supports only local_action. event_value(field=\"value\"|\"previous\"|\"index\") is restricted to its context; index is -1 when not indexed. Initialization, restore and programmatic updates do not fire changes.")
         appendLine("Vector shape arrays, types and point structures are literal; coordinates, tone, stroke, filled and text can bind to state. arrow(x1,y1,x2,y2) draws a terminal arrowhead. Runtime invalid geometry displays a recoverable local error. row_set uses {op:\"row_set\",repeat:\"listId\",key:\"itemKey\",field:\"done\",value:true,parents:[\"outerKey\"]}; parents is optional for top-level lists and lists every ancestor key from outermost inward. Only declared fields of currently present rows can change.")
         appendLine("DatePicker minDate/maxDate are ISO dates in 1900..2100, clearable writes empty string. Bounds do not rewrite existing data. TextField mask=none|password|digits; password masks only display, digits accepts ASCII digits without reformatting. TextArea minLines/maxLines default3/8. error is a displayed string, not automatic validation. Button loading disables actions while preserving its label.")
+        appendLine("Stack draws children back to front, sized to the largest child on each axis. Direct children default to topStart. Use Layer(align=...,child=...) only as a direct Stack child. Start/end follow layout direction. Popover keeps its label; optional trigger is display-only like Pressable content. The child is the popup body.")
+        appendLine("Table requires exactly one of rows (scalar data) or children (up to 32 TableRow components). Use TableRow only directly inside Table, with one component per column. Both forms share columnWidths and maxHeight.")
         appendLine("Table columnWidths is one literal64..480dp width per column; maxHeight=80..480 bounds the scrolling body below a fixed header. RichText runs accept strike/highlight/tabular booleans and tone=primary|muted|success|info|warning|error. Tooltip opens on tap/long-press and closes like Popover. Stepper current is a bound zero-based integer; previous steps remain selectable, onChange stays local.")
         appendLine("Progress.number uses a ratio from 0 to 1. For 0..100 values, bind divide(a=$/agent/progress,b=100). Live cards must initialize $/agent as an object; a2ui_patch_data replaces that object, while user controls use other paths. For live updates before turn completion, display the initial a2ui-ref once before patches; do not repeat it after updates.")
         appendLine("Formula text supports a bounded TeX subset: 1024 chars, 64 commands, 12 brace levels; frac/sqrt/sum/prod/int/lim/infty/left/right, common Greek, arithmetic relations, sin/cos/tan/log/ln/exp/text/mathrm/mathbf/overline/vec/hat. No macros, environments, files or size commands; invalid dynamic formulas show a local error.")

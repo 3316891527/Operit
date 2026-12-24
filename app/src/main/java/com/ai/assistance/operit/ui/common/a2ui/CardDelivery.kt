@@ -117,7 +117,7 @@ internal object CardDelivery {
 internal object CardTranscript {
     private const val MAX_SUMMARY = 1200
     private val structural = setOf(
-        "version", "surfaceId", "catalogId", "id", "component", "child", "children", "path", "call",
+        "version", "surfaceId", "catalogId", "id", "component", "child", "children", "trigger", "path", "call",
         "action", "event", "context", "columnWidths", "maxHeight", "minItemWidth", "steps", "min", "max",
         "variant", "tone", "icon", "type", "weight", "align", "justify", "css", "key", "template",
         "style", "size", "color", "background", "span", "gap", "padding", "url", "src", "fit", "shape",

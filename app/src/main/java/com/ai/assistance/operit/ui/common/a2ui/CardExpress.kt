@@ -344,7 +344,9 @@ internal object CardExpress {
                 try { cardFlowSteps(A2uiProtocol.toValue(initial(steps))) }
                 catch (e: Exception) { fail(steps.token, "Invalid Flow steps: ${e.message ?: "use 1..8 {title,caption?,icon?,tone?} objects"}. Use a2ui_icons to find supported icon names.") }
             }
-            if (node.token.text == "Table" && !hasItem(node)) {
+            if (node.token.text == "Table" && (("rows" in node.fields) == ("children" in node.fields)))
+                fail(node.token, "Table requires exactly one of rows or children.")
+            if (node.token.text == "Table" && "rows" in node.fields && !hasItem(node)) {
                 val rows = node.fields.getValue("rows")
                 val data = initial(rows) as? JsonArray
                 val count = initial(node.fields.getValue("columns")).jsonArray.size
