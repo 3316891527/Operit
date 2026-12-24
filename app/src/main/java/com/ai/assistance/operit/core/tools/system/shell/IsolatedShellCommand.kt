@@ -54,6 +54,8 @@ internal class OwnedShellScript(
     private val setsid: String = "/system/bin/setsid",
     private val grep: String = "/system/bin/grep",
     private val kill: String = "/system/bin/kill",
+    private val ps: String = "/system/bin/ps",
+    private val sleep: String = "/system/bin/sleep",
 ) {
     fun supervisor(command: String, token: String): String {
         val script = """
@@ -72,7 +74,26 @@ internal class OwnedShellScript(
     fun killGroup(pid: Int, token: String): String {
         require(pid > 1)
         // 组长在清理前保留；授权延迟时用令牌防止误杀复用的 PID。
-        return "${quote(grep)} -F -q ${quote(token)} /proc/$pid/cmdline && ${quote(kill)} -KILL -- -$pid"
+        // 发信号成功不代表所有成员都已停止。只在同一个授权进程内检查状态，不再次向组号发信号。
+        // 查询进程本身应可见，缺少有效数据行不能视为成功。脚本也限制次数，避免授权进程断开后无限等待。
+        // procps 的字段名区分大小写，Android Toybox 同样接受小写；不能把输出表头当成格式参数。
+        return """
+            ${quote(grep)} -F -q ${quote(token)} /proc/$pid/cmdline || exit 125
+            ${quote(kill)} -KILL -- -$pid || exit 125
+            attempts=0
+            while [ "${'$'}attempts" -lt 50 ]; do
+                rows=${'$'}(${quote(ps)} -A -o pgid,stat) || exit 126
+                printf '%s\n' "${'$'}rows" | ${quote(grep)} -E -q '^[[:space:]]*[0-9]+[[:space:]]+[[:alpha:]]' || exit 126
+                printf '%s\n' "${'$'}rows" | ${quote(grep)} -E -q '^[[:space:]]*$pid[[:space:]]+[^Z[:space:]]'
+                case ${'$'}? in
+                    1) exit 0 ;;
+                    0) attempts=${'$'}((attempts + 1)) ;;
+                    *) exit 126 ;;
+                esac
+                ${quote(sleep)} 0.02 || exit 126
+            done
+            exit 124
+        """.trimIndent()
     }
 
     companion object {
@@ -162,7 +183,9 @@ internal class IsolatedShellCommand(
                                     while (killer.exitCode() == null) delay(20)
                                     killer.exitCode()
                                 }
-                                check(killed == 0) { "Shell process-group cleanup failed" }
+                                check(killed == 0) {
+                                    "Shell process-group cleanup failed (exit=${killed ?: "timeout"})"
+                                }
                             } finally {
                                 killer.close()
                             }

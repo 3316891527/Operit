@@ -19,6 +19,43 @@ class ThemeCommandFieldsTest {
         assertThrows(IllegalArgumentException::class.java) { ThemeCommandFields.validate(JSONObject(json)) }
     }
 
+    @Test fun `avatar settings are independent of each other and of width commands`() {
+        val user = "bubble_user_show_avatar"
+        val ai = "bubble_ai_show_avatar"
+        val legacy = "bubble_show_avatar"
+        val names = entries("messages").map { it.getString("name") }
+        assertTrue(user in names && ai in names && legacy !in names)
+        val neither = patch(json = """{"$legacy":false,"bubble_ai_wide_layout_enabled":true}""")
+        assertEquals(false, neither.boolean(user))
+        assertEquals(false, neither.boolean(ai))
+        for (side in listOf(user, ai)) {
+            val one = patch(neither, """{"$side":true}""")
+            assertEquals(side == user, one.boolean(user))
+            assertEquals(side == ai, one.boolean(ai))
+            assertEquals(true, one.boolean("bubble_ai_wide_layout_enabled"))
+            assertEquals(false, one.boolean("bubble_user_wide_layout_enabled"))
+            rejected("""{"$side":false,"$legacy":true}""")
+        }
+        rejected("""{"$legacy":"true"}""")
+    }
+
+    @Test fun `width switches are independent and legacy commands still update both`() {
+        val user = "bubble_user_wide_layout_enabled"
+        val ai = "bubble_ai_wide_layout_enabled"
+        val legacy = "bubble_wide_layout_enabled"
+        val names = entries("messages").map { it.getString("name") }
+        assertTrue(user in names && ai in names && legacy !in names)
+        val both = patch(json = """{"$legacy":true}""")
+        val aiOnly = patch(both, """{"$user":false}""")
+        assertEquals(false, aiOnly.boolean(user))
+        assertEquals(true, aiOnly.boolean(ai))
+        val userOnly = patch(both, """{"$ai":false}""")
+        assertEquals(true, userOnly.boolean(user))
+        assertEquals(false, userOnly.boolean(ai))
+        rejected("""{"$legacy":true,"$ai":false}""")
+        rejected("""{"$legacy":"false"}""")
+    }
+
     @Test fun `catalog exposes only the six authorized sections and twelve information switches`() {
         assertEquals(setOf("colors", "fonts", "avatars", "background", "messages", "info"), ThemeCommandFields.sections)
         val catalog = entries()

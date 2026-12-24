@@ -1885,7 +1885,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "tts_service_type",
                                         type = "string",
-                                        description = "optional, SIMPLE_TTS/HTTP_TTS/OPENAI_WS_TTS/SILICONFLOW_TTS/MINIMAX_TTS/MIMO_TTS/DOUBAO_TTS/OPENAI_TTS/VITS_TTS/SHERPA_ONNX_TTS",
+                                        description = "optional, SIMPLE_TTS/HTTP_TTS/OPENAI_WS_TTS/SILICONFLOW_TTS/MINIMAX_TTS/MIMO_TTS/DOUBAO_TTS/OPENAI_TTS/VITS_TTS/SHERPA_ONNX_TTS/DEEPSEEK_TTS",
                                         required = false
                                     ),
                                     ToolParameterSchema(
@@ -1993,7 +1993,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "stt_service_type",
                                         type = "string",
-                                        description = "optional, SHERPA_NCNN/SHERPA_ONNX/OPENAI_STT/DEEPGRAM_STT",
+                                        description = "optional, SHERPA_NCNN/SHERPA_ONNX/OPENAI_STT/DEEPGRAM_STT/DEEPSEEK_STT",
                                         required = false
                                     ),
                                     ToolParameterSchema(
@@ -4915,7 +4915,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "tts_service_type",
                                         type = "string",
-                                        description = "可选，SIMPLE_TTS/HTTP_TTS/OPENAI_WS_TTS/SILICONFLOW_TTS/MINIMAX_TTS/MIMO_TTS/DOUBAO_TTS/OPENAI_TTS/VITS_TTS/SHERPA_ONNX_TTS",
+                                        description = "可选，SIMPLE_TTS/HTTP_TTS/OPENAI_WS_TTS/SILICONFLOW_TTS/MINIMAX_TTS/MIMO_TTS/DOUBAO_TTS/OPENAI_TTS/VITS_TTS/SHERPA_ONNX_TTS/DEEPSEEK_TTS",
                                         required = false
                                     ),
                                     ToolParameterSchema(
@@ -5023,7 +5023,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "stt_service_type",
                                         type = "string",
-                                        description = "可选，SHERPA_NCNN/SHERPA_ONNX/OPENAI_STT/DEEPGRAM_STT",
+                                        description = "可选，SHERPA_NCNN/SHERPA_ONNX/OPENAI_STT/DEEPGRAM_STT/DEEPSEEK_STT",
                                         required = false
                                     ),
                                     ToolParameterSchema(

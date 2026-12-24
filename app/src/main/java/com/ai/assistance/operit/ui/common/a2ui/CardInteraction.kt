@@ -90,7 +90,7 @@ internal object CardPressable : A2uiComponent {
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = title) { dispatchAction(event) }
                 .semantics(mergeDescendants = true) { contentDescription = title; this.selected = isSelected }
                 .padding(12.dp)) {
-                CardChild(childId)
+                CompositionLocalProvider(LocalCardCodeActions provides false) { CardChild(childId) }
             }
         }
     }

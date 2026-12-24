@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
 
 import com.ai.assistance.operit.ui.common.rememberLightTap
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatModelHint
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import kotlinx.coroutines.flow.StateFlow
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
@@ -149,6 +150,7 @@ import com.ai.assistance.operit.data.config.model.ModelConfigSummary
 import com.ai.assistance.operit.data.memory.profile.MemorySpace
 import com.ai.assistance.operit.data.config.model.getModelByIndex
 import com.ai.assistance.operit.data.config.model.getModelList
+import com.ai.assistance.operit.data.config.model.getValidModelIndex
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.character.ActivePrompt
@@ -1854,7 +1856,7 @@ private fun AgentThinkingSettingsItem(
 }
 
 @Composable
-private fun AgentModelSelectorItem(
+internal fun AgentModelSelectorItem(
     popupContainerColor: Color,
     configSummaries: List<ModelConfigSummary>,
     currentConfigMapping: FunctionConfigMapping,
@@ -1880,11 +1882,9 @@ private fun AgentModelSelectorItem(
 
     val currentConfig = configSummaries.find { it.id == currentConfigMapping.configId }
     var expandedConfigId by remember(availableConfigs) { mutableStateOf<String?>(null) }
-    val currentModelName =
-        currentConfig?.let { config ->
-            val validIndex = currentConfigMapping.resolveModelIndex(config.modelName)
-            getModelByIndex(config.modelName, validIndex)
-        } ?: stringResource(R.string.not_selected)
+    val currentModels = remember(currentConfig?.modelName) { getModelList(currentConfig?.modelName.orEmpty()) }
+    val currentIndex = getValidModelIndex(currentModels, currentConfigMapping.modelIndex, currentConfigMapping.modelId)
+    val currentModelName = currentModels.getOrNull(currentIndex).orEmpty()
 
     val selectedModelName = currentModelName.ifEmpty { stringResource(R.string.not_selected) }
     val displayModelName = if (boundConfigGroupName != null) {
@@ -1978,12 +1978,12 @@ private fun AgentModelSelectorItem(
             } else {
                 availableConfigs.forEach { config ->
                     val isSelected = config.id == currentConfigMapping.configId
-                    val modelList = getModelList(config.modelName)
+                    val modelList = if (isSelected) currentModels else getModelList(config.modelName)
                     val hasMultipleModels = modelList.size > 1
                     val isExpanded = expandedConfigId == config.id
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
+                        Column(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -2062,6 +2062,8 @@ private fun AgentModelSelectorItem(
                                     )
                                 }
                             }
+                            // 单模型配置本身就是可选行；多模型配置的提示跟随各自的展开项。
+                            modelList.singleOrNull()?.let { ChatModelHint(config, it) }
                         }
 
                         if (hasMultipleModels && isExpanded) {
@@ -2072,10 +2074,8 @@ private fun AgentModelSelectorItem(
                                         .background(popupContainerColor)
                                         .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 8.dp),
                             ) {
-                                val validIndex =
-                                    currentConfigMapping.resolveModelIndex(config.modelName)
                                 modelList.forEachIndexed { index, modelName ->
-                                    val isModelSelected = isSelected && validIndex == index
+                                    val isModelSelected = isSelected && currentIndex == index
                                     Box(
                                         modifier =
                                             Modifier
@@ -2102,25 +2102,17 @@ private fun AgentModelSelectorItem(
                                     ) {
                                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             ProviderLogo(config.apiProviderTypeId, Modifier.padding(end = 8.dp), 16.dp)
-                                            Text(
-                                                text = modelName,
-                                                fontSize = 12.sp,
-                                                fontWeight =
-                                                    if (isModelSelected) {
-                                                        FontWeight.Bold
-                                                    } else {
-                                                        FontWeight.Normal
-                                                    },
-                                                color =
-                                                    if (isModelSelected) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    },
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    text = modelName,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isModelSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isModelSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                ChatModelHint(config, modelName)
+                                            }
                                         }
                                     }
                                     if (index < modelList.size - 1) {

@@ -40,7 +40,7 @@ export namespace SoftwareSettings {
     function exec(args: string[]): Promise<CommandValue>;
 
     interface SpeechServicesUpdateOptions {
-        tts_service_type?: 'SIMPLE_TTS' | 'HTTP_TTS' | 'OPENAI_WS_TTS' | 'SILICONFLOW_TTS' | 'MINIMAX_TTS' | 'MIMO_TTS' | 'DOUBAO_TTS' | 'OPENAI_TTS' | 'VITS_TTS';
+        tts_service_type?: 'SIMPLE_TTS' | 'HTTP_TTS' | 'OPENAI_WS_TTS' | 'SILICONFLOW_TTS' | 'MINIMAX_TTS' | 'MIMO_TTS' | 'DOUBAO_TTS' | 'OPENAI_TTS' | 'VITS_TTS' | 'DEEPSEEK_TTS';
         tts_url_template?: string;
         tts_api_key?: string;
         tts_headers?: string | Record<string, string>;
@@ -62,7 +62,7 @@ export namespace SoftwareSettings {
         tts_cleaner_regexs?: string | string[];
         tts_speech_rate?: number;
         tts_pitch?: number;
-        stt_service_type?: 'SHERPA_NCNN' | 'OPENAI_STT' | 'DEEPGRAM_STT' | string;
+        stt_service_type?: 'SHERPA_NCNN' | 'OPENAI_STT' | 'DEEPGRAM_STT' | 'DEEPSEEK_STT' | string;
         stt_endpoint_url?: string;
         stt_api_key?: string;
         stt_model_name?: string;

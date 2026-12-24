@@ -5,6 +5,24 @@ import org.junit.Test
 
 class MessageStylePreferencesTest {
     @Test
+    fun oldAvatarAndWidthSettingsMigrateIndependentlyWithoutOverwritingExplicitValues() {
+        val avatar = BubbleSideSetting.AVATAR
+        val width = BubbleSideSetting.WIDE
+        for (visible in listOf(false, true)) for (wide in listOf(false, true)) {
+            val stored = mapOf(avatar.legacy to visible, width.legacy to wide, "show_role_name" to true)
+            val expected = mapOf(avatar.user to visible, avatar.ai to visible, width.user to wide,
+                width.ai to wide, "show_role_name" to true)
+            assertEquals(expected, BubbleSideSetting.expandLegacy(stored))
+            for (side in listOf(false, true)) {
+                val explicit = mapOf(avatar.key(side) to !visible, width.key(!side) to !wide)
+                val partial = BubbleSideSetting.expandLegacy(stored + explicit)
+                assertEquals(expected + explicit, partial)
+                assertEquals(partial, BubbleSideSetting.expandLegacy(partial))
+            }
+        }
+    }
+
+    @Test
     fun legacyBubblePreservesBothSides() {
         val expanded = MessageStylePreferences.expandLegacy(mapOf("chat_style" to "bubble"))
         assertEquals("bubble", expanded[MessageStylePreferences.USER])

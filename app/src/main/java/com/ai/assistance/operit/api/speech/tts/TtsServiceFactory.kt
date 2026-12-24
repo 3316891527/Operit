@@ -41,6 +41,7 @@ object TtsServiceFactory {
         DEEPGRAM_TTS,
         AZURE_TTS,
         INWORLD_TTS,
+        DEEPSEEK_TTS,
     }
 
     /**
@@ -67,6 +68,7 @@ object TtsServiceFactory {
             VoiceServiceType.DEEPGRAM_TTS,
             VoiceServiceType.AZURE_TTS,
             VoiceServiceType.INWORLD_TTS,
+            VoiceServiceType.DEEPSEEK_TTS,
             -> com.ai.assistance.operit.api.speech.tts.provider.remote.PartnerVoiceProvider(context.applicationContext, profile)
             VoiceServiceType.SIMPLE_TTS -> {
                 SimpleVoiceProvider(

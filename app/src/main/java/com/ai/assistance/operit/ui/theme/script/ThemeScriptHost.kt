@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.resolved
 import androidx.compose.foundation.background
@@ -107,7 +108,8 @@ fun ThemeScriptHost(
     CompositionLocalProvider(
         LocalThemeScriptState provides state,
         LocalThemeTextStroke provides ready?.appearance?.typography?.stroke?.takeIf { it.width > 0f }?.resolved(),
-        LocalContentColor provides (textColor ?: LocalContentColor.current),
+        // 主题根不继承窗口默认黑色；生效色板已包含脚本声明的全局文字色。
+        LocalContentColor provides activeColors.onBackground,
         LocalTextStyle provides (if (textColor == null) LocalTextStyle.current else LocalTextStyle.current.copy(color = textColor)),
     ) {
         MaterialTheme(colorScheme = activeColors, typography = typography) {
@@ -143,7 +145,11 @@ fun themeScriptContext(
         colors = themeColorTokens(applyThemePalette(colors, appearance.palette, dark)),
         settings = ThemeScriptSettings(
             strings = values.strings.filterKeys { !it.endsWith("_uri") && !it.endsWith("_path") && it != "custom_chat_title" },
-            booleans = values.booleans, ints = values.ints, floats = values.floats,
+            // 只读兼容旧脚本：旧总开关表示双方同时开启，不写回主题草稿。
+            booleans = values.booleans + BubbleSideSetting.entries.associate { setting ->
+                setting.legacy to (values.boolean(setting.user) == true && values.boolean(setting.ai) == true)
+            },
+            ints = values.ints, floats = values.floats,
         ),
     )
 }

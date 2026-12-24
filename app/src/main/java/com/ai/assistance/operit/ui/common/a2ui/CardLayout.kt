@@ -136,9 +136,7 @@ internal class CardLayoutComponent(override val name: String) : A2uiComponent {
             "Column" -> Column(modifier, Arrangement.spacedBy(spacing), horizontal) {
                 CompositionLocalProvider(LocalCardRowItem provides false) { render(false) }
             }
-            // Chat items (and Scroll children) receive unbounded height. The public List
-            // contract is at most 32 static children, so let the enclosing container scroll
-            // instead of nesting AndroidX's unbounded LazyColumn here.
+            // 聊天和 Scroll 的子项高度不受限，交给外层滚动，避免嵌套无界懒列表。
             "List" -> Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 CompositionLocalProvider(LocalCardRowItem provides false) { render(false) }
             }

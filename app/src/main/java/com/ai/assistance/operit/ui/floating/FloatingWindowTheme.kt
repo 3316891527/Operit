@@ -2,7 +2,9 @@ package com.ai.assistance.operit.ui.floating
 
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +96,7 @@ fun FloatingWindowTheme(
     MaterialTheme(
         colorScheme = finalColorScheme,
         typography = finalTypography,
-        content = content
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides finalColorScheme.onSurface, content = content)
+    }
 } 

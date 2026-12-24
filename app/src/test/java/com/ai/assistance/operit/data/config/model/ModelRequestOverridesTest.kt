@@ -2,6 +2,7 @@ package com.ai.assistance.operit.data.config.model
 
 import com.ai.assistance.operit.api.chat.keypool.ApiKeyInfo
 import com.ai.assistance.operit.data.collects.ModelThinkingConfigDefaults
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.formatChatModelContext
 import com.ai.assistance.operit.ui.features.management.settings.model.buildModelConfigPreview
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -88,6 +89,46 @@ class ModelRequestOverridesTest {
         assertTrue(runCatching { ProviderWallet.request(profile.copy(apiEndpoint = "http://example.invalid")) }.isFailure)
         assertTrue(runCatching { ProviderWallet.request(profile.copy(apiEndpoint = "https://other@example.invalid")) }.isFailure)
         assertTrue(runCatching { ProviderWallet.request(profile.withApiKeys(emptyList())) }.isFailure)
+    }
+
+    @Test fun selectorHintsResolveEachModelByIdAndKeepExplicitZero() {
+        val config = base.copy(contextLength = 500f, maxContextLength = 1200f, enableToolCall = true)
+            .withOverride(astra, RequestOverrides(stream = false, tools = false, maximum = 128f))
+        val summary = config.copy(modelName = "$astra,plain").toCatalogSummary("group", null)
+        assertEquals(0, summary.capabilitiesFor(astra))
+        assertEquals(128f, summary.contextKFor(astra), 0f)
+        assertEquals(RequestCapability.STREAM or RequestCapability.TOOLS, summary.capabilitiesFor("plain"))
+        assertEquals(500f, summary.contextKFor("plain"), 0f)
+        assertEquals(setOf(astra), summary.modelContextsK.keys)
+        val other = config.copy(id = "other", modelOverrides = emptyMap(), contextLength = 64f)
+            .toCatalogSummary("group", null)
+        assertEquals(64f, other.contextKFor(astra), 0f)
+        assertTrue(other.modelContextsK.isEmpty())
+        assertEquals(config.capabilityMask(), other.capabilitiesFor(astra))
+        val encoded = Json.encodeToString(summary)
+        assertFalse(encoded.contains("modelContextsK") || encoded.contains("defaultContextK"))
+    }
+
+    @Test fun selectorUsesActiveWindowNotSummaryThresholdOrUnselectedMaximum() {
+        val config = base.copy(contextLength = 128f, maxContextLength = 1500f, summaryTokenThreshold = .5f)
+            .withOverride(astra, RequestOverrides(context = 256f, maximum = 1005f, clock = true))
+        val normal = config.toCatalogSummary(null, null)
+        val maximum = config.copy(enableMaxContextMode = true).toCatalogSummary(null, null)
+        assertEquals(256f, normal.contextKFor(astra), 0f)
+        assertEquals(1005f, maximum.contextKFor(astra), 0f)
+        assertEquals(1500f, maximum.contextKFor("plain"), 0f)
+        assertEquals(config.modelCapabilityMasks().getValue(astra), maximum.capabilitiesFor(astra))
+        assertTrue(maximum.capabilitiesFor(astra) and RequestCapability.CLOCK != 0)
+    }
+
+    @Test fun contextLabelsUseCountsAndLowercaseKOnly() {
+        assertEquals("512", formatChatModelContext(.5f))
+        assertEquals("1023", formatChatModelContext(1023f / 1024f))
+        assertEquals("1k", formatChatModelContext(1f))
+        assertEquals("1.25k", formatChatModelContext(1.25f))
+        assertEquals("500k", formatChatModelContext(500f))
+        assertEquals("1005k", formatChatModelContext(1005f))
+        assertEquals("2048k", formatChatModelContext(2048f))
     }
 
     @Test fun enabledIconsFollowEffectiveSettingsNotTheNumberOfCustomizations() {

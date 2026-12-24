@@ -75,12 +75,17 @@ class CardNativeInteractionTest {
         val graph = b.componentsBySurface.getValue("card")
         var data = CardRepeat.initialData(b.lines, "card")
         var rejected = false
-        for (i in 1..200) {
+        // 行字段数不再代表持久化大小，按真实序列化配额验证隐藏行。
+        for (i in 1..650) {
             data = CardRepeat.put(data, "/rows", buildJsonArray {
                 add(buildJsonObject { put("id", "id$i"); put("title", "Item") })
             })
             val attempt = runCatching { CardRowState.prepare(graph, data) }
-            if (attempt.isFailure) { rejected = true; break }
+            if (attempt.isFailure) {
+                assertEquals("Data model too large", attempt.exceptionOrNull()?.message)
+                rejected = true
+                break
+            }
             data = attempt.getOrThrow()
         }
         assertTrue("Hidden state must remain bounded", rejected)

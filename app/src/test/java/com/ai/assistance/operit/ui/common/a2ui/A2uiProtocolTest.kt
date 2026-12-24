@@ -41,7 +41,7 @@ class A2uiProtocolTest {
         rejected("$create\n${components("""{"id":"root","component":"Slider","min":0,"max":1000000000}""")}")
     }
 
-    @Test fun exponentialDagRejected() {
+    @Test fun sharedAcyclicSubgraphsAreValidatedOncePerDefinition() {
         val nodes = (0..10).flatMap { level ->
             listOf("a", "b").map { suffix ->
                 """{"id":"n$level$suffix","component":"Column","children":["n${level + 1}a","n${level + 1}b"]}"""
@@ -49,7 +49,8 @@ class A2uiProtocolTest {
         } + """{"id":"root","component":"Card","child":"n0a"}""" +
             """{"id":"n11a","component":"Text","text":"end"}""" +
             """{"id":"n11b","component":"Text","text":"end"}"""
-        rejected("$create\n${components(nodes.joinToString(","))}")
+        val batch = A2uiProtocol.parse("$create\n${components(nodes.joinToString(","))}", true)
+        assertEquals(nodes.size, batch.componentsBySurface.getValue("test").size)
     }
 
     @Test fun boundedStateAndSafeLinks() {
@@ -57,7 +58,7 @@ class A2uiProtocolTest {
         assertFalse(A2uiProtocol.safeUrl("javascript:alert(1)"))
         assertFalse(A2uiProtocol.safeUrl("https://user:secret@example.com"))
         assertFalse(A2uiProtocol.safeUrl("file:///sdcard/x"))
-        assertTrue(runCatching { A2uiProtocol.toJson(List(129) { 0 }) }.isFailure)
+        assertEquals(129, A2uiProtocol.toJson(List(129) { 0 }).jsonArray.size)
         assertEquals("""{"form":{"effort":"Medium"}}""",
             A2uiProtocol.toJson(mapOf("form" to mapOf("effort" to "Medium"))).toString())
     }

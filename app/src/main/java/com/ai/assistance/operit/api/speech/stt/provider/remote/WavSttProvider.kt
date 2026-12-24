@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.api.speech.stt.provider.remote
 
+import kotlinx.coroutines.NonCancellable
 import com.ai.assistance.operit.api.speech.stt.SttService
 
 import android.annotation.SuppressLint
@@ -9,7 +10,6 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import com.ai.assistance.operit.R
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.api.speech.audio.SpeechPrerollStore
 import java.io.File
@@ -29,35 +29,41 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
-import org.json.JSONObject
 import kotlin.math.log10
 import com.ai.assistance.operit.api.speech.audio.OnnxSileroVad
 
+/** 录音、音量、语音活动检测和听写分段共用同一套 16 kHz 单声道 PCM16 WAV 编码。 */
+internal interface WavTranscription {
+    val requestError: Int
+    val languages: List<String>
+    val followRedirects: Boolean
+    fun validate(context: Context)
+    fun validateSize(context: Context, fileBytes: Long)
+    fun request(file: File, languageCode: String?): Request
+    fun parse(body: String): String
+}
+
 @SuppressLint("MissingPermission")
-class OpenAISttProvider(
+internal class WavSttProvider(
     private val context: Context,
-    private val endpointUrl: String,
-    private val apiKey: String,
-    private val model: String,
+    private val protocol: WavTranscription,
 ) : SttService {
 
     companion object {
-        private const val TAG = "OpenAISttProvider"
+        private const val TAG = "WavSttProvider"
         private const val DEFAULT_TIMEOUT_SECONDS = 60
         private const val SAMPLE_RATE = 16000
         private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
         private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
         private const val WAV_HEADER_SIZE = 44
-        private const val MAX_FILE_BYTES = 25L * 1024L * 1024L
     }
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .followRedirects(protocol.followRedirects)
+            .followSslRedirects(protocol.followRedirects)
             .connectTimeout(DEFAULT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
             .readTimeout(DEFAULT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
             .writeTimeout(DEFAULT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
@@ -65,7 +71,7 @@ class OpenAISttProvider(
     }
 
     private val scope = CoroutineScope(Dispatchers.Default)
-    private var recordingJob: Job? = null
+    @Volatile private var recordingJob: Job? = null
 
     private var audioRecord: AudioRecord? = null
     private var outputFile: File? = null
@@ -105,28 +111,13 @@ class OpenAISttProvider(
 
         return try {
             withContext(Dispatchers.IO) {
-                if (endpointUrl.isBlank()) {
-                    throw IOException(context.getString(R.string.openai_stt_error_url_not_set))
-                }
-                if (!endpointUrl.startsWith("http://") && !endpointUrl.startsWith("https://")) {
-                    throw IOException(context.getString(R.string.openai_stt_error_url_invalid_scheme))
-                }
-                if (!endpointUrl.contains("/audio/transcriptions")) {
-                    throw IOException(context.getString(R.string.openai_stt_error_url_invalid_path))
-                }
-                if (apiKey.isBlank()) {
-                    throw IOException(context.getString(R.string.openai_stt_error_api_key_not_set))
-                }
-                if (model.isBlank()) {
-                    throw IOException(context.getString(R.string.openai_stt_error_model_not_set))
-                }
-
+                protocol.validate(context)
                 _isInitialized.value = true
                 _recognitionState.value = SttService.RecognitionState.IDLE
                 true
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "OpenAI STT initialize failed", e)
+            AppLogger.e(TAG, "WAV STT initialize failed", e)
             _isInitialized.value = false
             _recognitionState.value = SttService.RecognitionState.ERROR
             _recognitionError.value = SttService.RecognitionError(-1, e.message ?: "Unknown error")
@@ -168,8 +159,11 @@ class OpenAISttProvider(
                     minBufferSize * 2,
                 )
 
-                val file = File(context.cacheDir, "openai_stt_${UUID.randomUUID()}.wav")
+                audioRecord = record
+                val file = File(context.cacheDir, "wav_stt_${UUID.randomUUID()}.wav")
+                outputFile = file
                 val stream = FileOutputStream(file)
+                outputStream = stream
                 stream.write(ByteArray(WAV_HEADER_SIZE))
 
                 pcmBytesWritten = 0
@@ -184,9 +178,6 @@ class OpenAISttProvider(
                     }
                 }
 
-                audioRecord = record
-                outputFile = file
-                outputStream = stream
 
                 record.startRecording()
 
@@ -295,20 +286,20 @@ class OpenAISttProvider(
                                                         return@launch
                                                     }
                                                 }
-
-                                                if (pcmBytesWritten > MAX_FILE_BYTES) {
-                                                    val fileSizeMB = MAX_FILE_BYTES / 1024 / 1024
-                                                    throw IOException(context.getString(R.string.openai_stt_error_file_too_large, fileSizeMB))
-                                                }
-
                                                 vadFramePos = 0
                                             }
                                         }
                                     }
                                 }
                             }
+                        } catch (cancel: CancellationException) {
+                            throw cancel
                         } catch (e: Exception) {
                             AppLogger.e(TAG, "Recording loop failed", e)
+                            // 先释放录音资源再报告超限，不能继续上传已被截断的文件。
+                            recordingJob = null
+                            stopRecordingInternal(deleteFile = true)
+                            _volumeLevelFlow.value = 0f
                             withContext(Dispatchers.Main) {
                                 _recognitionState.value = SttService.RecognitionState.ERROR
                                 _recognitionError.value = SttService.RecognitionError(-1, e.message ?: "Recording failed")
@@ -318,8 +309,12 @@ class OpenAISttProvider(
 
                 true
             }
+        } catch (cancel: CancellationException) {
+            withContext(Dispatchers.IO + NonCancellable) { stopRecordingInternal(deleteFile = true) }
+            throw cancel
         } catch (e: Exception) {
-            AppLogger.e(TAG, "OpenAI STT startRecognition failed", e)
+            withContext(Dispatchers.IO) { stopRecordingInternal(deleteFile = true) }
+            AppLogger.e(TAG, "WAV STT startRecognition failed", e)
             _recognitionState.value = SttService.RecognitionState.ERROR
             _recognitionError.value = SttService.RecognitionError(-1, e.message ?: "startRecognition failed")
             false
@@ -327,38 +322,30 @@ class OpenAISttProvider(
     }
 
     override suspend fun stopRecognition(): Boolean {
-        if (_recognitionState.value != SttService.RecognitionState.RECOGNIZING) return false
-
-        _recognitionState.value = SttService.RecognitionState.PROCESSING
-
+        // 手动停止和静音检测可能同时结束本次录音，只有一方可以提交文件。
+        val acquired = _recognitionState.compareAndSet(
+            SttService.RecognitionState.RECOGNIZING, SttService.RecognitionState.PROCESSING,
+        )
+        if (!acquired) return false
         return try {
-            val file = withContext(Dispatchers.IO) { stopRecordingInternal(deleteFile = false) }
-                ?: run {
-                    _recognitionState.value = SttService.RecognitionState.ERROR
-                    _recognitionError.value = SttService.RecognitionError(-1, "No audio recorded")
-                    return false
-                }
-
-            if (file.length() > MAX_FILE_BYTES) {
-                val fileSizeMB = MAX_FILE_BYTES / 1024 / 1024
-                file.delete()
-                _recognitionState.value = SttService.RecognitionState.ERROR
-                _recognitionError.value = SttService.RecognitionError(-1, context.getString(R.string.openai_stt_error_file_too_large, fileSizeMB))
-                return false
-            }
-
+            // 文件从录音器移交给请求的过程不能跨越可取消的调度边界。
             val text = withContext(Dispatchers.IO) {
-                transcribeWavFile(file, languageCode = lastLanguageCode)
+                val file = stopRecordingInternal(deleteFile = false) ?: throw IOException("No audio recorded")
+                try {
+                    transcribeWavFile(file, lastLanguageCode)
+                } finally {
+                    file.delete()
+                }
             }
-
-            file.delete()
-
             _recognitionResult.value = SttService.RecognitionResult(text = text, isFinal = true, confidence = 0f)
             _recognitionState.value = SttService.RecognitionState.IDLE
             _volumeLevelFlow.value = 0f
             true
+        } catch (e: CancellationException) {
+            _recognitionState.value = SttService.RecognitionState.IDLE
+            throw e
         } catch (e: Exception) {
-            AppLogger.e(TAG, "OpenAI STT stopRecognition failed", e)
+            AppLogger.e(TAG, "WAV STT stopRecognition failed", e)
             _recognitionState.value = SttService.RecognitionState.ERROR
             _recognitionError.value = SttService.RecognitionError(-1, e.message ?: "stopRecognition failed")
             false
@@ -393,10 +380,7 @@ class OpenAISttProvider(
         _volumeLevelFlow.value = 0f
     }
 
-    override suspend fun getSupportedLanguages(): List<String> =
-        withContext(Dispatchers.IO) {
-            return@withContext listOf("zh", "en")
-        }
+    override suspend fun getSupportedLanguages(): List<String> = protocol.languages
 
     override suspend fun recognize(audioData: FloatArray, languageCode: String) {
         lastLanguageCode = languageCode
@@ -413,9 +397,10 @@ class OpenAISttProvider(
         _recognitionResult.value = SttService.RecognitionResult("")
         _recognitionState.value = SttService.RecognitionState.PROCESSING
 
-        val file = File(context.cacheDir, "openai_stt_${UUID.randomUUID()}.wav")
+        val file = File(context.cacheDir, "wav_stt_${UUID.randomUUID()}.wav")
         try {
             withContext(Dispatchers.IO) {
+                protocol.validateSize(context, audioData.size.toLong() * 2L + WAV_HEADER_SIZE)
                 val out = file
                 FileOutputStream(out).use { fos ->
                     fos.write(ByteArray(WAV_HEADER_SIZE))
@@ -443,7 +428,7 @@ class OpenAISttProvider(
             _recognitionState.value = SttService.RecognitionState.IDLE
             throw e
         } catch (e: Exception) {
-            AppLogger.e(TAG, "OpenAI STT recognize(audioData) failed", e)
+            AppLogger.e(TAG, "WAV STT recognize(audioData) failed", e)
             _recognitionState.value = SttService.RecognitionState.ERROR
             _recognitionError.value = SttService.RecognitionError(-1, e.message ?: "recognize failed")
         } finally {
@@ -496,14 +481,20 @@ class OpenAISttProvider(
                 file.delete()
                 return null
             }
-            writeWavHeader(file, pcmDataSize = pcmBytesWritten)
-            return file
+            try {
+                writeWavHeader(file, pcmDataSize = pcmBytesWritten)
+                return file
+            } catch (failure: Exception) {
+                file.delete()
+                throw failure
+            }
         }
 
         return null
     }
     private fun writePcm16le(stream: FileOutputStream, pcm: ShortArray, length: Int, offset: Int = 0) {
         if (length <= 0) return
+        protocol.validateSize(context, pcmBytesWritten + length * 2L + WAV_HEADER_SIZE)
         val bytes = ByteArray(length * 2)
         var idx = 0
         for (i in 0 until length) {
@@ -551,51 +542,18 @@ class OpenAISttProvider(
         buffer.position(40)
         buffer.putInt(pcmDataSize.toInt())
 
-        try {
-            val raf = java.io.RandomAccessFile(file, "rw")
-            raf.seek(0)
-            raf.write(header)
-            raf.close()
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to write WAV header", e)
-        }
-    }
-
-    private fun mapLanguage(languageCode: String?): String? {
-        val code = languageCode?.trim()?.lowercase() ?: return null
-        if (code.isBlank()) return null
-        return when {
-            code.startsWith("zh") -> "zh"
-            code.startsWith("en") -> "en"
-            else -> code
+        java.io.RandomAccessFile(file, "rw").use { output ->
+            output.seek(0)
+            output.write(header)
         }
     }
 
     private suspend fun transcribeWavFile(file: File, languageCode: String?): String {
-        val bodyBuilder = MultipartBody.Builder().setType(MultipartBody.FORM)
-        bodyBuilder.addFormDataPart("file", file.name, file.asRequestBody("audio/wav".toMediaType()))
-        bodyBuilder.addFormDataPart("model", model)
-        val lang = mapLanguage(languageCode)
-        if (!lang.isNullOrBlank()) {
-            bodyBuilder.addFormDataPart("language", lang)
-        }
-        bodyBuilder.addFormDataPart("response_format", "json")
-
-        val request = Request.Builder()
-            .url(endpointUrl)
-            .post(bodyBuilder.build())
-            .addHeader("Authorization", "Bearer $apiKey")
-            .build()
-
-        val body = httpClient.newCall(request).awaitSttBody(context.getString(R.string.openai_stt_error_request_failed))
-        val trimmed = body.trim()
-        if (trimmed.startsWith("{")) {
-            val json = JSONObject(trimmed)
-            return json.optString("text", "")
-        }
-        return trimmed
+        protocol.validateSize(context, file.length())
+        val request = protocol.request(file, languageCode)
+        val body = httpClient.newCall(request).awaitSttBody(context.getString(protocol.requestError))
+        return protocol.parse(body)
     }
-
     private fun updateVolumeLevel(buffer: ShortArray, length: Int) {
         if (length <= 0) return
 

@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
@@ -31,6 +33,16 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ExtensionUpdateToolbar(manager: PackageManager, scope: ExtensionUpdateScope = ExtensionUpdateScope(), modifier: Modifier = Modifier) {
+    ExtensionUpdateRow(manager, scope, modifier, singleLine = false)
+}
+
+@Composable
+internal fun ExtensionUpdateRow(
+    manager: PackageManager,
+    scope: ExtensionUpdateScope,
+    modifier: Modifier,
+    singleLine: Boolean,
+) {
     val context = LocalContext.current
     val updates by ExtensionUpdates.available.collectAsState()
     val checking by ExtensionUpdates.checking.collectAsState()
@@ -40,14 +52,27 @@ fun ExtensionUpdateToolbar(manager: PackageManager, scope: ExtensionUpdateScope 
     val skillChecking by AuthoringSkillUpdates.checking.collectAsState()
     val skillUpdates by AuthoringSkillUpdates.available.collectAsState()
     val installing by authoringSkillSetup.collectAsState()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val arrangement = if (singleLine) Arrangement.spacedBy(4.dp, Alignment.End) else Arrangement.spacedBy(4.dp)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = arrangement) {
         if (checked.any { (it.type.isEmpty() || it.type == scope.type) && (!it.builtInOnly || scope.builtInOnly) }) {
             val count = updates.values.count(scope::accepts) + (if (includeSkills) skillUpdates.size else 0)
-            Text(stringResource(R.string.extension_updates_count, count),
-                Modifier.widthIn(max = 48.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // 单行时先测量右端按钮，只有计数文字使用剩余宽度，末端始终贴近按钮。
+            Text(
+                stringResource(R.string.extension_updates_count, count),
+                modifier = if (singleLine) Modifier.weight(1f) else Modifier.widthIn(max = 48.dp),
+                color = LocalContentColor.current,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = if (singleLine) TextAlign.End else null,
+                softWrap = !singleLine,
+                maxLines = if (singleLine) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        ExtensionCheckButton(checking || (includeSkills && skillChecking), updating.isEmpty() && (!includeSkills || installing == null)) {
+        ExtensionCheckButton(
+            checking || (includeSkills && skillChecking),
+            updating.isEmpty() && (!includeSkills || installing == null),
+            singleLine = singleLine,
+        ) {
             val packages = ExtensionUpdates.check(context, manager, scope) ?: return@ExtensionCheckButton
             if (!includeSkills) {
                 showUpdateSummary(context, packages)
@@ -72,7 +97,12 @@ internal fun showUpdateSummary(context: Context, result: ExtensionUpdateCheckSum
 }
 
 @Composable
-internal fun ExtensionCheckButton(checking: Boolean, enabled: Boolean, check: suspend () -> Unit) {
+internal fun ExtensionCheckButton(
+    checking: Boolean,
+    enabled: Boolean,
+    singleLine: Boolean = false,
+    check: suspend () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     TextButton(enabled = !checking && enabled,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
@@ -81,8 +111,8 @@ internal fun ExtensionCheckButton(checking: Boolean, enabled: Boolean, check: su
         if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         else Icon(Icons.Default.Refresh, null, Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium, maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(stringResource(R.string.pkg_check_update), style = MaterialTheme.typography.labelMedium,
+            maxLines = if (singleLine) 1 else 2, softWrap = !singleLine, overflow = TextOverflow.Ellipsis)
     }
 }
 

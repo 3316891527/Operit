@@ -59,9 +59,8 @@ internal fun blockOf(key: String): EditBlock = when {
     key.startsWith("chat_input") || key == "input_style" || key == "thinking_particle_color" -> EditBlock.INPUT
     key.startsWith("background_") || key.startsWith("video_background") || key.startsWith("use_background") -> EditBlock.BACKGROUND
     key.startsWith("show_") -> EditBlock.INFO
-    key == "bubble_show_avatar" -> EditBlock.MESSAGE
-    "avatar" in key || key == THEME_USER_NAME || key == "custom_chat_title" -> EditBlock.IDENTITY
     key.startsWith("bubble_") || key.startsWith("cursor_") || key.endsWith("chat_style") -> EditBlock.MESSAGE
+    "avatar" in key || key == THEME_USER_NAME || key == "custom_chat_title" -> EditBlock.IDENTITY
     "font" in key -> EditBlock.FONT
     else -> EditBlock.LOOK
 }

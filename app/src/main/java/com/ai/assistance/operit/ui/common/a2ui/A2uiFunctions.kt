@@ -63,7 +63,6 @@ internal object CardFunctions {
         if (name == "formatNumber") (args["decimals"] as? JsonPrimitive)?.let {
             require(it.intOrNull in 0..6) { "Decimal places must be 0 to 6" }
         }
-        if (name == "concat") (args["values"] as? JsonArray)?.let { require(it.size <= 16) { "Too many strings" } }
         if (name == "calculatorStep") (args["key"] as? JsonPrimitive)?.let {
             require(it.content in CardCalculator.keys) { "Unknown calculator key" }
         }
@@ -116,8 +115,7 @@ internal object CardFunctions {
             }
             "concat" -> {
                 val values = args["values"] as? List<*> ?: return null
-                if (values.size > 16 || values.any { !scalar(it) }) return null
-                if (values.sumOf { it.toString().length } > 8192) return null
+                if (values.any { !scalar(it) }) return null
                 values.joinToString("")
             }
             else -> CardDataFunctions.evaluate(name, args)

@@ -20,7 +20,9 @@ internal object CardAuthoringCatalog {
         "Panel" to "child:child padding?:string radius?:string background?:string border?:boolean maxWidth?:number",
         "Scroll" to "child:child maxHeight:number",
         "Frame" to "child:child minWidth?:number maxWidth?:number minHeight?:number maxHeight?:number aspectRatio?:number",
-        "Popover" to "label:string child:child",
+        "Stack" to "children:children",
+        "Layer" to "align:string child:child",
+        "Popover" to "label:string child:child trigger?:child",
         "Tooltip" to "label:string text:string",
         "Stepper" to "label:string labels:array current:number",
         "Formula" to "label:string text:string",
@@ -36,7 +38,8 @@ internal object CardAuthoringCatalog {
         "InfoRow" to "label:string text:string tone?:string",
         "Badge" to "text:string tone?:string", "Code" to "text:string",
         "Progress" to "number:number label?:string",
-        "Table" to "columns:array rows:array columnWidths?:array maxHeight?:number",
+        "Table" to "columns:array rows?:array children?:children columnWidths?:array maxHeight?:number",
+        "TableRow" to "children:children",
         "Grid" to "children:children columnCount?:number columnSpans?:array minItemWidth?:number",
         "Form" to "label:string children:children",
         "Expandable" to "label:string children:children expanded:boolean",
@@ -75,6 +78,8 @@ internal object CardAuthoringCatalog {
         "TextField.inputType" to setOf("text", "number"),
         "TextArea.inputType" to setOf("text", "number"),
         "TextField.mask" to setOf("none", "password", "digits"),
+        "Layer.align" to setOf("topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd",
+            "bottomStart", "bottomCenter", "bottomEnd"),
         "Display.align" to setOf("start", "end"),
         "Flow.direction" to setOf("auto", "horizontal", "vertical"),
         "Header.tone" to setOf("neutral", "success", "info", "warning", "error"),
@@ -112,6 +117,11 @@ internal object CardAuthoringCatalog {
     // These are the actual snippets sent to models; renderer contract tests compile
     // them through the same protocol and schema checks as a2ui_prepare.
     val authoringExamples = linkedMapOf(
+        "stack_and_cells" to """
+            detail = Popover(label="Details",trigger=Badge(text="Info"),child=Text(text="Clear skies"))
+            tile = Stack(children=[Frame(minWidth=120,minHeight=72,child=Text(text="Orion")),Layer(align="bottomEnd",child=detail)])
+            root = Table(columns=["Target","Status"],children=[TableRow(children=[tile,Badge(text="Ready",tone="success")])])
+        """.trimIndent(),
         "dynamic_table_cells" to """
             $/minutes = 40
             root = Table(columns=["Topic","Minutes"],rows=[["GPU",formatNumber(value=$/minutes,decimals=0)]])
@@ -125,20 +135,21 @@ internal object CardAuthoringCatalog {
     fun guide(): String = buildString {
         appendLine("a2ui_prepare compiles the complete A2UI document and returns it in compiled_json. During streaming execution Operit displays the compiled card immediately after its tool result in the current assistant message; do not output an a2ui-ref fence or rewrite the JSON. Previously displayed cards remain in the message. Do not copy historical card summaries as a display instruction. References belong only to the current turn.")
         appendLine("For a form that must be answered inside this turn, call a2ui_prepare(source=...,wait_timeout_seconds=180). Range: integer 0..600; default 0 does not wait for a user response. A positive timeout displays the compiled card immediately, then suspends the tool until the user confirms an ai_submit/tool_action, cancels, or the timeout expires. The tool returns compiled_json and status=submitted with structured data, status=timed_out, or status=cancelled. Do not output another message or poll while waiting. Use native form inputs and Event actions; Html authored scripts cannot submit data. Live mode may be combined with waiting.")
-        appendLine("Minimal valid source: root=Text(text=\"Hello\"). Put each declaration on its own line. Declare root; initialize every $/path before binding it. A named declaration must be reachable from root. This is a declarative language, not JavaScript.")
+        appendLine("Minimal valid source: root=Text(text=\"Hello\"). Put each declaration on its own line. Declare root; initialize every $/path before binding it. A named declaration must be reachable from root. Component references must be acyclic. The 32K storage quota applies to initial state, not static component text. This is a declarative language, not JavaScript.")
         appendLine("Chart(label=\"Sales\",type=\"bar\",labels=[\"A\",\"B\"],series=[{label:\"Revenue\",values:[12,18]}]). Series fields are label? and values, not name or data. Scatter uses {label:...,points:[{x:1,y:2,label:\"A\"}]}. Values must be finite numbers; labels and value counts must match. Maximum 4 series (pie:1), 128 points each. New Express rejects unknown series/point fields.")
         appendLine("TextField/TextArea value is an initialized string path, e.g. $/form={amount:\"12\"} then root=TextField(label=\"Amount\",value=$/form/amount,inputType=\"number\"). A direct path writes user input automatically; onChange is optional for extra local actions. inputType selects the keyboard only; mask=\"digits\" accepts ASCII digits. A computed value is read-only.")
         appendLine("Slider(label=\"Amount\",min=1000,max=3000,number=$/amount,steps=19) requires initialized numeric state. min/max are finite literal numbers within -1000000..1000000 with max>min; steps is a literal integer0..999. Ordinary cards are interactive; live=true only enables model updates during this turn and requires $/agent as an object.")
         appendLine("Use named arguments for every component and function. Inline child components or reference named declarations.")
         appendLine("Icon(name=\"lucide:orbit\",tone=\"accent\",size=32) uses Lucide 0.456.0. Use a2ui_icons(query=\"English keyword\") to discover names; do not guess or load the entire catalog. Legacy names retain their artwork; new bare names also work when unambiguous. Icon tone supports neutral/accent/success/info/warning/error and bindings, size is literal12..96dp (default24), constrained by its parent.")
         appendLine("Object entries use key:value; component/function arguments use key=value. A single unambiguous punctuation mistake may be repaired locally and reported as repaired=true; values, functions and validation limits are never rewritten.")
-        appendLine("Local calculations allow at most 128 calls across the complete card document. There is no separate 6-level function nesting limit; overall source and JSON structure limits still apply.")
         appendLine("List lays out its static children vertically at natural height and scrolls with the chat. For a separately scrolling area, wrap it in Scroll(child=..., maxHeight=80..480).")
         appendLine("Layout values express intent; actual available width and font size take priority. Row wraps by default; wrap=false prefers a single line but stacks when it cannot fit. Optional literal weights has one integer0..12 per child, at least one positive: 0 keeps natural width, positive values share remaining width. Example weights=[0,1] for a logo and title/description Column, [1,1] for equal regions. Weighted rows fill available width and stack when a flexible region gets less than minItemWidth (80..320dp, default120, scaled with font size), even with wrap=false. Panel inside a Row hugs its content. A row's Vector uses viewport width as preferred dp width; standalone Vector expands. Wrap graphics in Frame for explicit bounds. Prefer auto Grid for feature tiles, not fixed heights for text.")
-        appendLine("Repeat(items=arrayBindingOrCalculation,key=\"id\",child=template,maxItems=20) renders object items with stable unique nonempty string keys. Maximum 32 rows per list and 512 rendered nodes across all nested lists. Nested Repeat uses items=item(field=\"children\"); item/item_state refer to the nearest row. Use item_state(field=\"done\",default=false) for independent scalar row state. Defaults must agree; state follows Repeat ID and all ancestor keys across filters, reorder and restore, including hidden rows within the 32K quota. Absolute bindings remain shared. Empty arrays render no rows.")
+        appendLine("Repeat(items=arrayBindingOrCalculation,key=\"id\",child=template,maxItems=20) renders object items with stable unique nonempty string keys. Maximum 32 rows per list. Nested Repeat uses items=item(field=\"children\"); item/item_state refer to the nearest row. Use item_state(field=\"done\",default=false) for independent scalar row state. Defaults must agree; state follows Repeat ID and all ancestor keys across filters, reorder and restore, including hidden rows within the 32K quota. Absolute bindings remain shared. Empty arrays render no rows.")
         appendLine("Pressable(label=...,child=...,action=...,selected=...,disabled=...) makes display-only content clickable; nested interactive descendants are rejected. Completed nodes should remain clickable. Input onChange supports only local_action. event_value(field=\"value\"|\"previous\"|\"index\") is restricted to its context; index is -1 when not indexed. Initialization, restore and programmatic updates do not fire changes.")
         appendLine("Vector shape arrays, types and point structures are literal; coordinates, tone, stroke, filled and text can bind to state. arrow(x1,y1,x2,y2) draws a terminal arrowhead. Runtime invalid geometry displays a recoverable local error. row_set uses {op:\"row_set\",repeat:\"listId\",key:\"itemKey\",field:\"done\",value:true,parents:[\"outerKey\"]}; parents is optional for top-level lists and lists every ancestor key from outermost inward. Only declared fields of currently present rows can change.")
         appendLine("DatePicker minDate/maxDate are ISO dates in 1900..2100, clearable writes empty string. Bounds do not rewrite existing data. TextField mask=none|password|digits; password masks only display, digits accepts ASCII digits without reformatting. TextArea minLines/maxLines default3/8. error is a displayed string, not automatic validation. Button loading disables actions while preserving its label.")
+        appendLine("Stack draws children back to front, sized to the largest child on each axis. Direct children default to topStart. Use Layer(align=...,child=...) only as a direct Stack child. Start/end follow layout direction. Popover keeps its label; optional trigger is display-only like Pressable content. The child is the popup body.")
+        appendLine("Table requires exactly one of rows (scalar data) or children (up to 32 TableRow components). Use TableRow only directly inside Table, with one component per column. Both forms share columnWidths and maxHeight.")
         appendLine("Table columnWidths is one literal64..480dp width per column; maxHeight=80..480 bounds the scrolling body below a fixed header. RichText runs accept strike/highlight/tabular booleans and tone=primary|muted|success|info|warning|error. Tooltip opens on tap/long-press and closes like Popover. Stepper current is a bound zero-based integer; previous steps remain selectable, onChange stays local.")
         appendLine("Progress.number uses a ratio from 0 to 1. For 0..100 values, bind divide(a=$/agent/progress,b=100). Live cards must initialize $/agent as an object; a2ui_patch_data replaces that object, while user controls use other paths. For live updates before turn completion, display the initial a2ui-ref once before patches; do not repeat it after updates.")
         appendLine("Formula text supports a bounded TeX subset: 1024 chars, 64 commands, 12 brace levels; frac/sqrt/sum/prod/int/lim/infty/left/right, common Greek, arithmetic relations, sin/cos/tan/log/ln/exp/text/mathrm/mathbf/overline/vec/hat. No macros, environments, files or size commands; invalid dynamic formulas show a local error.")

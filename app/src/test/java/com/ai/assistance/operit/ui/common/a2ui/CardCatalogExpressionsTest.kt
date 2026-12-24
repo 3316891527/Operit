@@ -191,10 +191,25 @@ class CardCatalogExpressionsTest {
         surface.dispatchAction(id, A2uiProtocol.toValue(graph.getValue(id).getValue("action")) as Map<String, Any?>)
     }
 
+    @Test fun deepAndWideExpressionsReachTheAndroidXEvaluator() = runBlocking {
+        val nested = "add(a=1,b=".repeat(48) + "0" + ")".repeat(48)
+        val values = List(150) { "stringTrim(text=\" ok \")" }.joinToString(",")
+        val card = """root=Column(children=[n,t])
+n=Progress(number=$nested)
+t=Text(text=concat(values=[$values]))"""
+        withExample(card) { surface, graph, _ ->
+            fun evaluate(id: String, field: String) = surface.evaluatePayload(
+                id, { surface.dataModel[it] }, A2uiDataPath("/"), A2uiProtocol.toValue(graph.getValue(id).getValue(field)),
+            )
+            assertEquals(48.0, (evaluate("n", "number") as Number).toDouble(), 0.0)
+            assertEquals("ok".repeat(150), evaluate("t", "text"))
+        }
+    }
+
     private suspend fun withExample(
+        source: String = requireNotNull(javaClass.getResource("/a2ui/catalog_inputs.express")).readText(),
         block: suspend (A2uiCoreSurfaceModel, Map<String, JsonObject>, Channel<A2uiClientEventMessage>) -> Unit,
     ) = coroutineScope {
-        val source = javaClass.getResource("/a2ui/catalog_inputs.express")!!.readText()
         val batch = A2uiProtocol.parse(CardExpress.compile(source), true)
         val graph = batch.componentsBySurface.getValue("card")
         val processor = A2uiMessageProcessor(listOf(operitA2uiCatalog))

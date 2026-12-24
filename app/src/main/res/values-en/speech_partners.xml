@@ -7,4 +7,12 @@
     <string name="partner_azure_locale">Language tag</string>
     <string name="partner_basic_hint">Paste the Base64 credential without Basic. Speed: 0.5–1.5×.</string>
     <string name="partner_tts_http_error">Speech synthesis failed (HTTP %1$d)</string>
+    <string name="sv_deepseek">DeepSeek</string>
+    <string name="sv_deepseek_stella">Stella · Female</string>
+    <string name="sv_deepseek_tide">Tide · Male</string>
+    <string name="sv_deepseek_asr_hint">Language is detected automatically. Each clip is limited to 120 seconds and 8 MiB.</string>
+    <string name="sv_deepseek_asr_limit">Recording exceeds the DeepSeek limit. Use clips up to 120 seconds and 8 MiB.</string>
+    <string name="sv_deepseek_key_required">Enter a DeepSeek API key.</string>
+    <string name="sv_deepseek_asr_error">DeepSeek speech recognition request failed</string>
+    <string name="sv_deepseek_voice_required">Select Stella or Tide.</string>
 </resources>

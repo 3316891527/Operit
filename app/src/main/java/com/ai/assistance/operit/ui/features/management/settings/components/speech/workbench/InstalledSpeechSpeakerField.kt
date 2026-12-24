@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.components.speech.workbench
 
+import androidx.compose.material3.MaterialTheme
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -64,7 +65,7 @@ internal fun InstalledSpeechSpeakerField(modelKey: String, speakerId: String, on
             onSelect = { onSelect(it); choosing = false },
             onDismiss = { choosing = false },
             onRefresh = { revision++ },
-            footer = { Text(stringResource(R.string.hub_speaker_picker_hint)) },
+            footer = { Text(stringResource(R.string.hub_speaker_picker_hint), color = MaterialTheme.colorScheme.onSurface) },
         )
     }
 }

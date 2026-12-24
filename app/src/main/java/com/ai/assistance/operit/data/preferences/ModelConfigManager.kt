@@ -3,8 +3,7 @@ import com.ai.assistance.operit.data.config.model.RequestOverrides
 import com.ai.assistance.operit.data.config.model.WalletAmount
 import com.ai.assistance.operit.data.config.model.normalizeOverrides
 import com.ai.assistance.operit.data.config.model.onTargetEdited
-import com.ai.assistance.operit.data.config.model.capabilityMask
-import com.ai.assistance.operit.data.config.model.modelCapabilityMasks
+import com.ai.assistance.operit.data.config.model.toCatalogSummary
 import com.ai.assistance.operit.data.config.model.overridesFor
 import com.ai.assistance.operit.data.config.model.supportsModelClock
 import com.ai.assistance.operit.data.config.model.walletIdentity
@@ -706,22 +705,9 @@ class ModelConfigManager internal constructor(
                     } else {
                         fallbackConfigFor(configId)
                     }
-            ModelConfigSummary(
-                    id = config.id,
-                    name = config.name,
+            config.toCatalogSummary(
                     groupId = config.groupId?.takeIf { it in validGroupIds },
-                    modelName = config.modelName,
-                    apiEndpoint = config.apiEndpoint,
-                    apiProviderType = config.apiProviderType,
-                    apiProviderTypeId = config.apiProviderTypeId,
-                    thinkingConfigurations = config.thinkingConfigurations,
-                    thinkingOptionId = config.thinkingOptionId,
-                    hasSavedKeys = config.apiKeys.isNotEmpty(),
-                    defaultCapabilities = config.capabilityMask(),
-                    modelCapabilities = config.modelCapabilityMasks(),
-                    walletIdentity = config.walletIdentity(),
                     walletReadingId = prefs[walletReadingKey(configId)],
-                    modelOrder = config.modelOrder,
             )
         }
     }

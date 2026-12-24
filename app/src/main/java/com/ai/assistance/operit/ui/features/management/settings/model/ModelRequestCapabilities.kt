@@ -67,19 +67,24 @@ private val capabilityMarks = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ModelCapabilityIcons(mask: Int) {
+internal fun ModelCapabilityIcons(
+    mask: Int,
+    modifier: Modifier = Modifier.padding(top = 4.dp),
+    iconSize: Dp = 15.dp,
+    spacing: Dp = 9.dp,
+) {
     if (mask == 0) return
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     FlowRow(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         capabilityMarks.forEach { mark ->
             if (mask and mark.flag != 0) {
                 val label = stringResource(mark.label)
                 Box(Modifier.semantics { contentDescription = label }) {
-                    CapabilityIcon(mark.path, tint, 15.dp)
+                    CapabilityIcon(mark.path, tint, iconSize)
                 }
             }
         }

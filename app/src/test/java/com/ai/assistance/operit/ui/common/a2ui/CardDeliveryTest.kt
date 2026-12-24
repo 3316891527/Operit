@@ -33,7 +33,7 @@ class CardDeliveryTest {
         assertEquals("<think>x</think>\n$result", decode("<think>x</think>\n$ref"))
         assertEquals("<tool_ab12>x</tool_ab12>\n$result", decode("<tool_ab12>x</tool_ab12>\n$ref"))
     }
-    @Test fun rollbackRestoresHalfReferenceAndOutputQuota() {
+    @Test fun rollbackRestoresHalfReference() {
         val decoder = decoder()
         assertEquals("", decoder.push("```a2ui-ref\n"))
         decoder.savepoint("point")

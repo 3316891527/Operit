@@ -6,6 +6,8 @@
 
 ## 计划索引
 
+- [Compose 正文颜色增量检查](compose-content-color/index.md)
+
 - [工作区大文本回归和 CI 候选一致性](workspace-check-reliability/index.md)
 - [1.12.2+28 开放 PR 组合验证](release-28-integration/index.md)
 

@@ -937,11 +937,18 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                             modifier
                         }
                     }
+                val surfaceColor = props.colorOrNull("color") ?: props.colorOrNull("containerColor")
+                val alpha = props.floatOrNull("alpha")
+                val background = when {
+                    surfaceColor == null -> Color.Transparent
+                    alpha != null -> surfaceColor.copy(alpha = alpha)
+                    else -> surfaceColor
+                }
                 androidx.compose.material3.Surface(
                     modifier = resolvedModifier,
                     shape = props.shapeOrNull() ?: androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                    color = (props.colorOrNull("color") ?: props.colorOrNull("containerColor")).let { baseColor -> baseColor?.let { color -> props.floatOrNull("alpha")?.let { color.copy(alpha = it) } ?: color } ?: Color.Transparent },
-                    contentColor = props.colorOrNull("contentColor") ?: Color.Unspecified,
+                    color = background,
+                    contentColor = props.colorOrNull("contentColor") ?: androidx.compose.material3.contentColorFor(background),
                     tonalElevation = props.dp("tonalElevation"),
                     shadowElevation = props.dp("shadowElevation"),
                     content = {
@@ -1848,6 +1855,13 @@ def build_generic_renderer_function(spec: ComponentSpec, params: Sequence[Param]
                 raise RuntimeError(f"unsupported required lambda param: {component}.{name}: {type_name}")
             continue
 
+        # 内容色直接传给容器时不能用未指定色清空继承；按钮颜色对象仍遵循自身的状态规则。
+        if name == "contentColor" and _is_color_type(type_name) and any(p.name == "containerColor" for p in params):
+            arg_lines.append(
+                '        contentColor = props.colorOrNull("contentColor")\n'
+                '            ?: androidx.compose.material3.contentColorFor(props.colorOrNull("containerColor") ?: Color.Transparent)'
+            )
+            continue
         expr = _generic_default_value_expr(component, param)
         if expr is None:
             if param.has_default:

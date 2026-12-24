@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.preferences
 
+import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.data.preferences.glass.GlassThemePreferences
@@ -160,9 +161,10 @@ class UserPreferencesManager private constructor(private val context: Context) {
         private val AI_CHAT_STYLE = stringPreferencesKey("ai_chat_style")
         private val INPUT_STYLE = stringPreferencesKey("input_style")
 
-        private val BUBBLE_SHOW_AVATAR = booleanPreferencesKey("bubble_show_avatar")
-        private val BUBBLE_WIDE_LAYOUT_ENABLED =
-            booleanPreferencesKey("bubble_wide_layout_enabled")
+        // 旧键仍参与主题检测、重置与删除，正常保存只写入两侧各自的键。
+        private val BUBBLE_SIDE_KEYS = BubbleSideSetting.entries.flatMap { setting ->
+            listOf(setting.legacy, setting.user, setting.ai).map { booleanPreferencesKey(it) }
+        }
         private val CURSOR_USER_BUBBLE_FOLLOW_THEME =
             booleanPreferencesKey("cursor_user_bubble_follow_theme")
         private val CURSOR_USER_BUBBLE_LIQUID_GLASS =
@@ -837,7 +839,7 @@ class UserPreferencesManager private constructor(private val context: Context) {
             CHAT_INPUT_LIQUID_GLASS,
             CHAT_INPUT_WATER_GLASS,
             CHAT_HEADER_OVERLAY_MODE, USE_BACKGROUND_BLUR,
-            BUBBLE_SHOW_AVATAR, BUBBLE_WIDE_LAYOUT_ENABLED, CURSOR_USER_BUBBLE_FOLLOW_THEME, CURSOR_USER_BUBBLE_LIQUID_GLASS,
+            CURSOR_USER_BUBBLE_FOLLOW_THEME, CURSOR_USER_BUBBLE_LIQUID_GLASS,
             CURSOR_USER_BUBBLE_WATER_GLASS, BUBBLE_USER_BUBBLE_LIQUID_GLASS, BUBBLE_USER_BUBBLE_WATER_GLASS,
             BUBBLE_AI_BUBBLE_LIQUID_GLASS, BUBBLE_AI_BUBBLE_WATER_GLASS, BUBBLE_USER_USE_IMAGE,
             BUBBLE_AI_USE_IMAGE, BUBBLE_USER_ROUNDED_CORNERS_ENABLED, BUBBLE_AI_ROUNDED_CORNERS_ENABLED, KEY_SHOW_THINKING_PROCESS, KEY_SHOW_STATUS_TAGS,
@@ -846,7 +848,7 @@ class UserPreferencesManager private constructor(private val context: Context) {
             KEY_SHOW_MODEL_NAME, KEY_SHOW_ROLE_NAME, KEY_SHOW_USER_NAME,
             KEY_SHOW_MESSAGE_TOKEN_STATS, KEY_SHOW_MESSAGE_TIMING_STATS, KEY_SHOW_MESSAGE_TOKEN_SPEED,
             KEY_SHOW_MESSAGE_TIMESTAMP
-        ) + GlassThemePreferences.booleanKeys
+        ) + BUBBLE_SIDE_KEYS + GlassThemePreferences.booleanKeys
     }
 
     private fun getAllIntThemeKeys(): List<Preferences.Key<Int>> {
@@ -895,12 +897,14 @@ class UserPreferencesManager private constructor(private val context: Context) {
                 preferences.remove(targetKey)
             }
         }
+        val sourceBooleans = storedThemeBooleans(preferences, sourcePrefix.orEmpty())
         getAllBooleanThemeKeys().forEach { key ->
-            val sourceKey = sourcePrefix?.let { booleanPreferencesKey("${it}${key.name}") } ?: key
             val targetKey = booleanPreferencesKey("${targetPrefix}${key.name}")
-            if (preferences.contains(sourceKey)) {
-                preferences[targetKey] = preferences[sourceKey]!!
-            } else if (clearMissingTargetValues) {
+            val value = sourceBooleans[key.name]
+            if (value != null) {
+                preferences[targetKey] = value
+            } else if (clearMissingTargetValues || key in BUBBLE_SIDE_KEYS) {
+                // 复制默认设置时也要清掉目标的旧共用键和单侧值，避免新主题继承残留状态。
                 preferences.remove(targetKey)
             }
         }
@@ -960,6 +964,16 @@ class UserPreferencesManager private constructor(private val context: Context) {
         }
     }
 
+    private fun storedThemeBooleans(preferences: Preferences, prefix: String): Map<String, Boolean> {
+        // 在合入默认值之前迁移，避免重开旧主题隐藏的头像或关闭已启用的宽布局。
+        val stored = buildMap<String, Boolean> {
+            getAllBooleanThemeKeys().forEach { key ->
+                preferences[booleanPreferencesKey(prefix + key.name)]?.let { put(key.name, it) }
+            }
+        }
+        return BubbleSideSetting.expandLegacy(stored)
+    }
+
     private fun readThemePreferenceValues(
         preferences: Preferences,
         prefix: String,
@@ -977,10 +991,7 @@ class UserPreferencesManager private constructor(private val context: Context) {
             }
         }
         strings.putAll(com.ai.assistance.operit.data.preferences.messagestyle.MessageStylePreferences.expandLegacy(storedStrings))
-        getAllBooleanThemeKeys().forEach { key ->
-            val sourceKey = booleanPreferencesKey("${prefix}${key.name}")
-            preferences[sourceKey]?.let { booleans[key.name] = it }
-        }
+        booleans.putAll(storedThemeBooleans(preferences, prefix))
         getAllIntThemeKeys().forEach { key ->
             val sourceKey = intPreferencesKey("${prefix}${key.name}")
             preferences[sourceKey]?.let { ints[key.name] = it }
@@ -1030,9 +1041,10 @@ class UserPreferencesManager private constructor(private val context: Context) {
                     preferences[targetKey] = value
                 }
             }
+        val booleans = BubbleSideSetting.expandLegacy(values.booleans)
         getAllBooleanThemeKeys().forEach { key ->
             val targetKey = booleanPreferencesKey("${prefix}${key.name}")
-            val value = values.boolean(key.name)
+            val value = booleans[key.name]
             if (value == null) {
                 preferences.remove(targetKey)
             } else {

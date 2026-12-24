@@ -136,7 +136,7 @@ internal fun LazyListScope.workspaceDirectory(
         if (open) {
             itemsIndexed(models, key = { _, name -> "branch:${config.id}:$name" }) { position, model ->
                 WorkspaceModelRow(model, usage[config.id]?.get(model).orEmpty(), branch = true, last = position == models.lastIndex,
-                    capabilities = config.modelCapabilities[model] ?: config.defaultCapabilities) { editModel(config.id, model) }
+                    capabilities = config.capabilitiesFor(model)) { editModel(config.id, model) }
             }
         }
     }

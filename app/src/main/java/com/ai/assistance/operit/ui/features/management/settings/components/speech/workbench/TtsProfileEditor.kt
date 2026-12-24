@@ -55,6 +55,7 @@ internal fun TtsProfileEditor(draft: TtsProfileDraft, added: Set<String>, onChan
                         }
                     }
                     VoiceServiceType.ELEVENLABS_TTS,
+                    VoiceServiceType.DEEPSEEK_TTS,
                     VoiceServiceType.DEEPGRAM_TTS,
                     VoiceServiceType.AZURE_TTS,
                     VoiceServiceType.INWORLD_TTS,
@@ -94,7 +95,7 @@ internal fun TtsProfileEditor(draft: TtsProfileDraft, added: Set<String>, onChan
         SpeechDivider()
         if (adjustments.rate || adjustments.pitch) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.sv_voice), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.sv_voice), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                 TextButton(onClick = { onChange(draft.copy(profile = profile.copy(speechRate = 1f, pitch = 1f))) }) {
                     Text(stringResource(R.string.reset_to_default))
                 }

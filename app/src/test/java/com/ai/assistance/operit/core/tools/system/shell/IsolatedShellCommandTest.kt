@@ -3,6 +3,7 @@ package com.ai.assistance.operit.core.tools.system.shell
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -18,7 +19,9 @@ import org.junit.Assume.assumeTrue
 
 /** 使用真实本地进程覆盖管道、独立执行及取消，Android 权限接入由设备验收。 */
 class IsolatedShellCommandTest {
-    private val script = OwnedShellScript("/bin/sh", "/usr/bin/setsid", "/bin/grep", "/bin/kill")
+    private val script = OwnedShellScript(
+        "/bin/sh", "/usr/bin/setsid", "/bin/grep", "/bin/kill", "/bin/ps", "/bin/sleep",
+    )
     private val launcher = OwnedShellLauncher {
         LocalOwnedShellProcess(ProcessBuilder("/bin/sh", "-c", it).start())
     }
@@ -123,11 +126,64 @@ class IsolatedShellCommandTest {
             } catch (_: java.io.FileNotFoundException) {
                 ""
             }
-            assertTrue(state.isEmpty() || state.substringAfterLast(") ").startsWith("Z"))
+            assertTrue(
+                "取消返回后命令未退出：pid=$pid，stat=$state",
+                state.isEmpty() || state.substringAfterLast(") ").startsWith("Z"),
+            )
             assertEquals("OK", run("echo OK").output)
         } finally {
             file.delete()
         }
+    }
+
+    // 用可控的状态快照运行实际清理脚本。信号发送和等待均由本地函数记录，不操作真实进程组。
+    private fun cleanupWithSnapshot(snapshot: String, expectedExit: Int, expectedWaits: Int) {
+        val cleanup = OwnedShellScript(
+            grep = "matchRows", kill = "recordSignal", ps = "snapshot", sleep = "advance",
+        ).killGroup(4242, "test-token")
+        val fixture = """
+            round=0
+            matchRows() {
+                if [ "${'$'}1" = -F ]; then return 0; fi
+                /bin/grep "${'$'}@"
+            }
+            recordSignal() { echo "signal ${'$'}*"; }
+            advance() { round=${'$'}((round + 1)); echo wait; }
+            snapshot() { $snapshot; }
+        """.trimIndent()
+        val process = ProcessBuilder("/bin/sh", "-c", "$fixture\n$cleanup").redirectErrorStream(true).start()
+        try {
+            assertTrue("清理脚本未在限定时间内退出", process.waitFor(5, TimeUnit.SECONDS))
+            val events = process.inputStream.bufferedReader().use { it.readLines() }
+            assertEquals(events.toString(), expectedExit, process.exitValue())
+            assertEquals(listOf("signal -KILL -- -4242") + List(expectedWaits) { "wait" }, events)
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+
+    @Test fun cleanupUsesSupportedProcessStatusFields() {
+        // 将生产脚本的原始参数交给真实 ps；只模拟信号和目标组，不依赖机器上是否恰好存在该组号。
+        cleanupWithSnapshot(
+            """/bin/ps "${'$'}@" >/dev/null || return 1; echo ' 4242 Z'""",
+            expectedExit = 0, expectedWaits = 0,
+        )
+    }
+
+    @Test fun cleanupChecksAllMembersWithoutSendingAnotherSignal() {
+        cleanupWithSnapshot(
+            """printf 'PGID STAT\n 42420 S\n 4242 Zs\n'; if [ "${'$'}round" = 0 ]; then echo ' 4242 R+'; fi""",
+            expectedExit = 0, expectedWaits = 1,
+        )
+    }
+
+    @Test fun cleanupRejectsMissingOrInvalidStateSnapshots() {
+        cleanupWithSnapshot("return 1", expectedExit = 126, expectedWaits = 0)
+        cleanupWithSnapshot("echo 'PGID STAT'", expectedExit = 126, expectedWaits = 0)
+    }
+
+    @Test fun cleanupDoesNotReportSuccessForAPersistentlyLiveMember() {
+        cleanupWithSnapshot("echo '4242 D'", expectedExit = 124, expectedWaits = 50)
     }
 
     @Test fun cancellationBeforeHandshakeNeverStartsUserCommand() = runBlocking {

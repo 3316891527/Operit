@@ -5,7 +5,6 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 
-import com.ai.assistance.operit.core.chat.protocol.XmlEscaper
 import com.ai.assistance.operit.util.toolmarkup.ToolResultMarkup
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardNodeIndex
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.tooltiming.LocalToolTimingIndex
@@ -311,19 +310,6 @@ class CustomXmlRenderer(
         }
 
         return params
-    }
-
-    private fun resolveToolDisplayNameForRender(toolName: String, params: Map<String, String>): String {
-        if (toolName != "package_proxy" && toolName != "proxy") {
-            return toolName
-        }
-
-        val targetToolName = params["tool_name"]
-            ?.let(XmlEscaper::unescape)
-            ?.trim()
-            .orEmpty()
-
-        return if (targetToolName.isNotBlank()) targetToolName else toolName
     }
 
     /** 渲染 <search> 标签内容 */
@@ -1126,12 +1112,11 @@ class CustomXmlRenderer(
         // 已完成卡片在其他块更新时复用解析结果，避免反复扫描长参数或结果。
         val renderState =
             remember(content) {
-                val nameRegex = "name=\"([^\"]+)\"".toRegex()
-                val nameMatch = nameRegex.find(content)
+                val nameMatch = ChatMarkupRegex.nameAttr.find(content.substringBefore('>'))
                 val rawToolName = nameMatch?.groupValues?.get(1) ?: "Unknown tool"
                 val params = extractParamsFromTool(content)
                 val paramText = extractContentFromXml(content, "tool").trim()
-                val displayToolName = resolveToolDisplayNameForRender(rawToolName, params)
+                val displayToolName = resolveToolDisplayNameForRender(rawToolName, params["tool_name"])
 
                 ToolRequestRenderState(
                     rawToolName = rawToolName,
@@ -1145,7 +1130,7 @@ class CustomXmlRenderer(
             val nodeIndex = LocalMarkdownCardNodeIndex.current
             val status = nodeIndex?.let { LocalToolTimingIndex.current.toolStatus(it) }
             WaifuProcessToolRow(
-                name = renderState.rawToolName,
+                name = renderState.displayToolName,
                 status = stringResource(status ?: R.string.tool_call_block),
                 details = renderState.paramText,
                 textColor = textColor,
