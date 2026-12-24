@@ -10,13 +10,19 @@ import android.view.WindowManager
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -24,6 +30,8 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.ai.assistance.operit.core.tools.packTool.floating.ToolPkgFloatingWindowOptions
 import com.ai.assistance.operit.services.ServiceLifecycleOwner
+import com.ai.assistance.operit.ui.theme.rememberActiveThemePreferenceSnapshot
+import com.ai.assistance.operit.ui.theme.resolveThemeColorScheme
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlin.math.roundToInt
 
@@ -71,7 +79,17 @@ internal class ToolPkgFloatingWindowHost(
                 setViewTreeViewModelStoreOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setContent {
-                    WindowContent()
+                    // 独立窗口没有主界面的组合树，只提供活动色板与正文色，不绘制遮挡插件的背景。
+                    val snapshot = rememberActiveThemePreferenceSnapshot()
+                    val windowContext = LocalContext.current
+                    val colors = remember(windowContext, LocalConfiguration.current.uiMode, snapshot) {
+                        resolveThemeColorScheme(windowContext, snapshot)
+                    }
+                    MaterialTheme(colorScheme = colors) {
+                        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+                            WindowContent()
+                        }
+                    }
                 }
             }
             composeView = view
