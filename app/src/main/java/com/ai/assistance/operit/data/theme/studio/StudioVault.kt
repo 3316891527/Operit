@@ -20,6 +20,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
 
+internal data class StudioAssetSummary(val path: String, val blob: String, val size: Long)
+internal data class StudioHistorySide(
+    val revision: String, val manifest: ThemeScriptManifest, val source: String,
+    val buffers: Map<String, ThemeStudioSourceBuffer>,
+    val assets: Map<String, StudioAssetSummary>,
+)
+
 @Serializable
 internal data class StudioNode(
     val revision: String,
@@ -125,6 +132,17 @@ internal class StudioVault(filesDir: File, owner: String) {
         }
 
         fun sourceState(node: StudioNode): String = if (snapshot(node.snapshot).buffers.values.any { it.pending }) "pending" else "synced"
+
+        fun describe(node: StudioNode): StudioHistorySide {
+            val data = snapshot(node.snapshot)
+            val assets = data.manifest.assets.mapValues { (_, path) ->
+                val key = data.assets.getValue(path)
+                val blob = objectFile(key)
+                if (!blob.isFile) reject("VERIFY_FAILED", "Historical object missing")
+                StudioAssetSummary(path, key, blob.length())
+            }
+            return StudioHistorySide(node.revision, data.manifest, data.source, data.buffers, assets)
+        }
 
         fun read(node: StudioNode): ThemeStudioDraft {
             val data = snapshot(node.snapshot)

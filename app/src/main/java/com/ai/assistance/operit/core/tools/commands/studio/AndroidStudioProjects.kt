@@ -12,6 +12,8 @@ import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
 import com.ai.assistance.operit.data.theme.script.*
+import com.ai.assistance.operit.data.theme.studio.StudioInputs
+import com.ai.assistance.operit.data.theme.studio.AndroidStudioAssets
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
 import com.ai.assistance.operit.data.theme.studio.StudioVault
@@ -22,7 +24,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
 
 /** 私有工程身份只取宿主当前调用。命令中的 target 参数用于定位，不作为凭证。 */
-internal class AndroidStudioProjects(private val context: Context, private val env: StudioEnvironment) : StudioProjectHost {
+internal class AndroidStudioProjects(
+    private val context: Context,
+    private val env: StudioEnvironment,
+    private val turn: StudioMediaTurn?,
+    authorize: (String) -> Boolean,
+) : StudioProjectHost {
+    private val inputs = StudioInputs(context, authorize)
     private val targets = PlatformSettingsTargets(context)
     private val preferences = UserPreferencesManager.getInstance(context)
     private var applied: String? = null
@@ -31,7 +39,7 @@ internal class AndroidStudioProjects(private val context: Context, private val e
     fun projects(): StudioProjects {
         val chat = env.chatId?.takeIf(String::isNotBlank) ?: reject("PERMISSION_DENIED", "Conversation required")
         val scope = fingerprint(chat, env.cardId.orEmpty())
-        return StudioProjects(StudioVault(context.filesDir, scope), this, scope)
+        return StudioProjects(StudioVault(context.filesDir, scope), this, scope, AndroidStudioAssets(context, inputs, turn))
     }
 
     private fun version(file: File): String {
@@ -93,5 +101,9 @@ internal class AndroidStudioProjects(private val context: Context, private val e
         else -> reject("INVALID_ARGUMENT", "Expected explicit project origin")
     }
 
-    override fun source(input: JsonObject): String = reject("SOURCE_UNAVAILABLE", "External source not enabled")
+    override fun source(input: JsonObject): String = try {
+        inputs.read(input, ThemeResourceLimit.ResultBytes).decodeToString(throwOnInvalidSequence = true)
+    } catch (e: java.nio.charset.CharacterCodingException) {
+        reject("SOURCE_INVALID", "Expected UTF-8 source")
+    }
 }

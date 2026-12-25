@@ -36,6 +36,15 @@ internal object StudioCommands {
                 ?: reject("INVALID_ARGUMENT", "Expected a single params object")
             val params = StudioProtocol.decode(action, raw)
             listOf("project_id", "request_id").forEach { key -> params[key]?.let { header[key] = it } }
+            if (action == "batch_edit") {
+                params.getValue("steps").jsonArray.forEachIndexed { index, step ->
+                    val name = requireNotNull(step.jsonObject.text("action"))
+                    val body = step.jsonObject.getValue("params").jsonObject
+                    if (name !in env.actions || env.authorizeStep?.invoke(name, body) != true) {
+                        reject("PERMISSION_DENIED", "Step not authorized") { put("step_index", index) }
+                    }
+                }
+            }
             val output = when (action) {
                 "inspect" -> StudioInspector.inspect(params, env)
                 in StudioProjects.actions -> {

@@ -770,6 +770,10 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 `project_save` 的 `private` 保存点属于制作副本，不会应用到角色。`history_restore` 产生新的制作版本，不改变已生效主题。当前支持的保存目标和源码来源由详细帮助与 `inspect` 查询。
 
+`asset_list` 只列工程素材，`asset_info` 用稳定的 `asset_id` 查详情。导入前核对 `inspect` 的 `source_inputs` 与 `limits`。例如从已获准读取的文件复制，`asset_import` 的 `items` 可填写 `[{"asset_id":"cover","path":"assets/images/cover.png","from":{"kind":"android","path":"/sdcard/Download/cover.png"}}]`。`source_write` 也能用 `from` 读取 UTF-8 文件，不能同时传 `text`。素材移动不改 ID；删除前先用 `dry_run` 查看阻塞引用。
+
+`asset_view` 支持单图、带编号的联系表和 GIF 分镜；`font_sample` 在 Android 排版字体样张。图片坐标为 `[左, 上, 宽, 高]`。`delivery` 可选 `model`、`chat` 或 `both`，需当轮具备相应能力。预览图不等于导入原件。`batch_edit` 用 `steps` 将素材导入与源码引用合并成一次编辑，步骤只带 `action` 和 `params`，不能嵌套或单独传版本。`history_diff` 用 `from_revision` 与可选的 `to_revision` 查看差异。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.ai.assistance.operit.core.theme.studio.StudioMediaTurn
 import com.ai.assistance.operit.core.theme.studio.reject
 import com.ai.assistance.operit.util.media.ImagePoolManager
+import com.ai.assistance.operit.util.media.ImageOutputFormat
 import com.ai.assistance.operit.util.media.ImageRegistrationOptions
 import java.io.File
 import java.util.UUID
@@ -31,13 +32,16 @@ internal object StudioImageStore {
         delivery: String, bitmaps: List<Bitmap>,
     ): List<String> {
         turn.authorize(delivery)
+        if (delivery != "chat" && bitmaps.size > ImagePoolManager.maxPoolSize) {
+            reject("RESOURCE_LIMIT", "Too many images for the current image pool")
+        }
         val binding = StudioMediaTurn.Binding(project, revision, turn.chatId, turn.cardId)
         val images = mutableListOf<StudioMediaTurn.Image>()
         try {
             for (bitmap in bitmaps) {
                 val token = UUID.randomUUID().toString()
                 val pool = if (delivery == "chat") null else {
-                    ImagePoolManager.addImageFromBitmap(bitmap, "image/png", ImageRegistrationOptions(maxLongEdge = 1440))
+                    ImagePoolManager.addImageFromBitmap(bitmap, "image/png", ImageRegistrationOptions(outputFormat = ImageOutputFormat.PNG, maxLongEdge = 1440))
                         .takeUnless { it == "error" } ?: reject("IMAGE_DELIVERY_FAILED", "Failed to register bitmap")
                 }
                 images.add(StudioMediaTurn.Image(binding, token, pool, delivery != "model") {

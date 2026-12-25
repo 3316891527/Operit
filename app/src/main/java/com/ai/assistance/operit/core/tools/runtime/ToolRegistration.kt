@@ -320,14 +320,29 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 val allowed = StudioCommands.available.filterTo(linkedSetOf()) { item ->
                     isProxyTargetAllowedForRoleCard(StudioProtocol.PREFIX + item, emptyList(), access)
                 }
+                fun authorizeStudioOperation(name: String, parameters: List<ToolParameter>): Boolean {
+                    if (!isProxyTargetAllowedForRoleCard(name, parameters, access)) return false
+                    val operation = AITool(name, parameters)
+                    handler.notifyToolCallRequested(operation)
+                    if (handler.checkToolInterception(operation) is AIToolHookDecision.Block) return false
+                    val permission = runBlocking { handler.getToolPermissionSystem().checkToolPermission(operation) }
+                    handler.notifyToolPermissionChecked(operation, granted = permission.isGranted)
+                    return permission.isGranted
+                }
                 val environment = StudioEnvironment(
                     chatId = caller?.callerChatId, cardId = caller?.callerCardId, actions = allowed,
                     modelImages = caller?.mediaTurn?.modelImages == true,
                     chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
                     settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
+                    inputs = if (isProxyTargetAllowedForRoleCard("read_file", emptyList(), access)) setOf("android", "content") else emptySet(),
+                    authorizeStep = { name, params ->
+                        authorizeStudioOperation(StudioProtocol.PREFIX + name, listOf(ToolParameter("params", params.toString())))
+                    },
                 )
                 StudioCommands.execute(tool, environment) {
-                    AndroidStudioProjects(context.applicationContext, environment).projects()
+                    AndroidStudioProjects(context.applicationContext, environment, caller?.mediaTurn) { path ->
+                        authorizeStudioOperation("read_file", listOf(ToolParameter("path", path), ToolParameter("environment", "android")))
+                    }.projects()
                 }
             },
         )

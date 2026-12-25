@@ -19,10 +19,15 @@ internal interface StudioProjectHost {
 }
 
 /** 外部目标仅在打开或克隆时解析 current。其他操作从私有索引取出已绑定的明确角色。 */
-internal class StudioProjects(private val vault: StudioVault, private val host: StudioProjectHost, private val scope: String) {
+internal class StudioProjects(
+    private val vault: StudioVault,
+    private val host: StudioProjectHost,
+    private val scope: String,
+    private val assetPort: StudioAssetPort? = null,
+) {
     companion object {
         val actions = setOf("project_list", "project_open", "project_show", "project_clone", "project_save", "project_delete",
-            "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore")
+            "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore", "history_diff", "batch_edit") + StudioAssets.reads + StudioAssets.writes
         private const val ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000L
         private fun id() = UUID.randomUUID().toString()
     }
@@ -153,6 +158,21 @@ internal class StudioProjects(private val vault: StudioVault, private val host: 
                     put("verified", true); put("applied", false)
                 })
             }
+            in StudioAssets.reads -> {
+                val port = assetPort ?: reject("UNSUPPORTED_CAPABILITY", "Asset host unavailable")
+                val data = StudioAssets.query(action, current.id, head.revision, params, read(head), scope, port)
+                JsonObject(basis + data)
+            }
+            in StudioAssets.writes, "batch_edit" -> {
+                val port = assetPort ?: reject("UNSUPPORTED_CAPABILITY", "Asset host unavailable")
+                val edit = StudioBatch.run(read(head), action, params, port, host::source)
+                if (params.flag("dry_run")) return@transaction JsonObject(basis + edit.output)
+                val files = edit.output.getValue("changed_files").jsonArray.map { it.jsonPrimitive.content }
+                val assets = edit.output.getValue("changed_assets").jsonArray.map { it.jsonPrimitive.content }
+                val next = if (!edit.output.flag("changed")) current else current.add(
+                    StudioNode(id(), head.revision, store(edit.draft), now, "edit", files, assets))
+                commit(next, JsonObject(summary(next, edit.draft, target) + edit.output))
+            }
             "source_list" -> JsonObject(basis + StudioSources.list(read(head)))
             "source_read" -> JsonObject(basis + StudioSources.read(read(head), params, "$scope:${current.id}:${head.revision}"))
             "source_write", "source_patch" -> {
@@ -162,6 +182,11 @@ internal class StudioProjects(private val vault: StudioVault, private val host: 
                 commit(next, JsonObject(summary(next, edited.draft, target) + edited.output))
             }
             "history_list" -> JsonObject(basis + history(current, params))
+            "history_diff" -> {
+                val from = current.revision(requireNotNull(params.text("from_revision")))
+                val to = params.text("to_revision")?.let(current::revision) ?: head
+                JsonObject(basis + StudioHistoryDiff.compare(describe(from), describe(to), params, "$scope:${current.id}:${head.revision}"))
+            }
             "history_restore" -> {
                 val old = current.revision(params.getValue("revision").jsonPrimitive.content)
                 val draft = read(old)

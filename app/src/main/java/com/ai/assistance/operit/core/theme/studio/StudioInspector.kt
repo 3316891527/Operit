@@ -17,6 +17,8 @@ internal data class StudioEnvironment(
     val presets: Set<String>,
     val settings: () -> ThemeScriptSettings,
     val scenes: Set<String> = emptySet(),
+    val inputs: Set<String> = emptySet(),
+    val authorizeStep: ((String, JsonObject) -> Boolean)? = null,
 )
 
 internal fun fingerprint(vararg parts: String): String {
@@ -82,6 +84,8 @@ internal object StudioInspector {
             put("request_bytes", StudioProtocol.MAX_REQUEST_BYTES)
             put("page_items", 50); put("batch_steps", 16); put("text_bytes", 16 * 1024)
             put("gallery_items", 12); put("frames", 12); put("font_ids", 4); put("image_edge_px", 1440)
+            put("gif_preview_pixels", 8_000_000); put("font_sample_rows", 32); put("font_sample_pages", 4)
+            put("font_sample_text_utf16", 256); put("font_sample_max_sp", 96)
         }
         fun item(id: String, kind: String) = buildJsonObject { put("id", id); put("kind", kind) }
         val rows = when (topic) {
@@ -125,7 +129,8 @@ internal object StudioInspector {
                 put("actions", env.actions.strings()); put("model_images", env.modelImages)
                 put("chat_images", env.chatImages); put("native_preview", env.scenes.isNotEmpty())
                 put("limits", limits)
-                put("source_inputs", emptyList<String>().strings())
+                put("source_inputs", env.inputs.strings())
+                put("batch_checks", listOf("static").strings())
                 put("save_destinations", listOf("private").strings())
             }
             page(filtered, params, context).forEach { (k, v) -> put(k, v) }

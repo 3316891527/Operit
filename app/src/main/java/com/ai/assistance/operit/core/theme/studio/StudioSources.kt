@@ -19,10 +19,12 @@ internal object StudioSources {
     private const val PAGE_BYTES = 16 * 1024
     private val jsonFiles = setOf(THEME, MANIFEST)
 
-    fun canonical(bundle: ThemeScriptBundle, file: String): String = when (file) {
-        THEME -> json.encodeToString(bundle.manifest.appearance)
-        MANIFEST -> json.encodeToString(bundle.manifest)
-        bundle.manifest.entry -> bundle.source
+    fun canonical(bundle: ThemeScriptBundle, file: String) = canonical(bundle.manifest, bundle.source, file)
+
+    fun canonical(manifest: ThemeScriptManifest, source: String, file: String): String = when (file) {
+        THEME -> json.encodeToString(manifest.appearance)
+        MANIFEST -> json.encodeToString(manifest)
+        manifest.entry -> source
         else -> reject("INVALID_ARGUMENT", "File is not a project source")
     }
 
@@ -36,7 +38,7 @@ internal object StudioSources {
         put("budget", e.budget.name); put("maximum", e.maximum); put("used", e.used); put("incoming", e.incoming)
     })
 
-    private fun text(draft: ThemeStudioDraft, file: String): String {
+    fun text(draft: ThemeStudioDraft, file: String): String {
         val current = canonical(draft.bundle, file)
         val buffer = draft.sources[file] ?: return current
         return if (buffer.pending || buffer.canonical == current) buffer.text else current

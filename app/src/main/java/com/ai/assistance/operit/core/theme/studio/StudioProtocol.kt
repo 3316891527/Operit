@@ -43,7 +43,7 @@ internal object StudioProtocol {
             }.strings())
             put("parameters", definitions.getValue("params_$action"))
             if (action == "project_save") put("available_destinations", listOf("private").strings())
-            if (action == "source_write") put("available_inputs", listOf("text").strings())
+            if (action == "source_write") put("available_inputs", listOf("text", "android", "content").strings())
             put("units", "page: limit 1..50, cursor; line/column: 1-based UTF-16; path: (string|int)[]; time_ms: ms")
         }
     }
