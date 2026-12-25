@@ -3,6 +3,14 @@ package com.ai.assistance.operit.core.tools.javascript
 import org.json.JSONObject
 import org.json.JSONTokener
 
+/** JS 序列化后再次区分源码与媒体标记。真实媒体由调用上下文交付，不解释源码中的标签。 */
+internal fun packageResultText(toolName: String, value: String): String {
+    if (toolName != "operit_editor:operit_editor" || '<' !in value || !value.startsWith('{')) return value
+    val body = runCatching { JSONObject(value) }.getOrNull() ?: return value
+    if (body.optInt("api_version") != 1 || !body.has("action") || !body.has("diagnostics")) return value
+    return value.replace("<", "\\u003c")
+}
+
 internal data class JsExecutionFailure(
     val message: String,
     val dataText: String

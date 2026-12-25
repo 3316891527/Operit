@@ -7,6 +7,12 @@ import com.ai.assistance.operit.core.config.SystemToolPrompts
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandExecutor
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandDispatcher
 import com.ai.assistance.operit.core.tools.commands.PlatformPackageInstaller
+import com.ai.assistance.operit.core.tools.commands.studio.StudioCommands
+import com.ai.assistance.operit.core.theme.studio.StudioEnvironment
+import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
+import com.ai.assistance.operit.data.preferences.scriptSettings
+import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
+import com.ai.assistance.operit.core.theme.studio.StudioProtocol
 import com.ai.assistance.operit.core.tools.commands.theme.ThemeSettingsTools
 import com.ai.assistance.operit.core.tools.commands.waifu.WaifuSettingsTools
 import com.ai.assistance.operit.core.tools.skill.SkillManager
@@ -303,6 +309,25 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
         ).execute(target, parameters)
     }
 
+    StudioCommands.available.forEach { action ->
+        handler.registerTool(
+            name = StudioProtocol.PREFIX + action,
+            descriptionGenerator = { "Operit Theme Studio: $action" },
+            executor = { tool ->
+                val caller = ToolExecutionManager.currentToolRuntimeContext()
+                val access = resolveCurrentRoleCardToolAccess()
+                val allowed = StudioCommands.available.filterTo(linkedSetOf()) { item ->
+                    isProxyTargetAllowedForRoleCard(StudioProtocol.PREFIX + item, emptyList(), access)
+                }
+                StudioCommands.execute(tool, StudioEnvironment(
+                    chatId = caller?.callerChatId, cardId = caller?.callerCardId, actions = allowed,
+                    modelImages = caller?.mediaTurn?.modelImages == true,
+                    chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
+                    settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
+                ))
+            },
+        )
+    }
     val themeSettingsTools = ThemeSettingsTools(context)
     ThemeSettingsTools.toolNames.forEach { name ->
         handler.registerTool(

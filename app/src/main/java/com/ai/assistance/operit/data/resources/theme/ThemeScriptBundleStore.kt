@@ -31,6 +31,7 @@ data class ThemeScriptBundle(
 )
 
 object ThemeScriptBundleStore {
+    val presetIds = setOf("forest", "paper")
     private val svgTags = setOf(
         "svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
         "defs", "linearGradient", "radialGradient", "stop", "clipPath", "title", "desc",
@@ -38,7 +39,7 @@ object ThemeScriptBundleStore {
 
     /** 内置模板和导入包使用相同模型与校验，不向角色主题直接写入。 */
     fun readPreset(assets: AssetManager, id: String): ThemeScriptBundle {
-        require(id in setOf("forest", "paper")) { "Unknown theme preset" }
+        require(id in presetIds) { "Unknown theme preset" }
         val root = "theme-script/presets/$id"
         fun bytes(path: String, budget: ThemeResourceLimit): ByteArray =
             assets.open("$root/$path").use { readLimited(it, budget.maximum.toInt(), budget, resource = path) }

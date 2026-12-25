@@ -227,6 +227,21 @@ fun getJsToolsDefinition(): String {
                 }
             };
         }
+        // 异步命令必须捕获原调用，不能读取全局当前会话。
+        function __operitCreateSettingsExec(toolCall) {
+            // 结构化参数逐项传递，禁止拼接和重新分词。
+            return (args) => {
+                if (!Array.isArray(args)) {
+                    throw new Error('SoftwareSettings.exec: args must be a string array; use [] for help.');
+                }
+                for (let index = 0; index < args.length; index++) {
+                    if (typeof args[index] !== 'string') {
+                        throw new Error('SoftwareSettings.exec: args[' + index + '] must be a string.');
+                    }
+                }
+                return toolCall("execute_cli_command", { args: JSON.stringify(args) });
+            };
+        }
         var Tools = {
             // 文件系统操作
             Files: __operitCreateFileTools(toolCall),
@@ -983,18 +998,7 @@ fun getJsToolsDefinition(): String {
             },
             // 软件设置
             SoftwareSettings: {
-                // 结构化参数逐项传递，禁止拼接和重新分词。
-                exec: (args) => {
-                    if (!Array.isArray(args)) {
-                        throw new Error('SoftwareSettings.exec: args must be a string array; use [] for help.');
-                    }
-                    for (let index = 0; index < args.length; index++) {
-                        if (typeof args[index] !== 'string') {
-                            throw new Error('SoftwareSettings.exec: args[' + index + '] must be a string.');
-                        }
-                    }
-                    return toolCall("execute_cli_command", { args: JSON.stringify(args) });
-                },
+                exec: __operitCreateSettingsExec(toolCall),
                 readEnvironmentVariable: (key) => {
                     return toolCall("read_environment_variable", { key: String(key ?? "") });
                 },

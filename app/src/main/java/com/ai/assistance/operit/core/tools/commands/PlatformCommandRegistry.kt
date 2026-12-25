@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.core.tools.commands
 
+import com.ai.assistance.operit.core.theme.studio.StudioProtocol
+import com.ai.assistance.operit.core.tools.commands.studio.StudioCommands
+
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -14,6 +17,7 @@ internal data class PlatformCommandSpec(
     val jsonBody: Boolean = false,
     val bodyRequired: Boolean = false,
     val fixedParameters: Map<String, String> = emptyMap(),
+    val studioAction: String? = null,
 ) {
     val usage: String get() = buildString {
         append(path)
@@ -97,7 +101,7 @@ internal object PlatformCommandRegistry {
         command("tool list", "@list", "查询实际工具目录及参数 / Discover live tools", optional = listOf("query")),
         command("tool show", "@show", "查看工具的实际参数 / Show live tool parameters", listOf("tool_name")),
         command("tool exec", "@tool", "执行现有宿主或包工具 / Execute a host or package tool", listOf("tool_name"), jsonBody = true),
-    )
+    ) + StudioCommands.specs
 
     /** 仅解析首位输出选项，正文中的 --json、空格、空串和换行保持原样。 */
     fun parse(rawArgs: List<String>): PlatformCommandRequest {
@@ -115,6 +119,12 @@ internal object PlatformCommandRegistry {
         val spec = commands.singleOrNull { it.path == path }
             ?: throw IllegalArgumentException("Unknown command: $path. Use [] for help.")
         val values = args.drop(2)
+        // 工作室保留整份正文，授权后的内部入口统一解码；绝不把嵌套类型展平成字符串。
+        spec.studioAction?.let { action ->
+            require(values.size <= 1) { "INVALID_ARGUMENT: ${spec.usage}" }
+            val raw = values.singleOrNull() ?: "{}"
+            return PlatformCommandRequest.Invoke(StudioProtocol.PREFIX + action, mapOf("params" to raw), json)
+        }
         require(values.size >= spec.arguments.size) { "Usage: ${spec.usage}" }
         val parameters = LinkedHashMap(spec.fixedParameters)
         spec.arguments.forEachIndexed { index, name -> parameters[name] = values[index] }

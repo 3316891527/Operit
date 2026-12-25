@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
-import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
+import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.resolved
 import androidx.compose.foundation.background
@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContext
-import com.ai.assistance.operit.data.theme.script.ThemeScriptSettings
 import com.ai.assistance.operit.data.theme.script.ThemeScriptViewport
 import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
@@ -143,14 +142,7 @@ fun themeScriptContext(
         appearance = appearance,
         viewport = viewport,
         colors = themeColorTokens(applyThemePalette(colors, appearance.palette, dark)),
-        settings = ThemeScriptSettings(
-            strings = values.strings.filterKeys { !it.endsWith("_uri") && !it.endsWith("_path") && it != "custom_chat_title" },
-            // 只读兼容旧脚本：旧总开关表示双方同时开启，不写回主题草稿。
-            booleans = values.booleans + BubbleSideSetting.entries.associate { setting ->
-                setting.legacy to (values.boolean(setting.user) == true && values.boolean(setting.ai) == true)
-            },
-            ints = values.ints, floats = values.floats,
-        ),
+        settings = values.scriptSettings(),
     )
 }
 

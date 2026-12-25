@@ -1,0 +1,50 @@
+package com.ai.assistance.operit.core.tools.commands.studio
+
+import com.ai.assistance.operit.core.theme.studio.*
+import com.ai.assistance.operit.core.tools.StudioResultData
+import com.ai.assistance.operit.core.tools.commands.PlatformCommandExecutor
+import com.ai.assistance.operit.core.tools.commands.PlatformCommandSpec
+import com.ai.assistance.operit.core.tools.protocol.AITool
+import com.ai.assistance.operit.core.tools.protocol.ToolResult
+import kotlinx.serialization.json.*
+
+internal object StudioCommands {
+    val available = setOf("inspect")
+    val specs by lazy {
+        available.map { action ->
+            val definition = StudioProtocol.actions.getValue(action).jsonObject
+            PlatformCommandSpec(
+                path = "theme_studio $action", target = "@studio:$action",
+                description = definition.text("rule").orEmpty().substringBefore('。'),
+                jsonBody = true, bodyRequired = definition.text("base") !in setOf("—", "T"), studioAction = action,
+            )
+        }
+    }
+
+    fun execute(tool: AITool, env: StudioEnvironment): ToolResult {
+        val action = tool.name.removePrefix(StudioProtocol.PREFIX)
+        val header = mutableMapOf<String, JsonElement>(
+            "api_version" to JsonPrimitive(StudioProtocol.VERSION), "action" to JsonPrimitive(action),
+            "warnings" to JsonArray(emptyList()), "diagnostics" to JsonArray(emptyList()),
+        )
+        return try {
+            if (action !in env.actions) reject("PERMISSION_DENIED", "Action unavailable")
+            val inputs = tool.parameters.filterNot { it.name in PlatformCommandExecutor.contextParameterNames }
+            val raw = inputs.singleOrNull()?.takeIf { it.name == "params" }?.value
+                ?: reject("INVALID_ARGUMENT", "Expected a single params object")
+            val params = StudioProtocol.decode(action, raw)
+            listOf("project_id", "request_id").forEach { key -> params[key]?.let { header[key] = it } }
+            val output = when (action) {
+                "inspect" -> StudioInspector.inspect(params, env)
+                else -> reject("UNSUPPORTED_CAPABILITY", "Action not installed")
+            }
+            ToolResult(tool.name, true, StudioResultData(JsonObject(header + output)))
+        } catch (e: StudioFailure) {
+            val error = buildJsonObject {
+                put("code", e.code); put("changed", false); put("retryable", false)
+                e.details.forEach { (k, v) -> put(k, v) }
+            }
+            ToolResult(tool.name, false, StudioResultData(JsonObject(header + error)), e.message)
+        }
+    }
+}

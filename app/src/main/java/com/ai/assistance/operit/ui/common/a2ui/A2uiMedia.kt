@@ -30,6 +30,10 @@ import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackException
 import com.google.android.exoplayer2.Player
 import com.google.android.exoplayer2.ui.PlayerView
+import com.ai.assistance.operit.core.theme.studio.StudioMediaTurn
+import com.ai.assistance.operit.data.theme.studio.StudioImageStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 private enum class MediaStage { Waiting, Loading, Ready, Failed }
@@ -37,6 +41,25 @@ private enum class MediaStage { Waiting, Loading, Ready, Failed }
 /** 资源和类型共同决定授权范围。换源后从占位开始，不能把原播放器绑定到下一条资源。 */
 @Composable
 internal fun CardMedia(kind: String, url: String, title: String, modifier: Modifier = Modifier) {
+    if (kind == "Image" && url.startsWith(StudioMediaTurn.SCHEME)) {
+        val chat = LocalA2uiOwner.current?.chatId
+        key(chat, url) {
+            var failed by remember { mutableStateOf(false) }
+            val file by produceState<java.io.File?>(null) {
+                value = withContext(Dispatchers.IO) {
+                    chat?.let { StudioImageStore.preview(it, url.removePrefix(StudioMediaTurn.SCHEME)) }
+                }
+                failed = value == null
+            }
+            if (file != null && !failed) {
+                AsyncImage(model = file, contentDescription = title, contentScale = ContentScale.Fit,
+                    modifier = modifier.fillMaxWidth().heightIn(min = 96.dp, max = 560.dp), onError = { failed = true })
+            } else if (failed) {
+                Text(stringResource(R.string.a2ui_media_failed), color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        return
+    }
     key(kind, url) {
         var stage by remember { mutableStateOf(MediaStage.Waiting) }
         val host = remember { if (A2uiProtocol.safeUrl(url)) URI(url).host else null }
