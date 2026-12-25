@@ -73,5 +73,8 @@ internal class StudioEditors(private val dispatcher: CoroutineDispatcher) {
             if (!status.scriptDirty && !status.busy) role.refresh(reference)
         }
     }
-    companion object { val live = StudioEditors(Dispatchers.Main.immediate) }
+    companion object {
+        // 仅在线编辑器需要 Android 主线程；构造独立注册表时不能触发平台调度器初始化。
+        val live by lazy { StudioEditors(Dispatchers.Main.immediate) }
+    }
 }

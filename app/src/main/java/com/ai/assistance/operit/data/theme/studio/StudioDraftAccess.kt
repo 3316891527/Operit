@@ -53,8 +53,16 @@ internal object StudioDraftAccess {
         val revision = version(file)
         revision to if (revision == "absent") null else ThemeStudioDraftStore.read(file)
     }
-    suspend fun save(file: File, expected: String, draft: ThemeStudioDraft, key: String? = null,
-        editors: StudioEditors = StudioEditors.live): String = locked(file) {
+    // 手动保存仅核对文件版本；不能为未使用的默认参数初始化在线编辑器。
+    suspend fun save(file: File, expected: String, draft: ThemeStudioDraft): String =
+        write(file, expected, draft) { replace -> replace() }
+
+    suspend fun save(file: File, expected: String, draft: ThemeStudioDraft, key: String,
+        editors: StudioEditors = StudioEditors.live): String =
+        write(file, expected, draft) { replace -> editors.publish(key, replace) }
+
+    private suspend fun write(file: File, expected: String, draft: ThemeStudioDraft,
+        commit: suspend (() -> Unit) -> Unit): String = locked(file) {
         compare(file, expected)
         val temporary = File.createTempFile("candidate-", ".zip", requireNotNull(file.parentFile))
         try {
@@ -64,10 +72,9 @@ internal object StudioDraftAccess {
                 reject("VERIFY_FAILED", "Draft failed readback")
             }
             val revision = version(temporary)
-            fun publish() {
+            commit {
                 Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             }
-            if (key == null) publish() else editors.publish(key, ::publish)
             if (version(file) != revision) reject("COMMIT_UNKNOWN", "Draft readback changed")
             revision
         } finally { temporary.delete() }
