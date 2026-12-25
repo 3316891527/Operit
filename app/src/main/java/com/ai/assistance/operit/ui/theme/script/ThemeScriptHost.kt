@@ -55,6 +55,7 @@ internal sealed interface ThemeScriptState {
     data class Failed(val message: String) : ThemeScriptState
 }
 
+internal val LocalCaptureGifTime = compositionLocalOf<Int?> { null }
 internal val LocalThemeScriptState = compositionLocalOf<ThemeScriptState> { ThemeScriptState.Disabled }
 
 /** 主界面和草稿预览各自提供快照，异步结果只写回对应的求值会话。 */
@@ -76,7 +77,8 @@ fun ThemeScriptHost(
     var state by remember(uri, preview) {
         mutableStateOf<ThemeScriptState>(if (uri == null && draft == null) ThemeScriptState.Disabled else ThemeScriptState.Loading)
     }
-    LaunchedEffect(uri, input, draft) {
+    val captureTime = LocalCaptureGifTime.current
+    LaunchedEffect(uri, input, draft, captureTime) {
         if (uri == null && draft == null) return@LaunchedEffect
         kotlinx.coroutines.delay(75)
         try {
@@ -86,6 +88,9 @@ fun ThemeScriptHost(
                     ThemeScriptBundleStore.validate(draft)
                     prepared.loadDraft(draft, File(context.cacheDir, "theme-fonts"))
                 }
+            }
+            if (captureTime != null) withContext(Dispatchers.Default) {
+                loaded.images.values.filterIsInstance<ThemeGif>().distinct().forEach { it.freezeAt(captureTime) }
             }
             val base = loaded.bundle.manifest.appearance
             val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input.copy(

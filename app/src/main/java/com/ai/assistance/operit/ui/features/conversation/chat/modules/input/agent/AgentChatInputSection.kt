@@ -1678,7 +1678,8 @@ internal fun AgentModelSelectorPopup(
 
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
-    val inputMenuToggles = InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
+    val inputMenuToggles = if (com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture.current) emptyList() else
+        InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
         InputMenuTogglePluginRegistry.createToggles(
             params = InputMenuToggleHookParams(
                 context = context,
@@ -2186,7 +2187,8 @@ internal fun AgentExtraSettingsPopup(
     var showToolPromptManagerDialog by remember { mutableStateOf(false) }
     var infoPopupContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
-    val inputMenuToggles = InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
+    val inputMenuToggles = if (com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture.current) emptyList() else
+        InputMenuTogglePluginRegistry.changeVersion.collectAsState().value.let {
         InputMenuTogglePluginRegistry.createToggles(
             params = InputMenuToggleHookParams(
                 context = context,

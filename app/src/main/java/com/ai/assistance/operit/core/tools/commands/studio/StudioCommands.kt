@@ -37,6 +37,11 @@ internal object StudioCommands {
             val params = StudioProtocol.decode(action, raw)
             listOf("project_id", "request_id").forEach { key -> params[key]?.let { header[key] = it } }
             if (action == "batch_edit") {
+                if (params.text("check") == "full" && ("validate" !in env.actions ||
+                    env.authorizeStep?.invoke("validate", buildJsonObject {
+                        put("project_id", params.getValue("project_id")); put("expected_revision", params.getValue("expected_revision"))
+                        put("level", "full")
+                    }) != true)) reject("PERMISSION_DENIED", "Full validation not authorized")
                 params.getValue("steps").jsonArray.forEachIndexed { index, step ->
                     val name = requireNotNull(step.jsonObject.text("action"))
                     val body = step.jsonObject.getValue("params").jsonObject

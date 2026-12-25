@@ -14,6 +14,7 @@ import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
 import com.ai.assistance.operit.data.theme.script.*
 import com.ai.assistance.operit.data.theme.studio.StudioInputs
 import com.ai.assistance.operit.data.theme.studio.AndroidStudioAssets
+import com.ai.assistance.operit.data.theme.studio.AndroidStudioPreview
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
 import com.ai.assistance.operit.data.theme.studio.StudioVault
@@ -34,12 +35,21 @@ internal class AndroidStudioProjects(
     private val targets = PlatformSettingsTargets(context)
     private val preferences = UserPreferencesManager.getInstance(context)
     private var applied: String? = null
+    private lateinit var snapshot: ThemePreferenceValues
+    private fun environment(target: StudioBinding, params: JsonObject) =
+        StudioRenderEnvironment.select(target, snapshot, params) {
+            val resources = context.resources
+            val metrics = resources.displayMetrics
+            ThemeScriptViewport.fromPixels(metrics.widthPixels, metrics.heightPixels, metrics.density, resources.configuration.fontScale)
+        }
     private lateinit var draft: File
 
     fun projects(): StudioProjects {
         val chat = env.chatId?.takeIf(String::isNotBlank) ?: reject("PERMISSION_DENIED", "Conversation required")
         val scope = fingerprint(chat, env.cardId.orEmpty())
-        return StudioProjects(StudioVault(context.filesDir, scope), this, scope, AndroidStudioAssets(context, inputs, turn))
+        val assets = AndroidStudioAssets(context, inputs, turn)
+        val debug = StudioNativePreview.runtime?.let { StudioDebug(StudioAnalysis(it, assets), ::environment) }
+        return StudioProjects(StudioVault(context.filesDir, scope), this, scope, assets, debug, AndroidStudioPreview(context.cacheDir, turn))
     }
 
     private fun version(file: File): String {
@@ -69,6 +79,7 @@ internal class AndroidStudioProjects(
             is ActivePrompt.CharacterGroup -> preferences.resolveThemePreferenceSnapshot(characterGroupId = prompt.id).values
             null -> reject("TARGET_NOT_FOUND", "Global user profile is not a script target")
         }
+        snapshot = values
         val layout = preferences.chatLayoutSettings.first()
         val revision = fingerprint(ThemeCommandRevision.of(target.type, target.id, values), layout.toString())
         draft = ThemeStudioDraftStore.fileFor(context.filesDir, "${target.type}:${target.id}")

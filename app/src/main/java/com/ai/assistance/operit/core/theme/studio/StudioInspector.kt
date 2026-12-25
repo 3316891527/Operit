@@ -84,6 +84,9 @@ internal object StudioInspector {
             put("request_bytes", StudioProtocol.MAX_REQUEST_BYTES)
             put("page_items", 50); put("batch_steps", 16); put("text_bytes", 16 * 1024)
             put("gallery_items", 12); put("frames", 12); put("font_ids", 4); put("image_edge_px", 1440)
+            put("preview_pixels", 6_000_000); put("preview_edge_px", 4096)
+            put("width_dp", buildJsonArray { add(240); add(1600) }); put("height_dp", buildJsonArray { add(320); add(2400) })
+            put("density", buildJsonArray { add(0.5); add(6) }); put("font_scale", buildJsonArray { add(0.5); add(3) })
             put("gif_preview_pixels", 8_000_000); put("font_sample_rows", 32); put("font_sample_pages", 4)
             put("font_sample_text_utf16", 256); put("font_sample_max_sp", 96)
         }
@@ -94,7 +97,7 @@ internal object StudioInspector {
                 fun addTargets(kind: String, ids: Set<String>) = ids.forEach { id ->
                     add(buildJsonObject {
                         put("id", id); put("kind", kind); put("compatibility_only", id == "page.tokenConfig")
-                        put("writable", id != "page.tokenConfig"); put("capturable", false)
+                        put("writable", id != "page.tokenConfig"); put("capturable", env.scenes.any { id in StudioScene.targets[it].orEmpty() })
                     })
                 }
                 addTargets("surfaces", ThemeScriptContract.surfaceIds)
@@ -103,7 +106,7 @@ internal object StudioInspector {
                 addTargets("palette", ThemeScriptContract.colorTokens)
             }
             "fields" -> fields(params)
-            "scenes" -> env.scenes.map { item(it, "scene") }
+            "scenes" -> env.scenes.map(StudioScene::describe)
             "presets" -> env.presets.map { item(it, "preset") }
             "settings" -> with(env.settings()) {
                 strings.keys.map { item(it, "string") } + booleans.keys.map { item(it, "boolean") } +
@@ -130,7 +133,7 @@ internal object StudioInspector {
                 put("chat_images", env.chatImages); put("native_preview", env.scenes.isNotEmpty())
                 put("limits", limits)
                 put("source_inputs", env.inputs.strings())
-                put("batch_checks", listOf("static").strings())
+                put("batch_checks", (if ("validate" in env.actions) listOf("static", "full") else listOf("static")).strings())
                 put("save_destinations", listOf("private").strings())
             }
             page(filtered, params, context).forEach { (k, v) -> put(k, v) }

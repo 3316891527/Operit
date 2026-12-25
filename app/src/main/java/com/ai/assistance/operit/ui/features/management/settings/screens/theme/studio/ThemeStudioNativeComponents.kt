@@ -76,7 +76,7 @@ internal fun NativeComponentSamples(state: ThemeStudioState?) {
 
 @Composable
 private fun SamplePick(state: ThemeStudioState?, id: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    if (state == null) Box(modifier) { content() } else StudioPick(state, id, modifier, content)
+    if (state == null) Box(modifier.captureTarget(id)) { content() } else StudioPick(state, id, modifier, content)
 }
 
 @Composable
@@ -100,7 +100,7 @@ private fun NativeComponentRows(state: ThemeStudioState?) {
         CompactToolDisplay("read_file", "<param name=\"path\">theme.json</param>", themeScriptContentColor("toolCard", MaterialTheme.colorScheme.onSurface), enableDialog = false)
     }
     SamplePick(state, "button") {
-        ThemeScriptButton(onClick = {}, enabled = state?.previewState != "disabled") { Text(stringResource(R.string.studio_sample_button)) }
+        ThemeScriptButton(onClick = {}, enabled = (state?.previewState ?: captureState()) != "disabled") { Text(stringResource(R.string.studio_sample_button)) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemeScriptOutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.theme_appearance_disabled)) }

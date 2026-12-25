@@ -10,6 +10,7 @@ import com.ai.assistance.operit.core.tools.commands.PlatformPackageInstaller
 import com.ai.assistance.operit.core.tools.commands.studio.AndroidStudioProjects
 import com.ai.assistance.operit.core.tools.commands.studio.StudioCommands
 import com.ai.assistance.operit.core.theme.studio.StudioEnvironment
+import com.ai.assistance.operit.core.theme.studio.StudioNativePreview
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
@@ -334,6 +335,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                     modelImages = caller?.mediaTurn?.modelImages == true,
                     chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
                     settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
+                    scenes = if ("preview" in allowed && StudioNativePreview.queue.available) StudioNativePreview.scenes else emptySet(),
                     inputs = if (isProxyTargetAllowedForRoleCard("read_file", emptyList(), access)) setOf("android", "content") else emptySet(),
                     authorizeStep = { name, params ->
                         authorizeStudioOperation(StudioProtocol.PREFIX + name, listOf(ToolParameter("params", params.toString())))

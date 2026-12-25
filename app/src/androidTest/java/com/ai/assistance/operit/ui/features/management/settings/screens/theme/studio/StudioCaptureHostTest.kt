@@ -57,6 +57,19 @@ class StudioCaptureHostTest {
         }
     }
 
+    @Test fun focusIsMeasuredWithinTheSyntheticFrame() {
+        attach()
+        val scene = com.ai.assistance.operit.core.theme.studio.StudioScene("components", null,
+            "button", "disabled", null, true, 0, 320)
+        val input = sample("R2", "#112233").copy(scene = "components", options = scene)
+        val frame = runBlocking { queue.capture(input, 15000) { true } }
+        try {
+            val area = requireNotNull(input.area)
+            assertTrue(area.x >= 0 && area.y >= 0 && area.width > 0 && area.height > 0)
+            assertTrue(area.x + area.width <= frame.width && area.y + area.height <= frame.height)
+        } finally { frame.recycle() }
+    }
+
     @Test fun invalidScriptDoesNotYieldFrame() {
         attach()
         val input = sample("R3", "#112233")

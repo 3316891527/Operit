@@ -17,12 +17,14 @@ internal data class StudioFrameInput(
     val mode: String,
     val inputStyle: String,
     val scene: String,
+    val options: StudioScene? = null,
 ) {
+    @Volatile var area: StudioArea? = null
     val widthPx = (viewport.widthDp * viewport.density).roundToInt()
     val heightPx = (viewport.heightDp * viewport.density).roundToInt()
 
     init {
-        if (scene !in StudioNativePreview.scenes) reject("SCENE_UNAVAILABLE", "No isolated scene")
+        if (scene !in StudioNativePreview.scenes || scene == "pages" && options?.page !in StudioScene.pages) reject("SCENE_UNAVAILABLE", "No isolated scene")
         if (mode !in setOf("light", "dark") || inputStyle !in setOf("classic", "agent")) {
             reject("INVALID_ARGUMENT", "Invalid preview mode")
         }
@@ -46,6 +48,7 @@ internal data class StudioFrameInput(
 }
 
 internal object StudioNativePreview {
-    val scenes = setOf("chat", "components", "navigation")
+    @Volatile var runtime: StudioScriptRuntime? = null
+    val scenes = StudioScene.targets.keys
     val queue = StudioCaptureQueue<StudioFrameInput, Bitmap> { it.recycle() }
 }

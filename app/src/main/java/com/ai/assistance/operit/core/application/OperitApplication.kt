@@ -133,6 +133,8 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         appStartupTimeMs = startTime
         instance = this
         AppLogger.bindContext(this)
+        com.ai.assistance.operit.core.theme.studio.StudioNativePreview.runtime =
+            com.ai.assistance.operit.ui.theme.script.StudioScriptRuntimeImpl(java.io.File(cacheDir, "theme-fonts"))
         com.ai.assistance.operit.terminal.TerminalManager.setLocalSessionInitializer { context ->
             com.ai.assistance.operit.core.terminal.commands.NativeTerminalCommands.sessionInitializer(context)
         }

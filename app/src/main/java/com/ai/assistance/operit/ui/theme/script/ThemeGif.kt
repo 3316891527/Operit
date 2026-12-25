@@ -75,9 +75,22 @@ internal class ThemeGif(bytes: ByteArray, pixels: Long) : ThemeScriptImage, Draw
     /** 取色时冻结当前帧，取样和手指下的图片使用同一份像素。 */
     fun sample(): AndroidBitmap = drawable.currentFrame
 
+    private var fixed = false
+
+    /** 仅合成样例使用独立的解码器，按指定时间定帧，不参与实时播放。 */
+    fun freezeAt(timeMs: Int) {
+        check(readers == 0)
+        fixed = true
+        drawable.stop()
+        val time = timeMs % maxOf(1, drawable.duration)
+        drawable.seekToPositionAndGet(time).recycle()
+        require(drawable.error == GifError.NO_ERROR)
+        revision++
+    }
+
     fun acquire() {
         readers++
-        if (readers == 1 && frameCount > 1) {
+        if (!fixed && readers == 1 && frameCount > 1) {
             drawable.callback = this
             drawable.start()
         }

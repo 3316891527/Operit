@@ -774,6 +774,10 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 `asset_view` 支持单图、带编号的联系表和 GIF 分镜；`font_sample` 在 Android 排版字体样张。图片坐标为 `[左, 上, 宽, 高]`。`delivery` 可选 `model`、`chat` 或 `both`，需当轮具备相应能力。预览图不等于导入原件。`batch_edit` 用 `steps` 将素材导入与源码引用合并成一次编辑，步骤只带 `action` 和 `params`，不能嵌套或单独传版本。`history_diff` 用 `from_revision` 与可选的 `to_revision` 查看差异。
 
+用 `validate` 指定 `level: syntax` 可单独检查某个文件，`static` 检查工程并编译脚本但不执行，`full` 默认实际求值浅色和深色。检查命令执行成功还要查看 `valid`。`batch_edit` 的 `check: full` 在提交前执行同样的检查。`resolve` 指定 `mode` 和可选的 `path`，对比 `base`、`mode_input` 和 `resolved`，区分模式覆盖与脚本改写。
+
+前台宿主可用时用 `inspect` 的 `scenes` 查询可取景的样例、焦点、状态与菜单。`preview` 使用独立 Compose 样例，默认浅色与深色；`compare_to` 指定历史版本，按 `frames[].side` 区分 `before` 和 `after`。例如选择 `scene: chat`、`focus: assistantMessage`、`crop: focus` 可只看助手气泡区域。`time_ms` 按每个 GIF 自身时长循环定帧，不代表连续播放。`pages` 目前仅开放 `page.aiChat`。窗口玻璃与外部背景不在样例中。退到后台、页面不支持或版本已变化时不交付旧图。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)

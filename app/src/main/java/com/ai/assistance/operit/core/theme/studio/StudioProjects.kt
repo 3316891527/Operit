@@ -24,10 +24,12 @@ internal class StudioProjects(
     private val host: StudioProjectHost,
     private val scope: String,
     private val assetPort: StudioAssetPort? = null,
+    private val debug: StudioDebug? = null,
+    private val preview: StudioPreviewPort? = null,
 ) {
     companion object {
         val actions = setOf("project_list", "project_open", "project_show", "project_clone", "project_save", "project_delete",
-            "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore", "history_diff", "batch_edit") + StudioAssets.reads + StudioAssets.writes
+            "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore", "history_diff", "batch_edit", "validate", "resolve", "preview") + StudioAssets.reads + StudioAssets.writes
         private const val ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000L
         private fun id() = UUID.randomUUID().toString()
     }
@@ -65,7 +67,66 @@ internal class StudioProjects(
 
     private fun JsonObject.renameItems(name: String) = JsonObject((this - "items") + (name to getValue("items")))
 
-    suspend fun execute(action: String, params: JsonObject, now: Long = System.currentTimeMillis()): JsonObject = vault.transaction(now) {
+    private fun debugger() = debug ?: reject("UNSUPPORTED_CAPABILITY", "Native script runtime not installed")
+
+    private data class Inspection(
+        val project: StudioProject, val target: StudioBinding, val draft: ThemeStudioDraft, val previous: StudioPreviewSide?,
+    )
+
+    private suspend fun inspect(action: String, params: JsonObject, now: Long): JsonObject {
+        val service = debugger()
+        val id = requireNotNull(params.text("project_id"))
+        val snapshot = vault.transaction(now) {
+            val project = state.projects[id]?.takeIf { it.archivedUntil == null }
+                ?: reject("PROJECT_NOT_FOUND", "Project not in this workspace")
+            val target = host.resolve(project.targetType, project.targetId)
+            if (target.type != project.targetType || target.id != project.targetId) reject("TARGET_CONFLICT", "Project binding changed")
+            val expected = params.text("expected_revision")
+            if (expected != null && expected != project.head.revision) reject("REVISION_CONFLICT", "Private project changed") {
+                put("expected_revision", expected); put("current_revision", project.head.revision)
+                put("changed_files", project.head.files.strings()); put("next_action", "project_show")
+            }
+            val previous = params.text("compare_to")?.let { revision ->
+                StudioPreviewSide(revision, "before", read(project.revision(revision)))
+            }
+            Inspection(project, target, read(project.head), previous)
+        }
+        val revision = snapshot.project.head.revision
+        val stamp = fingerprint(scope, id, revision)
+        val env = if ((params.text("level") ?: "full") == "full") service.environment(snapshot.target, params) else null
+        if (action == "preview") {
+            val renderer = preview ?: reject("PREVIEW_HOST_UNAVAILABLE", "Native preview unavailable")
+            val scene = StudioScene.from(params)
+            val current = StudioPreviewSide(revision, if (snapshot.previous == null) "current" else "after", snapshot.draft)
+            val plan = StudioPreviewPlan(scope, id, checkNotNull(env), scene, StudioAnalysis.modes(params),
+                listOfNotNull(snapshot.previous, current), params.text("delivery") ?: "model")
+            // 等待绘制期间释放工程锁；每次捕获与交付前重新核对当前快照。
+            val output = renderer.render(plan) {
+                vault.transaction(System.currentTimeMillis()) {
+                    val latest = state.projects[id]
+                    if (latest == null || latest.archivedUntil != null || latest.head.revision != revision) false
+                    else {
+                        val target = host.resolve(latest.targetType, latest.targetId)
+                        target.type == latest.targetType && target.id == latest.targetId &&
+                            service.environment(target, params).id == plan.env.id
+                    }
+                }
+            }
+            return JsonObject(output + ("revision" to JsonPrimitive(revision)))
+        }
+        val report = service.analysis.check(snapshot.draft, params, env, stamp)
+        val data = if (action == "validate") report.body else {
+            report.requireValid()
+            StudioResolution.describe(snapshot.draft.bundle.manifest.appearance,
+                report.results.getValue(requireNotNull(params.text("mode"))), params, checkNotNull(env), stamp)
+        }
+        return JsonObject(data + ("revision" to JsonPrimitive(revision)))
+    }
+
+    suspend fun execute(action: String, params: JsonObject, now: Long = System.currentTimeMillis()): JsonObject =
+        if (action in setOf("validate", "resolve", "preview")) inspect(action, params, now) else transact(action, params, now)
+
+    private suspend fun transact(action: String, params: JsonObject, now: Long): JsonObject = vault.transaction(now) {
         val project = params.text("project_id")?.let { key ->
             state.projects[key]?.takeIf { it.archivedUntil == null || it.archivedUntil > now }
                 ?: reject("PROJECT_NOT_FOUND", "Project not in this workspace")
@@ -167,6 +228,19 @@ internal class StudioProjects(
                 val port = assetPort ?: reject("UNSUPPORTED_CAPABILITY", "Asset host unavailable")
                 val edit = StudioBatch.run(read(head), action, params, port, host::source)
                 if (params.flag("dry_run")) return@transaction JsonObject(basis + edit.output)
+                if (action == "batch_edit" && (debug != null || params.text("check") == "full")) {
+                    val service = debugger()
+                    val level = params.text("check") ?: "static"
+                    val environment = if (level == "full") service.environment(target, params) else null
+                    try {
+                        service.analysis.check(edit.draft, params, environment, checkNotNull(digest), level).requireValid()
+                    } catch (e: StudioFailure) {
+                        val steps = params.getValue("steps").jsonArray
+                        val file = e.details["diagnostics"]?.jsonArray?.firstOrNull()?.jsonObject?.text("file")
+                        val index = steps.indexOfLast { file != null && it.jsonObject.getValue("params").jsonObject.text("file") == file }
+                        throw e.at("step_index", if (index >= 0) index else steps.lastIndex)
+                    }
+                }
                 val files = edit.output.getValue("changed_files").jsonArray.map { it.jsonPrimitive.content }
                 val assets = edit.output.getValue("changed_assets").jsonArray.map { it.jsonPrimitive.content }
                 val next = if (!edit.output.flag("changed")) current else current.add(

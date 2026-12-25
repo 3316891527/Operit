@@ -12,6 +12,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.ai.assistance.operit.core.theme.studio.StudioArea
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -74,11 +78,14 @@ private fun StudioCaptureScene(
     val density = remember { Density(input.viewport.density, input.viewport.fontScale) }
     val layer = rememberGraphicsLayer()
     val drawn = remember { CompletableDeferred<Unit>() }
+    val coordinates = remember { CaptureCoordinates(input) }
     CompositionLocalProvider(
         LocalThemePreferenceSnapshot provides snapshot,
         LocalIsThemePagePreview provides true,
         LocalThemePreviewUserName provides "User",
         LocalIsolatedThemeCapture provides true,
+        LocalCaptureCoordinates provides coordinates,
+        LocalCaptureGifTime provides (input.options?.time ?: 0),
         LocalLiquidGlassBackdrop provides null,
         LocalWaterGlassState provides null,
         LocalDensity provides density,
@@ -93,9 +100,10 @@ private fun StudioCaptureScene(
                         Layout(
                             modifier = Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false },
                             content = {
-                                Box(Modifier.fillMaxSize().drawWithContent {
+                                Box(Modifier.fillMaxSize().onGloballyPositioned { coordinates.root = it }.drawWithContent {
                                     if (!drawn.isCompleted && size.width.toInt() == input.widthPx && size.height.toInt() == input.heightPx) {
                                         layer.record { this@drawWithContent.drawContent() }
+                                        coordinates.record()
                                         drawn.complete(Unit)
                                     }
                                 }) { SyntheticScene(input) }
@@ -128,23 +136,66 @@ private fun StudioCaptureScene(
     }
 }
 
+/** 只在合成树内部换算坐标，不读取窗口位置或设备截图。 */
+private class CaptureCoordinates(val input: StudioFrameInput) {
+    var root: LayoutCoordinates? = null
+    var target: LayoutCoordinates? = null
+    fun record() {
+        val scene = root?.takeIf { it.isAttached } ?: return
+        val item = target?.takeIf { it.isAttached } ?: return
+        val rect = scene.localBoundingBoxOf(item, clipBounds = true)
+        val x = rect.left.roundToInt().coerceIn(0, input.widthPx)
+        val y = rect.top.roundToInt().coerceIn(0, input.heightPx)
+        val w = rect.right.roundToInt().coerceIn(0, input.widthPx) - x
+        val h = rect.bottom.roundToInt().coerceIn(0, input.heightPx) - y
+        if (w > 0 && h > 0) input.area = StudioArea(x, y, w, h)
+    }
+}
+
+private val LocalCaptureCoordinates = staticCompositionLocalOf<CaptureCoordinates?> { null }
+
+@Composable
+internal fun Modifier.captureTarget(id: String): Modifier {
+    val coordinates = LocalCaptureCoordinates.current ?: return this
+    return if (coordinates.input.options?.focus == id) onGloballyPositioned { coordinates.target = it } else this
+}
+
+@Composable
+internal fun captureState(): String? = LocalCaptureCoordinates.current?.input?.options?.state
+
+@Composable
+private fun SyntheticChat(input: StudioFrameInput) {
+    val options = input.options
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().weight(1f).padding(8.dp), verticalArrangement = Arrangement.Bottom) {
+                NativeMessageSample(true, stringResource(R.string.studio_preview_user_message), "Operit",
+                    body = { content -> Box(Modifier.captureTarget("userMessage")) { content() } })
+                Spacer(Modifier.height(5.dp))
+                NativeMessageSample(false, stringResource(R.string.studio_preview_assistant_message), "Operit",
+                    expanded = options?.state == "expanded",
+                    body = { content -> Box(Modifier.captureTarget("assistantMessage")) { content() } })
+            }
+            val text = if (options?.state == "filled") stringResource(R.string.studio_preview_user_message) else ""
+            NativeInputSample(TextFieldValue(text), options?.state == "processing") { content ->
+                Box(Modifier.fillMaxWidth().captureTarget("composer")) { content() }
+            }
+        }
+        options?.popup?.let { StudioSamplePopup(it) }
+    }
+}
+
 @Composable
 private fun SyntheticScene(input: StudioFrameInput) {
     val background = MaterialTheme.colorScheme.background
     val content = themeScriptContentColor("background", MaterialTheme.colorScheme.onBackground)
     CompositionLocalProvider(LocalContentColor provides content) {
         Column(Modifier.fillMaxSize().background(background).themeScriptDecoration("background")) {
-            StudioStatusBarPreview(input.mode == "dark")
+            Box(Modifier.fillMaxWidth().captureTarget("statusBar")) { StudioStatusBarPreview(input.mode == "dark") }
             when (input.scene) {
-                "chat" -> {
-                    Column(Modifier.fillMaxWidth().weight(1f).padding(8.dp), verticalArrangement = Arrangement.Bottom) {
-                        NativeMessageSample(true, stringResource(R.string.studio_preview_user_message), "Operit")
-                        Spacer(Modifier.height(5.dp))
-                        NativeMessageSample(false, stringResource(R.string.studio_preview_assistant_message), "Operit")
-                    }
-                    NativeInputSample(TextFieldValue(""), false)
-                }
-                "navigation" -> NativeSidebarSample("Operit")
+                "chat" -> SyntheticChat(input)
+                "pages" -> ThemePageBackground(requireNotNull(input.options?.page)) { SyntheticChat(input) }
+                "navigation" -> Box(Modifier.fillMaxSize().captureTarget("navigation")) { NativeSidebarSample("Operit") }
                 "components" -> NativeComponentSamples(null)
             }
         }

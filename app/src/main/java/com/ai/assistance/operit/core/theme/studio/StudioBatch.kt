@@ -14,7 +14,6 @@ internal object StudioBatch {
         load: (JsonObject) -> String): SourceEdit {
         val batch = action == "batch_edit"
         val dry = !batch && args.flag("dry_run")
-        if (batch && args.text("check") == "full") reject("UNSUPPORTED_CAPABILITY", "Full validation requires a native host")
         val steps = if (batch) args.getValue("steps").jsonArray.map { step ->
             Step(requireNotNull(step.jsonObject.text("action")), step.jsonObject.getValue("params").jsonObject)
         } else listOf(Step(action, args))
