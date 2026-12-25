@@ -34,6 +34,7 @@ import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
+import com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
@@ -115,7 +116,7 @@ fun ThemeScriptHost(
         Box {
             content()
             val failure = state as? ThemeScriptState.Failed
-            if (failure != null) {
+            if (failure != null && !LocalIsolatedThemeCapture.current) {
                 Text(
                     stringResource(R.string.theme_script_error, failure.message),
                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(8.dp),

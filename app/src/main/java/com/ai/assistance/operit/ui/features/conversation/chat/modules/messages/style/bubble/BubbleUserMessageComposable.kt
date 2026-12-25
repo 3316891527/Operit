@@ -78,6 +78,7 @@ import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.ui.theme.applyFontFamilyToTypography
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
+import com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.LocalThemePreviewUserName
 import com.ai.assistance.operit.ui.theme.liquidGlass
@@ -127,8 +128,9 @@ fun BubbleUserMessageComposable(
     val bubbleShowAvatar = themeSnapshot.bubbleUserShowAvatar
     val bubbleWideLayoutEnabled = themeSnapshot.bubbleUserWideLayoutEnabled
     val customUserAvatarUri = themeSnapshot.customUserAvatarUri
-    val globalUserAvatarUri by displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null)
-    val globalUserName by displayPreferencesManager.globalUserName.collectAsState(initial = null)
+    val synthetic = LocalIsolatedThemeCapture.current
+    val globalUserAvatarUri = if (synthetic) null else displayPreferencesManager.globalUserAvatarUri.collectAsState(initial = null).value
+    val globalUserName = if (synthetic) null else displayPreferencesManager.globalUserName.collectAsState(initial = null).value
     val showUserName = themeSnapshot.showUserName
     val avatarShapePref = themeSnapshot.avatarShape
     val avatarCornerRadius = themeSnapshot.avatarCornerRadius

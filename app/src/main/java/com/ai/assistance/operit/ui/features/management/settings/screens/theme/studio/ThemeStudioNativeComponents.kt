@@ -31,31 +31,7 @@ internal fun StudioComponentsPreview(state: ThemeStudioState) {
     }
     var showPanel by remember(state.target.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StudioPick(state, "settingsCard", Modifier.fillMaxWidth()) {
-            ThemeWorkbenchCard(stringResource(R.string.studio_group_settings), icon = Icons.Default.Settings) {
-                ThemeWorkbenchSwitchRow(stringResource(R.string.studio_component_sample), true, onCheckedChange = {})
-            }
-        }
-        StudioPick(state, "listItem", Modifier.fillMaxWidth()) {
-            ThemeScriptSurface("listItem") {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.studio_sample_history)) },
-                    supportingContent = { Text(stringResource(R.string.studio_component_sample)) },
-                    leadingContent = { Icon(Icons.Default.Settings, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurface), supportingColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurfaceVariant), leadingIconColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurface)),
-                )
-            }
-        }
-        StudioPick(state, "toolCard", Modifier.fillMaxWidth()) {
-            CompactToolDisplay("read_file", "<param name=\"path\">theme.json</param>", themeScriptContentColor("toolCard", MaterialTheme.colorScheme.onSurface), enableDialog = false)
-        }
-        StudioPick(state, "button") {
-            ThemeScriptButton(onClick = {}, enabled = state.previewState != "disabled") { Text(stringResource(R.string.studio_sample_button)) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeScriptOutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.theme_appearance_disabled)) }
-            ThemeScriptTextButton(onClick = {}) { Text(stringResource(R.string.studio_sample_action)) }
-        }
+        NativeComponentRows(state)
         if (state.target.id in setOf("dialog", "sheet", "menu")) {
             Box {
                 ThemeScriptButton(onClick = { showPanel = true }) { Text(stringResource(R.string.studio_open_component_preview)) }
@@ -87,5 +63,47 @@ internal fun StudioComponentsPreview(state: ThemeStudioState) {
         Text(state.target.label(), Modifier.padding(24.dp), style = themeScriptTextStyle("sheet", MaterialTheme.typography.titleLarge), textStroke = themeTextStroke("sheet"))
         Text(stringResource(R.string.studio_component_sample), Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
         Spacer(Modifier.height(48.dp))
+    }
+}
+
+/** 捕获宿主不创建人工编辑会话，不提供交互选择或弹窗入口。 */
+@Composable
+internal fun NativeComponentSamples(state: ThemeStudioState?) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        NativeComponentRows(state)
+    }
+}
+
+@Composable
+private fun SamplePick(state: ThemeStudioState?, id: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (state == null) Box(modifier) { content() } else StudioPick(state, id, modifier, content)
+}
+
+@Composable
+private fun NativeComponentRows(state: ThemeStudioState?) {
+    SamplePick(state, "settingsCard", Modifier.fillMaxWidth()) {
+        ThemeWorkbenchCard(stringResource(R.string.studio_group_settings), icon = Icons.Default.Settings) {
+            ThemeWorkbenchSwitchRow(stringResource(R.string.studio_component_sample), true, onCheckedChange = {})
+        }
+    }
+    SamplePick(state, "listItem", Modifier.fillMaxWidth()) {
+        ThemeScriptSurface("listItem") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.studio_sample_history)) },
+                supportingContent = { Text(stringResource(R.string.studio_component_sample)) },
+                leadingContent = { Icon(Icons.Default.Settings, null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurface), supportingColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurfaceVariant), leadingIconColor = themeScriptContentColor("listItem", MaterialTheme.colorScheme.onSurface)),
+            )
+        }
+    }
+    SamplePick(state, "toolCard", Modifier.fillMaxWidth()) {
+        CompactToolDisplay("read_file", "<param name=\"path\">theme.json</param>", themeScriptContentColor("toolCard", MaterialTheme.colorScheme.onSurface), enableDialog = false)
+    }
+    SamplePick(state, "button") {
+        ThemeScriptButton(onClick = {}, enabled = state?.previewState != "disabled") { Text(stringResource(R.string.studio_sample_button)) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemeScriptOutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.theme_appearance_disabled)) }
+        ThemeScriptTextButton(onClick = {}) { Text(stringResource(R.string.studio_sample_action)) }
     }
 }

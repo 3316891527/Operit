@@ -49,6 +49,7 @@ import com.ai.assistance.operit.ui.features.support.onboarding.screens.WelcomeSc
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingState
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.LocalMcpLoadingState
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingStateRegistry
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.StudioCaptureHost
 import com.ai.assistance.operit.ui.theme.OperitTheme
 import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.core.diagnostics.AnrMonitor
@@ -586,6 +587,7 @@ class MainActivity : ComponentActivity() {
             OperitTheme {
                 Box {
                     val onboardingCompleted by agreementPreferences.onboardingCompletedFlow.collectAsState()
+                    if (onboardingCompleted) StudioCaptureHost()
                     if (!onboardingCompleted) {
                         WelcomeScreen(
                             onStart = {
