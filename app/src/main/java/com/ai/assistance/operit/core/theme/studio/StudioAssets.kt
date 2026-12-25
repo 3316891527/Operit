@@ -108,10 +108,11 @@ internal object StudioAssets {
     }
 
     /** 只将契约字段认作静态引用；JS 字面量只能提示风险，不能证明其他分支不会动态引用。 */
-    fun references(draft: ThemeStudioDraft, id: String): JsonObject {
+    fun references(draft: ThemeStudioDraft, id: String, resolved: Map<String, ThemeScriptAppearance> = emptyMap()): JsonObject {
         val bundle = draft.bundle
         val appearance = ThemeScriptContract.json.encodeToJsonElement(ThemeScriptAppearance.serializer(), bundle.manifest.appearance)
         val refs = mutableListOf<JsonObject>()
+        var mode: String? = null
         fun visit(node: JsonElement, path: List<JsonPrimitive>) {
             when (node) {
                 is JsonObject -> node.forEach { (key, item) -> visit(item, path + JsonPrimitive(key)) }
@@ -120,10 +121,17 @@ internal object StudioAssets {
                     "asset" -> node.content == id
                     "family" -> node.content == "asset:$id"
                     else -> false
-                }) refs.add(buildJsonObject { put("kind", "manifest"); put("path", JsonArray(path)) })
+                }) refs.add(buildJsonObject {
+                    put("kind", if (mode == null) "manifest" else "resolved"); put("path", JsonArray(path))
+                    mode?.let { put("mode", it) }
+                })
             }
         }
         visit(appearance, listOf(JsonPrimitive("appearance")))
+        for ((name, value) in resolved) {
+            mode = name
+            visit(ThemeScriptContract.json.encodeToJsonElement(ThemeScriptAppearance.serializer(), value), emptyList())
+        }
         val dynamic = bundle.source != ThemeScriptDefaults.SOURCE || StudioSources.pending(draft).isNotEmpty()
         if (dynamic && listOf('"', '\'', '`').any { mark ->
             bundle.source.contains("$mark$id$mark") || bundle.source.contains("${mark}asset:$id$mark")

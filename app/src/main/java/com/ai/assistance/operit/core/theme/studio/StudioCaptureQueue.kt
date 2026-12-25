@@ -21,6 +21,7 @@ internal class StudioCaptureQueue<Input : Any, Frame : Any>(private val discard:
     val pending = current.asStateFlow()
     @Volatile private var active: Any? = null
     val available get() = active != null
+    val currentHost get() = active
 
     @Synchronized fun attach(host: Any) {
         if (active !== host) {
@@ -44,8 +45,10 @@ internal class StudioCaptureQueue<Input : Any, Frame : Any>(private val discard:
         request.result.complete(frame)
     }
 
-    @Synchronized fun fail(request: Request<Input, Frame>, code: String, reason: String) {
-        if (current.value === request) request.result.completeExceptionally(StudioFailure(code, reason))
+    fun fail(request: Request<Input, Frame>, code: String, reason: String) = fail(request, StudioFailure(code, reason))
+
+    @Synchronized fun fail(request: Request<Input, Frame>, failure: StudioFailure) {
+        if (current.value === request) request.result.completeExceptionally(failure)
     }
 
     suspend fun capture(input: Input, timeoutMs: Long, stillCurrent: suspend () -> Boolean): Frame =

@@ -596,15 +596,35 @@ class UserPreferencesManager private constructor(private val context: Context) {
 
     // 全局布局聚合读取与原五项 Flow 使用同一份偏好，已有配置无需迁移。
     val chatLayoutSettings: Flow<ChatLayoutSettings> =
-        context.userPreferencesDataStore.data.map { preferences ->
-            ChatLayoutSettings(
-                chatSettingsButtonEndPadding = preferences[CHAT_SETTINGS_BUTTON_END_PADDING] ?: 2f,
-                chatAreaHorizontalPadding = preferences[CHAT_AREA_HORIZONTAL_PADDING] ?: 16f,
-                aiMarkdownLineHeightMultiplier = preferences[AI_MARKDOWN_LINE_HEIGHT_MULTIPLIER] ?: 1f,
-                aiMarkdownLetterSpacing = preferences[AI_MARKDOWN_LETTER_SPACING] ?: 0f,
-                aiMarkdownParagraphSpacing = preferences[AI_MARKDOWN_PARAGRAPH_SPACING] ?: 12f,
-            )
+        context.userPreferencesDataStore.data.map { readChatLayout(it) }
+
+    private fun readChatLayout(preferences: Preferences): ChatLayoutSettings =
+        ChatLayoutSettings(
+            chatSettingsButtonEndPadding = preferences[CHAT_SETTINGS_BUTTON_END_PADDING] ?: 2f,
+            chatAreaHorizontalPadding = preferences[CHAT_AREA_HORIZONTAL_PADDING] ?: 16f,
+            aiMarkdownLineHeightMultiplier = preferences[AI_MARKDOWN_LINE_HEIGHT_MULTIPLIER] ?: 1f,
+            aiMarkdownLetterSpacing = preferences[AI_MARKDOWN_LETTER_SPACING] ?: 0f,
+            aiMarkdownParagraphSpacing = preferences[AI_MARKDOWN_PARAGRAPH_SPACING] ?: 12f,
+        )
+
+    /** 版本和写入基于同一份 DataStore 快照，只改已绑定目标的脚本键。 */
+    internal suspend fun studioThemeState(target: ActivePrompt): Pair<ThemePreferenceValues, ChatLayoutSettings> {
+        val prefs = context.userPreferencesDataStore.data.first()
+        return readThemePreferenceValues(prefs, themePrefixForPrompt(target)) to readChatLayout(prefs)
+    }
+
+    internal suspend fun setStudioScript(
+        target: ActivePrompt,
+        reference: String?,
+        verify: suspend (ThemePreferenceValues, ChatLayoutSettings) -> Unit,
+    ) {
+        editResourcePreferences { preferences ->
+            val prefix = themePrefixForPrompt(target)
+            verify(readThemePreferenceValues(preferences, prefix), readChatLayout(preferences))
+            val key = stringPreferencesKey(prefix + ThemePreferenceValues.SCRIPT_URI_KEY)
+            if (reference == null) preferences.remove(key) else preferences[key] = reference
         }
+    }
 
     // 布局调整设置
     val chatSettingsButtonEndPadding: Flow<Float> =

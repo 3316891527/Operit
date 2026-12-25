@@ -49,6 +49,10 @@ internal data class StudioFrameInput(
 
 internal object StudioNativePreview {
     @Volatile var runtime: StudioScriptRuntime? = null
+    private val viewports = mutableMapOf<Any, ThemeScriptViewport>()
+    @Synchronized fun setViewport(lease: Any, viewport: ThemeScriptViewport) { viewports[lease] = viewport }
+    @Synchronized fun clearViewport(lease: Any) { viewports.remove(lease) }
+    @Synchronized fun viewport(): ThemeScriptViewport? = queue.currentHost?.let(viewports::get)
     val scenes = StudioScene.targets.keys
     val queue = StudioCaptureQueue<StudioFrameInput, Bitmap> { it.recycle() }
 }

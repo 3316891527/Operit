@@ -15,9 +15,13 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.ai.assistance.operit.core.theme.studio.StudioArea
+import com.ai.assistance.operit.core.theme.studio.renderFailure
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.ai.assistance.operit.data.theme.script.ThemeScriptViewport
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.TextFieldValue
@@ -56,6 +60,21 @@ internal fun StudioCaptureHost(queue: StudioCaptureQueue<StudioFrameInput, Bitma
             queue.detach(lease)
         }
     }
+    if (queue === StudioNativePreview.queue) {
+        val window = LocalWindowInfo.current.containerSize
+        val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val width = window.width - insets.getLeft(density, direction) - insets.getRight(density, direction)
+        val height = window.height - insets.getTop(density) - insets.getBottom(density)
+        if (width > 0 && height > 0) {
+            val viewport = ThemeScriptViewport.fromPixels(width, height, density.density, density.fontScale)
+            DisposableEffect(lease, viewport) {
+                StudioNativePreview.setViewport(lease, viewport)
+                onDispose { StudioNativePreview.clearViewport(lease) }
+            }
+        }
+    }
     val pending by queue.pending.collectAsState()
     val request = pending?.takeIf { it.host === lease } ?: return
     // 同一角色同一入口的下一版本也必须从 Loading 开始，不能复用上一帧的 Ready。
@@ -86,6 +105,10 @@ private fun StudioCaptureScene(
         LocalIsolatedThemeCapture provides true,
         LocalCaptureCoordinates provides coordinates,
         LocalCaptureGifTime provides (input.options?.time ?: 0),
+        LocalCaptureScriptValues provides input.preferences.copy(
+            strings = input.preferences.strings + mapOf("input_style" to input.inputStyle, "theme_mode" to input.mode),
+            booleans = input.preferences.booleans + ("use_system_theme" to false),
+        ),
         LocalLiquidGlassBackdrop provides null,
         LocalWaterGlassState provides null,
         LocalDensity provides density,
@@ -94,7 +117,7 @@ private fun StudioCaptureScene(
             ThemeScriptHost(snapshot, draft = input.bundle, viewport = input.viewport) {
                 when (val state = LocalThemeScriptState.current) {
                     is ThemeScriptState.Failed -> LaunchedEffect(state) {
-                        queue.fail(request, "RESULT_INVALID", "Native theme evaluation failed")
+                        queue.fail(request, input.renderFailure(state.diagnostic))
                     }
                     is ThemeScriptState.Ready -> {
                         Layout(

@@ -132,9 +132,15 @@ internal object StudioInspector {
                 put("actions", env.actions.strings()); put("model_images", env.modelImages)
                 put("chat_images", env.chatImages); put("native_preview", env.scenes.isNotEmpty())
                 put("limits", limits)
-                put("source_inputs", env.inputs.strings())
+                put("source_inputs", (env.inputs - "image").strings())
+                put("asset_inputs", env.inputs.strings())
+                if (topic == "overview" && "attachment" in env.inputs) {
+                    put("attachments", StudioOriginals.describe(env.chatId, env.cardId))
+                }
+                if ("project_export" in env.actions) put("output_kinds", listOf("artifact", "content").strings())
+                put("rollback_days", 7)
                 put("batch_checks", (if ("validate" in env.actions) listOf("static", "full") else listOf("static")).strings())
-                put("save_destinations", listOf("private").strings())
+                put("save_destinations", listOf("private", "studio").strings())
             }
             page(filtered, params, context).forEach { (k, v) -> put(k, v) }
         }

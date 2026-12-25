@@ -1,10 +1,23 @@
 package com.ai.assistance.operit.core.theme.studio
 
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
+import com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
 import java.util.UUID
 import kotlinx.serialization.json.*
 import kotlin.math.roundToInt
+
+internal fun StudioFrameInput.renderFailure(diagnostic: ThemeSourceDiagnostic?): StudioFailure =
+    StudioFailure("RESULT_INVALID", "Native theme evaluation failed", buildJsonObject {
+        put("revision", revision); put("valid", false)
+        putJsonArray("diagnostics") { addJsonObject {
+            put("severity", "error"); put("stage", "render"); put("code", "RESULT_INVALID")
+            put("file", bundle.manifest.entry); put("mode", mode)
+            put("message", diagnostic?.reason?.take(512) ?: "Native theme evaluation failed")
+            diagnostic?.line?.let { put("line", it) }; diagnostic?.column?.let { put("column", it) }
+            diagnostic?.path?.let { put("path", it.strings()) }
+        } }
+    })
 
 internal data class StudioArea(val x: Int, val y: Int, val width: Int, val height: Int) {
     fun scale(w: Int, h: Int, outWidth: Int, outHeight: Int): StudioArea {

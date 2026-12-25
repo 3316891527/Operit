@@ -7,6 +7,7 @@ import kotlinx.serialization.json.*
 internal data class StudioBinding(
     val type: String, val id: String, val targetRevision: String, val studioRevision: String,
     val appliedAvailable: Boolean,
+    val editors: StudioEditorStatus = StudioEditorStatus(),
 ) {
     init { require(type in setOf("card", "group") && id.isNotBlank()) }
     fun target() = buildJsonObject { put("target_type", type); put("target_id", id) }
@@ -26,9 +27,11 @@ internal class StudioProjects(
     private val assetPort: StudioAssetPort? = null,
     private val debug: StudioDebug? = null,
     private val preview: StudioPreviewPort? = null,
+    private val delivery: StudioDeliveryPort? = null,
 ) {
     companion object {
-        val actions = setOf("project_list", "project_open", "project_show", "project_clone", "project_save", "project_delete",
+        val deliveries = setOf("project_stage", "project_apply", "project_rollback", "project_export")
+        val actions = deliveries + setOf("project_import", "project_list", "project_open", "project_show", "project_clone", "project_save", "project_delete",
             "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore", "history_diff", "batch_edit", "validate", "resolve", "preview") + StudioAssets.reads + StudioAssets.writes
         private const val ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000L
         private fun id() = UUID.randomUUID().toString()
@@ -67,6 +70,7 @@ internal class StudioProjects(
 
     private fun JsonObject.renameItems(name: String) = JsonObject((this - "items") + (name to getValue("items")))
 
+    private fun outputs() = delivery ?: reject("UNSUPPORTED_CAPABILITY", "Delivery host not installed")
     private fun debugger() = debug ?: reject("UNSUPPORTED_CAPABILITY", "Native script runtime not installed")
 
     private data class Inspection(
@@ -142,6 +146,18 @@ internal class StudioProjects(
         val request = params.text("request_id")
         val digest = if (request == null) null else fingerprint(action, target.type, target.id, signature(params).toString())
         if (request != null) {
+            val pending = state.intents[request]
+            if (pending != null) {
+                if (pending.signature != digest) reject("REQUEST_ID_REUSED", "Request content or target changed")
+                if (pending.after == target.targetRevision && pending.planned != null) {
+                    state = state.copy(intents = state.intents - request,
+                        receipts = state.receipts + (request to StudioReceipt(pending.signature, now, pending.planned)))
+                    return@transaction pending.planned
+                }
+                reject("COMMIT_UNKNOWN", "Read the external target before taking further action") {
+                    put("target_revision", target.targetRevision); put("studio_revision", target.studioRevision)
+                }
+            }
             val receipt = state.receipts[request]
             if (receipt != null && now - receipt.timestamp < StudioVault.RECEIPT_TTL) {
                 if (receipt.signature != digest) reject("REQUEST_ID_REUSED", "Request content or target changed")
@@ -178,12 +194,22 @@ internal class StudioProjects(
                 page(rows, params, "$scope:${target.type}:${target.id}").renameItems("projects").forEach { (k,v) -> put(k,v) }
             }
         }
-        if (action == "project_open" || action == "project_clone") {
-            val draft = if (project == null) host.open(target, params) else read(params.text("revision")?.let(project::revision) ?: project.head)
+        if (action in setOf("project_open", "project_clone", "project_import")) {
+            val importing = action == "project_import"
+            val draft = when {
+                importing -> outputs().importProject(params.getValue("from").jsonObject)
+                project == null -> host.open(target, params)
+                else -> read(params.text("revision")?.let(project::revision) ?: project.head)
+            }
             val root = StudioNode(id(), null, store(draft), now, "edit")
             val next = StudioProject(id(), target.type, target.id, params.text("name") ?: draft.bundle.manifest.studio.name,
-                params.text("from") ?: "clone", target.targetRevision, listOf(root))
-            return@transaction commit(next, summary(next, draft, target))
+                if (importing) "import" else params.text("from") ?: "clone", target.targetRevision, listOf(root))
+            val report = summary(next, draft, target)
+            if (!importing) return@transaction commit(next, report)
+            return@transaction commit(next, JsonObject(report + buildJsonObject {
+                put("imported_files", (listOf("manifest.json", draft.bundle.manifest.entry) + draft.bundle.assets.keys).strings())
+                put("ignored_sections", listOf("preferences", "layout", "avatars").strings())
+            }))
         }
         val current = project ?: reject("PROJECT_NOT_FOUND", "Project required")
         val head = current.head
@@ -196,7 +222,12 @@ internal class StudioProjects(
                 if ("files" in include) result["files"] = StudioSources.list(draft).getValue("files")
                 if ("history" in include) result["history"] = history(current, JsonObject(emptyMap()))
                 if ("assets" in include) result["assets"] = draft.bundle.manifest.assets.keys.strings()
-                if ("bindings" in include) result["bindings"] = target.target()
+                if ("bindings" in include) result["bindings"] = JsonObject(target.target() + buildJsonObject {
+                    target.editors.sessionRevision?.let { put("session_revision", it) }
+                    put("session_dirty", target.editors.dirty); put("script_dirty", target.editors.scriptDirty)
+                    put("studio_dirty", target.editors.studioDirty); put("busy", target.editors.busy)
+                    put("target_revision", target.targetRevision); put("studio_revision", target.studioRevision)
+                })
                 if ("issues" in include) result["issues"] = StudioSources.pending(draft).strings()
                 JsonObject(result)
             }
@@ -207,40 +238,65 @@ internal class StudioProjects(
                 })
             }
             "project_save" -> {
-                if (params.text("destination") == "studio") reject("UNSUPPORTED_CAPABILITY", "Studio write not installed")
+                val destination = params.text("destination") ?: "private"
                 val draft = read(head)
                 val checkpoint = id()
                 val point = head.copy(kind = "save", timestamp = now, label = params.text("label"), files = emptyList(),
                     assets = emptyList(), checkpointId = checkpoint)
                 val next = current.add(point).copy(saved = head.revision)
-                commit(next, buildJsonObject {
-                    summary(next, draft, target).forEach { (k,v) -> put(k, v) }
-                    put("checkpoint_id", checkpoint); put("destination", "private"); put("saved", true)
+                fun saved(binding: StudioBinding) = buildJsonObject {
+                    summary(next, draft, binding).forEach { (k,v) -> put(k, v) }
+                    put("checkpoint_id", checkpoint); put("destination", destination); put("saved", true)
                     put("verified", true); put("applied", false)
-                })
+                }
+                if (destination == "private") commit(next, saved(target)) else {
+                    val version = requireNotNull(params.text("expected_studio_revision"))
+                    if (version != target.studioRevision) reject("STUDIO_CONFLICT", "Draft changed") {
+                        put("studio_revision", target.studioRevision)
+                    }
+                    if (target.editors.studioDirty) reject("EDITOR_DIRTY", "Studio has unsaved edits")
+                    val output = outputs()
+                    output.authorize(action, JsonObject(params + ("target" to target.target())))
+                    external(checkNotNull(request), checkNotNull(digest), now, next) {
+                        saved(target.copy(studioRevision = output.saveStudio(target, draft, version)))
+                    }
+                }
             }
+            in deliveries -> StudioDelivery(outputs(), debugger(), scope).run(this, action, params, current, target, checkNotNull(digest), now)
             in StudioAssets.reads -> {
                 val port = assetPort ?: reject("UNSUPPORTED_CAPABILITY", "Asset host unavailable")
-                val data = StudioAssets.query(action, current.id, head.revision, params, read(head), scope, port)
-                JsonObject(basis + data)
+                val draft = read(head)
+                val data = StudioAssets.query(action, current.id, head.revision, params, draft, scope, port)
+                if (action == "asset_info" && "references" in data && debug != null) {
+                    val env = debug.environment(target, params)
+                    val report = debug.analysis.check(draft, JsonObject(emptyMap()), env, fingerprint(scope, current.id, head.revision))
+                    val refs = StudioAssets.references(draft, requireNotNull(params.text("asset_id")), report.results)
+                    JsonObject(basis + data + refs + mapOf("diagnostics" to report.body.getValue("diagnostics"),
+                        "checked_modes" to report.body.getValue("checked_modes")))
+                } else JsonObject(basis + data)
             }
             in StudioAssets.writes, "batch_edit" -> {
                 val port = assetPort ?: reject("UNSUPPORTED_CAPABILITY", "Asset host unavailable")
-                val edit = StudioBatch.run(read(head), action, params, port, host::source)
+                val edit = StudioBatch.run(read(head), action, params, port, host::source, allowUnknown = delivery != null && debug != null && (action != "batch_edit" || params.text("check") == "full"))
                 if (params.flag("dry_run")) return@transaction JsonObject(basis + edit.output)
-                if (action == "batch_edit" && (debug != null || params.text("check") == "full")) {
+                val risk = edit.output["dynamic_risks"]
+                if (risk != null || action == "batch_edit" && (debug != null || params.text("check") == "full")) {
                     val service = debugger()
-                    val level = params.text("check") ?: "static"
+                    val level = if (risk != null) "full" else params.text("check") ?: "static"
                     val environment = if (level == "full") service.environment(target, params) else null
                     try {
                         service.analysis.check(edit.draft, params, environment, checkNotNull(digest), level).requireValid()
                     } catch (e: StudioFailure) {
+                        if (action != "batch_edit") throw e
                         val steps = params.getValue("steps").jsonArray
                         val file = e.details["diagnostics"]?.jsonArray?.firstOrNull()?.jsonObject?.text("file")
                         val index = steps.indexOfLast { file != null && it.jsonObject.getValue("params").jsonObject.text("file") == file }
                         throw e.at("step_index", if (index >= 0) index else steps.lastIndex)
                     }
                 }
+                if (risk != null) outputs().authorize("asset_delete", buildJsonObject {
+                    put("project_id", current.id); put("revision", head.revision); put("target", target.target()); put("dynamic_risks", risk)
+                })
                 val files = edit.output.getValue("changed_files").jsonArray.map { it.jsonPrimitive.content }
                 val assets = edit.output.getValue("changed_assets").jsonArray.map { it.jsonPrimitive.content }
                 val next = if (!edit.output.flag("changed")) current else current.add(

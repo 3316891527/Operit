@@ -5,6 +5,7 @@ import com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioSourceBuffer
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
+import com.ai.assistance.operit.data.theme.studio.StudioDraftAccess
 import com.ai.assistance.operit.core.theme.studio.StudioSources
 import com.ai.assistance.operit.data.theme.script.followChatBackgrounds
 import com.ai.assistance.operit.data.theme.script.actionButtonSurface
@@ -124,6 +125,7 @@ internal class ThemeStudioState(
     private val redoStack = mutableStateListOf<Revision>()
     private val fontDirectory = File(context.cacheDir, "theme-fonts")
     private val draftWrites = Mutex()
+    private var draftVersion: String? = null
     private val draftId = ThemeStudioDraftStore.idFor(projectKey)
     private val draftFile = ThemeStudioDraftStore.fileFor(context.filesDir, projectKey)
     private val locationStore = ThemeStudioLocationStore(context, draftId)
@@ -151,9 +153,10 @@ internal class ThemeStudioState(
         task {
             val initialLocation = location()
             val savedLocation = withContext(Dispatchers.IO) { locationStore.read(initialLocation) }
+            val (revision, stored) = StudioDraftAccess.load(draftFile)
             val loaded = withContext(Dispatchers.IO) {
                 when {
-                    draftFile.isFile -> ThemeStudioDraftStore.read(draftFile)
+                    stored != null -> stored
                     session.currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY) != null -> {
                         val ref = requireNotNull(session.currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY))
                         ThemeStudioDraft(ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, ref)))
@@ -168,6 +171,7 @@ internal class ThemeStudioState(
             restoreLocation(savedLocation)
             project = loaded.bundle
             images = prepared
+            draftVersion = revision
             baseline = loaded.bundle
             sourceBuffers.clear()
             sourceBuffers.putAll(loaded.sources)
@@ -660,7 +664,7 @@ internal class ThemeStudioState(
         val draft = ThemeStudioDraft(bundle, sourceFile, snapshotSources())
         return draftWrites.withLock {
             val saved = task {
-                withContext(Dispatchers.IO) { ThemeStudioDraftStore.write(draftFile, draft) }
+                draftVersion = StudioDraftAccess.save(draftFile, checkNotNull(draftVersion), draft)
                 baseline = draft.bundle
                 savedSources = draft.sources
             }
@@ -745,10 +749,11 @@ internal class ThemeStudioState(
                 validateProject(snapshot, viewport)
                 val file = withContext(Dispatchers.IO) { ThemeScriptBundleStore.create(context.filesDir, bundle).also { staged = it } }
                 val reference = Uri.fromFile(file).toString()
+                StudioDraftAccess.remove(draftFile, checkNotNull(draftVersion))
+                draftVersion = "absent"
                 session.registerStagedAsset(reference)
                 session.setString(ThemePreferenceValues.SCRIPT_URI_KEY, reference)
                 staged = null
-                withContext(Dispatchers.IO) { draftFile.delete() }
                 baseline = bundle
                 savedSources = snapshotSources()
             } finally { staged?.delete() }

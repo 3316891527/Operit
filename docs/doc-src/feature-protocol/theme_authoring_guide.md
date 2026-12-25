@@ -778,6 +778,14 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 前台宿主可用时用 `inspect` 的 `scenes` 查询可取景的样例、焦点、状态与菜单。`preview` 使用独立 Compose 样例，默认浅色与深色；`compare_to` 指定历史版本，按 `frames[].side` 区分 `before` 和 `after`。例如选择 `scene: chat`、`focus: assistantMessage`、`crop: focus` 可只看助手气泡区域。`time_ms` 按每个 GIF 自身时长循环定帧，不代表连续播放。`pages` 目前仅开放 `page.aiChat`。窗口玻璃与外部背景不在样例中。退到后台、页面不支持或版本已变化时不交付旧图。
 
+#### 原件、保存与角色写回
+
+- `inspect` 概览中的 `source_inputs`、`asset_inputs` 和 `attachments` 反映当前调用环境。附件按会话和角色登记，最近 12 项可发现，进程内最多保留一小时，过期或源文件已清理需重新提供。`image` 只接受仍有原件授权的图片附件。`sandbox` 限本机 `/mnt/data/` 直接普通子文件，不跟随符号链接。所有来源仍要通过相应读权限。
+- `project_show` 传 `include: ["bindings"]` 查询工作室版本、角色版本、在线会话版本与未保存状态。`project_save` 选择 `studio` 需 `expected_studio_revision`，没有草稿时使用 `absent`。工作室未保存时不得覆盖；仅制作副本可继续编辑。`project_stage` 需要对应的在线会话和最新 `expected_session_revision`，只放进角色编辑草稿，不直接保存到角色。
+- 使用 `project_import` 从 `.oktheme` 复制脚本与引用资源。`project_export` 默认 `neutral`，`target` 还会带出角色偏好、布局和关联媒体。先用 `dry_run` 核对 `private_resources`，再用新请求号提交。`artifact` 仅接受单个 `.oktheme` 文件名，返回 `artifact_id` 和受管 `uri`；`content` 必须是用户已授权读写的外部文档。`partial_output` 表示外部文档可能残留不完整内容。
+- `project_stage`、`project_export`、`project_apply`、`project_rollback` 均要传绑定目标的 `expected_target_revision`。正式应用前双模式校验，通过独立授权后只更新脚本引用。附带的 `preview_id` 必须属于相同会话、工程、版本和生效环境。`active: false` 表示保存到了非当前角色，未切换角色。需要撤回正式应用时用回执里的 `rollback_id` 与最新版本，回滚记录保护七天；这与 `history_restore` 恢复制作副本是两件事。
+- `EDITOR_DIRTY` 应保留手动修改。`STUDIO_CONFLICT`、`SESSION_CONFLICT` 和 `TARGET_CONFLICT` 需要重新读取后再决定。提交状态未知时保留请求号并核对实际目标，不能换号重复写入。校验、预览和应用不会自动开启模型图片输入。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)

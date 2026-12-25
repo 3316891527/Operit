@@ -311,6 +311,22 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
         ).execute(target, parameters)
     }
 
+    // 提交权限只从宿主调用，不注册额外的模型工具。提示中显示真实目标和可能导出的资源类别。
+    for (operation in listOf("project_save", "project_stage", "project_apply", "project_rollback", "project_export", "project_export_target", "asset_delete")) {
+        val name = StudioProtocol.PREFIX + "commit_" + operation
+        handler.getToolPermissionSystem().registerOperationDescription(name) { tool ->
+            val details = JSONObject(tool.parameters.single { it.name == "params" }.value)
+            val target = details.getJSONObject("target")
+            val resources = details.optJSONArray("private_resources")
+            buildString {
+                append("Operit Theme Studio: "); append(operation)
+                append(" · "); append(target.getString("target_type")); append(": "); append(target.getString("target_id"))
+                if (resources != null && resources.length() > 0) { append(" · "); append(resources) }
+                if (details.has("destination")) { append(" · "); append(details.get("destination")) }
+                if (details.has("dynamic_risks")) { append(" · "); append(details.get("dynamic_risks").toString().take(320)) }
+            }
+        }
+    }
     StudioCommands.available.forEach { action ->
         handler.registerTool(
             name = StudioProtocol.PREFIX + action,
@@ -326,7 +342,11 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                     val operation = AITool(name, parameters)
                     handler.notifyToolCallRequested(operation)
                     if (handler.checkToolInterception(operation) is AIToolHookDecision.Block) return false
-                    val permission = runBlocking { handler.getToolPermissionSystem().checkToolPermission(operation) }
+                    val permission = runBlocking {
+                        val system = handler.getToolPermissionSystem()
+                        if (name.startsWith(StudioProtocol.PREFIX + "commit_")) system.checkStudioCommit(operation)
+                        else system.checkToolPermission(operation)
+                    }
                     handler.notifyToolPermissionChecked(operation, granted = permission.isGranted)
                     return permission.isGranted
                 }
@@ -336,13 +356,19 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                     chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
                     settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
                     scenes = if ("preview" in allowed && StudioNativePreview.queue.available) StudioNativePreview.scenes else emptySet(),
-                    inputs = if (isProxyTargetAllowedForRoleCard("read_file", emptyList(), access)) setOf("android", "content") else emptySet(),
+                    inputs = if (isProxyTargetAllowedForRoleCard("read_file", emptyList(), access)) buildSet {
+                        add("android"); add("content"); add("attachment"); add("image")
+                        val root = File(com.ai.assistance.operit.util.files.PathMapper.mapLinuxPath(context, "/"))
+                        if (com.ai.assistance.operit.data.theme.studio.StudioSandbox.available(root)) add("sandbox")
+                    } else emptySet(),
                     authorizeStep = { name, params ->
                         authorizeStudioOperation(StudioProtocol.PREFIX + name, listOf(ToolParameter("params", params.toString())))
                     },
                 )
                 StudioCommands.execute(tool, environment) {
-                    AndroidStudioProjects(context.applicationContext, environment, caller?.mediaTurn) { path ->
+                    AndroidStudioProjects(context.applicationContext, environment, caller?.mediaTurn, authorizeLinux = { path ->
+                        authorizeStudioOperation("read_file", listOf(ToolParameter("path", path), ToolParameter("environment", "linux")))
+                    }) { path ->
                         authorizeStudioOperation("read_file", listOf(ToolParameter("path", path), ToolParameter("environment", "android")))
                     }.projects()
                 }

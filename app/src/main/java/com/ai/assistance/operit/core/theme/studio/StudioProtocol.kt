@@ -42,8 +42,8 @@ internal object StudioProtocol {
                 catalog.getValue("common").jsonObject.getValue(it).jsonPrimitive.content
             }.strings())
             put("parameters", definitions.getValue("params_$action"))
-            if (action == "project_save") put("available_destinations", listOf("private").strings())
-            if (action == "source_write") put("available_inputs", listOf("text", "android", "content").strings())
+            if (action == "project_save") put("available_destinations", listOf("private", "studio").strings())
+            if (action == "source_write") put("available_inputs", listOf("text", "android", "content", "attachment", "sandbox").strings())
             put("units", "page: limit 1..50, cursor; line/column: 1-based UTF-16; path: (string|int)[]; time_ms: ms")
         }
     }
@@ -77,6 +77,7 @@ internal object StudioProtocol {
         checkRule(definitions.getValue("params_$action").jsonObject, value, "params")?.let {
             reject(it.code, "${it.path}: ${it.message}") { put("field", it.path) }
         }
+        if (action == "preview") StudioScene.from(value)
         if (value.text("request_id")?.isBlank() == true) reject("INVALID_ARGUMENT", "Empty request identifier")
         return value
     }

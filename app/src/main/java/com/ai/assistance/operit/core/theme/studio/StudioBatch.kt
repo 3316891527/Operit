@@ -11,7 +11,7 @@ internal object StudioBatch {
     private val sources = setOf("source_write", "source_patch")
 
     fun run(initial: ThemeStudioDraft, action: String, args: JsonObject, port: StudioAssetPort,
-        load: (JsonObject) -> String): SourceEdit {
+        load: (JsonObject) -> String, allowUnknown: Boolean = false): SourceEdit {
         val batch = action == "batch_edit"
         val dry = !batch && args.flag("dry_run")
         val steps = if (batch) args.getValue("steps").jsonArray.map { step ->
@@ -72,7 +72,7 @@ internal object StudioBatch {
             if ("entry" in raw) validateSource("entry")
             val deletion = if (assets.deleting.isNotEmpty()) {
                 index = steps.indexOfLast { it.action == "asset_delete" }
-                assets.confirmDeletes(draft, dry)
+                assets.confirmDeletes(draft, dry, allowUnknown)
             } else JsonObject(emptyMap())
             if (dry) return SourceEdit(initial, JsonObject(deletion + mapOf("changed" to JsonPrimitive(false), "dry_run" to JsonPrimitive(true))))
             if (editsAssets) index = steps.indexOfLast { it.action in StudioAssets.writes }

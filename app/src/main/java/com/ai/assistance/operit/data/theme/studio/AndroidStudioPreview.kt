@@ -12,13 +12,14 @@ internal class AndroidStudioPreview(private val cache: File, private val turn: S
         val current = turn ?: reject("IMAGE_DELIVERY_FAILED", "No active conversation")
         current.authorize(plan.delivery)
         val queue = StudioNativePreview.queue
-        if (!queue.available) reject("PREVIEW_HOST_UNAVAILABLE", "No foreground Compose host")
         val frames = plan.frames()
+        if (!queue.available) reject("PREVIEW_HOST_UNAVAILABLE", "No foreground Compose host")
+        val lease = queue.currentHost ?: reject("PREVIEW_HOST_UNAVAILABLE", "No foreground Compose host")
         val images = mutableListOf<Bitmap>()
         val regions = mutableListOf<StudioArea?>()
         try {
             for ((_, input) in frames) {
-                val source = queue.capture(input, 15000, stillCurrent)
+                val source = queue.capture(input, 15000) { queue.currentHost === lease && stillCurrent() }
                 var cropped = source
                 try {
                     val area = input.area
@@ -37,7 +38,7 @@ internal class AndroidStudioPreview(private val cache: File, private val turn: S
                     if (source !== images.lastOrNull()) source.recycle()
                 }
             }
-            if (!queue.available || !stillCurrent()) reject("PREVIEW_STALE", "Project, target or viewport changed before delivery")
+            if (queue.currentHost !== lease || !stillCurrent()) reject("PREVIEW_STALE", "Project, target or viewport changed before delivery")
             val refs = StudioImageStore.register(cache, current, plan.project, plan.revision, plan.delivery, images)
             return buildJsonObject {
                 put("renderer", "native_compose"); put("delivery", plan.delivery)

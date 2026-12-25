@@ -78,6 +78,8 @@ class StudioCaptureHostTest {
             runBlocking { queue.capture(invalid, 15000) { true } }
         }
         assertEquals("RESULT_INVALID", failure.code)
+        assertEquals("R3", failure.details.text("revision"))
+        assertNotNull(failure.details["diagnostics"])
         assertNull(queue.pending.value)
     }
 }

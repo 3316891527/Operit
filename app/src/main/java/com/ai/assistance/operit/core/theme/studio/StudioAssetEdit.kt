@@ -151,14 +151,15 @@ internal class StudioAssetEdit(initial: ThemeStudioDraft, private val port: Stud
             sourceFile = if (base.sourceFile == old.entry) entry else base.sourceFile)
     }
 
-    fun confirmDeletes(draft: ThemeStudioDraft, dryRun: Boolean): JsonObject {
+    fun confirmDeletes(draft: ThemeStudioDraft, dryRun: Boolean, allowUnknown: Boolean): JsonObject {
         val references = deleting.map { id -> JsonObject(StudioAssets.references(draft, id) + ("asset_id" to JsonPrimitive(id))) }
         val blockers = references.filterNot { it.text("usage") == "unused" }
-        if (blockers.isNotEmpty() && !dryRun) reject("ASSET_IN_USE", "Remove references or resolve dynamic use before deleting") {
+        if (blockers.any { !allowUnknown || it.text("usage") != "unknown" } && !dryRun) reject("ASSET_IN_USE", "Remove references or resolve dynamic use before deleting") {
             put("blockers", JsonArray(blockers))
         }
         return buildJsonObject {
-            put("blockers", JsonArray(blockers)); put("usage", JsonArray(references))
+            put("blockers", JsonArray(if (dryRun) blockers else emptyList())); put("usage", JsonArray(references))
+            if (!dryRun && blockers.isNotEmpty()) put("dynamic_risks", JsonArray(blockers))
             if (dryRun) { put("removed_ids", JsonArray(emptyList())); put("planned_ids", deleting.strings()) }
         }
     }

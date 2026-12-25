@@ -52,9 +52,13 @@ internal sealed interface ThemeScriptState {
         val images: Map<String, ThemeScriptImage>,
         val textDecorators: ThemeTextDecorators,
     ) : ThemeScriptState
-    data class Failed(val message: String) : ThemeScriptState
+    data class Failed(
+        val message: String,
+        val diagnostic: com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic? = null,
+    ) : ThemeScriptState
 }
 
+internal val LocalCaptureScriptValues = compositionLocalOf<ThemePreferenceValues?> { null }
 internal val LocalCaptureGifTime = compositionLocalOf<Int?> { null }
 internal val LocalThemeScriptState = compositionLocalOf<ThemeScriptState> { ThemeScriptState.Disabled }
 
@@ -69,7 +73,9 @@ fun ThemeScriptHost(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val dark = if (snapshot.useSystemTheme) isSystemInDarkTheme() else snapshot.themeMode == "dark"
-    val input = remember(snapshot.values, colors, dark, viewport) { themeScriptContext(snapshot.values, colors, dark, viewport) }
+    // 合成场景隐藏外部媒体，脚本仍按目标设置求值，与 resolve 使用相同的只读输入。
+    val scriptValues = LocalCaptureScriptValues.current ?: snapshot.values
+    val input = remember(scriptValues, colors, dark, viewport) { themeScriptContext(scriptValues, colors, dark, viewport) }
     val uri = snapshot.values.string(ThemePreferenceValues.SCRIPT_URI_KEY)
     val preview = draft != null
     val prepared = remember(uri, preview) { ScriptPreparation() }
@@ -104,7 +110,8 @@ fun ThemeScriptHost(
             throw error
         } catch (error: Exception) {
             AppLogger.e("ThemeScript", "主题脚本求值失败", error)
-            state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096))
+            state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
+                (error as? com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure)?.diagnostic)
         }
     }
     val ready = state as? ThemeScriptState.Ready

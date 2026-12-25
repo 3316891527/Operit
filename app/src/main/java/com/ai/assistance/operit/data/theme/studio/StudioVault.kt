@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.data.theme.studio
 
 import com.ai.assistance.operit.core.theme.studio.reject
+import com.ai.assistance.operit.core.theme.studio.StudioFailure
+import kotlinx.coroutines.NonCancellable
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
@@ -68,10 +70,20 @@ internal data class StudioProject(
 internal data class StudioReceipt(val signature: String, val timestamp: Long, val body: JsonObject)
 
 @Serializable
+internal data class StudioRollback(
+    val project: String, val target: String, val after: String, val snapshot: String?, val expires: Long,
+)
+
+@Serializable
+internal data class StudioIntent(val signature: String, val timestamp: Long, val after: String?, val planned: JsonObject?)
+
+@Serializable
 internal data class StudioIndex(
     val version: Int = 1,
     val projects: Map<String, StudioProject> = emptyMap(),
     val receipts: Map<String, StudioReceipt> = emptyMap(),
+    val rollbacks: Map<String, StudioRollback> = emptyMap(),
+    val intents: Map<String, StudioIntent> = emptyMap(),
 )
 
 /** 不把素材字节嵌入每一版的草稿。索引和成功回执在同一次原子替换中可见。 */
@@ -114,6 +126,38 @@ internal class StudioVault(filesDir: File, owner: String) {
 
     inner class Transaction internal constructor(var state: StudioIndex) {
         private val staged = linkedMapOf<String, ByteArray>()
+        var completed = false
+            private set
+
+        /** 写外部目标前固定恢复记录和旧脚本。结果不明时保留记录，不能在重试时重复写入。 */
+        suspend fun external(request: String, signature: String, now: Long, next: StudioProject,
+            after: String? = null, planned: JsonObject? = null, backup: Pair<String, StudioRollback>? = null,
+            effect: suspend () -> JsonObject): JsonObject {
+            currentCoroutineContext().ensureActive()
+            val original = state
+            val intent = StudioIntent(signature, now, after, planned)
+            state = state.copy(intents = state.intents + (request to intent),
+                rollbacks = if (backup == null) state.rollbacks else state.rollbacks + backup)
+            collectUnreferenced(original, reused)
+            publish(now)
+            staged.clear()
+            return withContext(NonCancellable) {
+                val result = try { effect() } catch (e: StudioFailure) {
+                    if (e.code != "COMMIT_UNKNOWN") {
+                        state = original
+                        publish(now)
+                    }
+                    throw e
+                } catch (e: Exception) {
+                    reject("COMMIT_UNKNOWN", "External write needs readback")
+                }
+                state = state.copy(projects = state.projects + (next.id to next), intents = state.intents - request,
+                    receipts = state.receipts + (request to StudioReceipt(signature, now, result)))
+                try { publish(now) } catch (e: Exception) { reject("COMMIT_UNKNOWN", "Receipt needs readback") }
+                completed = true
+                result
+            }
+        }
         internal val reused = mutableSetOf<String>()
         private fun stage(bytes: ByteArray): String {
             val key = hash(bytes)
@@ -154,6 +198,7 @@ internal class StudioVault(filesDir: File, owner: String) {
 
         internal fun publish(now: Long) {
             val compact = state.copy(
+                rollbacks = state.rollbacks.filterValues { it.expires > now },
                 receipts = state.receipts.filterValues { now - it.timestamp < RECEIPT_TTL },
                 projects = state.projects.filterValues { it.archivedUntil == null || it.archivedUntil > now },
             )
@@ -192,8 +237,8 @@ internal class StudioVault(filesDir: File, owner: String) {
                     if (before.version != 1) reject("VERIFY_FAILED", "Unsupported project index")
                     val transaction = Transaction(before)
                     val output = transaction.block()
-                    currentCoroutineContext().ensureActive()
-                    if (transaction.state !== before) {
+                    if (!transaction.completed) currentCoroutineContext().ensureActive()
+                    if (!transaction.completed && transaction.state !== before) {
                         collectUnreferenced(before, transaction.reused)
                         transaction.publish(now)
                     }
@@ -206,6 +251,7 @@ internal class StudioVault(filesDir: File, owner: String) {
     // 只回收旧索引已不再引用的内容；断电留下的暂存对象也在下次写入前处理。
     private fun collectUnreferenced(before: StudioIndex, reused: Set<String>) {
         val snapshots = before.projects.values.flatMap { it.nodes }.mapTo(mutableSetOf()) { it.snapshot }
+        before.rollbacks.values.mapNotNullTo(snapshots) { it.snapshot }
         val retained = (snapshots + reused).toMutableSet()
         snapshots.forEach { retained.addAll(snapshot(it).assets.values) }
         objects.listFiles()?.filterNot { it.name in retained }?.forEach { it.delete() }

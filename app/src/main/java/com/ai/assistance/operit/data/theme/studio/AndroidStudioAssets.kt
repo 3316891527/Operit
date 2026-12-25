@@ -20,7 +20,8 @@ internal class AndroidStudioAssets(
     private val turn: StudioMediaTurn?,
 ) : StudioAssetPort {
     override fun read(input: JsonObject, path: String, remainingBytes: Long): ByteArray = inputs.read(input,
-        if (ThemeAssetFormats.extension(path) == "svg") ThemeResourceLimit.SvgBytes else ThemeResourceLimit.AssetBytes, remainingBytes)
+        if (ThemeAssetFormats.extension(path) == "svg") ThemeResourceLimit.SvgBytes else ThemeResourceLimit.AssetBytes, remainingBytes,
+        imageAllowed = !ThemeAssetFormats.isFont(path))
 
     private inline fun <T> decode(block: () -> T): T = try { block() }
     catch (e: CancellationException) { throw e }
