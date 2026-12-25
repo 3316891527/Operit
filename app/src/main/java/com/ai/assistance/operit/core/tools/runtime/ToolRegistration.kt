@@ -7,6 +7,7 @@ import com.ai.assistance.operit.core.config.SystemToolPrompts
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandExecutor
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandDispatcher
 import com.ai.assistance.operit.core.tools.commands.PlatformPackageInstaller
+import com.ai.assistance.operit.core.tools.commands.studio.AndroidStudioProjects
 import com.ai.assistance.operit.core.tools.commands.studio.StudioCommands
 import com.ai.assistance.operit.core.theme.studio.StudioEnvironment
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
@@ -319,12 +320,15 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 val allowed = StudioCommands.available.filterTo(linkedSetOf()) { item ->
                     isProxyTargetAllowedForRoleCard(StudioProtocol.PREFIX + item, emptyList(), access)
                 }
-                StudioCommands.execute(tool, StudioEnvironment(
+                val environment = StudioEnvironment(
                     chatId = caller?.callerChatId, cardId = caller?.callerCardId, actions = allowed,
                     modelImages = caller?.mediaTurn?.modelImages == true,
                     chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
                     settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
-                ))
+                )
+                StudioCommands.execute(tool, environment) {
+                    AndroidStudioProjects(context.applicationContext, environment).projects()
+                }
             },
         )
     }

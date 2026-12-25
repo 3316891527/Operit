@@ -9,7 +9,7 @@ import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import kotlinx.serialization.json.*
 
 internal object StudioCommands {
-    val available = setOf("inspect")
+    val available = setOf("inspect") + StudioProjects.actions
     val specs by lazy {
         available.map { action ->
             val definition = StudioProtocol.actions.getValue(action).jsonObject
@@ -21,7 +21,9 @@ internal object StudioCommands {
         }
     }
 
-    fun execute(tool: AITool, env: StudioEnvironment): ToolResult {
+    fun execute(tool: AITool, env: StudioEnvironment): ToolResult = execute(tool, env, null)
+
+    fun execute(tool: AITool, env: StudioEnvironment, projects: (() -> StudioProjects)?): ToolResult {
         val action = tool.name.removePrefix(StudioProtocol.PREFIX)
         val header = mutableMapOf<String, JsonElement>(
             "api_version" to JsonPrimitive(StudioProtocol.VERSION), "action" to JsonPrimitive(action),
@@ -36,12 +38,21 @@ internal object StudioCommands {
             listOf("project_id", "request_id").forEach { key -> params[key]?.let { header[key] = it } }
             val output = when (action) {
                 "inspect" -> StudioInspector.inspect(params, env)
+                in StudioProjects.actions -> {
+                    val factory = projects ?: reject("PERMISSION_DENIED", "Conversation required")
+                    try {
+                        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { factory().execute(action, params) }
+                    } catch (e: StudioFailure) { throw e }
+                    catch (e: com.ai.assistance.operit.data.theme.script.ThemeResourceLimitException) { throw StudioSources.limitFailure(e) }
+                    catch (e: java.io.IOException) { reject("SAVE_FAILED", "Project storage unavailable") }
+                    catch (e: IllegalArgumentException) { reject("SOURCE_INVALID", "Invalid project data") }
+                }
                 else -> reject("UNSUPPORTED_CAPABILITY", "Action not installed")
             }
             ToolResult(tool.name, true, StudioResultData(JsonObject(header + output)))
         } catch (e: StudioFailure) {
             val error = buildJsonObject {
-                put("code", e.code); put("changed", false); put("retryable", false)
+                put("code", e.code); if (e.code != "COMMIT_UNKNOWN") put("changed", false); put("retryable", false)
                 e.details.forEach { (k, v) -> put(k, v) }
             }
             ToolResult(tool.name, false, StudioResultData(JsonObject(header + error)), e.message)

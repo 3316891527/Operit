@@ -66,6 +66,7 @@ internal object StudioPatch {
 
     private fun editJson(file: String, root: JsonElement, edit: JsonObject): JsonElement {
         val path = edit.getValue("path").jsonArray.map { it.jsonPrimitive }
+        if (path.size > com.ai.assistance.operit.data.theme.script.ThemeScriptContract.MAX_JSON_DEPTH) reject("INVALID_ARGUMENT", "Path too deep")
         val op = edit.text("op")
         fun update(node: JsonElement?, level: Int): JsonElement? {
             if (level == path.size) return when (op) {

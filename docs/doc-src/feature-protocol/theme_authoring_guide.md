@@ -766,6 +766,10 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 `inspect` 查询安装包的契约与能力，不读取聊天正文，不修改现用主题。`targets` 中的样式目标不代表角色身份。`settings` 只列出脚本可读的键和类型，不披露具体值。`theme.json` 对应脚本清单的 `appearance`，不是主题分享包的外层清单。
 
+私有工程使用 `project_open` 明确选择来源。保存返回的 `project_id` 和 `revision`，后续通过 `project_show` 继续使用，不要每次新建副本。先用 `source_list` 获取真实入口，`source_read` 按原文、规范值或 JSON 路径读取。写入使用最新 `expected_revision` 和新的 `request_id`。重试相同操作才复用请求号，版本冲突时重新读取，不覆盖后来的修改。
+
+`project_save` 的 `private` 保存点属于制作副本，不会应用到角色。`history_restore` 产生新的制作版本，不改变已生效主题。当前支持的保存目标和源码来源由详细帮助与 `inspect` 查询。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)

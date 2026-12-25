@@ -125,6 +125,8 @@ internal object StudioInspector {
                 put("actions", env.actions.strings()); put("model_images", env.modelImages)
                 put("chat_images", env.chatImages); put("native_preview", env.scenes.isNotEmpty())
                 put("limits", limits)
+                put("source_inputs", emptyList<String>().strings())
+                put("save_destinations", listOf("private").strings())
             }
             page(filtered, params, context).forEach { (k, v) -> put(k, v) }
         }

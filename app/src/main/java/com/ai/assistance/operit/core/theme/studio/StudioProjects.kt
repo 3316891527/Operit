@@ -1,0 +1,175 @@
+package com.ai.assistance.operit.core.theme.studio
+
+import com.ai.assistance.operit.data.theme.studio.*
+import java.util.UUID
+import kotlinx.serialization.json.*
+
+internal data class StudioBinding(
+    val type: String, val id: String, val targetRevision: String, val studioRevision: String,
+    val appliedAvailable: Boolean,
+) {
+    init { require(type in setOf("card", "group") && id.isNotBlank()) }
+    fun target() = buildJsonObject { put("target_type", type); put("target_id", id) }
+}
+
+internal interface StudioProjectHost {
+    suspend fun resolve(type: String, id: String?): StudioBinding
+    fun open(target: StudioBinding, params: JsonObject): ThemeStudioDraft
+    fun source(input: JsonObject): String
+}
+
+/** 外部目标仅在打开或克隆时解析 current。其他操作从私有索引取出已绑定的明确角色。 */
+internal class StudioProjects(private val vault: StudioVault, private val host: StudioProjectHost, private val scope: String) {
+    companion object {
+        val actions = setOf("project_list", "project_open", "project_show", "project_clone", "project_save", "project_delete",
+            "source_list", "source_read", "source_write", "source_patch", "history_list", "history_restore")
+        private const val ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000L
+        private fun id() = UUID.randomUUID().toString()
+    }
+
+    private fun signature(value: JsonElement): JsonElement = when (value) {
+        is JsonObject -> JsonObject(value.toSortedMap().mapValues { signature(it.value) })
+        is JsonArray -> JsonArray(value.map(::signature))
+        else -> value
+    }
+
+    private fun summary(project: StudioProject, draft: ThemeStudioDraft, target: StudioBinding) = buildJsonObject {
+        val pending = StudioSources.pending(draft)
+        put("project_id", project.id); put("revision", project.head.revision); put("name", project.name)
+        put("origin", project.origin); put("target", target.target()); put("entry", draft.bundle.manifest.entry)
+        put("target_revision", target.targetRevision); put("studio_revision", target.studioRevision)
+        put("target_changed", target.targetRevision != project.openedTargetRevision)
+        put("source_state", if (pending.isEmpty()) "synced" else "pending"); put("pending_files", pending.strings())
+        put("dirty", project.saved != project.head.revision); put("archived", project.archivedUntil != null)
+        project.saved?.let { put("saved_revision", it) }
+        put("updated_at", project.nodes.last().timestamp)
+        put("can_undo", project.nodes.any { it.revision == project.head.parent })
+        put("can_redo", project.head.kind == "restore" && project.nodes.any { it.revision == project.head.parent })
+    }
+
+    private fun history(project: StudioProject, params: JsonObject): JsonObject {
+        val kind = params.text("kind")
+        val rows = project.nodes.asReversed().filter { kind == null || it.kind == kind }.map { node -> buildJsonObject {
+            put("revision", node.revision); node.parent?.let { put("parent", it) }; put("kind", node.kind)
+            node.checkpointId?.let { put("checkpoint_id", it) }
+            node.label?.let { put("label", it) }; put("created_at", node.timestamp); put("restorable", true)
+            put("changed_files", node.files.strings()); put("changed_asset_ids", node.assets.strings())
+        } }
+        return page(rows, params, "$scope:${project.id}:${project.head.revision}").renameItems("entries")
+    }
+
+    private fun JsonObject.renameItems(name: String) = JsonObject((this - "items") + (name to getValue("items")))
+
+    suspend fun execute(action: String, params: JsonObject, now: Long = System.currentTimeMillis()): JsonObject = vault.transaction(now) {
+        val project = params.text("project_id")?.let { key ->
+            state.projects[key]?.takeIf { it.archivedUntil == null || it.archivedUntil > now }
+                ?: reject("PROJECT_NOT_FOUND", "Project not in this workspace")
+        }
+        val bound = project?.let {
+            val resolved = host.resolve(it.targetType, it.targetId)
+            if (resolved.type != it.targetType || resolved.id != it.targetId) reject("TARGET_CONFLICT", "Project binding changed")
+            resolved
+        }
+        val target = if (bound == null || (action == "project_clone" && "target_type" in params)) {
+            host.resolve(params.text("target_type") ?: "current", params.text("target_id"))
+        } else bound
+        val request = params.text("request_id")
+        val digest = if (request == null) null else fingerprint(action, target.type, target.id, signature(params).toString())
+        if (request != null) {
+            val receipt = state.receipts[request]
+            if (receipt != null && now - receipt.timestamp < StudioVault.RECEIPT_TTL) {
+                if (receipt.signature != digest) reject("REQUEST_ID_REUSED", "Request content or target changed")
+                return@transaction receipt.body
+            }
+        }
+        val expected = params.text("expected_revision")
+        if (project != null && expected != null && expected != project.head.revision) {
+            reject("REVISION_CONFLICT", "Private project changed") {
+                put("expected_revision", expected); put("current_revision", project.head.revision)
+                put("changed_files", project.head.files.strings()); put("next_action", "project_show")
+            }
+        }
+        if (project?.archivedUntil != null && action !in setOf("project_show", "history_list", "history_restore")) {
+            reject("PROJECT_NOT_FOUND", "Archived project; restore first")
+        }
+        fun commit(next: StudioProject, data: JsonObject): JsonObject {
+            val receipt = StudioReceipt(checkNotNull(digest), now, data)
+            state = state.copy(projects = state.projects + (next.id to next), receipts = state.receipts + (checkNotNull(request) to receipt))
+            return data
+        }
+        if (action == "project_list") {
+            val rows = state.projects.values.filter { it.targetType == target.type && it.targetId == target.id &&
+                (it.archivedUntil == null || params.flag("include_archived") && it.archivedUntil > now)
+            }.sortedByDescending { it.nodes.last().timestamp }.map { row ->
+                buildJsonObject {
+                    put("project_id", row.id); put("name", row.name); put("revision", row.head.revision)
+                    put("updated_at", row.nodes.last().timestamp); put("archived", row.archivedUntil != null)
+                    row.saved?.let { put("saved_revision", it) }; put("source_state", sourceState(row.head))
+                }
+            }
+            return@transaction buildJsonObject {
+                put("studio_revision", target.studioRevision); put("applied_available", target.appliedAvailable)
+                page(rows, params, "$scope:${target.type}:${target.id}").renameItems("projects").forEach { (k,v) -> put(k,v) }
+            }
+        }
+        if (action == "project_open" || action == "project_clone") {
+            val draft = if (project == null) host.open(target, params) else read(params.text("revision")?.let(project::revision) ?: project.head)
+            val root = StudioNode(id(), null, store(draft), now, "edit")
+            val next = StudioProject(id(), target.type, target.id, params.text("name") ?: draft.bundle.manifest.studio.name,
+                params.text("from") ?: "clone", target.targetRevision, listOf(root))
+            return@transaction commit(next, summary(next, draft, target))
+        }
+        val current = project ?: reject("PROJECT_NOT_FOUND", "Project required")
+        val head = current.head
+        val basis = mapOf("revision" to JsonPrimitive(head.revision))
+        when (action) {
+            "project_show" -> {
+                val draft = read(head)
+                val include = params["include"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
+                val result = summary(current, draft, target).toMutableMap()
+                if ("files" in include) result["files"] = StudioSources.list(draft).getValue("files")
+                if ("history" in include) result["history"] = history(current, JsonObject(emptyMap()))
+                if ("assets" in include) result["assets"] = draft.bundle.manifest.assets.keys.strings()
+                if ("bindings" in include) result["bindings"] = target.target()
+                if ("issues" in include) result["issues"] = StudioSources.pending(draft).strings()
+                JsonObject(result)
+            }
+            "project_delete" -> {
+                val next = current.copy(archivedUntil = now + ARCHIVE_MS)
+                commit(next, buildJsonObject {
+                    put("revision", head.revision); put("archived", true); put("recover_until", now + ARCHIVE_MS)
+                })
+            }
+            "project_save" -> {
+                if (params.text("destination") == "studio") reject("UNSUPPORTED_CAPABILITY", "Studio write not installed")
+                val draft = read(head)
+                val checkpoint = id()
+                val point = head.copy(kind = "save", timestamp = now, label = params.text("label"), files = emptyList(),
+                    assets = emptyList(), checkpointId = checkpoint)
+                val next = current.add(point).copy(saved = head.revision)
+                commit(next, buildJsonObject {
+                    summary(next, draft, target).forEach { (k,v) -> put(k, v) }
+                    put("checkpoint_id", checkpoint); put("destination", "private"); put("saved", true)
+                    put("verified", true); put("applied", false)
+                })
+            }
+            "source_list" -> JsonObject(basis + StudioSources.list(read(head)))
+            "source_read" -> JsonObject(basis + StudioSources.read(read(head), params, "$scope:${current.id}:${head.revision}"))
+            "source_write", "source_patch" -> {
+                val edited = StudioSources.edit(read(head), params, host::source)
+                val files = edited.output.getValue("changed_files").jsonArray.map { it.jsonPrimitive.content }
+                val next = if (files.isEmpty()) current else current.add(StudioNode(id(), head.revision, store(edited.draft), now, "edit", files))
+                commit(next, JsonObject(summary(next, edited.draft, target) + edited.output))
+            }
+            "history_list" -> JsonObject(basis + history(current, params))
+            "history_restore" -> {
+                val old = current.revision(params.getValue("revision").jsonPrimitive.content)
+                val draft = read(old)
+                val node = StudioNode(id(), head.revision, old.snapshot, now, "restore", listOf("manifest.json", "theme.json", draft.bundle.manifest.entry))
+                val next = current.add(node).copy(archivedUntil = null)
+                commit(next, JsonObject(summary(next, draft, target) + mapOf("restored_revision" to JsonPrimitive(old.revision), "changed" to JsonPrimitive(true))))
+            }
+            else -> reject("UNSUPPORTED_CAPABILITY", "Unknown project action")
+        }
+    }
+}
