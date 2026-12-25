@@ -125,7 +125,7 @@ internal class ThemeStudioState(
     private val fontDirectory = File(context.cacheDir, "theme-fonts")
     private val draftWrites = Mutex()
     private val draftId = ThemeStudioDraftStore.idFor(projectKey)
-    private val draftFile get() = ThemeStudioDraftStore.fileFor(context.filesDir, projectKey)
+    private val draftFile = ThemeStudioDraftStore.fileFor(context.filesDir, projectKey)
     private val locationStore = ThemeStudioLocationStore(context, draftId)
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
