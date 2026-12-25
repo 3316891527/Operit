@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -59,15 +60,8 @@ fun CompactToolDisplay(
     // 弹窗状态
     var showDetailDialog by remember { mutableStateOf(false) }
     val hasParams = displayParams.isNotBlank()
-    val semanticDescription = remember(displayToolName, displayParams.length) {
-        buildToolSemanticDescription(
-            context = context,
-            toolName = displayToolName,
-            params = displayParams,
-            useByteSummary = false
-        )
-    }
-
+    val summary = remember(displayParams) { buildParamsHeadPreview(displayParams) }
+    val semanticDescription = toolSemanticDescription(displayToolName, summary)
     // 显示详细内容的弹窗 - 仅在启用弹窗时显示
     if (showDetailDialog && hasParams && enableDialog) {
         ContentDetailDialog(
@@ -78,7 +72,6 @@ fun CompactToolDisplay(
         )
     }
 
-    val summary = remember(displayParams) { buildParamsHeadPreview(displayParams) }
 
     CanvasToolSummaryRow(
         toolName = displayToolName,
@@ -107,24 +100,13 @@ fun DetailedToolDisplay(
         enableDialog: Boolean = true  // 新增参数：是否启用弹窗功能，默认启用
 ) {
     val context = LocalContext.current
-    val (displayToolName, displayParams) = remember(toolName, params) {
-        normalizeToolDisplayForStrictProxy(toolName, params)
-    }
+    val displayToolName = remember(toolName, params) { toolDisplayName(toolName, params) }
+    val paramsSizeLabel = rememberToolArgumentLabel(toolName, params)
+    val semanticDescription = toolSemanticDescription(displayToolName, paramsSizeLabel)
     var showDetailDialog by remember { mutableStateOf(false) }
-    val hasParams = displayParams.isNotBlank()
-    val semanticDescription = remember(displayToolName, displayParams.length) {
-        buildToolSemanticDescription(
-            context = context,
-            toolName = displayToolName,
-            params = displayParams,
-            useByteSummary = true
-        )
-    }
-    val paramsSizeLabel = remember(displayParams) {
-        buildToolParamsSizeLabel(context, displayParams)
-    }
-
+    val hasParams = params.isNotBlank()
     if (showDetailDialog && hasParams && enableDialog) {
+        val displayParams = remember(toolName, params) { normalizeToolDisplayForStrictProxy(toolName, params).second }
         ContentDetailDialog(
             title = "$displayToolName ${context.getString(R.string.tool_call_parameters)}",
             content = displayParams,
@@ -352,17 +334,12 @@ private fun normalizeIndentForDisplay(line: String): String {
 }
 
 private fun normalizeToolDisplayForStrictProxy(toolName: String, params: String): Pair<String, String> {
-    if (toolName != "package_proxy" && toolName != "proxy") {
-        return toolName to params
-    }
-
-    val toolNameRegex = "<param\\s+name=\"tool_name\">([\\s\\S]*?)<\\/param>".toRegex()
+    if (toolName != "package_proxy" && toolName != "proxy") return toolName to params
     val paramsRegex = "<param\\s+name=\"params\">([\\s\\S]*?)<\\/param>".toRegex()
 
-    val rawTargetToolName = toolNameRegex.find(params)?.groupValues?.getOrNull(1)?.trim().orEmpty()
     val rawProxiedParams = paramsRegex.find(params)?.groupValues?.getOrNull(1)?.trim().orEmpty()
 
-    val displayToolName = resolveToolDisplayNameForRender(toolName, rawTargetToolName)
+    val displayToolName = toolDisplayName(toolName, params)
     val displayParams = if (rawProxiedParams.isNotBlank()) {
         parseProxyJsonParamsToXml(normalizeEscapedTextForDisplay(rawProxiedParams)) ?: params
     } else {
@@ -429,70 +406,17 @@ private fun jsonValueToParamText(value: Any?): String {
     }
 }
 
-private fun buildToolSemanticDescription(
-    context: android.content.Context,
-    toolName: String,
-    params: String,
-    useByteSummary: Boolean
-): String {
-    val toolLabel = context.getString(R.string.tool_call)
-    if (params.isBlank()) {
-        return "$toolLabel: $toolName"
-    }
-    val paramsLabel = context.getString(R.string.tool_call_parameters)
-    val summary =
-        if (useByteSummary) {
-            buildToolParamsSizeLabel(context, params)
-        } else {
-            buildParamsHeadPreview(params)
-        }
-    return "$toolLabel: $toolName, $paramsLabel: $summary"
+@Composable
+private fun toolSemanticDescription(toolName: String, summary: String): String {
+    val name = "${stringResource(R.string.tool_call)}: $toolName"
+    return if (summary.isBlank()) name else "$name, ${stringResource(R.string.tool_call_parameters)}: $summary"
 }
 
-private fun buildToolParamsSizeLabel(context: android.content.Context, params: String): String {
-    return context.getString(R.string.tool_call_param_bytes, calculateToolParamsBytes(params))
-}
-
-private fun calculateToolParamsBytes(params: String): Int {
-    if (params.isBlank()) return 0
-
-    val targetTexts = extractParamPayloadsForSize(params)
-    return targetTexts.sumOf { it.toByteArray(Charsets.UTF_8).size }
-}
-
-private fun extractParamPayloadsForSize(params: String): List<String> {
-    val tagRegex = "</?param\\b[^>]*>".toRegex()
-    val payloads = mutableListOf<String>()
-    var insideParam = false
-    var valueStart = -1
-
-    for (match in tagRegex.findAll(params)) {
-        val tagText = match.value
-        if (tagText.startsWith("</")) {
-            if (insideParam) {
-                val rawValue = params.substring(valueStart, match.range.first)
-                payloads += normalizeEscapedTextForDisplay(rawValue)
-                insideParam = false
-                valueStart = -1
-            }
-            continue
-        }
-
-        if (!insideParam) {
-            insideParam = true
-            valueStart = match.range.last + 1
-        }
-    }
-
-    if (insideParam && valueStart in 0..params.length) {
-        payloads += normalizeEscapedTextForDisplay(params.substring(valueStart))
-    }
-
-    return if (payloads.isNotEmpty()) {
-        payloads
-    } else {
-        listOf(normalizeEscapedTextForDisplay(params))
-    }
+@Composable
+internal fun rememberToolArgumentLabel(toolName: String, params: String): String {
+    val counter = remember(toolName) { ToolArgumentCounter(toolName) }
+    val bytes = remember(counter, params) { counter.measure(params) }
+    return stringResource(R.string.tool_call_param_bytes, bytes)
 }
 
 private fun buildParamsHeadPreview(params: String, maxChars: Int = 120): String {
