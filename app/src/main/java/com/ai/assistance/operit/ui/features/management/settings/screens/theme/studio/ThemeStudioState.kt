@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure
+import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
+import com.ai.assistance.operit.data.theme.studio.ThemeStudioSourceBuffer
+import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
+import com.ai.assistance.operit.core.theme.studio.StudioSources
 import com.ai.assistance.operit.data.theme.script.followChatBackgrounds
 import com.ai.assistance.operit.data.theme.script.actionButtonSurface
 import com.ai.assistance.operit.data.theme.script.clearActionButtonSurface
@@ -29,7 +35,6 @@ import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import java.nio.ByteBuffer
-import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -41,8 +46,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import com.ai.assistance.operit.data.theme.script.ThemeAppearanceIcon
 import com.ai.assistance.operit.data.theme.script.ThemeAppearanceMode
 import com.ai.assistance.operit.data.theme.script.ThemeAppearanceState
@@ -119,12 +122,10 @@ internal class ThemeStudioState(
     private data class Revision(val bundle: ThemeScriptBundle, val images: Map<String, ThemeScriptImage>)
     private val undoStack = mutableStateListOf<Revision>()
     private val redoStack = mutableStateListOf<Revision>()
-    private val json = Json(ThemeScriptContract.json) { prettyPrint = true }
     private val fontDirectory = File(context.cacheDir, "theme-fonts")
     private val draftWrites = Mutex()
-    private val draftDirectory = File(context.filesDir, "theme-studio")
-    private val draftId = MessageDigest.getInstance("SHA-256").digest(projectKey.toByteArray()).joinToString("") { "%02x".format(it) }
-    private val draftFile get() = File(draftDirectory, "draft_$draftId.zip")
+    private val draftId = ThemeStudioDraftStore.idFor(projectKey)
+    private val draftFile get() = ThemeStudioDraftStore.fileFor(context.filesDir, projectKey)
     private val locationStore = ThemeStudioLocationStore(context, draftId)
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
@@ -571,11 +572,8 @@ internal class ThemeStudioState(
             finishSourceCheck(diagnostic)
         }
     }
-    private fun canonicalSource(file: String = sourceFile): String = when (file) {
-            "theme.json" -> json.encodeToString(bundle.manifest.appearance)
-            "manifest.json" -> json.encodeToString(bundle.manifest)
-            else -> bundle.source
-        }
+    private fun canonicalSource(file: String = sourceFile): String = StudioSources.canonical(bundle, file)
+
     fun refreshSource() {
         val canonical = canonicalSource()
         val saved = sourceBuffers[sourceFile]?.takeIf { it.pending || it.canonical == canonical }
@@ -605,24 +603,11 @@ internal class ThemeStudioState(
 
     fun synchronizeSource(warnOnFailure: Boolean = true): Boolean {
         val accepted = edit(allowSource = true) { current ->
-            val updated = when (sourceFile) {
-                "theme.json" -> {
-                    val appearance = ThemeScriptContract.decodeResult(sourceText, current.manifest)
-                    ThemeScriptAssets.validateAppearance(appearance, images)
-                    current.copy(manifest = current.manifest.copy(appearance = appearance))
-                }
-                "manifest.json" -> {
-                    val next = ThemeScriptContract.decodeManifest(sourceText)
-                    ThemeScriptAssets.validateAppearance(next.appearance, images, listOf("appearance"))
-                    val bytes = next.assets.map { (id, path) ->
-                        if (id !in current.manifest.assets) throw ThemeContractException(listOf("assets", id), "Import resource files before declaring new identifiers")
-                        path to current.assets.getValue(current.manifest.assets.getValue(id))
-                    }.toMap()
-                    current.copy(manifest = next, assets = bytes)
-                }
-                else -> { ThemeScriptResolver.checkSyntax(sourceText, sourceFile); current.copy(source = sourceText) }
+            val updated = StudioSources.synchronize(current, sourceFile, sourceText, manual = true)
+            if (sourceFile.endsWith(".json")) {
+                val prefix = if (sourceFile == "manifest.json") listOf("appearance") else emptyList()
+                ThemeScriptAssets.validateAppearance(updated.manifest.appearance, images, prefix)
             }
-            ThemeScriptBundleStore.validate(updated)
             updated
         }
         if (accepted) {

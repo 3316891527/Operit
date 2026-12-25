@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.StudioCaptureHost
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
@@ -49,7 +50,6 @@ import com.ai.assistance.operit.ui.features.support.onboarding.screens.WelcomeSc
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingState
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.LocalMcpLoadingState
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingStateRegistry
-import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.StudioCaptureHost
 import com.ai.assistance.operit.ui.theme.OperitTheme
 import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.core.diagnostics.AnrMonitor

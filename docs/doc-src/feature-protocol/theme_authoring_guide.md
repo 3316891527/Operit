@@ -756,12 +756,22 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 本手册与入门文件做字段覆盖、JSON 解析与约束静态核对、JS 语法检查和相对链接检查。这些检查不能代替 Kotlin 编译、QuickJS 求值、Android 素材加载、主题导入或界面观感验证。原生交互全量操作及可填写结果见 [主题回归记录](../../TODO/feat/theme-script-api/03-verification.md)。
 
+### 通过平台编辑器发现本机能力
+
+工作室命令使用原有 `operit_editor` 入口。先执行 `{"args":["help","theme_studio"]}`，只以当前安装包实际返回的动作与权限为准。动作正文是一段完整 JSON 字符串，不能按空格拆开。查询消息气泡形状的可用字段：
+
+```json
+{"args":["theme_studio","inspect","{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"]}
+```
+
+`inspect` 查询安装包的契约与能力，不读取聊天正文，不修改现用主题。`targets` 中的样式目标不代表角色身份。`settings` 只列出脚本可读的键和类型，不披露具体值。`theme.json` 对应脚本清单的 `appearance`，不是主题分享包的外层清单。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)
 - [配色、字体、形状与图标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeAppearanceStyle.kt)、[模式、状态、工程信息与路径](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeStudioMetadata.kt)
 - [字段校验和容量限制](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptContract.kt)、[资源格式与 SVG 限制](../../../app/src/main/java/com/ai/assistance/operit/data/resources/theme/ThemeScriptBundleStore.kt)
-- [JS 执行器](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptResolver.kt)、[上下文和求值触发](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptHost.kt)
+- [JS 执行器](../../../app/src/main/java/com/ai/assistance/operit/core/theme/studio/ThemeScriptResolver.kt)、[上下文和求值触发](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptHost.kt)
 - [图层绘制](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptDecoration.kt)、[排版和图标消费](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeAppearanceRuntime.kt)、[资源加载与实物校验](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptAssets.kt)
 - [工作室状态与源码同步](../../../app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/screens/theme/studio/ThemeStudioState.kt)、[编辑能力目录](../../../app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/screens/theme/studio/ThemeStudioCatalog.kt)
 - [完整分享清单](../../../app/src/main/java/com/ai/assistance/operit/data/themesharing/ThemeTransferSchema.kt)、[归档规则](../../../app/src/main/java/com/ai/assistance/operit/data/themesharing/ThemeArchive.kt)
