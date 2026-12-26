@@ -1,8 +1,9 @@
 package com.ai.assistance.operit.services.core
 
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -232,14 +233,14 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                         appendAttachment(attachmentInfo)
 
-                        OKToast.success(context, R.string.attachment_added).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                     } else {
                         AppLogger.e(TAG, "Failed to create temp file from camera URI")
-                        OKToast.error(context, context.getString(R.string.attachment_photo_process_failed)).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_photo_process_failed))
                     }
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_photo_add_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_photo_add_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error adding photo attachment", e)
                 }
             }
@@ -284,13 +285,13 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                     } else {
                         val localPath = if (filePath.startsWith("file://")) Uri.parse(filePath).path else filePath
                         if (localPath.isNullOrBlank()) {
-                            OKToast.warning(context, context.getString(R.string.attachment_cannot_attach, filePath)).show()
+                            OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_cannot_attach, filePath))
                             return@withOrderedAttachmentDraft
                         }
 
                         val file = java.io.File(localPath)
                         if (!file.exists()) {
-                            OKToast.warning(context, context.getString(R.string.attachment_file_not_exist)).show()
+                            OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_file_not_exist))
                             return@withOrderedAttachmentDraft
                         }
 
@@ -304,7 +305,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                     // 文本格式按显示名称识别，SAF 提供的通用 MIME 不应阻断文本预览。
                     val resolvedMimeType = KnownTextFiles.mimeType(fileName.orEmpty()) ?: mimeType
                     if (resolvedUri == null || resolvedFileName.isNullOrBlank() || resolvedMimeType.isNullOrBlank()) {
-                        OKToast.warning(context, context.getString(R.string.attachment_cannot_attach, filePath)).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_cannot_attach, filePath))
                         return@withOrderedAttachmentDraft
                     }
 
@@ -312,7 +313,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                     val tempFile = createTempFileFromUri(resolvedUri, resolvedFileName)
                     if (tempFile == null || !tempFile.exists()) {
                         AppLogger.e(TAG, "Failed to create temp file from source: $resolvedUri")
-                        OKToast.warning(context, context.getString(R.string.attachment_cannot_attach, resolvedFileName)).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_cannot_attach, resolvedFileName))
                         return@withOrderedAttachmentDraft
                     }
 
@@ -341,14 +342,14 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                         }
                     if (addedAttachment == null) {
                         tempFile.delete()
-                        OKToast.warning(context, context.getString(R.string.attachment_image_duplicate, resolvedFileName)).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_image_duplicate, resolvedFileName))
                         return@withOrderedAttachmentDraft
                     }
                     // 成功提示只确认添加结果，避免文件名撑大提示卡片。
-                    OKToast.success(context, R.string.attachment_added).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_add_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_add_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error adding attachment", e)
                 }
             }
@@ -377,12 +378,12 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                         fileSize = textFile.length(),
                     )
                 )
-                OKToast.success(context, R.string.attachment_added).show()
+                OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                 true
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 AppLogger.e(TAG, "Error creating pasted text attachment", e)
-                OKToast.error(context, context.getString(R.string.attachment_add_failed, e.message ?: "")).show()
+                OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_add_failed, e.message ?: ""))
                 false
             }
         }
@@ -440,7 +441,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
     private suspend fun attachPackageInternal(packageName: String) {
         if (packageName.isBlank()) {
-            OKToast.error(context, context.getString(R.string.attachment_package_failed, packageName)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_package_failed, packageName))
             return
         }
 
@@ -453,7 +454,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
         val isMcpPackage = packageManager.getAvailableServerPackages().containsKey(packageName)
 
         if (!isStandardPackage && !isSkillPackage && !isMcpPackage) {
-            OKToast.error(context, context.getString(R.string.attachment_package_failed, packageName)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_package_failed, packageName))
             return
         }
 
@@ -464,7 +465,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
         val packageContent = packageManager.usePackage(packageName)
         if (isPackageAttachmentError(packageName, packageContent)) {
             AppLogger.w(TAG, "添加包附件失败: $packageName, reason=$packageContent")
-            OKToast.error(context, context.getString(R.string.attachment_package_failed, packageName)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_package_failed, packageName))
             return
         }
 
@@ -477,7 +478,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                 content = packageContent
             )
         replaceAttachmentByPath(attachmentInfo)
-        OKToast.success(context, R.string.attachment_added).show()
+        OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
     }
 
     fun removePackageAttachment(packageName: String) {
@@ -500,7 +501,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
         val fullPath = buildWorkspaceChildPath(workspacePath, normalizedRelativePath)
         val existsData = readWorkspaceEntryMetadata(fullPath, workspaceEnv)
         if (existsData == null || !existsData.exists) {
-            OKToast.warning(context, context.getString(R.string.attachment_file_not_exist)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.attachment_file_not_exist))
             return@withAttachmentDraft
         }
 
@@ -739,14 +740,14 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                     val screenshotTool = AITool(name = "capture_screenshot", parameters = emptyList())
                     val screenshotResult = toolHandler.executeTool(screenshotTool)
                     if (!screenshotResult.success) {
-                        OKToast.error(context, context.getString(R.string.attachment_screen_content_failed, screenshotResult.error ?: context.getString(R.string.attachment_screenshot_failed))).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_screen_content_failed, screenshotResult.error ?: context.getString(R.string.attachment_screenshot_failed)))
                         return@withAttachmentDraft
                     }
 
                     val screenshotPath = screenshotResult.result.toString().trim()
                     val screenshotFile = File(screenshotPath)
                     if (screenshotPath.isBlank() || !screenshotFile.exists() || screenshotFile.length() <= 0L) {
-                        OKToast.error(context, context.getString(R.string.attachment_screen_content_failed, context.getString(R.string.attachment_screenshot_failed))).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_screen_content_failed, context.getString(R.string.attachment_screenshot_failed)))
                         return@withAttachmentDraft
                     }
 
@@ -763,10 +764,10 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                     appendAttachment(attachmentInfo)
 
-                    OKToast.success(context, R.string.attachment_added).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_screen_content_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_screen_content_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error capturing screen content", e)
                 }
             }
@@ -806,13 +807,13 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                         appendAttachment(attachmentInfo)
 
-                        OKToast.success(context, R.string.attachment_added).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                     } else {
-                        OKToast.error(context, context.getString(R.string.attachment_notifications_failed, result.error ?: context.getString(R.string.attachment_unknown_error))).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_notifications_failed, result.error ?: context.getString(R.string.attachment_unknown_error)))
                     }
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_notifications_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_notifications_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error capturing notifications", e)
                 }
             }
@@ -852,13 +853,13 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                         appendAttachment(attachmentInfo)
 
-                        OKToast.success(context, R.string.attachment_added).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                     } else {
-                        OKToast.error(context, context.getString(R.string.attachment_location_failed, result.error ?: context.getString(R.string.attachment_unknown_error))).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_location_failed, result.error ?: context.getString(R.string.attachment_unknown_error)))
                     }
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_location_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_location_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error capturing location", e)
                 }
             }
@@ -883,10 +884,10 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                     appendAttachment(attachmentInfo)
 
-                    OKToast.success(context, R.string.attachment_added).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_time_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_time_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error capturing current time", e)
                 }
             }
@@ -899,7 +900,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
             withAttachmentDraft {
                 try {
                     if (folderPaths.isEmpty()) {
-                        OKToast.info(context, context.getString(R.string.attachment_no_memory_folder)).show()
+                        OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.attachment_no_memory_folder))
                         return@withAttachmentDraft
                     }
 
@@ -921,10 +922,10 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
                     appendAttachment(attachmentInfo)
 
-                    OKToast.success(context, R.string.attachment_added).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Success, context.getText(R.string.attachment_added))
                 } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                    OKToast.error(context, context.getString(R.string.attachment_memory_folder_failed, e.message ?: "")).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.attachment_memory_folder_failed, e.message ?: ""))
                     AppLogger.e(TAG, "Error capturing memory folders", e)
                 }
             }

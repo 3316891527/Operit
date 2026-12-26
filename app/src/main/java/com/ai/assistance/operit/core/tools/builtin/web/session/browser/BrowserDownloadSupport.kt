@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.web.session.browser
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -1102,7 +1103,7 @@ internal fun StandardBrowserSessionTools.startBrowserManagedDownload(
         mimeType = mimeType,
         headers = headers
     )
-    OKToast.info(context, context.getString(com.ai.assistance.operit.R.string.download_started, fileName)).show()
+    OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(com.ai.assistance.operit.R.string.download_started, fileName))
 }
 
 internal fun StandardBrowserSessionTools.startInlineManagedDownload(
@@ -1124,7 +1125,7 @@ internal fun StandardBrowserSessionTools.startInlineManagedDownload(
         bytes = bytes,
         sourceUrl = sourceUrl
     )
-    OKToast.info(context, context.getString(com.ai.assistance.operit.R.string.download_started, resolvedFileName)).show()
+    OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(com.ai.assistance.operit.R.string.download_started, resolvedFileName))
 }
 
 internal fun StandardBrowserSessionTools.buildBrowserDownloadSummary(): BrowserDownloadSummary {

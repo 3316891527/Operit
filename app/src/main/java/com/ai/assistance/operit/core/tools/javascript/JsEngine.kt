@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.javascript
 
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost
+
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
@@ -19,12 +21,10 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibi
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
 import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeMonitor
-import com.ai.assistance.operit.ui.main.navigation.AppRouteDiscoveryGateway
-import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
-import com.ai.assistance.operit.ui.main.navigation.RouteEntrySource
-import com.ai.assistance.operit.ui.main.navigation.RouteRuntime
-import com.ai.assistance.operit.ui.common.composedsl.ComposeDslFilePickerHostRegistry
-import com.ai.assistance.operit.ui.common.composedsl.ComposeDslWebViewHostRegistry
+import com.ai.assistance.operit.core.navigation.AppRouteDiscoveryGateway
+import com.ai.assistance.operit.core.navigation.AppRouterGateway
+import com.ai.assistance.operit.core.navigation.RouteEntrySource
+import com.ai.assistance.operit.core.navigation.RouteRuntime
 import com.ai.assistance.operit.services.floating.ToolPkgFloatingWindowRuntime
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.media.ImagePoolManager
@@ -1986,7 +1986,7 @@ class JsEngine(private val context: Context) {
 
         @JavascriptInterface
         fun composeWebViewControllerCommand(payloadJson: String): String {
-            return ComposeDslWebViewHostRegistry.handleControllerCommand(payloadJson)
+            return ScriptUiHost.current.handleControllerCommand(payloadJson)
         }
 
         @JavascriptInterface
@@ -1997,7 +1997,7 @@ class JsEngine(private val context: Context) {
             }
             Thread {
                 try {
-                    val result = ComposeDslWebViewHostRegistry.handleControllerCommand(payloadJson)
+                    val result = ScriptUiHost.current.handleControllerCommand(payloadJson)
                     sendToolResult(normalizedCallback, result, false)
                 } catch (error: Throwable) {
                     AppLogger.e(
@@ -2024,7 +2024,7 @@ class JsEngine(private val context: Context) {
             if (normalizedCallback.isEmpty()) {
                 return
             }
-            ComposeDslFilePickerHostRegistry.openPicker(
+            ScriptUiHost.current.openPicker(
                 payloadJson = payloadJson,
                 onSuccess = { result ->
                     sendToolResult(normalizedCallback, result, false)

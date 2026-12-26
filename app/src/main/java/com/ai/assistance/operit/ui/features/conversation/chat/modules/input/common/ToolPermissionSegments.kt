@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.rememberLightTap
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
 private val permissionOrder = listOf(PermissionLevel.FORBID, PermissionLevel.ASK, PermissionLevel.ALLOW)

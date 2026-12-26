@@ -83,7 +83,7 @@ import com.ai.assistance.operit.ui.features.management.settings.speech.stt.Speec
 import com.ai.assistance.operit.ui.features.management.update.screens.UpdateScreen
 import com.ai.assistance.operit.ui.features.automation.workflow.screens.WorkflowListScreen
 import com.ai.assistance.operit.ui.features.automation.workflow.screens.WorkflowDetailScreen
-import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
+import com.ai.assistance.operit.core.navigation.AppRouterGateway
 
 // 路由配置类
 typealias ScreenNavigationHandler = (Screen) -> Unit

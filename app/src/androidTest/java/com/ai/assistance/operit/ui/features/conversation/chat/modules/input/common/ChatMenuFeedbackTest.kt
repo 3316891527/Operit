@@ -22,7 +22,7 @@ import com.ai.assistance.operit.api.chat.model.ThinkingQualityOption
 import com.ai.assistance.operit.api.chat.model.ThinkingQualityWireValue
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

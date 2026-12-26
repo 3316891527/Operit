@@ -1,0 +1,429 @@
+{
+  "common": {
+    "—": "无公共必填项；无正文时可省略最后一个参数。",
+    "T": "target_type: current|card|group = current；card/group 必传 target_id；current 禁传 target_id。",
+    "P": "project_id: id 必填；expected_revision?: revision 可选，提供时必须匹配当前版本。",
+    "N": "request_id: string 必填。创建独立副本，不覆盖已有工程。",
+    "W": "project_id: id、expected_revision: revision、request_id: string 必填。包括会产生外部效果但不一定推进工程版本的动作。",
+    "B": "expected_target_revision: revision 必填，比对项目绑定角色和影响本次操作的配置快照。",
+    "V": "delivery: model|chat|both = model；模型图片输入遵从当前会话。画面只含被请求的素材或预览区。"
+  },
+  "actions": {
+    "inspect": {
+      "base": "—",
+      "input": "topic: overview|targets|fields|scenes|presets|examples|limits|settings|formats = overview · target?: string · file?: file · path?: path · query?: string · page?",
+      "output": "api_version, script_api_version, capabilities, items[], next_cursor?",
+      "rule": "从本机契约、补全数据和原生接入表生成。targets 是样式目标，不是角色；区分可写、仅兼容、可实拍和需要对象的页面。settings 只给可用键和约束。overview 返回可用动作、权限、图片通路、宿主状态与默认限制。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "inspect",
+          "{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"
+        ]
+      }
+    },
+    "project_list": {
+      "base": "T",
+      "input": "page? · include_archived?: boolean = false",
+      "output": "projects[{project_id,name,revision,saved_revision?,updated_at,source_state}], studio_revision, applied_available",
+      "rule": "限定当前调用者可访问、绑定到该目标的工程。不扫描其他对话文件。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_list",
+          "{\"target_type\":\"current\"}"
+        ]
+      }
+    },
+    "project_open": {
+      "base": "T+N",
+      "input": "from: applied|studio|blank|preset · preset_id?: string · name?: string",
+      "output": "project_id, revision, target, target_revision, studio_revision, entry, source_state, warnings[]",
+      "rule": "明确从已应用脚本、已保存工作室草稿、空白模板或预设建立私有副本。preset 要传 preset_id。来源不存在就报告，不自动改拿另一份。恢复私有工程用 project_show，不重复复制。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_open",
+          "{\"target_type\":\"current\",\"request_id\":\"req-03\",\"from\":\"applied\",\"name\":\"暮色 · 试作\"}"
+        ]
+      }
+    },
+    "project_show": {
+      "base": "P",
+      "input": "include?: [files|assets|history|bindings|issues]",
+      "output": "name, entry, origin, saved_revision?, source_state, pending_files[], studio_revision, target_revision, dirty, can_undo, can_redo, last_validation?, last_preview?, bindings?",
+      "rule": "读最新版本和绑定；可按需列摘要。对比当前与打开时的角色版本，报告工作室未保存编辑，不回传整份源码或真实聊天。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_show",
+          "{\"project_id\":\"P1\",\"include\":[\"files\",\"bindings\",\"issues\"]}"
+        ]
+      }
+    },
+    "project_clone": {
+      "base": "P+N",
+      "input": "name: string · revision?: revision · target_type?: current|card|group · target_id?: string",
+      "output": "project_id, revision, origin, target, target_revision, studio_revision",
+      "rule": "从当前或指定可恢复版本新建独立项目。未另指目标时沿用原目标；跨角色另查双方权限。不含原项目历史与真实对话。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_clone",
+          "{\"project_id\":\"P1\",\"request_id\":\"req-05\",\"name\":\"暮色 · 高对比版\"}"
+        ]
+      }
+    },
+    "project_save": {
+      "base": "W",
+      "input": "destination: private|studio = private · label?: string · expected_studio_revision?: revision|absent",
+      "output": "checkpoint_id, saved_revision, destination, studio_revision?, source_state, saved, verified, applied=false",
+      "rule": "private 创建可恢复保存点；studio 同时写进绑定目标的工作室草稿，强制比对草稿版本。允许原样保存未通过检查的源码，显式返回 pending；不改已生效主题。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_save",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-06\",\"destination\":\"studio\",\"expected_studio_revision\":\"D0\",\"label\":\"第一版\"}"
+        ]
+      }
+    },
+    "project_stage": {
+      "base": "W+B",
+      "input": "expected_session_revision: revision",
+      "output": "session_revision, staged, applied=false",
+      "rule": "仅当绑定目标的可视化主题编辑会话在线、无冲突且支持接收时可用。等同于“应用到角色草稿”，不等于点保存。没有会话返回 SESSION_UNAVAILABLE，不自动正式应用。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_stage",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-07\",\"expected_target_revision\":\"T0\",\"expected_session_revision\":\"S0\"}"
+        ]
+      }
+    },
+    "project_apply": {
+      "base": "W+B",
+      "input": "preview_id?: id · dry_run?: boolean = false",
+      "output": "changed_fields[], previous_revision, target_revision, applied, active, verified, rollback_id?, warnings[]",
+      "rule": "正式持久化当前工程的脚本包引用。双模式校验、授权、并发复核、备份、提交、读回。只改所绑定目标，不切换当前角色。传 preview_id 时须匹配工程、目标、版本及预览环境；dry_run 仅列计划。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_apply",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-08\",\"expected_target_revision\":\"T0\",\"preview_id\":\"V1\"}"
+        ]
+      }
+    },
+    "project_rollback": {
+      "base": "W+B",
+      "input": "rollback_id: id · dry_run?: boolean = false",
+      "output": "target_revision, restored, verified, active, rollback_id?",
+      "rule": "按应用回执恢复此前脚本或“未启用脚本”，不回退其他偏好，不删除制作工程。跨目标、过期或已被覆盖必须拒绝。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_rollback",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-09\",\"expected_target_revision\":\"T1\",\"rollback_id\":\"K1\"}"
+        ]
+      }
+    },
+    "project_import": {
+      "base": "T+N",
+      "input": "from: input · name?: string",
+      "output": "project_id, revision, target_revision, studio_revision, imported_files[], ignored_sections[], source_state",
+      "rule": "读取 .oktheme 的 script 和所引用素材，建立私有副本；不连带改头像、偏好、布局或应用主题。没有工作室工程时返回 NO_STUDIO_PROJECT。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_import",
+          "{\"target_type\":\"current\",\"request_id\":\"req-10\",\"from\":{\"kind\":\"attachment\",\"id\":\"att_theme\"}}"
+        ]
+      }
+    },
+    "project_export": {
+      "base": "W+B",
+      "input": "profile: neutral|target = neutral · name: string · author: string · destination: output · dry_run?: boolean = false",
+      "output": "format, profile, included[], excluded[], bytes?, artifact_id?, verified, exported",
+      "rule": "按现有完整 .oktheme 格式导出。neutral 采用标准基础配置与布局，仅带工程及其资源；target 合入角色偏好和布局，先列明头像等隐私素材并单独授权。导出不等于分享或发布。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_export",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-11\",\"expected_target_revision\":\"T0\",\"profile\":\"neutral\",\"name\":\"暮色\",\"author\":\"Studio\",\"destination\":{\"kind\":\"artifact\",\"filename\":\"Dusk.oktheme\"}}"
+        ]
+      }
+    },
+    "project_delete": {
+      "base": "W",
+      "input": "—",
+      "output": "archived, recover_until",
+      "rule": "仅软删除 AI 私有副本。归档后不可写；保留期内 history_restore 可恢复。不能删除原工作室草稿、已应用资源或撤回所需的备份。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "project_delete",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-12\"}"
+        ]
+      }
+    },
+    "source_list": {
+      "base": "P",
+      "input": "—",
+      "output": "files[{file,kind,bytes,lines,pending,canonical_changed}], entry",
+      "rule": "只列 theme.json、manifest.json 和当前清单的 JS 入口，明确哪些是同一数据的映射。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "source_list",
+          "{\"project_id\":\"P1\"}"
+        ]
+      }
+    },
+    "source_read": {
+      "base": "P",
+      "input": "file: file · view: text|canonical|value = text · path?: path · start_line?: int · end_line?: int · cursor?: string",
+      "output": "file, view, text?|value?, pending, range?, bytes, next_cursor?, complete",
+      "rule": "text 读取原文（含未同步文本）；canonical 读取上次成功同步内容并标记 pending；value 读 JSON 子树。行号从 1 起，含首尾。游标与行区间互斥。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "source_read",
+          "{\"project_id\":\"P1\",\"file\":\"theme.json\",\"view\":\"value\",\"path\":[\"surfaces\",\"assistantMessage\"]}"
+        ]
+      }
+    },
+    "source_write": {
+      "base": "W",
+      "input": "file: file · text: string 或 from: input（二选一） · keep_invalid?: boolean = false",
+      "output": "changed_files[], source_state, pending_files[], diagnostics[], changed, valid",
+      "rule": "UTF-8 整段写入指定视图，不允许任意文件。默认同步失败不落盘；keep_invalid=true 时仅将错误原文保存为待修复缓冲并明确 valid=false。只做静态校验，不把语法正确当成 JS 渲染通过。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "source_write",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-15\",\"file\":\"assets/main.js\",\"text\":\"module.exports = {\\n  apiVersion: 1,\\n  render(context) { return context.appearance; }\\n};\"}"
+        ]
+      }
+    },
+    "source_patch": {
+      "base": "W",
+      "input": "file: file · edits: edit[] · keep_invalid?: boolean = false",
+      "output": "changed_files[], applied_edits, changed_paths[], source_state, diagnostics[], valid",
+      "rule": "同一文件按序执行，任一定位失败则整批不写；不得混用文本与结构编辑。允许用精确替换修复 pending 文本。保留 JSON 未改字段，JS 不执行模糊替换。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "source_patch",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-16\",\"file\":\"theme.json\",\"edits\":[{\"op\":\"set\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\",\"radius\"],\"value\":24}]}"
+        ]
+      }
+    },
+    "batch_edit": {
+      "base": "W",
+      "input": "steps: [{action,params}] · check: static|full = static",
+      "output": "results[], changed_files[], changed_assets[], diagnostics[], valid, changed",
+      "rule": "仅允许 source_write、source_patch、asset_import、asset_replace、asset_move、asset_delete、folder_edit。嵌套步骤不带身份、版本、请求号或 keep_invalid。统一授权、暂存、整体验证、只增一个版本；失败返回 step_index。禁止同批同时写清单和外观视图、同时编辑清单与素材映射，或嵌套批处理。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "batch_edit",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-17\",\"steps\":[{\"action\":\"asset_import\",\"params\":{\"items\":[{\"from\":{\"kind\":\"attachment\",\"id\":\"att_font\"},\"path\":\"assets/fonts/dusk.ttf\",\"asset_id\":\"duskFont\"}]}},{\"action\":\"source_patch\",\"params\":{\"file\":\"theme.json\",\"edits\":[{\"op\":\"set\",\"path\":[\"typography\",\"family\"],\"value\":\"asset:duskFont\"}]}}],\"check\":\"full\"}"
+        ]
+      }
+    },
+    "asset_list": {
+      "base": "P",
+      "input": "folder?: folder · recursive?: boolean = true · kind?: image|animated|font · query?: string · page?",
+      "output": "folders[], assets[{asset_id,path,kind,mime,bytes,width_px?,height_px?,animated?}], next_cursor?",
+      "rule": "元数据清单，不自动把整库发给模型。仅列该工程持有的资源。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_list",
+          "{\"project_id\":\"P1\",\"folder\":\"assets\",\"recursive\":true}"
+        ]
+      }
+    },
+    "asset_info": {
+      "base": "P",
+      "input": "asset_id: id · include_references?: boolean = true",
+      "output": "asset, frames?, duration_ms?, font_metadata?, references[], usage, warnings[]",
+      "rule": "引用区分清单、已知 JS 字面量、两种模式实际解析与动态不确定项；不能静态证明未使用时标记 unknown。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_info",
+          "{\"project_id\":\"P1\",\"asset_id\":\"duskFont\"}"
+        ]
+      }
+    },
+    "asset_import": {
+      "base": "W",
+      "input": "items: [{from:input,path:asset_path,asset_id?:id}]",
+      "output": "assets[{asset_id,path,mime,bytes,width_px?,height_px?}], budget",
+      "rule": "批量复制到工程资源库，自动补齐合法父目录。先检查访问授权、路径冲突、格式、可解码性、容量与像素预算，整批原子提交。未指定 ID 由宿主生成。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_import",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-20\",\"items\":[{\"from\":{\"kind\":\"attachment\",\"id\":\"att_sky\"},\"path\":\"assets/images/sky.gif\",\"asset_id\":\"sky\"}]}"
+        ]
+      }
+    },
+    "asset_view": {
+      "base": "P+V",
+      "input": "asset_ids: id[] · layout: single|gallery|filmstrip = single · time_ms?: int · frames?: int · max_edge_px?: int",
+      "output": "images[], tiles[{asset_id,rect_px,time_ms?}], frame_policy?",
+      "rule": "静态图、SVG、GIF。single / filmstrip 单个 ID，gallery 多图带编号；GIF 可选时间点或采样帧，返回实际时间。缩略图不是原图，缺少素材不返回假图。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_view",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"asset_ids\":[\"sky\"],\"layout\":\"filmstrip\",\"frames\":6}"
+        ]
+      }
+    },
+    "font_sample": {
+      "base": "P+V",
+      "input": "asset_ids: id[] · text?: string · sizes_sp?: number[] · modes?: mode[] · weights?: int[] · compare_system?: boolean",
+      "output": "images[], samples[{asset_id,size_sp,weight,mode}], missing_glyphs[], coverage, warnings[]",
+      "rule": "实际加载指定 TTF/OTF，由 Android 排中文、英文、数字和标点。明确真实字重、合成字重、系统补字或覆盖未知，不把默认字体冒充导入字体。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "font_sample",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"asset_ids\":[\"duskFont\"],\"text\":\"傍晚见。 Operit 0123，。！？\",\"sizes_sp\":[14,18,24],\"modes\":[\"light\",\"dark\"],\"compare_system\":true}"
+        ]
+      }
+    },
+    "asset_replace": {
+      "base": "W",
+      "input": "asset_id: id · from: input",
+      "output": "asset, references[], budget, diagnostics[]",
+      "rule": "保留 ID 和路径；格式须匹配路径且适用于现有引用。换不同格式使用 batch_edit 同步修改路径与内容。失败保留原件。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_replace",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-23\",\"asset_id\":\"sky\",\"from\":{\"kind\":\"attachment\",\"id\":\"att_sky2\"}}"
+        ]
+      }
+    },
+    "asset_move": {
+      "base": "W",
+      "input": "asset_id: id · path: asset_path",
+      "output": "asset_id, old_path, path, changed_files[]",
+      "rule": "移动或重命名资源文件，稳定 ID 不变，更新清单和已知结构引用，不搜索替换任意 JS 文本。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_move",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-24\",\"asset_id\":\"sky\",\"path\":\"assets/backgrounds/dusk.gif\"}"
+        ]
+      }
+    },
+    "asset_delete": {
+      "base": "W",
+      "input": "asset_ids: id[] · dry_run?: boolean = false",
+      "output": "removed_ids[], blockers[], usage, warnings[]",
+      "rule": "先检查引用。有引用拒绝；无法判断动态 JS 引用时列风险并要求显式授权。只删当前副本内的映射，绝不删导入源文件。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "asset_delete",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-25\",\"asset_ids\":[\"sky\"],\"dry_run\":true}"
+        ]
+      }
+    },
+    "folder_edit": {
+      "base": "W",
+      "input": "op: create|move|delete · path: folder · to?: folder",
+      "output": "folders[], moved_paths[], entry?",
+      "rule": "move 必须提供 to；不能覆盖、移入自身或改变根 assets。重命名父目录同步更新清单、入口和缓冲路径；delete 只允许空目录。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "folder_edit",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-26\",\"op\":\"create\",\"path\":\"assets/backgrounds\"}"
+        ]
+      }
+    },
+    "validate": {
+      "base": "P",
+      "input": "level: syntax|static|full = full · file?: file · modes?: mode[] · viewport?: viewport · input_style?: classic|agent",
+      "output": "valid, level, checked_modes[], diagnostics[], budget, environment_id?, validation_id?",
+      "rule": "syntax 仅检查所选源码语法；static 核对全工程结构、素材、JS 编译，不执行脚本；full 在独立 QuickJS 内真实求值并校验结果，默认浅深两种模式。仅成功且符合应用场景的 full 才可作为应用前依据。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "validate",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"level\":\"full\",\"modes\":[\"light\",\"dark\"]}"
+        ]
+      }
+    },
+    "resolve": {
+      "base": "P",
+      "input": "mode: mode · path?: path · viewport?: viewport · input_style?: classic|agent · cursor?: string",
+      "output": "mode, path, base, mode_input, resolved, changed_by_script, diagnostics[], environment_id, next_cursor?",
+      "rule": "同一输入下比较基础外观、模式覆盖、脚本最终值。path 仅指向 Appearance。无需截图就能判断 JS 是否覆写了配置，不伪造运行时源码行号。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "resolve",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"mode\":\"dark\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"
+        ]
+      }
+    },
+    "preview": {
+      "base": "P+V",
+      "input": "scene: chat|components|navigation|pages · modes?: mode[] · input_style?: classic|agent · focus?: id · state?: id · page_id?: id · popup?: id · viewport?: viewport · compare_to?: revision · crop?: scene|focus · time_ms?: int · max_edge_px?: int",
+      "output": "preview_id, environment_id, target_revision, images[], frames[], renderer, diagnostics[], warnings[]",
+      "rule": "真实原生组件、示例数据。pages 要求 page_id 和可安全实拍的样例场景。compare_to 使用同一视口、模式、时间与样例。必须等待当前版本绘制完成，不能把旧画面当作新结果。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "preview",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"scene\":\"chat\",\"modes\":[\"light\",\"dark\"],\"input_style\":\"agent\",\"focus\":\"assistantMessage\",\"compare_to\":\"R0\",\"delivery\":\"both\"}"
+        ]
+      }
+    },
+    "history_list": {
+      "base": "P",
+      "input": "page? · kind?: edit|save|apply|restore",
+      "output": "entries[{revision,parent?,kind,label?,created_at,restorable,changed_files[],changed_asset_ids[]}], next_cursor?",
+      "rule": "历史存工程版本和应用事件索引；大素材按内容复用，不在每次编辑复制整包。只展示当前有权访问的项目历史。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "history_list",
+          "{\"project_id\":\"P1\"}"
+        ]
+      }
+    },
+    "history_diff": {
+      "base": "P",
+      "input": "from_revision: revision · to_revision?: revision · file?: file · path?: path · cursor?: string",
+      "output": "files[], json_changes[], text_hunks[], asset_changes[], next_cursor?",
+      "rule": "默认比较到当前版本。JSON 按结构、JS 按行、二进制只列变更元数据；视觉对比使用 preview.compare_to。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "history_diff",
+          "{\"project_id\":\"P1\",\"from_revision\":\"R0\",\"file\":\"theme.json\"}"
+        ]
+      }
+    },
+    "history_restore": {
+      "base": "W",
+      "input": "revision: revision",
+      "output": "restored_from, revision, source_state, changed_files[], restored",
+      "rule": "将目标快照作为新版本写入，旧分支不消失。撤销恢复父版本，重做恢复撤销前的快照；不会改变已应用主题。",
+      "example": {
+        "args": [
+          "theme_studio",
+          "history_restore",
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-32\",\"revision\":\"R0\"}"
+        ]
+      }
+    }
+  }
+}

@@ -339,7 +339,7 @@ class SubagentCoordinator private constructor(private val context: Context) {
         fun captureArtifacts() {
             try {
                 artifacts = subagentProducedFiles(
-                    com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeStore.get(context)
+                    com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore.get(context)
                         .records(chatId = initial.rootChatId), initial.executionId,
                 ).map { "${it.environment}: ${it.path}" }
             } catch (failure: Exception) {

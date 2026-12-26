@@ -6398,6 +6398,8 @@
     <string name="skill_error_only_support_zip">Only .zip files are supported</string>
     <string name="skill_error_cannot_access_dir">Cannot access skills directory: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Failed to create temp directory: %1$s</string>
+    <string name="skill_scan_depth">Scan depth</string>
+    <string name="skill_depth_hint">Scan through level %1$d. Direct folders under skills are level 1.</string>
     <string name="skill_error_import_invalid_path">Import failed: invalid path</string>
     <string name="skill_error_import_path_not_found">Import failed: path not found: %1$s</string>
     <string name="skill_error_import_no_skill_md">Import failed: SKILL.md not found in zip</string>
@@ -7985,6 +7987,11 @@
     <string name="token_stats_detail_close">Close</string>
     <string name="token_stats_detail_open">Tap to view details</string>
     <string name="markdown_link_not_openable">Could not open this link. Check the address and whether an app is installed to handle it.</string>
+    <string name="sandbox_invalid_address">Invalid attachment link. Only individual files in the local /mnt/data/ directory can be previewed.</string>
+    <string name="sandbox_unreadable">This attachment is missing or unreadable in the local terminal.</string>
+    <string name="sandbox_preview_limit">This attachment exceeds %1$d MiB and cannot be previewed.</string>
+    <string name="sandbox_unsupported">Preview is not supported for this file type.</string>
+    <string name="sandbox_empty">This file has no content to display.</string>
     <string name="openai_file_omitted">File content omitted, current model does not support file processing</string>
 
     <string name="provider_openai_codex">Codex (OpenAI)</string>

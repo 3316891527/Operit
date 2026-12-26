@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.flow
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
-import com.ai.assistance.operit.ui.common.a2ui.CardAuthoringCatalog
-import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
-import com.ai.assistance.operit.ui.common.a2ui.CardIcons
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardAuthoringCatalog
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardIconIndex
 import com.ai.assistance.operit.util.android.LocaleUtils
 import java.io.File
 import kotlinx.serialization.json.*
@@ -97,7 +97,7 @@ internal object A2uiTools {
                     val limit = integer("limit", 30)
                     val offset = integer("offset", 0)
                     require(query.length <= 80 && limit in 1..100 && offset in 0..10_000) { "Invalid icon query or page range." }
-                    Json.parseToJsonElement(CardIcons.search(query, limit, offset)).jsonObject
+                    Json.parseToJsonElement(CardIconIndex.search(query, limit, offset)).jsonObject
                 }
                 else -> error("Unregistered A2UI operation.")
             }

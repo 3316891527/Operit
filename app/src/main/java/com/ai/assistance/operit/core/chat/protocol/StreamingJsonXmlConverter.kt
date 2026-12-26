@@ -71,17 +71,11 @@ class StreamingJsonXmlConverter {
     }
 
     private fun emitPrimitiveParam(events: EventBuffer) {
-        events.content(buffer)
+        if (!readingComplexValue) events.content(buffer)
         events.tag("</param>")
         hasOpenParam = false
         buffer.setLength(0)
         resetPrimitiveTracking()
-    }
-
-    private fun canFinalizePrimitiveOnFlush(): Boolean {
-        if (state != State.READ_PRIMITIVE || buffer.isEmpty()) return false
-        if (!readingComplexValue) return true
-        return primitiveNestingDepth == 0 && !primitiveInString && !primitiveEscape
     }
 
     /**
@@ -133,8 +127,8 @@ class StreamingJsonXmlConverter {
                         } else {
                             state = State.READ_PRIMITIVE
                             buffer.setLength(0)
-                            buffer.append(c)
                             readingComplexValue = c == '[' || c == '{'
+                            if (readingComplexValue) events.content(c) else buffer.append(c)
                             primitiveNestingDepth = if (readingComplexValue) 1 else 0
                             primitiveInString = false
                             primitiveEscape = false
@@ -189,38 +183,25 @@ class StreamingJsonXmlConverter {
                 }
                 State.READ_PRIMITIVE -> {
                     if (readingComplexValue) {
+                        // 代理命令常在嵌套对象内。正文按输入块交付，跨块只保留结构状态，不等整段 JSON 写完。
+                        events.content(c)
                         if (primitiveInString) {
-                            buffer.append(c)
-                            if (primitiveEscape) {
-                                primitiveEscape = false
-                            } else if (c == '\\') {
-                                primitiveEscape = true
-                            } else if (c == '"') {
-                                primitiveInString = false
+                            when {
+                                primitiveEscape -> primitiveEscape = false
+                                c == '\\' -> primitiveEscape = true
+                                c == '"' -> primitiveInString = false
                             }
                         } else {
                             when (c) {
-                                '"' -> {
-                                    primitiveInString = true
-                                    buffer.append(c)
-                                }
-
-                                '[', '{' -> {
-                                    primitiveNestingDepth++
-                                    buffer.append(c)
-                                }
-
+                                '"' -> primitiveInString = true
+                                '[', '{' -> primitiveNestingDepth++
                                 ']', '}' -> {
                                     primitiveNestingDepth--
-                                    buffer.append(c)
-
                                     if (primitiveNestingDepth == 0) {
                                         emitPrimitiveParam(events)
                                         state = State.WAIT_COMMA
                                     }
                                 }
-
-                                else -> buffer.append(c)
                             }
                         }
                     } else {
@@ -249,7 +230,7 @@ class StreamingJsonXmlConverter {
      */
     fun flush(): List<Event> {
         val events = EventBuffer()
-        if (canFinalizePrimitiveOnFlush()) {
+        if (state == State.READ_PRIMITIVE && !readingComplexValue && buffer.isNotEmpty()) {
             emitPrimitiveParam(events)
         }
         return events.finish()

@@ -16,6 +16,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.resources.ManagedResourceFiles
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
+import com.ai.assistance.operit.core.theme.studio.StudioAsset
+import com.ai.assistance.operit.core.theme.studio.StudioMediaTurn
+import com.ai.assistance.operit.data.theme.studio.AndroidStudioAssets
+import com.ai.assistance.operit.data.theme.studio.StudioImageStore
+import com.ai.assistance.operit.data.theme.studio.StudioInputs
+import kotlinx.serialization.json.*
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -189,6 +195,47 @@ class ThemeCommandAssetsTest {
         val empty = File(sources, "empty.png").apply { check(createNewFile()) }
         expectFailure { assets.prepare(mapOf("custom_ai_avatar_uri" to empty.absolutePath), current) }
         assertTrue(managed.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun studioFontSampleUsesIsolatedChatAndBothModes() {
+        val turn = StudioMediaTurn("test-font", "test-card", false, true)
+        val port = AndroidStudioAssets(application, StudioInputs(application) { false }, turn)
+        try {
+            val result = port.display("font_sample", "sample", "one", buildJsonObject {
+                put("delivery", "chat"); put("text", "Aa"); putJsonArray("sizes_sp") { add(14) }
+            }, listOf(StudioAsset("synthetic", "assets/synthetic.ttf", syntheticFont())))
+            val images = result.getValue("images").jsonArray
+            assertEquals(listOf("light", "dark"), images.map { it.jsonObject.getValue("mode").jsonPrimitive.content })
+            val pixels = images.map { image ->
+                val ref = image.jsonObject.getValue("image_id").jsonPrimitive.content
+                assertEquals(null, StudioImageStore.preview("other", ref))
+                val file = requireNotNull(StudioImageStore.preview("test-font", ref))
+                val bitmap = requireNotNull(BitmapFactory.decodeFile(file.absolutePath))
+                try { bitmap.getPixel(0, 0) } finally { bitmap.recycle() }
+            }
+            assertNotEquals(pixels[0], pixels[1])
+        } finally { turn.close() }
+    }
+
+    @Test
+    fun studioGifStripReportsRealFramesAndKeepsOriginal() {
+        val turn = StudioMediaTurn("test-gif", "test-card", false, true)
+        val port = AndroidStudioAssets(application, StudioInputs(application) { false }, turn)
+        val bytes = java.util.Base64.getDecoder().decode("R0lGODlhAQABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEFAAAACwAAAAAAQABAAACAkQBACH5BAQUAAAALAAAAAABAAEAAAICTAEAOw==")
+        val original = bytes.clone()
+        try {
+            val result = port.display("asset_view", "sample", "two", buildJsonObject {
+                put("delivery", "chat"); put("layout", "filmstrip"); put("frames", 2); put("max_edge_px", 320)
+            }, listOf(StudioAsset("animated", "assets/two.gif", bytes)))
+            val tiles = result.getValue("tiles").jsonArray
+            assertEquals(listOf(0, 200), tiles.map { it.jsonObject.getValue("time_ms").jsonPrimitive.int })
+            assertEquals(listOf(0, 1), tiles.map { it.jsonObject.getValue("frame_index").jsonPrimitive.int })
+            val positions = tiles.map { tile -> tile.jsonObject.getValue("rect_px").jsonArray.map { it.jsonPrimitive.int } }
+            assertEquals(listOf(17, 34, 126, 126), positions.first())
+            assertEquals(listOf(177, 34, 126, 126), positions.last())
+            assertTrue(original.contentEquals(bytes))
+        } finally { turn.close() }
     }
 
     @Test

@@ -1,7 +1,10 @@
 package com.ai.assistance.operit.core.tools.commands
 
+import com.ai.assistance.operit.core.theme.studio.StudioProtocol
+
 import com.ai.assistance.operit.core.tools.FunctionModelConfigResultData
 import com.ai.assistance.operit.core.tools.StringResultData
+import com.ai.assistance.operit.core.tools.StudioResultData
 import com.ai.assistance.operit.core.tools.climode.HiddenToolCatalogEntry
 import com.ai.assistance.operit.core.tools.prompt.ToolParameterSchema
 import com.ai.assistance.operit.core.tools.protocol.AITool
@@ -48,7 +51,11 @@ internal class PlatformCommandExecutor(
         // 普通模式直接保留业务数据；JSON 模式仅序列化成功结果，失败状态与错误仍由原结果表达。
         return if (request.json && result.success && request !is PlatformCommandRequest.Help && request !is PlatformCommandRequest.Catalog) {
             result.copy(result = StringResultData(
-                if (result.result is StringResultData) JSONObject.quote(result.result.value) else result.result.toJson()
+                when (val value = result.result) {
+                is StringResultData -> JSONObject.quote(value.value)
+                is StudioResultData -> value.toString()
+                else -> value.toJson()
+            }
             ))
         } else result
     }
@@ -78,7 +85,7 @@ internal class PlatformCommandExecutor(
         (prefix.isEmpty() || spec.path == prefix || spec.path.startsWith("$prefix ")) && when (spec.target) {
             "@context-update" -> isVisible("get_function_model_config") && isVisible("update_model_config")
             "@list", "@show", "@tool", "@package", "@skill-guide" -> true
-            else -> isVisible(spec.target)
+            else -> isVisible(spec.studioAction?.let { StudioProtocol.PREFIX + it } ?: spec.target)
         }
     }
 
@@ -93,12 +100,16 @@ internal class PlatformCommandExecutor(
         if (request.json) {
             val rows = JSONArray()
             commands.forEach { spec ->
-                rows.put(JSONObject().put("command", spec.path).put("usage", spec.usage)
+                val row = JSONObject().put("command", spec.path).put("usage", spec.usage)
                     .put("description", spec.description).put("target", spec.target)
                     .put("parameters", JSONArray(commandParameters(spec).map { parameter ->
                         JSONObject().put("name", parameter.name).put("type", parameter.type)
                             .put("required", parameter.required).put("description", parameter.description)
-                    })))
+                    }))
+                if (spec.studioAction != null && request.prefix == spec.path) {
+                    row.put("detail", JSONObject(StudioProtocol.help(spec.studioAction).toString()))
+                }
+                rows.put(row)
             }
             return text(toolName, JSONObject().put("minimumSoftwareVersion", "1.12.2+27").put("commands", rows).toString())
         }
@@ -109,6 +120,7 @@ internal class PlatformCommandExecutor(
             commands.forEach { spec ->
                 appendLine("${spec.usage} — ${spec.description}")
                 if (request.prefix == spec.path) {
+                    spec.studioAction?.let { appendLine(StudioProtocol.help(it)) }
                     commandParameters(spec).forEach { parameter ->
                         appendLine("  ${parameter.name} [${parameter.type}, ${if (parameter.required) "required" else "optional"}]: ${parameter.description}")
                     }

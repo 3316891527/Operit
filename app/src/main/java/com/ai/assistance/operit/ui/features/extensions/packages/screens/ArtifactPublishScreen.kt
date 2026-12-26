@@ -69,7 +69,7 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.ArtifactP
 import com.ai.assistance.operit.ui.features.extensions.packages.market.GitHubForgePublishService
 import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishArtifactSource
 import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishArtifactType
-import com.ai.assistance.operit.ui.features.extensions.packages.market.ToolPkgLogoAsset
+import com.ai.assistance.operit.core.market.ToolPkgLogoAsset
 import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishProgressStage
 import com.ai.assistance.operit.ui.features.extensions.packages.market.effectiveToolPkgApiVersion
 import com.ai.assistance.operit.ui.features.extensions.packages.market.isOperit2VersionAllowed

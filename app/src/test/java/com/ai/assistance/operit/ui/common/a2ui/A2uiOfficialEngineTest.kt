@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
+
 import androidx.a2ui.compose.ui.A2uiMessageProcessor
 import androidx.a2ui.engine.model.A2uiCoreSurfaceModel
 import androidx.a2ui.model.processor.processInput

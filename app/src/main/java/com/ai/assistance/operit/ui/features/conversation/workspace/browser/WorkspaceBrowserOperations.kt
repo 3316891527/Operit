@@ -19,7 +19,7 @@ import com.ai.assistance.operit.core.tools.builtin.ToolGetter
 import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForPath
 import android.net.Uri
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.SafWorkspacePropertySource
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertiesTarget
@@ -31,7 +31,7 @@ import java.nio.file.LinkOption
 import com.ai.assistance.operit.core.files.transfer.LocalTransferPaths
 import com.ai.assistance.operit.core.files.transfer.LocalFileDeletion
 import com.ai.assistance.operit.terminal.utils.SSHFileConnectionManager
-import com.ai.assistance.operit.ui.features.conversation.workspace.browser.properties.WorkspacePropertyAccess
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
 import com.ai.assistance.operit.core.tools.DirectoryListingData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -59,7 +59,7 @@ I/O 从基准进程自己的 /proc/self/io 读取。wchar 为写调用交付的�
 
 当前分卷每个不同对象仍执行卷 fd.sync 和 SQLite 事务，驱动、查询与位置记录会分配临时对象，SQLite 位置缓存最多 256 项。WAL、检查点和卷头写入还会放大写调用与写入字节。文件数量减少后本轮耗时确实下降，但耗时、I/O 写入量与 JVM 分配量并不是同一个指标。
 
-另有一条确定存在的全量元数据路径：[TerminalFileJournal.save](../../../../app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/changes/TerminalFileJournal.kt) 每批先读取该执行积累的全部记录，构造关联映射，再让 [WorkspaceChangeStore.replaceOperation](../../../../app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/changes/WorkspaceChangeStore.kt) 将整份清单重新编码成 JSON 字符串、UTF-8 字节并原子写入。TerminalObservationIndex 的差异页上限为 128 条，分页读取差异没有使这个保存过程也成为增量保存。
+另有一条确定存在的全量元数据路径：[TerminalFileJournal.save](../../../../app/src/main/java/com/ai/assistance/operit/core/workspace/changes/TerminalFileJournal.kt) 每批先读取该执行积累的全部记录，构造关联映射，再让 [WorkspaceChangeStore.replaceOperation](../../../../app/src/main/java/com/ai/assistance/operit/core/workspace/changes/WorkspaceChangeStore.kt) 将整份清单重新编码成 JSON 字符串、UTF-8 字节并原子写入。TerminalObservationIndex 的差异页上限为 128 条，分页读取差异没有使这个保存过程也成为增量保存。
 
 作为条数计算示例，如果同一个活动执行按每批 128 条持续新增到 20,000 条、不合并回改，整份 JSON 累计重新序列化约 1,587,488 条次，约为最终记录数的 79 倍。这是根据现有保存调用计算的示例，不是测到的字节量或真实任务事件数。实际写入体积取决于字段长度、分组、事件批次和同一文件的反复修改。
 

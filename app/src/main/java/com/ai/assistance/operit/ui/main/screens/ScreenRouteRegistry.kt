@@ -11,8 +11,8 @@ import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.ui.main.navigation.NavigationEntrySpec
 import com.ai.assistance.operit.ui.main.navigation.NavigationSurface
 import com.ai.assistance.operit.ui.main.navigation.RouteEntry
-import com.ai.assistance.operit.ui.main.navigation.RouteEntrySource
-import com.ai.assistance.operit.ui.main.navigation.RouteRuntime
+import com.ai.assistance.operit.core.navigation.RouteEntrySource
+import com.ai.assistance.operit.core.navigation.RouteRuntime
 import com.ai.assistance.operit.ui.main.navigation.RouteSpec
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass

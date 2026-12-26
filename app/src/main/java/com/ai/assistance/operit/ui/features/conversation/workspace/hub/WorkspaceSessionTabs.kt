@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.hub
 
-import com.ai.assistance.operit.integrations.files.ExternalFile
+import com.ai.assistance.operit.core.files.external.ExternalFile
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll

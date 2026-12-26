@@ -97,7 +97,9 @@
 
 当收到 `delta.tool_calls`（或 Responses API 的 function_call 事件）时：
 
-- 增量参数通过 `StreamingJsonXmlConverter` 逐步转为 XML 参数片段。
+- 增量参数通过 `StreamingJsonXmlConverter` 逐步转为 XML 参数片段。字符串、嵌套对象和数组按上游输入块发布正文；嵌套值只在最外层括号闭合后结束参数。未完成的对象或数组不会在 `flush()` 时补齐。
+- 聊天工具卡在请求未闭合时统一显示 `数字↓`，不设 Token 或大小门槛。数字是当前请求已生成的参数值的 UTF-8 字节数，排除外层 XML 标记。`package_proxy` 与 `proxy` 只计 `params` 的正文，包含 JSON 内部的键、标点和转义，不计路由名。它不代表命令输出、实际写入文件的大小或执行进度。
+- 请求闭合后恢复摘要或执行状态。仅返回完整调用、未提供参数增量的上游不会被人为拆帧。
 - 输出形态依然是 `<tool ...><param ...>...</param></tool>`。
 - 工具切换/收尾时自动补齐关闭标签。
 

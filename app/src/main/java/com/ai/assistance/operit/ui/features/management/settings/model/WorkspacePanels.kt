@@ -32,7 +32,7 @@ import com.ai.assistance.operit.data.config.model.ModelConfigSelection
 import com.ai.assistance.operit.data.config.model.ModelConfigSummary
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.ui.features.management.settings.sections.ApiProviderDialog
-import com.ai.assistance.operit.ui.features.management.settings.sections.getProviderDisplayName
+import com.ai.assistance.operit.data.config.model.getProviderDisplayName
 
 internal enum class WorkspacePanel { NEW, CREATE, EDIT, DELETE, GROUPS, ADD_GROUP, MORE, SEARCH, HEADERS, ORDER }
 

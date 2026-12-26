@@ -38,8 +38,8 @@ import com.ai.assistance.operit.core.chat.message.ChatMessageTimestampAllocator
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.data.preferences.ApiPreferences
-import com.ai.assistance.operit.ui.features.conversation.workspace.process.WorkspaceAttachmentProcessor
-import com.ai.assistance.operit.ui.features.conversation.workspace.process.WorkspaceChangeTracker
+import com.ai.assistance.operit.core.workspace.process.WorkspaceAttachmentProcessor
+import com.ai.assistance.operit.core.workspace.process.WorkspaceChangeTracker
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.media.MediaPoolManager
 import com.ai.assistance.operit.core.chat.context.ChatUtils
@@ -245,10 +245,15 @@ object AIMessageManager {
         val attachmentTagsStartTime = messageTimingNow()
         val attachmentTags = if (attachments.isNotEmpty()) {
             attachments.joinToString(" ") { attachment ->
+                // 原件登记绑定当前会话和调用角色；模型看见的压缩预览不作为素材原件。
+                val studioAttachment = com.ai.assistance.operit.core.theme.studio.StudioOriginals.register(
+                    chatId, roleCardId, attachment.filePath, attachment.fileName, attachment.fileSize,
+                )
                 // 如果启用直接图片处理且附件是图片，转换为link标签
                 if (enableDirectImageProcessing && attachment.mimeType.startsWith("image/", ignoreCase = true)) {
                     try {
                         val imageId = ImagePoolManager.addImage(attachment.filePath)
+                        com.ai.assistance.operit.core.theme.studio.StudioOriginals.bindImage(studioAttachment, imageId)
                         val attachedContent = buildString {
                             append(context.getString(R.string.ai_message_image_attached_multimodal_notice))
                             if (attachment.content.isNotBlank()) {

@@ -1,7 +1,20 @@
 package com.ai.assistance.operit.data.preferences
 
+import com.ai.assistance.operit.data.theme.script.ThemeScriptSettings
 import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
 import com.ai.assistance.operit.data.preferences.glass.GlassThemePreferences
+
+/** 脚本输入与能力目录共用同一份可读范围，目录只展示键。 */
+internal fun ThemePreferenceValues.scriptSettings(): ThemeScriptSettings = with(this) {
+    ThemeScriptSettings(
+        strings = this.strings.filterKeys { !it.endsWith("_uri") && !it.endsWith("_path") && it != "custom_chat_title" },
+        // 只读兼容旧脚本：旧总开关表示双方同时开启，不写回主题草稿。
+        booleans = this.booleans + BubbleSideSetting.entries.associate { setting ->
+            setting.legacy to (boolean(setting.user) == true && boolean(setting.ai) == true)
+        },
+        ints = this.ints, floats = this.floats,
+    )
+}
 
 data class ThemePreferenceValues(
     val strings: Map<String, String> = emptyMap(),

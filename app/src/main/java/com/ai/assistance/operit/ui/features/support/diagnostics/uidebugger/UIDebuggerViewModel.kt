@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.support.diagnostics.uidebugger
 
+import com.ai.assistance.operit.services.DebugWindowVisibility
+
 import android.content.Context
 import android.graphics.Rect
 import androidx.lifecycle.ViewModel
@@ -30,7 +32,6 @@ class UIDebuggerViewModel : ViewModel() {
     private lateinit var toolHandler: AIToolHandler
     private var statusBarHeight: Int = 0
     private val TAG = "UIDebuggerViewModel"
-    private var windowInteractionController: (suspend (Boolean) -> Unit)? = null
     private lateinit var context: Context
     
     // Activity监听相关
@@ -57,13 +58,6 @@ class UIDebuggerViewModel : ViewModel() {
         fun clearInstance() {
             INSTANCE = null
         }
-    }
-
-    /**
-     * 设置窗口交互控制器
-     */
-    fun setWindowInteractionController(controller: (suspend (Boolean) -> Unit)?) {
-        this.windowInteractionController = controller
     }
 
     /** 初始化ViewModel */
@@ -148,7 +142,7 @@ class UIDebuggerViewModel : ViewModel() {
     fun refreshUI() {
         viewModelScope.launch {
             try {
-                windowInteractionController?.invoke(false)
+                DebugWindowVisibility.setVisible(false)
                 delay(300)
 
                 val (elements, activityInfo) = withContext(Dispatchers.IO) {
@@ -181,7 +175,7 @@ class UIDebuggerViewModel : ViewModel() {
                 AppLogger.e(TAG, "刷新UI元素失败", e)
                 _uiState.update { it.copy(errorMessage = "${context.getString(R.string.uidebugger_error_refresh_failed)}: $e") }
             } finally {
-                windowInteractionController?.invoke(true)
+                DebugWindowVisibility.setVisible(true)
             }
         }
     }

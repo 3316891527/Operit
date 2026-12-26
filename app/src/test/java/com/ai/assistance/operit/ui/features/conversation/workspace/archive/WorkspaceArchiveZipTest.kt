@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
+
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserSettings
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import java.io.File

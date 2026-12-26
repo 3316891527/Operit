@@ -18,8 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import android.content.ComponentName
 import android.content.ServiceConnection
-import androidx.lifecycle.ViewModelProvider
-import com.ai.assistance.operit.ui.features.support.diagnostics.uidebugger.UIDebuggerViewModel
 
 /**
  * A service for managing the UI Debugger floating window.
@@ -32,7 +30,6 @@ class UIDebuggerService : Service(), ViewModelStoreOwner {
     private lateinit var windowManager: UIDebuggerWindowManager
     private lateinit var lifecycleOwner: ServiceLifecycleOwner
     override val viewModelStore = ViewModelStore()
-    private lateinit var viewModel: UIDebuggerViewModel
 
     private var floatingChatService: FloatingChatService? = null
     private var isBound = false
@@ -61,12 +58,10 @@ class UIDebuggerService : Service(), ViewModelStoreOwner {
         lifecycleOwner = ServiceLifecycleOwner()
         lifecycleOwner.handleLifecycleEvent(androidx.lifecycle.Lifecycle.Event.ON_CREATE)
         
-        // Initialize ViewModel - use singleton instance to share state with main app
-        viewModel = UIDebuggerViewModel.getInstance()
 
         windowManager = UIDebuggerWindowManager(this, this, lifecycleOwner)
         createNotificationChannel()
-        viewModel.setWindowInteractionController { visible ->
+        DebugWindowVisibility.bind(this) { visible ->
             windowManager.setWindowVisible(visible)
             floatingChatService?.setFloatingWindowVisible(visible)
         }
@@ -94,7 +89,7 @@ class UIDebuggerService : Service(), ViewModelStoreOwner {
         isServiceRunning.value = false
         windowManager.remove()
         viewModelStore.clear()
-        viewModel.setWindowInteractionController(null)
+        DebugWindowVisibility.unbind(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             @Suppress("DEPRECATION")
             stopForeground(Service.STOP_FOREGROUND_REMOVE)

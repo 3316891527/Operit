@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.files.WORKSPACE_SQLITE_MIME
+
 import android.database.sqlite.SQLiteDatabase
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.FileBrowser
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import java.io.File
 import java.nio.file.Files

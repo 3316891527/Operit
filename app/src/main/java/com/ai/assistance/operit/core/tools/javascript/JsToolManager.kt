@@ -334,7 +334,7 @@ class JsToolManager private constructor(
         return ToolResult(
             toolName = toolName,
             success = true,
-            result = StringResultData(value?.toString() ?: "null")
+            result = StringResultData(packageResultText(toolName, value?.toString() ?: "null"))
         )
     }
 
@@ -351,7 +351,7 @@ class JsToolManager private constructor(
         return ToolResult(
             toolName = toolName,
             success = false,
-            result = StringResultData(failure.dataText),
+            result = StringResultData(packageResultText(toolName, failure.dataText)),
             error = failure.message
         )
     }

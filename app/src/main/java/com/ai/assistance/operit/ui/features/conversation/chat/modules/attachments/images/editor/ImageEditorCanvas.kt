@@ -25,8 +25,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.ImagePreviewTransform
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.transformImagePreview
+import com.ai.assistance.operit.ui.common.image.ImagePreviewTransform
+import com.ai.assistance.operit.ui.common.image.transformImagePreview
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

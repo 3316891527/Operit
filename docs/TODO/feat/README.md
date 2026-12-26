@@ -5,6 +5,10 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+
+- [消息阅读、媒体预览与目录返回](message-media-experience/index.md)
+- [主题工作室命令与原生预览](theme-studio-commands/index.md)
+- [嵌套技能目录发现](skill-collections/index.md)
 - [浮动标签输入框](ok-text-field/index.md)
 - [A2UI 常用选择控件](a2ui-light-controls/index.md)
 - [扩展图标与列表外框](extension-logos/index.md)

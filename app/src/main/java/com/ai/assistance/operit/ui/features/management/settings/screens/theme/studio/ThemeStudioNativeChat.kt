@@ -17,6 +17,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.s
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.cursor.CursorStyleChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.ChatContextUsageEntryContent
+import com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -39,7 +40,7 @@ internal fun NativeMessageSample(
 ) {
     val snapshot = LocalThemePreferenceSnapshot.current
     val values = snapshot.values
-    val sampleTime = remember { System.currentTimeMillis() }
+    val sampleTime = if (LocalIsolatedThemeCapture.current) 34_860_000L else remember { System.currentTimeMillis() }
     val model = stringResource(R.string.theme_workbench_example_model)
     val message = remember(user, content, role, variants, sampleTime, model) {
         ChatMessage(

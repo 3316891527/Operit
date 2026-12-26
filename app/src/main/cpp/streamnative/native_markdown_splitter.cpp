@@ -59,7 +59,8 @@ Java_com_ai_assistance_operit_util_streamnative_NativeMarkdownSplitter_nativePus
         JNIEnv* env,
         jobject /*thiz*/,
         jlong handle,
-        jstring chunk
+        jstring chunk,
+        jboolean endOfInput
 ) {
     if (handle == 0 || chunk == nullptr) {
         return env->NewIntArray(0);
@@ -70,7 +71,7 @@ Java_com_ai_assistance_operit_util_streamnative_NativeMarkdownSplitter_nativePus
     const jsize len = env->GetStringLength(chunk);
     const jchar* chars = env->GetStringChars(chunk, nullptr);
 
-    std::vector<streamnative::Segment> segments = streamnative::markdownSessionPush(s, chars, static_cast<int>(len));
+    std::vector<streamnative::Segment> segments = streamnative::markdownSessionPush(s, chars, static_cast<int>(len), endOfInput == JNI_TRUE);
 
     env->ReleaseStringChars(chunk, chars);
 

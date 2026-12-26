@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight
 
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightStyle
+
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.theme.EditorTheme

@@ -6943,6 +6943,8 @@
     <string name="skill_error_only_support_zip">仅支持 .zip 文件</string>
     <string name="skill_error_cannot_access_dir">无法访问 skills 目录: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">创建临时目录失败: %1$s</string>
+    <string name="skill_scan_depth">扫描深度</string>
+    <string name="skill_depth_hint">扫描到第 %1$d 层。技能根目录下的直接子目录为第 1 层。</string>
     <string name="skill_error_import_invalid_path">导入失败：路径异常</string>
     <string name="skill_error_import_path_not_found">导入失败：未找到路径：%1$s</string>
     <string name="skill_error_import_no_skill_md">导入失败：zip 内未找到 SKILL.md</string>
@@ -7997,6 +7999,11 @@
     <string name="token_stats_detail_close">关闭</string>
     <string name="token_stats_detail_open">点击查看详细数据</string>
     <string name="markdown_link_not_openable">无法打开该链接，请检查链接地址或是否已安装对应应用。</string>
+    <string name="sandbox_invalid_address">附件地址无效。只能预览本机 /mnt/data/ 目录下的单个文件。</string>
+    <string name="sandbox_unreadable">本机终端中未找到此附件，或文件不可读取。</string>
+    <string name="sandbox_preview_limit">此附件超过 %1$d MiB，无法预览。</string>
+    <string name="sandbox_unsupported">暂不支持预览此文件格式。</string>
+    <string name="sandbox_empty">文件中没有可显示的内容。</string>
 
     <string name="provider_openai_codex">Codex（OpenAI）</string>
     <string name="codex_login_title">登录 Codex</string>

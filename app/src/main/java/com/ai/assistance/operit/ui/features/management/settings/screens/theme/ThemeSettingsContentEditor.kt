@@ -449,7 +449,6 @@ internal fun ThemeSettingsContentEditor(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else key(session) {
         // 文件选择器与会话同寿命，不随列表项的离屏回收而注销。
-        DisposableEffect(session) { onDispose(session::dispose) }
         val shared =
             ThemeSettingsShared(
                 context = context,
@@ -463,6 +462,10 @@ internal fun ThemeSettingsContentEditor(
                 targetName = selectedThemeTargetName,
             )
 
+        DisposableEffect(session, shared.projectKey) {
+            val close = com.ai.assistance.operit.core.theme.studio.StudioEditors.live.register(shared.projectKey, session)
+            onDispose { close(); session.dispose() }
+        }
         InlineThemeSettings(
             shared = shared,
             searching = searching,

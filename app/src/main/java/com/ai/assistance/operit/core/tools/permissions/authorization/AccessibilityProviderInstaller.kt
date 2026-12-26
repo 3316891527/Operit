@@ -136,8 +136,8 @@ class AccessibilityProviderInstaller {
         /**
          * 触发内置无障碍服务的安装流程
          */
-        fun launchInstall(context: Context) {
-            UIHierarchyManager.launchProviderInstall(context)
+        internal fun launchInstall(context: Context, onError: (String) -> Unit) {
+            UIHierarchyManager.launchProviderInstall(context, onError)
             clearCache() // 清除缓存以在安装后刷新状态
         }
 

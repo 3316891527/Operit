@@ -316,34 +316,56 @@ fun EnhancedCodeBlock(
     }
 
     if (showFullscreenPreview) {
-        Dialog(
-            onDismissRequest = {
-                showFullscreenPreview = false
-            },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    when (fullscreenPreviewType) {
-                        CodeBlockPreviewType.MERMAID -> MermaidRenderer(code = code, modifier = Modifier.fillMaxSize())
-                        CodeBlockPreviewType.HTML -> HtmlPreviewRenderer(code = code, modifier = Modifier.fillMaxSize())
-                        null -> Unit
-                    }
-
-                    IconButton(
-                        onClick = { showFullscreenPreview = false },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.common_exit_fullscreen),
-                            tint = Color.White
-                        )
-                    }
-                }
+        FullscreenPreview(onClose = { showFullscreenPreview = false }) {
+            when (fullscreenPreviewType) {
+                CodeBlockPreviewType.MERMAID -> MermaidRenderer(code = code, modifier = Modifier.fillMaxSize())
+                CodeBlockPreviewType.HTML -> HtmlPreviewRenderer(code = code, modifier = Modifier.fillMaxSize())
+                null -> Unit
             }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.PreviewControl(expanded: Boolean, onClick: () -> Unit) {
+    // 独立衬底保证图标不会和网页本身的明暗色重合。
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(
+            imageVector = if (expanded) Icons.Default.Close else Icons.Default.Fullscreen,
+            contentDescription = stringResource(if (expanded) R.string.common_exit_fullscreen else R.string.common_fullscreen_preview),
+        )
+    }
+}
+
+@Composable
+private fun FullscreenPreview(onClose: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Box(Modifier.fillMaxSize()) {
+                content()
+                PreviewControl(expanded = true, onClick = onClose)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InlineHtmlPreview(code: String, enableDialogs: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().height(180.dp).padding(vertical = 2.dp)) {
+        HtmlPreviewRenderer(code, Modifier.fillMaxSize())
+        if (enableDialogs) PreviewControl(expanded = false) { expanded = true }
+    }
+    if (enableDialogs && expanded) {
+        FullscreenPreview(onClose = { expanded = false }) {
+            HtmlPreviewRenderer(code, Modifier.fillMaxSize())
         }
     }
 }

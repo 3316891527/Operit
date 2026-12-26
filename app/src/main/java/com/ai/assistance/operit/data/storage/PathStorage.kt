@@ -15,7 +15,9 @@ internal data class PathStorageStats(
     val lastModifiedMillis: Long = 0L,
 )
 
-internal fun File.computeStorageStats(): PathStorageStats {
+internal fun File.computeStorageStats(): PathStorageStats = computeStorageStats { true }
+
+internal fun File.computeStorageStats(includeChild: (File) -> Boolean): PathStorageStats {
     if (!exists()) return PathStorageStats()
     if (isSymbolic()) return PathStorageStats(exists = true, lastModifiedMillis = lastModified())
     if (isFile) {
@@ -43,7 +45,7 @@ internal fun File.computeStorageStats(): PathStorageStats {
         }
         if (current.isDirectory) {
             lastModifiedMillis = maxOf(lastModifiedMillis, current.lastModified())
-            current.listFiles()?.forEach(pending::addLast)
+            current.listFiles()?.forEach { if (includeChild(it)) pending.addLast(it) }
         }
     }
     return PathStorageStats(

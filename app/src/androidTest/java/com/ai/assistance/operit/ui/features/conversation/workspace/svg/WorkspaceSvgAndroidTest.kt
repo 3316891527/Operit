@@ -19,9 +19,9 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.browser.Works
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceThumbnailKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceThumbnailLoader
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceThumbnailKind
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForPath
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking

@@ -40,10 +40,10 @@ import com.ai.assistance.operit.core.chat.context.RequestWindowSnapshot
 import com.ai.assistance.operit.core.chat.hooks.PromptHookContext
 import com.ai.assistance.operit.core.chat.hooks.PromptHookRegistry
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
-import com.ai.assistance.operit.ui.common.a2ui.CardFences
-import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
-import com.ai.assistance.operit.ui.common.a2ui.expandCardReferences
-import com.ai.assistance.operit.ui.common.a2ui.CardTranscript
+import com.ai.assistance.operit.core.chat.a2ui.CardFences
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.runtime.expandCardReferences
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardTranscript
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
 import com.ai.assistance.operit.core.chat.hooks.applyFinalizedCurrentUserTurn
 import com.ai.assistance.operit.core.chat.hooks.buildActivePromptHookMetadata
@@ -2125,6 +2125,7 @@ class EnhancedAIService private constructor(context: Context) {
                 packageManager = packageManager,
                 collector = toolOutputCountingCollector,
                 permissionSession = context.permissionSession,
+                directImageInput = config.enableDirectImageProcessing,
                 toolExposureMode = ToolExposureMode.resolve(config.apiProviderType),
                 callerName = characterName,
                 callerChatId = chatId,

@@ -47,12 +47,13 @@ object NativeMarkdownSplitter {
     private external fun nativeCreateBlockSession(): Long
     private external fun nativeCreateInlineSession(): Long
     private external fun nativeDestroySession(handle: Long)
-    private external fun nativePush(handle: Long, chunk: String): IntArray
+    private external fun nativePush(handle: Long, chunk: String, endOfInput: Boolean): IntArray
 
     class Session internal constructor(
         private val handle: Long,
     ) {
-        fun push(chunk: String): IntArray = nativePush(handle, chunk)
+        fun push(chunk: String): IntArray = nativePush(handle, chunk, false)
+        internal fun finish(chunk: String): IntArray = nativePush(handle, chunk, true)
         fun destroy() = nativeDestroySession(handle)
     }
 
@@ -64,7 +65,7 @@ object NativeMarkdownSplitter {
 
         val session = createInlineSession()
         return try {
-            session.push(content).toInlineStableNodes(content)
+            session.finish(content).toInlineStableNodes(content)
         } finally {
             session.destroy()
         }

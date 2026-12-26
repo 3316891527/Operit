@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.util.logging.AppLogger
 
 /**

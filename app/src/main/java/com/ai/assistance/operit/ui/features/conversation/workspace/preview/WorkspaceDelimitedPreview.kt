@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTextSnapshot
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun WorkspaceDelimitedPreview(source: EditorTextSnapshot, separator: Char, modifier: Modifier = Modifier) {
+internal fun WorkspaceDelimitedPreview(source: CharSequence, separator: Char, modifier: Modifier = Modifier) {
     key(source, separator) {
         val parsed by produceState<Result<WorkspaceDelimitedDocument>?>(null) {
             value = withContext(Dispatchers.Default) {

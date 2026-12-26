@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.core.market.PLACEHOLDER_MARKET_ARTIFACT_ID
+import com.ai.assistance.operit.core.market.normalizeMarketArtifactId
+
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.data.api.GitHubRelease
@@ -10,7 +13,6 @@ import kotlinx.serialization.Serializable
 
 const val OPERIT_MARKET_OWNER = "AAswordman"
 const val OPERIT_FORGE_REPO_NAME = "OperitForge"
-const val PUBLISH_LOGO_MAX_BYTES = 512 * 1024
 const val LEGACY_TOOLPKG_API_VERSION = "1.0.0"
 
 fun String?.effectiveToolPkgApiVersion(): String {
@@ -21,15 +23,8 @@ fun MarketV2Version.effectiveToolPkgApiVersion(): String {
     return apiVersion.effectiveToolPkgApiVersion()
 }
 
-data class ToolPkgLogoAsset(
-    val fileName: String,
-    val contentType: String,
-    val bytes: ByteArray
-)
-
 private const val SCRIPT_MARKET_LABEL = "script-artifact"
 private const val PACKAGE_MARKET_LABEL = "package-artifact"
-private const val PLACEHOLDER_MARKET_ARTIFACT_ID = "artifact"
 private val APP_VERSION_REGEX = Regex("""^(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$""")
 private data class AppVersion(
     val major: Int,
@@ -289,19 +284,6 @@ fun ArtifactMarketMetadata.toPublishClusterContext(entryId: String? = null): Art
         marketDetail = effectiveProjectDescription(),
         categoryId = categoryId
     )
-}
-
-private val NON_ALPHANUMERIC_RX = Regex("[^a-z0-9]+")
-private val MULTI_DASH_RX = Regex("-+")
-
-fun normalizeMarketArtifactId(raw: String): String {
-    val normalized =
-        raw.trim()
-            .lowercase()
-            .replace(NON_ALPHANUMERIC_RX, "-")
-            .replace(MULTI_DASH_RX, "-")
-            .trim('-')
-    return normalized.ifBlank { PLACEHOLDER_MARKET_ARTIFACT_ID }
 }
 
 fun isPlaceholderMarketArtifactId(raw: String): Boolean {

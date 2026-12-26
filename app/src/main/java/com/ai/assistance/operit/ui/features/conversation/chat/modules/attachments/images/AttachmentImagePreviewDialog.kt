@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images
 
+import com.ai.assistance.operit.ui.common.image.ImagePageGestures
+import com.ai.assistance.operit.ui.common.image.ImagePages
+import com.ai.assistance.operit.ui.common.image.ZoomableImageViewport
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.editor.ImageEditorDialog
 
 import androidx.compose.material.icons.filled.Edit
@@ -9,13 +12,6 @@ import java.io.File
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -47,16 +43,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,12 +93,6 @@ fun AttachmentImagePreviewDialog(
         images.indexOfFirst { it.uri == initialImageUri }.also { require(it >= 0) }
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { images.size })
-    var activeScale by remember { mutableStateOf(1f) }
-    var multiTouchActive by remember { mutableStateOf(false) }
-    LaunchedEffect(pagerState.currentPage) {
-        activeScale = 1f
-        multiTouchActive = false
-    }
     LaunchedEffect(images.size) {
         if (pagerState.currentPage > images.lastIndex) pagerState.scrollToPage(images.lastIndex)
     }
@@ -126,23 +109,8 @@ fun AttachmentImagePreviewDialog(
         ),
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = images.size > 1 && activeScale <= 1f && !multiTouchActive,
-                key = { page -> "${images[page].uri}#$page" },
-            ) { page ->
-                PreviewImagePage(
-                    imageUri = images[page].uri,
-                    title = images[page].title,
-                    isActive = page == pagerState.currentPage,
-                    onScaleChanged = { scale ->
-                        if (page == pagerState.currentPage) activeScale = scale
-                    },
-                    onMultiTouchChanged = { active ->
-                        if (page == pagerState.currentPage) multiTouchActive = active
-                    },
-                )
+            ImagePages(pagerState, { page -> "${images[page].uri}#$page" }) { page, gestures ->
+                PreviewImagePage(images[page].uri, images[page].title, gestures)
             }
             if (onEditImage != null) {
                 Surface(
@@ -216,9 +184,7 @@ fun AttachmentImagePreviewDialog(
 private fun PreviewImagePage(
     imageUri: Uri,
     title: String?,
-    isActive: Boolean,
-    onScaleChanged: (Float) -> Unit,
-    onMultiTouchChanged: (Boolean) -> Unit,
+    gestures: ImagePageGestures,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -228,14 +194,9 @@ private fun PreviewImagePage(
     LaunchedEffect(imageUri, revision) {
         missing = localFile && withContext(Dispatchers.IO) { mediaPreviewUri(context, imageUri.toString()) == null }
     }
-    var viewport by remember(imageUri) { mutableStateOf(Size.Zero) }
     var imageSize by remember(imageUri) { mutableStateOf(Size.Zero) }
-    var transform by remember(imageUri, viewport) { mutableStateOf(ImagePreviewTransform()) }
     var loading by remember(imageUri) { mutableStateOf(true) }
     var failed by remember(imageUri) { mutableStateOf(false) }
-    LaunchedEffect(isActive) {
-        if (!isActive) transform = ImagePreviewTransform()
-    }
     val request = remember(context, imageUri) {
         // 限制解码尺寸，附件很多时也不会同时解码整组原图。
         ImageRequest.Builder(context).data(imageUri).size(4096).build()
@@ -246,76 +207,12 @@ private fun PreviewImagePage(
             MediaFileUnavailableTag(title, Modifier.align(Alignment.Center).padding(24.dp))
             return@Box
         }
-        Box(
-            modifier = Modifier.fillMaxSize()
-                .clipToBounds()
-                .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
-                .pointerInput(imageUri, viewport, imageSize) {
-                    detectTapGestures(
-                        onDoubleTap = { focus ->
-                            if (viewport.width > 0f && viewport.height > 0f &&
-                                imageSize.width > 0f && imageSize.height > 0f
-                            ) {
-                                transform = transformImagePreview(
-                                    current = transform,
-                                    targetScale = if (transform.scale > 1f) 1f else 3f,
-                                    focus = focus,
-                                    pan = Offset.Zero,
-                                    viewport = viewport,
-                                    image = imageSize,
-                                )
-                                onScaleChanged(transform.scale)
-                            }
-                        },
-                    )
-                }
-                .pointerInput(imageUri, viewport, imageSize) {
-                    // 双指位移在 Initial 阶段先交给图片，避免 Pager 抢走缩放手势。
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        var transforming = transform.scale > 1f
-                        try {
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val pressed = event.changes.count { it.pressed }
-                                if (pressed >= 2) {
-                                    transforming = true
-                                    onMultiTouchChanged(true)
-                                }
-                                if (transforming && pressed > 0 &&
-                                    viewport.width > 0f && viewport.height > 0f &&
-                                    imageSize.width > 0f && imageSize.height > 0f
-                                ) {
-                                    transform = transformImagePreview(
-                                        current = transform,
-                                        targetScale = transform.scale * event.calculateZoom(),
-                                        focus = event.calculateCentroid(useCurrent = true),
-                                        pan = event.calculatePan(),
-                                        viewport = viewport,
-                                        image = imageSize,
-                                    )
-                                    onScaleChanged(transform.scale)
-                                }
-                                if (transforming) {
-                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                }
-                            } while (event.changes.any { it.pressed })
-                        } finally {
-                            onMultiTouchChanged(false)
-                        }
-                    }
-                },
-        ) {
+        ZoomableImageViewport(gestures, imageSize) { imageModifier ->
             AsyncImage(
                 model = request,
                 contentDescription = stringResource(R.string.image_preview),
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = transform.scale
-                    scaleY = transform.scale
-                    translationX = transform.offset.x
-                    translationY = transform.offset.y
-                },
+                modifier = imageModifier,
                 onLoading = { loading = true; failed = false },
                 onSuccess = {
                     loading = false

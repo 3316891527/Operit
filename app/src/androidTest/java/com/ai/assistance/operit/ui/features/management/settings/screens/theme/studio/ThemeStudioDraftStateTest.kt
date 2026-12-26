@@ -45,6 +45,23 @@ class ThemeStudioDraftStateTest {
         }
     }
 
+    @Test fun resourceBackStopsAtRootAndDoesNotAffectOtherTabs() = withProject { state, _ ->
+        state.workspace = StudioWorkspace.Resources
+        state.openResourceFolder("assets/images/sub")
+        state.resourceQuery = "cloud"
+        state.resourceFilter = "image"
+        assertTrue(state.navigateUpInResources())
+        assertEquals("assets/images", state.currentFolder)
+        assertEquals("", state.resourceQuery)
+        assertEquals("all", state.resourceFilter)
+        state.workspace = StudioWorkspace.Design
+        assertFalse(state.navigateUpInResources())
+        state.workspace = StudioWorkspace.Resources
+        assertTrue(state.navigateUpInResources())
+        assertEquals("assets", state.currentFolder)
+        assertFalse(state.navigateUpInResources())
+    }
+
     @Test fun invalidJsonCanBeSavedReopenedAndEditedWithoutUpdatingTheProject() = withProject { state, reopen ->
         val original = state.bundle
         val text = "{\n  \"未完成👋\": "

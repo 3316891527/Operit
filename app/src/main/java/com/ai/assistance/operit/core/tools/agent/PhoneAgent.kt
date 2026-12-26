@@ -27,10 +27,6 @@ import com.ai.assistance.operit.data.preferences.AndroidPermissionPreferences
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.androidPermissionPreferences
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.common.displays.PhoneAgentUiStatus
-import com.ai.assistance.operit.ui.common.displays.UIAutomationProgressOverlay
-import com.ai.assistance.operit.ui.common.displays.UIOperationOverlay
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.android.LocaleUtils
 import com.ai.assistance.operit.util.media.ImageOutputFormat
@@ -144,25 +140,25 @@ class PhoneAgent(
     }
 
     // Only stable, localized phases reach an overlay; full results still reach onStep/context.
-    private fun progressStatusFor(result: StepResult): PhoneAgentUiStatus = when {
-        !result.success -> PhoneAgentUiStatus.Unconfirmed
-        result.action?.actionName == "Take_over" -> PhoneAgentUiStatus.NeedsUser
-        result.finished -> PhoneAgentUiStatus.Completed
+    private fun progressStatusFor(result: StepResult): PhoneAgentStatus = when {
+        !result.success -> PhoneAgentStatus.Unconfirmed
+        result.action?.actionName == "Take_over" -> PhoneAgentStatus.NeedsUser
+        result.finished -> PhoneAgentStatus.Completed
         result.action?.metadata == "do" -> progressStatusForAction(result.action.actionName)
-        else -> PhoneAgentUiStatus.Planning
+        else -> PhoneAgentStatus.Planning
     }
 
-    private fun progressStatusForAction(actionName: String?): PhoneAgentUiStatus = when (actionName) {
-        "Launch" -> PhoneAgentUiStatus.EnteringApp
-        "Tap" -> PhoneAgentUiStatus.Tapping
-        "Type" -> PhoneAgentUiStatus.Typing
-        "Swipe" -> PhoneAgentUiStatus.Swiping
-        "Back" -> PhoneAgentUiStatus.Back
-        "Home" -> PhoneAgentUiStatus.Home
-        "Wait" -> PhoneAgentUiStatus.Waiting
-        "Take_over" -> PhoneAgentUiStatus.NeedsUser
-        "Inspect", "Observe" -> PhoneAgentUiStatus.Scanning
-        else -> PhoneAgentUiStatus.Working
+    private fun progressStatusForAction(actionName: String?): PhoneAgentStatus = when (actionName) {
+        "Launch" -> PhoneAgentStatus.EnteringApp
+        "Tap" -> PhoneAgentStatus.Tapping
+        "Type" -> PhoneAgentStatus.Typing
+        "Swipe" -> PhoneAgentStatus.Swiping
+        "Back" -> PhoneAgentStatus.Back
+        "Home" -> PhoneAgentStatus.Home
+        "Wait" -> PhoneAgentStatus.Waiting
+        "Take_over" -> PhoneAgentStatus.NeedsUser
+        "Inspect", "Observe" -> PhoneAgentStatus.Scanning
+        else -> PhoneAgentStatus.Working
     }
 
     private suspend fun awaitIfPaused() {
@@ -253,7 +249,7 @@ class PhoneAgent(
         }
 
         try {
-            VirtualDisplayOverlay.getInstance(context, agentId).show(displayId)
+            AutomationHost.current.display(context, agentId).show(displayId)
         } catch (e: Exception) {
             AppLogger.e("PhoneAgent", "[$agentId] ensureRequiredVirtualScreen: error showing overlay", e)
         }
@@ -378,13 +374,13 @@ class PhoneAgent(
         targetApp: String? = null
     ): String {
         val runStarted = System.nanoTime()
-        val progress = if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context) else null
+        val progress = if (isMainScreenAgent) AutomationHost.current.progress(context) else null
         val runJob = currentCoroutineContext()[Job]
         var feedbackSessionStarted = false
         try {
             if (progress != null) {
                 useFullscreenStatusIndicatorForAgent(context, agentId)
-                progress.show(config.maxSteps, PhoneAgentUiStatus.Working,
+                progress.show(config.maxSteps, PhoneAgentStatus.Working,
                     onCancel = {
                         PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
                         runJob?.cancel(CancellationException("User cancelled UI automation"))
@@ -393,7 +389,7 @@ class PhoneAgent(
                 )
             }
             if (isMainScreenAgent) withContext(Dispatchers.Main.immediate) {
-                UIOperationOverlay.getInstance(context).beginAgentSession()
+                AutomationHost.current.actions(context).beginAgentSession()
                 feedbackSessionStarted = true
             }
             return runSession(task, systemPrompt, onStep, isPausedFlow, targetApp)
@@ -410,7 +406,7 @@ class PhoneAgent(
             }
             pauseFlow = null
             if (progress != null) withContext(NonCancellable + Dispatchers.Main.immediate) {
-                if (feedbackSessionStarted) UIOperationOverlay.getInstance(context).endAgentSession()
+                if (feedbackSessionStarted) AutomationHost.current.actions(context).endAgentSession()
                 progress.hide()
                 progress.setBorderEnabled(false)
             }
@@ -468,9 +464,9 @@ class PhoneAgent(
         hasShowerDisplayAtStart = prewarmedShowerDisplay
 
         var useShowerUi = shouldUseShowerUi(hasShowerDisplayAtStart)
-        val progressOverlay = UIAutomationProgressOverlay.getInstance(context)
-        var showerOverlay: VirtualDisplayOverlay? = if (useShowerUi) try {
-            VirtualDisplayOverlay.getInstance(context, agentId)
+        val progressOverlay = AutomationHost.current.progress(context)
+        var showerOverlay: AgentDisplay? = if (useShowerUi) try {
+            AutomationHost.current.display(context, agentId)
         } catch (e: Exception) {
             AppLogger.e("PhoneAgent", "[$agentId] Error getting VirtualDisplayOverlay instance", e)
             null
@@ -489,7 +485,7 @@ class PhoneAgent(
             if (useShowerUi) {
                 showerOverlay?.showAutomationControls(
                     totalSteps = config.maxSteps,
-                    initialStatus = PhoneAgentUiStatus.Planning,
+                    initialStatus = PhoneAgentStatus.Planning,
                     onTogglePauseResume = { isPaused -> pausedMutable?.value = isPaused },
                     onExit = {
                         PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
@@ -499,7 +495,7 @@ class PhoneAgent(
             } else if (!isMainScreenAgent) {
                 progressOverlay.show(
                     config.maxSteps,
-                    PhoneAgentUiStatus.Planning,
+                    PhoneAgentStatus.Planning,
                     onCancel = {
                         PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
                         job?.cancel(CancellationException("User cancelled UI automation"))
@@ -518,9 +514,9 @@ class PhoneAgent(
                     tapAt = { x, y -> actionHandler.tapNode(x, y) },
                     onStep = { _, _, action ->
                         val status = when (action) {
-                            PhoneLocalAction.Tap -> PhoneAgentUiStatus.Tapping
-                            PhoneLocalAction.Type -> PhoneAgentUiStatus.Typing
-                            PhoneLocalAction.Wait -> PhoneAgentUiStatus.Waiting
+                            PhoneLocalAction.Tap -> PhoneAgentStatus.Tapping
+                            PhoneLocalAction.Type -> PhoneAgentStatus.Typing
+                            PhoneLocalAction.Wait -> PhoneAgentStatus.Waiting
                         }
                         progressOverlay.updateProgress(stepCount, config.maxSteps, status)
                     }
@@ -550,7 +546,7 @@ class PhoneAgent(
                     }
 
                     try {
-                        showerOverlay = VirtualDisplayOverlay.getInstance(context, agentId)
+                        showerOverlay = AutomationHost.current.display(context, agentId)
                     } catch (e: Exception) {
                         AppLogger.e("PhoneAgent", "[$agentId] Error getting VirtualDisplayOverlay instance when switching (first step)", e)
                         showerOverlay = null
@@ -571,7 +567,7 @@ class PhoneAgent(
                     } else {
                         progressOverlay.show(
                             config.maxSteps,
-                            PhoneAgentUiStatus.Planning,
+                            PhoneAgentStatus.Planning,
                             onCancel = {
                                 PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
                                 job?.cancel(CancellationException("User cancelled UI automation"))
@@ -607,7 +603,7 @@ class PhoneAgent(
                     if (shouldUseShowerUi(hasShowerNow)) {
                         useShowerUi = true
                         progressOverlay.hide()
-                        showerOverlay = VirtualDisplayOverlay.getInstance(context, agentId)
+                        showerOverlay = AutomationHost.current.display(context, agentId)
                         if (showerOverlay != null) {
                             useShowerIndicatorForAgent(context, agentId)
                             showerOverlay?.showAutomationControls(
@@ -623,7 +619,7 @@ class PhoneAgent(
                         } else {
                             progressOverlay.show(
                                 config.maxSteps,
-                                PhoneAgentUiStatus.Planning,
+                                PhoneAgentStatus.Planning,
                                 onCancel = {
                                     PhoneAgentJobRegistry.cancelAgent(agentId, "User cancelled UI automation")
                                     job?.cancel(CancellationException("User cancelled UI automation"))
@@ -666,7 +662,7 @@ class PhoneAgent(
             if (cleanupOnFinish) {
                 AppLogger.d("PhoneAgent", "[$agentId] run: cleaning up agent session")
                 try {
-                    VirtualDisplayOverlay.hide(agentId)
+                    AutomationHost.current.hide(agentId)
                 } catch (_: Exception) {
                 }
                 try {
@@ -697,8 +693,8 @@ class PhoneAgent(
         imageOnlyRequested = false
         if (imageOnly) localSession?.invalidate()
         AppLogger.d("PhoneAgent", "[$agentId] _executeStep: begin, step=$_stepCount")
-        if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context).updateProgress(
-            _stepCount, config.maxSteps, PhoneAgentUiStatus.Scanning
+        if (isMainScreenAgent) AutomationHost.current.progress(context).updateProgress(
+            _stepCount, config.maxSteps, PhoneAgentStatus.Scanning
         )
 
         val observationStarted = System.nanoTime()
@@ -757,9 +753,9 @@ class PhoneAgent(
             // Keep observation diagnostics out of the floating task status.
             AppLogger.d("PhoneAgent", "[$agentId] observation_ready: nodes=${localSession?.lastNodeCount} candidates=${localSession?.lastCandidateCount} sent=${localSession?.lastSentCount} image_only=$imageOnly screenshot_available=$screenshotAvailable")
             val observationAvailable = if (includeImage) screenshotAvailable else localSession?.lastNodeCount != null
-            UIAutomationProgressOverlay.getInstance(context).updateProgress(
+            AutomationHost.current.progress(context).updateProgress(
                 _stepCount, config.maxSteps,
-                if (observationAvailable) PhoneAgentUiStatus.Planning else PhoneAgentUiStatus.ScreenUnavailable
+                if (observationAvailable) PhoneAgentStatus.Planning else PhoneAgentStatus.ScreenUnavailable
             )
         }
         val modelStarted = System.nanoTime()
@@ -808,7 +804,7 @@ class PhoneAgent(
                 return StepResult(false, false, parsedAction, thinking, lastActionFeedback)
             }
             awaitIfPaused()
-            if (isMainScreenAgent) UIAutomationProgressOverlay.getInstance(context).updateProgress(
+            if (isMainScreenAgent) AutomationHost.current.progress(context).updateProgress(
                 _stepCount, config.maxSteps,
                 progressStatusForAction(parsedAction.actionName)
             )
@@ -949,13 +945,13 @@ class PhoneAgent(
 private suspend fun useFullscreenStatusIndicatorForAgent(context: Context, agentId: String) {
     // Automation owns a dedicated border. Chat/screenshot visibility must not imply tool completion.
     FloatingChatService.getInstance()?.setStatusIndicatorVisible(false)
-    UIAutomationProgressOverlay.getInstance(context).setBorderEnabled(true)
+    AutomationHost.current.progress(context).setBorderEnabled(true)
 }
 
 private suspend fun useShowerIndicatorForAgent(context: Context, agentId: String) {
-    UIAutomationProgressOverlay.getInstance(context).setBorderEnabled(false)
+    AutomationHost.current.progress(context).setBorderEnabled(false)
     try {
-        val overlay = VirtualDisplayOverlay.getInstance(context, agentId)
+        val overlay = AutomationHost.current.display(context, agentId)
         overlay.setShowerBorderVisible(true)
     } catch (e: Exception) {
         AppLogger.e("PhoneAgent", "[$agentId] Error enabling Shower border indicator", e)
@@ -965,9 +961,9 @@ private suspend fun useShowerIndicatorForAgent(context: Context, agentId: String
 }
 
 private suspend fun clearAgentIndicators(context: Context, agentId: String) {
-    UIAutomationProgressOverlay.getInstance(context).setBorderEnabled(false)
+    AutomationHost.current.progress(context).setBorderEnabled(false)
     try {
-        val overlay = VirtualDisplayOverlay.getInstance(context, agentId)
+        val overlay = AutomationHost.current.display(context, agentId)
         overlay.setShowerBorderVisible(false)
     } catch (e: Exception) {
         AppLogger.e("PhoneAgent", "[$agentId] Error disabling Shower border indicator", e)
@@ -1057,7 +1053,7 @@ class ActionHandler(
             else -> "ui_tool"
         }
         AppLogger.d("ActionHandler", "[$agentId] tap_request: source=$inputSource pixel=($x,$y) origin=$source")
-        val feedback = if (isMainScreenAgent()) UIOperationOverlay.getInstance(context) else null
+        val feedback = if (isMainScreenAgent()) AutomationHost.current.actions(context) else null
         if (feedback != null) withContext(Dispatchers.Main.immediate) { feedback.hideImmediately() }
         var delivered = false
         try {
@@ -1089,7 +1085,7 @@ class ActionHandler(
 
     private suspend fun <T> withAgentInputFeedback(block: suspend () -> T): T {
         if (!isMainScreenAgent()) return block()
-        val progress = UIAutomationProgressOverlay.getInstance(context)
+        val progress = AutomationHost.current.progress(context)
         try {
             progress.setInputPassthrough(true)
             return block()
@@ -1135,7 +1131,7 @@ class ActionHandler(
     private suspend fun captureScreenshotViaShower(): Pair<String?, Pair<Int, Int>?> {
         return try {
             check(!isMainScreenAgent()) { "Main-screen capture uses the main-screen screenshot tools" }
-            val pngBytes = VirtualDisplayOverlay.getInstance(context, agentId).captureCurrentFramePng()
+            val pngBytes = AutomationHost.current.display(context, agentId).captureCurrentFramePng()
             if (pngBytes == null || pngBytes.isEmpty()) {
                 AppLogger.w("ActionHandler", "[$agentId] Shower WS screenshot returned no data")
                 Pair(null, null)
@@ -1320,7 +1316,7 @@ class ActionHandler(
 
                         if (created && launched) {
                             try {
-                                VirtualDisplayOverlay.getInstance(context, agentId).updateCurrentAppPackageName(packageName)
+                                AutomationHost.current.display(context, agentId).updateCurrentAppPackageName(packageName)
                             } catch (_: Exception) {}
                             useShowerIndicatorForAgent(context, agentId)
                             delay(POST_LAUNCH_DELAY_MS)
@@ -1330,7 +1326,7 @@ class ActionHandler(
                             val desktopLaunched = ShowerController.launchApp(agentId, desktopPackage)
                             if (desktopLaunched) {
                                 try {
-                                    VirtualDisplayOverlay.getInstance(context, agentId).updateCurrentAppPackageName(desktopPackage)
+                                    AutomationHost.current.display(context, agentId).updateCurrentAppPackageName(desktopPackage)
                                 } catch (_: Exception) {}
                                 useShowerIndicatorForAgent(context, agentId)
                                 delay(POST_LAUNCH_DELAY_MS)
@@ -1474,14 +1470,14 @@ class ActionHandler(
         if (!shouldHideUiDuringAction || screenshotHiddenDepth > 0) return block()
 
         val floatingService = FloatingChatService.getInstance()
-        val progressOverlay = UIAutomationProgressOverlay.getInstance(context)
+        val progressOverlay = AutomationHost.current.progress(context)
         screenshotHiddenDepth++
         try {
             if (isMainScreenAgent()) {
                 floatingService?.setStatusIndicatorVisible(false)
             }
             progressOverlay.setOverlayVisible(false)
-            UIOperationOverlay.getInstance(context).setVisibleForScreenshot(false)
+            AutomationHost.current.actions(context).setVisibleForScreenshot(false)
             delay(200)
             return block()
         } finally {
@@ -1489,7 +1485,7 @@ class ActionHandler(
             withContext(NonCancellable) {
                 if (isMainScreenAgent()) floatingService?.setStatusIndicatorVisible(true)
                 progressOverlay.setOverlayVisible(true)
-                UIOperationOverlay.getInstance(context).setVisibleForScreenshot(true)
+                AutomationHost.current.actions(context).setVisibleForScreenshot(true)
             }
         }
     }
@@ -1506,7 +1502,7 @@ class ActionHandler(
             val ok = ShowerServerManager.ensureServerStarted(context)
             if (ok) {
                 try {
-                    VirtualDisplayOverlay.getInstance(context, agentId).show(0)
+                    AutomationHost.current.display(context, agentId).show(0)
                 } catch (e: Exception) {
                     AppLogger.e("ActionHandler", "[$agentId] Error showing Shower overlay", e)
                 }

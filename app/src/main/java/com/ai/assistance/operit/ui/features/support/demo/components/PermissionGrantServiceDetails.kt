@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.support.demo.components
 
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +60,11 @@ internal fun PermissionServiceDetails(
 @Composable
 private fun AccessibilityDetails(state: PermissionGrantState) {
     val context = LocalContext.current
+    fun install() {
+        UIHierarchyManager.launchProviderInstall(context) { message ->
+            OKToast.error(context, message, OKToast.LENGTH_SHORT).show()
+        }
+    }
     var showConfirmation by rememberSaveable { mutableStateOf(false) }
     PermissionDetailCopy(stringResource(R.string.permission_grant_accessibility_description))
     val device = state.device ?: return
@@ -74,7 +81,7 @@ private fun AccessibilityDetails(state: PermissionGrantState) {
         device.accessibilityUpdate?.let { update ->
             PermissionUpdateDetails(update)
             PermissionSheetAction(stringResource(R.string.permission_grant_update_provider), primary = false) {
-                UIHierarchyManager.launchProviderInstall(context)
+                install()
             }
         }
     }
@@ -83,7 +90,7 @@ private fun AccessibilityDetails(state: PermissionGrantState) {
             onDismiss = { showConfirmation = false },
             onConfirm = {
                 showConfirmation = false
-                UIHierarchyManager.launchProviderInstall(context)
+                install()
             },
         )
     }

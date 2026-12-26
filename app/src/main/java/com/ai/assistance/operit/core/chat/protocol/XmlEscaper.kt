@@ -7,7 +7,14 @@ package com.ai.assistance.operit.core.chat.protocol
  * 从而破坏工具参数中的合法 JSON 字符串。
  */
 object XmlEscaper {
-    private val UNESCAPE_ENTITY_REGEX = Regex("&(lt|gt|quot|apos|amp);")
+    private val entityNames = listOf("lt", "gt", "quot", "apos", "amp")
+    private val UNESCAPE_ENTITY_REGEX = Regex("&(${entityNames.joinToString("|")});")
+
+    /** 生成流以实体前缀结尾时先不计入，避免下一帧反转义后字节数反向跳动。 */
+    internal fun hasIncompleteEntity(text: String, start: Int): Boolean {
+        val length = text.length - start - 1
+        return entityNames.any { length <= it.length && text.regionMatches(start + 1, it, 0, length) }
+    }
 
     fun escape(text: String): String {
         return text

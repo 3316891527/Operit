@@ -62,10 +62,9 @@ import com.ai.assistance.operit.ui.common.markdown.XmlContentRenderer
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
 import com.ai.assistance.operit.ui.common.rememberLocal
 import com.ai.assistance.operit.util.logging.AppLogger
-import com.ai.assistance.operit.core.chat.context.ChatUtils
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.ThinkingMarkup
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessContent
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessToolRow
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.waifuThinkingPreview
 import com.ai.assistance.operit.util.stream.Stream
@@ -75,8 +74,6 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 /** 支持多种 XML 标签的自定义渲染器 包含高效的前缀检测，直接解析标签类型 */
-private const val TOOL_PARAM_TOKEN_THRESHOLD = 50
-
 class CustomXmlRenderer(
     private val showThinkingProcess: Boolean = true,
     private val showStatusTags: Boolean = true,
@@ -89,13 +86,6 @@ class CustomXmlRenderer(
     // 定义渲染器能够处理的内置标签集合
     private val builtInTags =
             setOf("think", "thinking", "search", "tool", "status", "tool_result", "html", "font", "details", "detail", "meta")
-
-    private data class ToolRequestRenderState(
-        val rawToolName: String,
-        val paramText: String,
-        val displayToolName: String,
-        val isClosed: Boolean,
-    )
 
     private data class ToolResultRenderState(
         val toolName: String,
@@ -132,8 +122,9 @@ class CustomXmlRenderer(
         xmlStream: Stream<String>?,
         renderInstanceKey: Any?
     ) {
-        val trimmedContent = xmlContent.trim()
-        val tagName = extractTagName(trimmedContent)
+        val tagName = extractTagName(xmlContent)
+        // 未闭合参数末尾的空格、换行也是已生成的命令正文。
+        val trimmedContent = if (tagName == "tool") xmlContent.trimStart() else xmlContent.trim()
 
         if (!isVisibleChatXmlContent(trimmedContent, showThinkingProcess, showStatusTags)) {
             return
@@ -183,7 +174,7 @@ class CustomXmlRenderer(
             // 连续过程的内置标签始终使用无外壳组件，插件不会替换该展示入口。
             when (resolvedTagName) {
                 "think", "thinking" -> renderThinkContent(trimmedContent, modifier, textColor, xmlStream)
-                "tool" -> renderToolRequest(trimmedContent, modifier, textColor, xmlStream)
+                "tool" -> renderToolRequest(trimmedContent, modifier, textColor)
                 "tool_result" -> renderToolResult(trimmedContent, modifier, textColor)
             }
             return
@@ -220,7 +211,7 @@ class CustomXmlRenderer(
         when (resolvedTagName) {
             "think", "thinking" -> renderThinkContent(trimmedContent, Modifier, textColor, xmlStream)
             "search" -> renderSearchContent(trimmedContent, Modifier, textColor)
-            "tool" -> renderToolRequest(trimmedContent, Modifier, textColor, xmlStream)
+            "tool" -> renderToolRequest(trimmedContent, Modifier, textColor)
             "tool_result" -> renderToolResult(trimmedContent, Modifier, textColor)
             "status" -> renderStatus(trimmedContent, Modifier, textColor)
             "html" -> renderHtmlContent(trimmedContent, Modifier, textColor)
@@ -294,22 +285,6 @@ class CustomXmlRenderer(
             }
 
         return content.substring(startTagEnd + 1, contentEndExclusive).trim()
-    }
-
-    /** 从工具调用XML提取参数内容 */
-    private fun extractParamsFromTool(content: String): Map<String, String> {
-        val params = mutableMapOf<String, String>()
-
-        // 查找所有参数标签
-        val matches = ChatMarkupRegex.toolParamPattern.findAll(content)
-
-        for (match in matches) {
-            val name = match.groupValues[1]
-            val value = match.groupValues[2].trim()
-            params[name] = value
-        }
-
-        return params
     }
 
     /** 渲染 <search> 标签内容 */
@@ -1102,174 +1077,30 @@ class CustomXmlRenderer(
 
     /** 渲染标准工具请求标签 <tool name="..."><param name="param_name">param_value</param></tool> */
     @Composable
-    private fun renderToolRequest(
-        content: String,
-        modifier: Modifier,
-        textColor: Color,
-        xmlStream: Stream<String>?
-    ) {
-        val paramTokenEstimate = if (waifuProcessMode) 0L else rememberToolParamTokenEstimate(content, xmlStream)
-        // 已完成卡片在其他块更新时复用解析结果，避免反复扫描长参数或结果。
-        val renderState =
-            remember(content) {
-                val nameMatch = ChatMarkupRegex.nameAttr.find(content.substringBefore('>'))
-                val rawToolName = nameMatch?.groupValues?.get(1) ?: "Unknown tool"
-                val params = extractParamsFromTool(content)
-                val paramText = extractContentFromXml(content, "tool").trim()
-                val displayToolName = resolveToolDisplayNameForRender(rawToolName, params["tool_name"])
-
-                ToolRequestRenderState(
-                    rawToolName = rawToolName,
-                    paramText = paramText,
-                    displayToolName = displayToolName,
-                    isClosed = isXmlFullyClosed(content),
-                )
-            }
-
+    private fun renderToolRequest(content: String, modifier: Modifier, textColor: Color) {
+        val rawName = remember(content) { ChatMarkupRegex.extractOpeningTagAttribute(content, "name") ?: "Unknown tool" }
+        val closed = remember(content) { isToolRequestClosed(content) }
+        val params = remember(content) {
+            if (closed) extractContentFromXml(content, "tool") else content.substringAfter('>', "").trimStart()
+        }
         if (waifuProcessMode) {
             val nodeIndex = LocalMarkdownCardNodeIndex.current
             val status = nodeIndex?.let { LocalToolTimingIndex.current.toolStatus(it) }
             WaifuProcessToolRow(
-                name = renderState.displayToolName,
-                status = stringResource(status ?: R.string.tool_call_block),
-                details = renderState.paramText,
+                name = remember(rawName, params) { toolDisplayName(rawName, params) },
+                status = if (closed) {
+                    stringResource(status ?: R.string.tool_call_block)
+                } else {
+                    rememberToolArgumentLabel(rawName, params)
+                },
+                details = params,
                 textColor = textColor,
                 modifier = modifier,
             )
-            return
-        }
-        // 特殊处理文件编辑类工具
-        if (renderState.displayToolName == "apply_file" ||
-            renderState.displayToolName == "create_file" ||
-            renderState.displayToolName == "edit_file"
-        ) {
-            if (renderState.isClosed) {
-                CompactToolDisplay(
-                    toolName = renderState.rawToolName,
-                    params = renderState.paramText,
-                    textColor = textColor,
-                    modifier = modifier,
-                    enableDialog = enableDialogs
-                )
-            } else {
-                DetailedToolDisplay(
-                    toolName = renderState.rawToolName,
-                    params = renderState.paramText,
-                    textColor = textColor,
-                    modifier = modifier,
-                    enableDialog = enableDialogs
-                )
-            }
+        } else if (closed) {
+            CompactToolDisplay(rawName, params, textColor, modifier, enableDialogs)
         } else {
-            // 对于其他工具，保持原有逻辑
-            if (!renderState.isClosed && paramTokenEstimate > TOOL_PARAM_TOKEN_THRESHOLD) {
-                DetailedToolDisplay(
-                        toolName = renderState.rawToolName,
-                        params = renderState.paramText,
-                        textColor = textColor,
-                        modifier = modifier,
-                        enableDialog = enableDialogs  // 传递弹窗启用状态
-                )
-            } else {
-                CompactToolDisplay(
-                        toolName = renderState.rawToolName,
-                        params = renderState.paramText,
-                        textColor = textColor,
-                        modifier = modifier,
-                        enableDialog = enableDialogs  // 传递弹窗启用状态
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun rememberToolParamTokenEstimate(content: String, xmlStream: Stream<String>?): Long {
-        val fallbackEstimate = remember(content) {
-            val paramText = extractContentFromXml(content, "tool").trim()
-            ChatUtils.estimateTokenCount(paramText)
-        }
-
-        if (xmlStream == null) {
-            return fallbackEstimate
-        }
-
-        val estimatedTokens by produceState(initialValue = fallbackEstimate, key1 = xmlStream) {
-            val counter = XmlInnerTokenCounter(tagName = "tool")
-            xmlStream.collect { chunk ->
-                value = maxOf(value, counter.append(chunk))
-            }
-        }
-
-        return estimatedTokens
-    }
-
-    private class IncrementalTokenEstimator {
-        private var chineseCharCount: Int = 0
-        private var otherCharCount: Int = 0
-
-        fun append(text: CharSequence) {
-            for (index in 0 until text.length) {
-                append(text[index])
-            }
-        }
-
-        fun append(char: Char) {
-            if (char.code in 0x4E00..0x9FFF) {
-                chineseCharCount++
-            } else {
-                otherCharCount++
-            }
-        }
-
-        fun estimate(): Long {
-            return (chineseCharCount * 1.5 + otherCharCount * 0.25).toLong()
-        }
-    }
-
-    private class XmlInnerTokenCounter(tagName: String) {
-        private val openingTagEndChar = '>'
-        private val closingPattern = "</$tagName>"
-        private val estimator = IncrementalTokenEstimator()
-        private val closeCandidate = StringBuilder()
-
-        private var isInsideOuterContent = false
-        private var isClosed = false
-
-        fun append(chunk: String): Long {
-            if (isClosed || chunk.isEmpty()) {
-                return estimator.estimate()
-            }
-
-            for (char in chunk) {
-                if (isClosed) break
-
-                if (!isInsideOuterContent) {
-                    if (char == openingTagEndChar) {
-                        isInsideOuterContent = true
-                    }
-                    continue
-                }
-
-                if (closeCandidate.isNotEmpty() || char == '<') {
-                    val candidate = closeCandidate.toString() + char
-                    if (closingPattern.startsWith(candidate)) {
-                        closeCandidate.append(char)
-                        if (candidate == closingPattern) {
-                            isClosed = true
-                            closeCandidate.clear()
-                        }
-                        continue
-                    }
-
-                    estimator.append(candidate)
-                    closeCandidate.clear()
-                    continue
-                }
-
-                estimator.append(char)
-            }
-
-            return estimator.estimate()
+            DetailedToolDisplay(rawName, params, textColor, modifier, enableDialogs)
         }
     }
 

@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.common.displays
 
+import com.ai.assistance.operit.core.tools.agent.PhoneAgentStatus
+
+import com.ai.assistance.operit.core.tools.agent.TaskProgress
+
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
@@ -56,7 +60,7 @@ import kotlin.coroutines.resume
  * PhoneAgent UI 自动化进度悬浮卡片。
  * 在屏幕底部显示简短任务阶段与暂停、停止按钮；步骤计数只保留在内部状态中。
  */
-class UIAutomationProgressOverlay private constructor(private val context: Context) {
+class UIAutomationProgressOverlay private constructor(private val context: Context) : TaskProgress {
     private val TAG = "UIAutomationProgressOverlay"
 
     companion object {
@@ -81,7 +85,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
     data class ProgressInfo(
         val currentStep: Int,
         val totalSteps: Int,
-        val status: PhoneAgentUiStatus
+        val status: PhoneAgentStatus
     )
 
     private var progressInfo by mutableStateOf<ProgressInfo?>(null)
@@ -234,7 +238,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
         wm.addView(borderView, params)
     }
 
-    fun setBorderEnabled(enabled: Boolean) {
+    override fun setBorderEnabled(enabled: Boolean) {
         runOnMainThread {
             borderEnabled = enabled
             if (enabled) {
@@ -259,9 +263,9 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
         }
     }
 
-    fun show(
+    override fun show(
         totalSteps: Int,
-        initialStatus: PhoneAgentUiStatus,
+        initialStatus: PhoneAgentStatus,
         onCancel: () -> Unit,
         onToggleTakeOver: (Boolean) -> Unit
     ) {
@@ -281,7 +285,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
         }
     }
 
-    fun updateProgress(currentStep: Int, totalSteps: Int, status: PhoneAgentUiStatus) {
+    override fun updateProgress(currentStep: Int, totalSteps: Int, status: PhoneAgentStatus) {
         runOnMainThread {
             if (overlayView == null) return@runOnMainThread
             val safeCurrent = if (currentStep <= 0) 1 else currentStep
@@ -289,7 +293,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
         }
     }
 
-    fun hide() {
+    override fun hide() {
         runOnMainThread {
             try {
                 progressInfo = null
@@ -330,7 +334,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
     }
 
     /** Keep the current phase visible while allowing an injected gesture through the card. */
-    suspend fun setInputPassthrough(enabled: Boolean): Unit = withContext(Dispatchers.Main.immediate) {
+    override suspend fun setInputPassthrough(enabled: Boolean): Unit = withContext(Dispatchers.Main.immediate) {
         val view = overlayView ?: return@withContext
         val params = layoutParams ?: return@withContext
         params.flags = if (enabled) params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -358,7 +362,7 @@ class UIAutomationProgressOverlay private constructor(private val context: Conte
     }
 
     /** Screenshot capture hides the card; the border represents the entire active tool call. */
-    suspend fun setOverlayVisible(visible: Boolean) {
+    override suspend fun setOverlayVisible(visible: Boolean) {
         try {
             withContext(Dispatchers.Main) {
                 val view = overlayView ?: return@withContext
@@ -445,7 +449,7 @@ private fun ProgressCard(
     onToggleTakeOver: (Boolean) -> Unit,
     onDragBy: (Float) -> Unit
 ) {
-    val visibleStatus = if (isPaused) PhoneAgentUiStatus.Paused else info.status
+    val visibleStatus = if (isPaused) PhoneAgentStatus.Paused else info.status
     Box(
         modifier = Modifier
             .fillMaxWidth()

@@ -31,7 +31,7 @@ import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.WalletReading
-import com.ai.assistance.operit.ui.features.management.settings.sections.getProviderDisplayName
+import com.ai.assistance.operit.data.config.model.getProviderDisplayName
 
 internal fun ModelConfigSummary.workspaceModels(): List<String> =
     applySavedModelOrder(getModelList(modelName), modelOrder)

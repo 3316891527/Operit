@@ -77,7 +77,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.ui.floating.FloatContext
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,9 +88,9 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
-import com.ai.assistance.operit.plugins.chatview.ChatViewEvent
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookParams
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookPluginRegistry
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewEvent
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookParams
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookPluginRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.UUID

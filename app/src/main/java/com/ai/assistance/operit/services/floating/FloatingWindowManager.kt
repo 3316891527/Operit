@@ -71,7 +71,7 @@ import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.ui.common.displays.RainbowBorderOverlay
 import com.ai.assistance.operit.ui.floating.FloatingChatWindow
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.ui.floating.FloatingWindowTheme
 
 enum class StatusIndicatorStyle {

@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.main.navigation
 
+import com.ai.assistance.operit.core.navigation.RouteEntrySource
+import com.ai.assistance.operit.core.navigation.RouteRuntime
+
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -8,11 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.util.UUID
-
-enum class RouteRuntime {
-    NATIVE,
-    TOOLPKG_COMPOSE_DSL
-}
 
 enum class NavigationSurface {
     MAIN_SIDEBAR_AI,
@@ -31,12 +29,6 @@ data class NavigationEntryActionSpec(
     val functionName: String,
     val functionSource: String? = null
 )
-
-enum class RouteEntrySource {
-    DEFAULT,
-    DRAWER,
-    SCRIPT
-}
 
 @Immutable
 data class RouteSpec(
@@ -128,58 +120,5 @@ class AppRouterState(initialEntry: RouteEntry) {
         stack.removeAt(stack.lastIndex)
         currentEntry = stack.last()
         return currentEntry
-    }
-}
-
-object AppRouterGateway {
-    @Volatile
-    private var navigateHandler: ((String, Map<String, Any?>, RouteEntrySource) -> Unit)? = null
-    @Volatile
-    private var resetHandler: ((String, Map<String, Any?>, RouteEntrySource) -> Unit)? = null
-
-    fun install(
-        handler: (String, Map<String, Any?>, RouteEntrySource) -> Unit,
-        reset: (String, Map<String, Any?>, RouteEntrySource) -> Unit
-    ) {
-        navigateHandler = handler
-        resetHandler = reset
-    }
-
-    fun clear() {
-        navigateHandler = null
-        resetHandler = null
-    }
-
-    fun navigate(
-        routeId: String,
-        args: Map<String, Any?> = emptyMap(),
-        source: RouteEntrySource = RouteEntrySource.SCRIPT
-    ) {
-        navigateHandler?.invoke(routeId, args, source)
-    }
-
-    fun resetTo(
-        routeId: String,
-        args: Map<String, Any?> = emptyMap(),
-        source: RouteEntrySource = RouteEntrySource.SCRIPT
-    ) {
-        resetHandler?.invoke(routeId, args, source)
-    }
-}
-
-object AppRouteDiscoveryGateway {
-    @Volatile
-    private var routesProvider: (() -> List<RouteSpec>)? = null
-
-    fun install(provider: () -> List<RouteSpec>) {
-        routesProvider = provider
-    }
-
-    fun clear() {
-        routesProvider = null
-    }
-
-    fun listRoutes(): List<RouteSpec> {
-        return routesProvider?.invoke().orEmpty()
     }
 }

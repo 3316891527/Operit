@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">Membacakan</string>
+    <string name="message_speech_paused">Dijeda</string>
+    <string name="message_image_chat">Pratinjau ini milik percakapan lain. Buka di percakapan asli.</string>
+    <string name="message_image_expired">Referensi pratinjau lokal ini kedaluwarsa. Buat pratinjau baru dari proyek asli. Kedaluwarsa tidak menghapus proyek.</string>
+    <string name="message_image_missing">Gambar tidak ditemukan di cache. Buat pratinjau baru dari proyek asli.</string>
+</resources>

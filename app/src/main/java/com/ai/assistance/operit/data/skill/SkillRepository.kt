@@ -58,6 +58,10 @@ class SkillRepository private constructor(private val context: Context) {
 
     fun getSkillsDirectoryPath(): String = skillManager.getSkillsDirectoryPath()
 
+    internal var scanDepth: Int
+        get() = skillManager.scanDepth
+        set(value) { skillManager.scanDepth = value }
+
     fun getAvailableSkillPackages(): Map<String, SkillPackage> = skillManager.getAvailableSkills()
 
     fun getAvailableSkillPackagesSnapshot(): Pair<Map<String, SkillPackage>, Map<String, String>> =
@@ -73,10 +77,12 @@ class SkillRepository private constructor(private val context: Context) {
 
     fun readSkillContent(skillName: String): String? = skillManager.readSkillContent(skillName)
 
-    suspend fun deleteSkill(skillName: String): Boolean {
+    suspend fun deleteSkill(skillName: String): Boolean = deleteSelectedSkill(skillName, null)
+
+    internal suspend fun deleteSelectedSkill(skillName: String, expectedDirectory: File?): Boolean {
         val skill = skillManager.getAvailableSkills()[skillName] ?: return false
         val zipKey = readGithubZipKey(skill.directory)
-        val ok = skillManager.deleteSkill(skillName)
+        val ok = skillManager.deleteSelectedSkill(skillName, expectedDirectory ?: skill.directory)
         if (ok && !zipKey.isNullOrBlank()) {
             SkillRepoZipPoolManager.invalidate(zipKey)
         }

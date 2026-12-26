@@ -1,7 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightStyle
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightStyle
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorResolvedHighlightStyle
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightRendering
 

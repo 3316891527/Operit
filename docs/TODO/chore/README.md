@@ -1,5 +1,6 @@
 # 维护、重构与发行整理
 
+- [界面反向依赖治理](core-ui-boundaries/index.md)
 - [13 项 PR 集成测试](integrate-13-prs/index.md)
 
 维护工具、内部结构整理、依赖更新和发行收尾计划。
@@ -10,6 +11,7 @@
 - [语音实现目录分层](speech-layout/index.md)
 
 - [工作台滑条通用化](shared-workbench-slider/index.md)
+- [2.0.0+15 发行准备](release-2.0.0-plus15/index.md)
 - [2.0.0+14 发行准备](release-2.0.0-plus14/index.md)
 - [2.0.0+13 发行准备](release-2.0.0-plus13/index.md)
 - [2.0.0+12 发行准备](release-2.0.0-plus12/index.md)

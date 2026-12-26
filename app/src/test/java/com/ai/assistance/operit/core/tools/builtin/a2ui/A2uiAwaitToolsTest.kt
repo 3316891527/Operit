@@ -1,15 +1,17 @@
 package com.ai.assistance.operit.core.tools.builtin.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardLiveRules
+
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager.ToolRuntimeContext
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
-import com.ai.assistance.operit.ui.common.a2ui.A2uiOwner
-import com.ai.assistance.operit.ui.common.a2ui.A2uiProtocol
-import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
-import com.ai.assistance.operit.ui.common.a2ui.CardLiveStore
-import com.ai.assistance.operit.ui.common.a2ui.submission.CardSubmissionStore
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardLiveStore
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardSubmissionStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
@@ -70,7 +72,7 @@ class A2uiAwaitToolsTest {
         withRun { context ->
             val runtime = context.copy(publishA2ui = { document ->
                 val surface = A2uiProtocol.parse(document, true).surfaceIds.single()
-                assertTrue(CardLiveStore.isLive(surface))
+                assertTrue(CardLiveRules.isLive(surface))
                 assertTrue(CardSubmissionStore.isAwaitable(surface))
                 val patched = A2uiToolRuntime.patchData(context, "card-1", 0, buildJsonObject { put("progress", 50) })
                 assertEquals(patched.toString(), JsonPrimitive(true), patched["valid"])

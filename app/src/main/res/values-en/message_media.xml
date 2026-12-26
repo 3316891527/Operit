@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">Reading aloud</string>
+    <string name="message_speech_paused">Paused</string>
+    <string name="message_image_chat">This preview belongs to another conversation. Open it in the original chat.</string>
+    <string name="message_image_expired">This local preview reference has expired. Generate another preview from the original project. Expiration does not delete the project.</string>
+    <string name="message_image_missing">The cached image is missing. Generate another preview from the original project.</string>
+</resources>

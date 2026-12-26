@@ -3,7 +3,7 @@ package com.ai.assistance.operit.core.tools.packTool
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.ai.assistance.operit.ui.common.composedsl.ToolPkgComposeDslDebugSnapshotStore
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslDebugSnapshotStore
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

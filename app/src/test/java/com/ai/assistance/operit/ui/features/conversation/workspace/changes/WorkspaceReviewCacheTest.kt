@@ -1,5 +1,17 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewContent
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.ReviewFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
+import com.ai.assistance.operit.core.workspace.changes.latestTurnRecords
+import com.ai.assistance.operit.core.workspace.changes.reviewDiffSupported
+
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import org.junit.Assert.*
 import org.junit.Test
 

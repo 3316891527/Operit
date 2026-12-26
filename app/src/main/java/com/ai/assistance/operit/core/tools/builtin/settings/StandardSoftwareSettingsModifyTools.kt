@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.core.tools.builtin.settings
 
+import com.ai.assistance.operit.core.tools.mcp.McpLoadingState
+import com.ai.assistance.operit.core.tools.mcp.McpStartStatus
+
 import com.ai.assistance.operit.api.speech.emptyTtsConfig
 import com.ai.assistance.operit.api.speech.emptySttConfig
 import com.ai.assistance.operit.data.config.model.ModelConfigDefaults
@@ -73,11 +76,10 @@ import com.ai.assistance.operit.data.preferences.FunctionalConfigManager
 import com.ai.assistance.operit.data.preferences.FunctionConfigMapping
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreferences
-import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingStateRegistry
-import com.ai.assistance.operit.ui.features.extensions.packages.screens.mcp.loading.McpLoadingStatus
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
-import kotlinx.coroutines.delay
+import com.ai.assistance.operit.core.tools.mcp.McpLoadingStatus
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -1926,49 +1928,14 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                 ?.coerceIn(5000L, 600000L)
                 ?: 120000L
 
-        val mcpLoadingState = McpLoadingStateRegistry.getState()
-        val lifecycleScope = McpLoadingStateRegistry.getScope()
-
-        if (mcpLoadingState == null || lifecycleScope == null) {
-            return ToolResult(
-                toolName = tool.name,
-                success = false,
-                result =
-                    McpRestartWithLogsResultData(
-                        timeoutMs = timeoutMs,
-                        elapsedMs = 0L,
-                        timedOut = false,
-                        progress = 0.0,
-                        message = "",
-                        pluginsTotal = 0,
-                        pluginsStarted = 0,
-                        successCount = 0,
-                        failedCount = 0,
-                        plugins = emptyList(),
-                        extraLogs = emptyMap()
-                    ),
-                error = "Plugin loading state is unavailable. Open the main screen and retry."
-            )
-        }
-
-        mcpLoadingState.startConfiguredServers(context, lifecycleScope)
-
-        val startAt = System.currentTimeMillis()
-        while (true) {
-            val elapsed = System.currentTimeMillis() - startAt
-            val finished =
-                mcpLoadingState.progress.value >= 0.999f &&
-                    mcpLoadingState.message.value.isNotBlank()
-            if (finished || elapsed >= timeoutMs) {
-                break
-            }
-            delay(250L)
-        }
-
-        val elapsedMs = System.currentTimeMillis() - startAt
-        val timedOut = elapsedMs >= timeoutMs
-        val plugins = mcpLoadingState.plugins.value
-        val pluginLogs = mcpLoadingState.pluginLogs.value
+        val startAt = android.os.SystemClock.elapsedRealtime()
+        val batch = McpLoadingState.startConfiguredServers(context)
+        val completed = withTimeoutOrNull(timeoutMs) { batch.await() }
+        val timedOut = completed == null
+        val report = completed ?: McpLoadingState.snapshot(McpStartStatus.FAILED)
+        val elapsedMs = android.os.SystemClock.elapsedRealtime() - startAt
+        val plugins = report.plugins
+        val pluginLogs = report.logs
         val failedCount = plugins.count { it.status == McpLoadingStatus.FAILED }
         val successCount = plugins.count { it.status == McpLoadingStatus.SUCCESS }
 
@@ -1989,7 +1956,9 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                 plugins.none { plugin -> plugin.id == pluginId }
             }
 
-        val hasFailures = failedCount > 0
+        val hasFailures = failedCount > 0 || report.status in setOf(
+            McpStartStatus.FAILED, McpStartStatus.PARTIAL, McpStartStatus.CANCELLED
+        )
         return ToolResult(
             toolName = tool.name,
             success = !timedOut && !hasFailures,
@@ -1998,10 +1967,10 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                     timeoutMs = timeoutMs,
                     elapsedMs = elapsedMs,
                     timedOut = timedOut,
-                    progress = mcpLoadingState.progress.value.toDouble(),
-                    message = mcpLoadingState.message.value,
-                    pluginsTotal = mcpLoadingState.pluginsTotal.value,
-                    pluginsStarted = mcpLoadingState.pluginsStarted.value,
+                    progress = report.progress.toDouble(),
+                    message = report.message,
+                    pluginsTotal = report.total,
+                    pluginsStarted = report.started,
                     successCount = successCount,
                     failedCount = failedCount,
                     plugins = pluginItems,

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.memory.viewmodel
 
+import com.ai.assistance.operit.ui.features.conversation.memory.screens.graph.model.toDisplayGraph
+
 import android.content.Context
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.lifecycle.ViewModel
@@ -147,7 +149,9 @@ class MemoryViewModel(
 
     private suspend fun refreshGraph(): Graph {
         val memories = repository.getAllMemories()
-        val graph = repository.getMemoryGraph()
+        val graph = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            repository.getMemoryGraph().toDisplayGraph()
+        }
         _uiState.update { it.copy(memories = memories) }
         return graph
     }

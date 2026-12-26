@@ -13,7 +13,6 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.URLSpan
-import android.view.ViewConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,11 +42,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +98,35 @@ private data class TableRenderLayout(
     val overlongCellCount: Int,
 )
 
+/** 点击与绘制使用同一组列宽、行高、内边距和滚动偏移，避免把列尾空白映射到链接。 */
+private fun TableRenderLayout.linkAt(point: Offset, horizontalPadding: Float, verticalPadding: Float): URLSpan? {
+    var x = point.x
+    var y = point.y
+    val row = rowHeightsPx.indexOfFirst { height ->
+        if (y < height) true else { y -= height; false }
+    }
+    val column = columnWidthsPx.indexOfFirst { width ->
+        if (x < width) true else { x -= width; false }
+    }
+    if (row < 0 || column < 0) return null
+    val layout = cells[row][column].layout
+    val text = layout.text as? Spanned ?: return null
+    x -= horizontalPadding
+    y -= verticalPadding
+    if (y < 0 || y >= layout.height) return null
+    val line = layout.getLineForVertical(y.toInt())
+    if (x < layout.getLineLeft(line) || x >= layout.getLineRight(line)) return null
+    val offset = layout.getOffsetForHorizontal(line, x)
+    return text.getSpans(offset, offset, URLSpan::class.java).firstOrNull { link ->
+        if (link.url.isBlank()) return@firstOrNull false
+        // 光标会吸附到相邻字符，按实际选择区域复核换行、对齐和双向文本。
+        val path = android.graphics.Path()
+        layout.getSelectionPath(text.getSpanStart(link), text.getSpanEnd(link), path)
+        val bounds = android.graphics.Region(0, 0, layout.width, layout.height)
+        android.graphics.Region().apply { setPath(path, bounds) }.contains(x.toInt(), y.toInt())
+    }
+}
+
 @Composable
 fun EnhancedTableBlock(
     tableContent: String,
@@ -110,11 +136,7 @@ fun EnhancedTableBlock(
 ) {
     val textStroke = LocalThemeTextStroke.current
     val density = LocalDensity.current
-    val hostView = LocalView.current
-    val touchSlop =
-        remember(hostView) {
-            ViewConfiguration.get(hostView.context).scaledTouchSlop.toFloat()
-        }
+    val currentLinkClick by rememberUpdatedState(onLinkClick)
     val typography = MaterialTheme.typography
     val textLayoutSettings = LocalAiMarkdownTextLayoutSettings.current
     val fontFamily = typography.bodyMedium.fontFamily
@@ -272,95 +294,39 @@ fun EnhancedTableBlock(
                             scrollOffsetPx = (scrollOffsetPx - dragAmount).coerceIn(0f, currentMaxScrollPx)
                         }
                     }
-                    .pointerInput(renderLayout, onLinkClick, touchSlop) {
-                        if (onLinkClick == null) return@pointerInput
+                    .pointerInput(renderLayout, onLinkClick != null, cellHorizontalPaddingPx, cellVerticalPaddingPx) {
+                        if (currentLinkClick == null) return@pointerInput
                         awaitEachGesture {
-                            val down =
-                                awaitFirstDown(
-                                    requireUnconsumed = false,
-                                    pass = PointerEventPass.Initial,
-                                )
-                            val pointerId = down.id
-                            val downPosition = down.position
-                            var exceededTouchSlop = false
-                            var cancelled = false
-                            var releaseChange: PointerInputChange? = null
-
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
-                                if (event.changes.any { it.id != pointerId && it.pressed }) {
-                                    cancelled = true
-                                }
-                                val change = event.changes.firstOrNull { it.id == pointerId }
-                                if (change == null) {
-                                    cancelled = true
-                                    break
-                                }
-                                if ((change.position - downPosition).getDistance() > touchSlop) {
-                                    exceededTouchSlop = true
-                                }
-                                if (change.isConsumed && change.pressed) {
-                                    cancelled = true
-                                }
-                                if (!change.pressed) {
-                                    releaseChange = change
-                                    break
-                                }
-                            }
-
-                            val up = releaseChange
-                            if (cancelled || exceededTouchSlop || up == null) {
+                            // 在 Main 收到按下后再等下一帧，避免把气泡同一帧消费的 DOWN 当作滚动。
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (down.isConsumed) return@awaitEachGesture
+                            if (flingJob?.isActive == true) {
+                                cancelFling()
                                 return@awaitEachGesture
                             }
-                            val upPosition = up.position
-
-                            var clickedLink = false
-                            var cellY = 0f
-                            outer@ for (rowIndex in renderLayout.cells.indices) {
-                                var cellX = 0f
-                                for (colIndex in renderLayout.cells[rowIndex].indices) {
-                                    val screenX = cellX - currentScrollOffsetPx
-                                    val cellWidth = renderLayout.columnWidthsPx[colIndex].toFloat()
-                                    val cellHeight = renderLayout.rowHeightsPx[rowIndex].toFloat()
-                                    if (
-                                        upPosition.x >= screenX &&
-                                        upPosition.x <= screenX + cellWidth &&
-                                        upPosition.y >= cellY &&
-                                        upPosition.y <= cellY + cellHeight
-                                    ) {
-                                        val cell = renderLayout.cells[rowIndex][colIndex]
-                                        val text = cell.layout.text
-                                        if (text is Spanned) {
-                                            val relativeX =
-                                                upPosition.x - screenX - cellHorizontalPaddingPx
-                                            val relativeY =
-                                                upPosition.y - cellY - cellVerticalPaddingPx
-                                            if (
-                                                relativeX >= 0f &&
-                                                relativeX <= cell.layout.width.toFloat() &&
-                                                relativeY >= 0f &&
-                                                relativeY < cell.layout.height.toFloat()
-                                            ) {
-                                                val line =
-                                                    cell.layout.getLineForVertical(relativeY.toInt())
-                                                val offset =
-                                                    cell.layout.getOffsetForHorizontal(line, relativeX)
-                                                val spans =
-                                                    text.getSpans(offset, offset, URLSpan::class.java)
-                                                spans.firstOrNull()?.let { span ->
-                                                    onLinkClick(span.url)
-                                                    clickedLink = true
-                                                }
-                                            }
-                                        }
-                                        break@outer
+                            val start = currentScrollOffsetPx
+                            fun hit(position: Offset) = renderLayout.linkAt(
+                                position + Offset(start, 0f), cellHorizontalPaddingPx, cellVerticalPaddingPx,
+                            )
+                            val link = hit(down.position) ?: return@awaitEachGesture
+                            while (true) {
+                                val change = awaitPointerEvent(PointerEventPass.Main).changes.singleOrNull()
+                                    ?: return@awaitEachGesture
+                                if (change.id != down.id || change.isConsumed || currentScrollOffsetPx != start ||
+                                    change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis ||
+                                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                ) return@awaitEachGesture
+                                if (!change.pressed) {
+                                    if (hit(change.position) === link) {
+                                        change.consume()
+                                        currentLinkClick?.invoke(link.url)
                                     }
-                                    cellX += cellWidth
+                                    return@awaitEachGesture
                                 }
-                                cellY += renderLayout.rowHeightsPx[rowIndex]
-                            }
-                            if (clickedLink) {
-                                up.consume()
+                                // 父列表和表格横滑会在后续阶段消费 MOVE，不能在松手时补发点击。
+                                if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) {
+                                    return@awaitEachGesture
+                                }
                             }
                         }
                     }

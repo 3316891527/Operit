@@ -615,13 +615,17 @@ private fun renderNodeContent(
 
             // 只在 AI 正文中解释卡片，使用整条消息的节点索引区分长消息分片。
             when {
-                LocalA2uiOwner.current != null && codeBlock.language == "a2ui" -> A2uiCard(
-                    source = codeBlock.code,
-                    closed = codeBlock.closed,
-                    streaming = LocalMarkdownRenderMode.current == MarkdownRenderMode.STREAMING,
-                    blockIndex = index,
-                    ink = textColor,
-                )
+                LocalA2uiOwner.current != null && codeBlock.language == "a2ui" -> CompositionLocalProvider(
+                    LocalImageNode provides index, LocalImageDialogs provides enableDialogs,
+                ) {
+                    A2uiCard(
+                        source = codeBlock.code,
+                        closed = codeBlock.closed,
+                        streaming = LocalMarkdownRenderMode.current == MarkdownRenderMode.STREAMING,
+                        blockIndex = index,
+                        ink = textColor,
+                    )
+                }
                 LocalA2uiOwner.current != null && codeBlock.language == "a2ui-ref" -> Text(
                     text = stringResource(com.ai.assistance.operit.R.string.a2ui_reference_unavailable),
                     color = textColor.copy(alpha = 0.7f),
@@ -643,7 +647,7 @@ private fun renderNodeContent(
                 tableContent = content,
                 textColor = textColor,
                 modifier = Modifier.fillMaxWidth(),
-                onLinkClick = onLinkClick,
+                onLinkClick = if (enableDialogs) onLinkClick else null,
             )
         }
         
@@ -697,12 +701,14 @@ private fun renderNodeContent(
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
                 ) {
-                    MarkdownImageRenderer(
-                        imageMarkdown = imageContent,
-                        modifier = Modifier.fillMaxWidth(),
-                        maxImageHeight = 140,
-                        enableDialogs = enableDialogs
-                    )
+                    CompositionLocalProvider(LocalImageNode provides index) {
+                        MarkdownImageRenderer(
+                            imageMarkdown = imageContent,
+                            modifier = Modifier.fillMaxWidth(),
+                            maxImageHeight = 140,
+                            enableDialogs = enableDialogs,
+                        )
+                    }
                 }
             } else {
                 SingleTextCanvas(

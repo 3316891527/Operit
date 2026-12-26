@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.settings
 
 import com.ai.assistance.operit.core.tools.ToolPermissionModeResultData
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 
 internal object ToolPermissionModeSupport {
     fun parse(rawMode: String?): PermissionLevel? {

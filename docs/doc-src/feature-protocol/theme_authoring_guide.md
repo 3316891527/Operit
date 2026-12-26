@@ -756,12 +756,42 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 本手册与入门文件做字段覆盖、JSON 解析与约束静态核对、JS 语法检查和相对链接检查。这些检查不能代替 Kotlin 编译、QuickJS 求值、Android 素材加载、主题导入或界面观感验证。原生交互全量操作及可填写结果见 [主题回归记录](../../TODO/feat/theme-script-api/03-verification.md)。
 
+### 通过平台编辑器发现本机能力
+
+工作室命令使用原有 `operit_editor` 入口。先执行 `{"args":["help","theme_studio"]}`，只以当前安装包实际返回的动作与权限为准。动作正文是一段完整 JSON 字符串，不能按空格拆开。查询消息气泡形状的可用字段：
+
+```json
+{"args":["theme_studio","inspect","{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"]}
+```
+
+`inspect` 查询安装包的契约与能力，不读取聊天正文，不修改现用主题。`targets` 中的样式目标不代表角色身份。`settings` 只列出脚本可读的键和类型，不披露具体值。`theme.json` 对应脚本清单的 `appearance`，不是主题分享包的外层清单。
+
+私有工程使用 `project_open` 明确选择来源。保存返回的 `project_id` 和 `revision`，后续通过 `project_show` 继续使用，不要每次新建副本。先用 `source_list` 获取真实入口，`source_read` 按原文、规范值或 JSON 路径读取。写入使用最新 `expected_revision` 和新的 `request_id`。重试相同操作才复用请求号，版本冲突时重新读取，不覆盖后来的修改。
+
+`project_save` 的 `private` 保存点属于制作副本，不会应用到角色。`history_restore` 产生新的制作版本，不改变已生效主题。当前支持的保存目标和源码来源由详细帮助与 `inspect` 查询。
+
+`asset_list` 只列工程素材，`asset_info` 用稳定的 `asset_id` 查详情。导入前核对 `inspect` 的 `source_inputs` 与 `limits`。例如从已获准读取的文件复制，`asset_import` 的 `items` 可填写 `[{"asset_id":"cover","path":"assets/images/cover.png","from":{"kind":"android","path":"/sdcard/Download/cover.png"}}]`。`source_write` 也能用 `from` 读取 UTF-8 文件，不能同时传 `text`。素材移动不改 ID；删除前先用 `dry_run` 查看阻塞引用。
+
+`asset_view` 支持单图、带编号的联系表和 GIF 分镜；`font_sample` 在 Android 排版字体样张。图片坐标为 `[左, 上, 宽, 高]`。`delivery` 可选 `model`、`chat` 或 `both`，需当轮具备相应能力。预览图不等于导入原件。`batch_edit` 用 `steps` 将素材导入与源码引用合并成一次编辑，步骤只带 `action` 和 `params`，不能嵌套或单独传版本。`history_diff` 用 `from_revision` 与可选的 `to_revision` 查看差异。
+
+用 `validate` 指定 `level: syntax` 可单独检查某个文件，`static` 检查工程并编译脚本但不执行，`full` 默认实际求值浅色和深色。检查命令执行成功还要查看 `valid`。`batch_edit` 的 `check: full` 在提交前执行同样的检查。`resolve` 指定 `mode` 和可选的 `path`，对比 `base`、`mode_input` 和 `resolved`，区分模式覆盖与脚本改写。
+
+前台宿主可用时用 `inspect` 的 `scenes` 查询可取景的样例、焦点、状态与菜单。`preview` 使用独立 Compose 样例，默认浅色与深色；`compare_to` 指定历史版本，按 `frames[].side` 区分 `before` 和 `after`。例如选择 `scene: chat`、`focus: assistantMessage`、`crop: focus` 可只看助手气泡区域。`time_ms` 按每个 GIF 自身时长循环定帧，不代表连续播放。`pages` 目前仅开放 `page.aiChat`。窗口玻璃与外部背景不在样例中。退到后台、页面不支持或版本已变化时不交付旧图。
+
+#### 原件、保存与角色写回
+
+- `inspect` 概览中的 `source_inputs`、`asset_inputs` 和 `attachments` 反映当前调用环境。附件按会话和角色登记，最近 12 项可发现，进程内最多保留一小时，过期或源文件已清理需重新提供。`image` 只接受仍有原件授权的图片附件。`sandbox` 限本机 `/mnt/data/` 直接普通子文件，不跟随符号链接。所有来源仍要通过相应读权限。
+- `project_show` 传 `include: ["bindings"]` 查询工作室版本、角色版本、在线会话版本与未保存状态。`project_save` 选择 `studio` 需 `expected_studio_revision`，没有草稿时使用 `absent`。工作室未保存时不得覆盖；仅制作副本可继续编辑。`project_stage` 需要对应的在线会话和最新 `expected_session_revision`，只放进角色编辑草稿，不直接保存到角色。
+- 使用 `project_import` 从 `.oktheme` 复制脚本与引用资源。`project_export` 默认 `neutral`，`target` 还会带出角色偏好、布局和关联媒体。先用 `dry_run` 核对 `private_resources`，再用新请求号提交。`artifact` 仅接受单个 `.oktheme` 文件名，返回 `artifact_id` 和受管 `uri`；`content` 必须是用户已授权读写的外部文档。`partial_output` 表示外部文档可能残留不完整内容。
+- `project_stage`、`project_export`、`project_apply`、`project_rollback` 均要传绑定目标的 `expected_target_revision`。正式应用前双模式校验，通过独立授权后只更新脚本引用。附带的 `preview_id` 必须属于相同会话、工程、版本和生效环境。`active: false` 表示保存到了非当前角色，未切换角色。需要撤回正式应用时用回执里的 `rollback_id` 与最新版本，回滚记录保护七天；这与 `history_restore` 恢复制作副本是两件事。
+- `EDITOR_DIRTY` 应保留手动修改。`STUDIO_CONFLICT`、`SESSION_CONFLICT` 和 `TARGET_CONFLICT` 需要重新读取后再决定。提交状态未知时保留请求号并核对实际目标，不能换号重复写入。校验、预览和应用不会自动开启模型图片输入。
+
 <details><summary>源码核对入口</summary>
 
 - [工程与上下文模型](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptDefinition.kt)、[外观、区域、图层、留白与坐标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptAppearance.kt)
 - [配色、字体、形状与图标](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeAppearanceStyle.kt)、[模式、状态、工程信息与路径](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeStudioMetadata.kt)
 - [字段校验和容量限制](../../../app/src/main/java/com/ai/assistance/operit/data/theme/script/ThemeScriptContract.kt)、[资源格式与 SVG 限制](../../../app/src/main/java/com/ai/assistance/operit/data/resources/theme/ThemeScriptBundleStore.kt)
-- [JS 执行器](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptResolver.kt)、[上下文和求值触发](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptHost.kt)
+- [JS 执行器](../../../app/src/main/java/com/ai/assistance/operit/core/theme/studio/ThemeScriptResolver.kt)、[上下文和求值触发](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptHost.kt)
 - [图层绘制](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptDecoration.kt)、[排版和图标消费](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeAppearanceRuntime.kt)、[资源加载与实物校验](../../../app/src/main/java/com/ai/assistance/operit/ui/theme/script/ThemeScriptAssets.kt)
 - [工作室状态与源码同步](../../../app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/screens/theme/studio/ThemeStudioState.kt)、[编辑能力目录](../../../app/src/main/java/com/ai/assistance/operit/ui/features/management/settings/screens/theme/studio/ThemeStudioCatalog.kt)
 - [完整分享清单](../../../app/src/main/java/com/ai/assistance/operit/data/themesharing/ThemeTransferSchema.kt)、[归档规则](../../../app/src/main/java/com/ai/assistance/operit/data/themesharing/ThemeArchive.kt)

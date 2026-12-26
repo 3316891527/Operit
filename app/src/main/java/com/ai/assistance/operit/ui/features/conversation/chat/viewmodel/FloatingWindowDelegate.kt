@@ -14,7 +14,7 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.ui.theme.serialization.toSerializable
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.util.logging.AppLogger
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow

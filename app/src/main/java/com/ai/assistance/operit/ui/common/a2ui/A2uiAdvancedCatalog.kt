@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.cardChartSeries
+
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.a2ui.compose.runtime.*
@@ -58,7 +61,9 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
             if (A2uiProtocol.safeUrl(link)) dispatchAction(mapOf("event" to mapOf("name" to "open_url", "context" to mapOf("url" to link))))
         }
         when (name) {
-            "Image", "Video", "Audio" -> CardMedia(name, link, title, modifier)
+            "Image", "Video", "Audio" -> CompositionLocalProvider(LocalCardBrowse provides browse) {
+                CardMedia(name, link, title, modifier)
+            }
             "RichText" -> CardRichText(properties.bind(runs) as? List<*> ?: emptyList<Any>(), modifier) { if (browse) open(it) }
             "Chart" -> {
                 val raw = properties.bind(series)

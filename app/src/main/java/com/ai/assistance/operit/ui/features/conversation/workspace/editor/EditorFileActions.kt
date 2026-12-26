@@ -13,7 +13,7 @@ import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceArchivePicker
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
