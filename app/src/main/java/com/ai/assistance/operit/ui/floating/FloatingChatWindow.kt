@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.floating
 
+import com.ai.assistance.operit.core.navigation.FloatingMode
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition

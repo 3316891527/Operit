@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentMessageStore
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate
+import com.ai.assistance.operit.core.chat.waifu.streamWaifuUpdates
+
 import com.ai.assistance.operit.util.assertPropagatedException
 import com.ai.assistance.operit.util.stream.MutableSharedStream
 import com.ai.assistance.operit.util.stream.Stream

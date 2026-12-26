@@ -32,9 +32,9 @@ import com.ai.assistance.operit.ui.main.LocalTopBarTitleContent
 import com.ai.assistance.operit.ui.main.TopBarTitleContent
 import com.ai.assistance.operit.ui.main.components.LocalAppBarContentColor
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionChange
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionChange
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch

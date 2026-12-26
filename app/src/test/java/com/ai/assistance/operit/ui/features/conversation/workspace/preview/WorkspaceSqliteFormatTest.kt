@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceSqliteHeader
+import com.ai.assistance.operit.core.workspace.files.readWorkspaceSqliteHeader
+
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

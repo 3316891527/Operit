@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardChartPoint
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardChartSeries
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,51 +44,8 @@ import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
 import kotlin.math.*
 
-internal data class CardChartPoint(val label: String, val x: Double, val y: Double)
-internal data class CardChartSeries(val label: String, val points: List<CardChartPoint>)
-
 /** Donut ring thickness as a share of the outer radius. */
 private const val PIE_RING = .4f
-
-/** Runtime validation also covers values supplied through bindings. */
-internal fun cardChartSeries(value: Any?, labels: List<String>, type: String, strict: Boolean = false): List<CardChartSeries> {
-    require(type in setOf("line", "bar", "pie", "scatter"))
-    val raw = value as? List<*> ?: error("Expected chart series")
-    require(raw.size <= if (type == "pie") 1 else 4)
-    fun finite(v: Any?): Double = (v as? Number)?.toDouble()?.also {
-        require(it.isFinite() && abs(it) <= 1e12)
-    } ?: error("Invalid chart number")
-    return raw.map { item ->
-        val series = item as? Map<*, *> ?: error("Invalid series")
-        // 新 Express 严格校验字段；已有消息继续按原协议读取，避免破坏历史卡片。
-        if (strict) {
-            val fields = if (type == "scatter") setOf("label", "points") else setOf("label", "values")
-            require(series.keys.all { it in fields }) { "Unknown series field; use label and ${if (type == "scatter") "points" else "values"}, not name or data" }
-            require("label" !in series || series["label"] is String) { "Series label must be a string" }
-        }
-        val name = (series["label"] as? String).orEmpty().take(120)
-        val points = if (type == "scatter") {
-            val data = series["points"] as? List<*> ?: error("Missing points")
-            require(data.size <= 128)
-            data.mapIndexed { i, v ->
-                val p = v as? Map<*, *> ?: error("Invalid point")
-                if (strict) require(p.keys.all { it in setOf("x", "y", "label") } && ("label" !in p || p["label"] is String)) { "Scatter points use numeric x/y and an optional string label" }
-                CardChartPoint((p["label"] as? String) ?: (i + 1).toString(), finite(p["x"]), finite(p["y"]))
-            }
-        } else {
-            val data = series["values"] as? List<*> ?: error("Missing values")
-            require(data.size <= 128 && (labels.isEmpty() || labels.size == data.size))
-            data.mapIndexed { i, v ->
-                val y = finite(v)
-                if (type == "pie") require(y >= 0)
-                CardChartPoint(labels.getOrNull(i) ?: (i + 1).toString(), i.toDouble(), y)
-            }
-        }
-        CardChartSeries(name, points)
-    }.also { data ->
-        if (type != "scatter" && data.isNotEmpty()) require(data.all { it.points.size == data.first().points.size })
-    }
-}
 
 /**
  * Series colors: the theme primary first, then fixed hues that stay distinct from it and from

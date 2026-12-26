@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardTranscript
+
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.matchesA2uiOwner
+
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec

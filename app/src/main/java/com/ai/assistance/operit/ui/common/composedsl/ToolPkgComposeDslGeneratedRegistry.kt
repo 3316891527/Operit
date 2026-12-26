@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.composedsl
 
+import com.ai.assistance.operit.core.tools.packTool.uidsl.normalizeToken
+
 /**
  * AUTO-GENERATED from Compose Material3/Foundation component bindings.
  * Do not edit manually. Regenerate via tools/compose_dsl/generate_compose_dsl_artifacts.py.

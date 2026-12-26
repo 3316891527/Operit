@@ -2,7 +2,7 @@ package com.ai.assistance.operit.core.terminal.commands
 
 import android.content.Context
 import com.ai.assistance.operit.core.htmlbuild.HtmlBuildCommandServer
-import com.ai.assistance.operit.integrations.http.commands.WebChatCommandServer
+import com.ai.assistance.operit.api.http.commands.WebChatCommandServer
 import org.json.JSONObject
 import java.io.File
 

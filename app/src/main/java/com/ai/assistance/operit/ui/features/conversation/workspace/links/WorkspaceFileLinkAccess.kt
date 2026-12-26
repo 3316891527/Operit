@@ -12,12 +12,12 @@ import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.data.preferences.androidPermissionPreferences
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

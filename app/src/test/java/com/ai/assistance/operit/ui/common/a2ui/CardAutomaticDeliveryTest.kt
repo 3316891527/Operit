@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardReferenceExpander
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardTranscript
+
 import com.ai.assistance.operit.ui.common.markdown.extractFencedCodeBlockContent
 import com.ai.assistance.operit.util.markdown.MarkdownFence
 import java.util.UUID

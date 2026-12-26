@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isImage
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.isImage
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
@@ -69,8 +72,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceDetectedMimeType
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceHasTextAssociation
+import com.ai.assistance.operit.core.workspace.files.workspaceDetectedMimeType
+import com.ai.assistance.operit.core.workspace.files.workspaceHasTextAssociation
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenMessage
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*

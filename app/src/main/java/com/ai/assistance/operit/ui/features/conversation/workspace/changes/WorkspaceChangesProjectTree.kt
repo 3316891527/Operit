@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.changePath
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*

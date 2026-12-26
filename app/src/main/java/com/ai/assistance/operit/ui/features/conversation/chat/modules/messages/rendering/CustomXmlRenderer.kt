@@ -64,7 +64,7 @@ import com.ai.assistance.operit.ui.common.rememberLocal
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.ThinkingMarkup
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessContent
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessToolRow
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.waifuThinkingPreview
 import com.ai.assistance.operit.util.stream.Stream

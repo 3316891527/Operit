@@ -56,7 +56,7 @@ internal fun ChatControls(modifier: Modifier, classic: ClassicHeader? = null) {
     }
     val launchFloatingWindow = {
         viewModel.onFloatingButtonClick(
-            com.ai.assistance.operit.ui.floating.FloatingMode.WINDOW,
+            com.ai.assistance.operit.core.navigation.FloatingMode.WINDOW,
             permissionLauncher, colorScheme, typography, moveTaskToBackOnReady = true,
         )
     }

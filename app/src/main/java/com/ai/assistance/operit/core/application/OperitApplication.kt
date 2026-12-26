@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.core.application
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
+import com.ai.assistance.operit.ui.host.PresentationBindings
+
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -26,10 +30,10 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.chat.AIMessageManager
 import com.ai.assistance.operit.api.chat.AIForegroundService
 import com.ai.assistance.operit.core.memory.extraction.MemoryAutoSaveScheduler
-import com.ai.assistance.operit.plugins.PluginRegistry
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleEvent
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookParams
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookPluginRegistry
+import com.ai.assistance.operit.core.extensions.PluginRegistry
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleEvent
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookParams
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookPluginRegistry
 import com.ai.assistance.operit.core.config.SystemPromptConfig
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.system.shell.AndroidShellExecutor
@@ -46,7 +50,7 @@ import com.ai.assistance.operit.data.preferences.initUserPreferencesManager
 import com.ai.assistance.operit.data.preferences.preferencesManager
 import com.ai.assistance.operit.data.repository.CustomEmojiRepository
 import com.ai.assistance.operit.data.stats.TokenUsageRepository
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.LocalWebServer
+import com.ai.assistance.operit.core.workspace.server.LocalWebServer
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.language.LanguageFactory
 import com.ai.assistance.operit.core.diagnostics.GlobalExceptionHandler
 import com.ai.assistance.operit.util.media.ImagePoolManager
@@ -58,9 +62,8 @@ import com.ai.assistance.operit.util.files.OperitPaths
 import com.ai.assistance.operit.data.skill.SkillRepoZipPoolManager
 import com.ai.assistance.operit.data.serialization.SerializationSetup
 import com.ai.assistance.operit.util.text.TextSegmenter
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import com.ai.assistance.operit.core.tools.agent.ShowerController
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.ai.assistance.operit.core.tools.system.shower.OperitShowerShellRunner
 import com.ai.assistance.showerclient.ShowerEnvironment
@@ -128,13 +131,11 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
         ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
         super.onCreate()
         processStartedAtElapsedMs = SystemClock.elapsedRealtime()
-        com.ai.assistance.operit.ui.common.oktoast.OKToast.initialize(this)
+        PresentationBindings.install(this)
         val startTime = System.currentTimeMillis()
         appStartupTimeMs = startTime
         instance = this
         AppLogger.bindContext(this)
-        com.ai.assistance.operit.core.theme.studio.StudioNativePreview.runtime =
-            com.ai.assistance.operit.ui.theme.script.StudioScriptRuntimeImpl(java.io.File(cacheDir, "theme-fonts"))
         com.ai.assistance.operit.terminal.TerminalManager.setLocalSessionInitializer { context ->
             com.ai.assistance.operit.core.terminal.commands.NativeTerminalCommands.sessionInitializer(context)
         }
@@ -686,7 +687,7 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
 
         // 在应用终止时，关闭虚拟屏幕 Overlay 并断开 Shower WebSocket 连接
         try {
-            VirtualDisplayOverlay.hideAll()
+            AutomationHost.current.hideAll()
         } catch (e: Exception) {
             AppLogger.e(TAG, "终止时隐藏 VirtualDisplayOverlay 失败: ${e.message}", e)
         }

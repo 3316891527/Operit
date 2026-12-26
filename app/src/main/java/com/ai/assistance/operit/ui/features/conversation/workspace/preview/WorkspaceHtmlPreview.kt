@@ -10,8 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import com.ai.assistance.operit.ui.features.conversation.workspace.key
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.search.FileSearchBar
 import java.io.File
 

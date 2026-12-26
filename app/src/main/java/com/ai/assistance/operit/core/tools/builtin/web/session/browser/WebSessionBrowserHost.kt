@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.web.session.browser
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -510,7 +511,7 @@ internal class WebSessionBrowserHost(
     private fun copyActiveWebViewSelection() {
         evaluateActiveWebViewSelectedText { selectedText ->
             if (selectedText.isEmpty()) {
-                OKToast.warning(appContext, appContext.getString(R.string.no_text_to_copy), OKToast.LENGTH_SHORT).show()
+                OperationFeedback.post(OperationFeedback.Kind.Warning, appContext.getString(R.string.no_text_to_copy))
                 return@evaluateActiveWebViewSelectedText
             }
             val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

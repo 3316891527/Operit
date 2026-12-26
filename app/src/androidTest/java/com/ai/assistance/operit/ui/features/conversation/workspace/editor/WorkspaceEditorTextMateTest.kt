@@ -1,8 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
 import android.os.Looper
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorLanguageHighlight
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfiguration
+import com.ai.assistance.operit.core.workspace.language.EditorLanguageHighlight
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateGrammarRegistry
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import androidx.test.ext.junit.runners.AndroidJUnit4

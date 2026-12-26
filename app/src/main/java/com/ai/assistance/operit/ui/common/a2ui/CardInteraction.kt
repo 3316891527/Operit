@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
+
 import androidx.a2ui.compose.runtime.*
 import androidx.a2ui.compose.ui.A2uiComponent
 import androidx.compose.foundation.BorderStroke

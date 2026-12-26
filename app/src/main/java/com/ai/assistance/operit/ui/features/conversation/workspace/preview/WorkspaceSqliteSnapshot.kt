@@ -1,10 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceSqliteHeader
+import com.ai.assistance.operit.core.workspace.files.readWorkspaceSqliteHeader
+
 import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import com.ai.assistance.operit.core.tools.builtin.ToolGetter
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceSearchRepository
 import java.io.DataInputStream

@@ -1,10 +1,14 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.core.chat.waifu.WaifuEmotionImages
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate
+
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ai.assistance.operit.ui.common.markdown.extractMarkdownImageUrl
 import com.ai.assistance.operit.ui.common.markdown.parseMarkdownToNodes
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Append
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Retain
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Append
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Retain
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import com.ai.assistance.operit.util.stream.MutableSharedStream
 import com.ai.assistance.operit.util.stream.TextStreamEvent

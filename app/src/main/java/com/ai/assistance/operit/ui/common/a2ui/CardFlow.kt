@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardFlowStep
+import com.ai.assistance.operit.core.chat.a2ui.protocol.cardFlowSteps
+
 import androidx.compose.material.icons.automirrored.outlined.StarHalf
 
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -31,8 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-
-internal data class CardFlowStep(val title: String, val caption: String, val icon: String?, val tone: String?)
 
 internal val cardFlowIcons: Map<String, ImageVector> = mapOf(
     "check" to Icons.Outlined.CheckCircle, "info" to Icons.Outlined.Info, "settings" to Icons.Outlined.Settings,
@@ -80,29 +81,6 @@ internal val cardFlowIcons: Map<String, ImageVector> = mapOf(
     "volumeDown" to Icons.AutoMirrored.Outlined.VolumeDown, "volumeMute" to Icons.AutoMirrored.Outlined.VolumeMute,
     "volumeOff" to Icons.AutoMirrored.Outlined.VolumeOff, "volumeUp" to Icons.AutoMirrored.Outlined.VolumeUp,
 )
-private val flowTones = setOf("neutral", "accent", "success", "info", "warning", "error")
-private val flowKeys = setOf("title", "caption", "icon", "tone")
-
-/** Static step diagram data. Bounded so a model cannot produce an unreadable chain. */
-internal fun cardFlowSteps(raw: Any?): List<CardFlowStep> {
-    val items = raw as? List<*> ?: error("Expected flow steps")
-    require(items.size in 1..8) { "Flow needs 1..8 steps" }
-    return items.map { item ->
-        val step = item as? Map<*, *> ?: error("Invalid flow step")
-        require(step.keys.all { it in flowKeys }) { "Unknown flow step field" }
-        val title = step["title"] as? String ?: error("Missing flow step title")
-        require(title.isNotBlank() && title.length <= 80) { "Invalid flow step title" }
-        val caption = step["caption"]?.let { it as? String ?: error("Invalid flow caption") }.orEmpty()
-        require(caption.length <= 160) { "Flow caption too long" }
-        val icon = step["icon"]?.let { it as? String ?: error("Invalid flow icon") }
-        require(icon == null || CardIcons.contains(icon)) { "Unknown flow icon" }
-        val tone = step["tone"]?.let { it as? String ?: error("Invalid flow tone") }
-        require(tone == null || tone in flowTones) { "Unknown flow tone" }
-        CardFlowStep(title, caption, icon, tone)
-    }
-}
-
-/** Native static flow: tiles joined by arrows, horizontal while each tile still fits comfortably. */
 internal object CardFlow : A2uiComponent {
     override val name = "Flow"
     override val description = "Static step/flow diagram with arrows. No state or actions."

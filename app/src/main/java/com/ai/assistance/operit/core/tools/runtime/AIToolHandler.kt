@@ -11,8 +11,7 @@ import com.ai.assistance.operit.core.tools.protocol.ToolInvocation
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.core.tools.protocol.ToolValidationResult
-import com.ai.assistance.operit.ui.common.displays.MessageContentParser
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import com.ai.assistance.operit.util.stream.splitBy
 import com.ai.assistance.operit.util.stream.stream
 import java.util.concurrent.ConcurrentHashMap
@@ -196,7 +195,7 @@ class AIToolHandler private constructor(private val context: Context) {
             executor: ToolExecutor
     ) {
         availableTools[name] = com.ai.assistance.operit.core.agent.SubagentToolPolicy.guard(
-            com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeRecorder.wrap(context, name, executor)
+            com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeRecorder.wrap(context, name, executor)
         )
 
         // 注册描述生成器（如果提供）

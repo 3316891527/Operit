@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
+
 import java.io.Closeable
 import java.io.File
 import java.io.InputStream

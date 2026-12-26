@@ -1,5 +1,6 @@
 # 维护、重构与发行整理
 
+- [界面反向依赖治理](core-ui-boundaries/index.md)
 - [13 项 PR 集成测试](integrate-13-prs/index.md)
 
 维护工具、内部结构整理、依赖更新和发行收尾计划。

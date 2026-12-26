@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceRecordRemoval
+
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline

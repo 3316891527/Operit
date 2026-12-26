@@ -145,10 +145,10 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.ui.draw.alpha
 import com.ai.assistance.operit.core.chat.media.MediaLinkParser
-import com.ai.assistance.operit.plugins.chatmessage.ChatMessageMenuDialogRequest
-import com.ai.assistance.operit.plugins.chatmessage.ChatMessageMenuItemDefinition
-import com.ai.assistance.operit.plugins.chatmessage.ChatMessageMenuItemParams
-import com.ai.assistance.operit.plugins.chatmessage.ChatMessageMenuItemRegistry
+import com.ai.assistance.operit.core.extensions.chatmessage.ChatMessageMenuDialogRequest
+import com.ai.assistance.operit.core.extensions.chatmessage.ChatMessageMenuItemDefinition
+import com.ai.assistance.operit.core.extensions.chatmessage.ChatMessageMenuItemParams
+import com.ai.assistance.operit.core.extensions.chatmessage.ChatMessageMenuItemRegistry
 import com.ai.assistance.operit.ui.common.composedsl.ToolPkgComposeDslDialogHost
 import com.ai.assistance.operit.ui.common.icons.MaterialIconNameResolver
 import com.ai.assistance.operit.ui.common.markdown.markdownToPlainTextForCopy
@@ -768,7 +768,7 @@ private fun MessageItem(
         CompositionLocalProvider(
             com.ai.assistance.operit.ui.common.a2ui.LocalA2uiOwner provides
                 if (message.sender == "ai" && !message.isVariantPreview && currentChatId.isNotBlank()) {
-                    com.ai.assistance.operit.ui.common.a2ui.A2uiOwner(
+                    com.ai.assistance.operit.data.chat.a2ui.A2uiOwner(
                         currentChatId, message.timestamp, message.selectedVariantIndex, message.content,
                     )
                 } else null,

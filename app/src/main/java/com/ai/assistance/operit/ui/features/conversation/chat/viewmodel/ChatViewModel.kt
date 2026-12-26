@@ -1,8 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.ai.assistance.operit.integrations.files.ExternalFile
+import com.ai.assistance.operit.core.files.external.ExternalFile
 
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
@@ -55,9 +57,9 @@ import com.ai.assistance.operit.data.repository.MessageTranslationRepository
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.floating.FloatingMode
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.navigation.FloatingMode
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,13 +98,12 @@ import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreference
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.character.ActivePrompt
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
-import com.ai.assistance.operit.ui.features.conversation.workspace.CommandConfig
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.CommandConfig
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceCommandExecutionState
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceConfigReader
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshBus
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshEvent
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshBus
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshEvent
 import com.ai.assistance.operit.ui.features.conversation.workspace.toWorkspaceCommandOutputEntries
 import com.ai.assistance.operit.core.tools.system.terminal.Terminal
 import com.ai.assistance.operit.core.speech.text.TtsCleaner
@@ -612,7 +613,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     private fun initializeDelegates() {
         mainChatCore = chatRuntimeHolder.getCore(ChatRuntimeSlot.MAIN)
-        uiStateDelegate = mainChatCore.getUiStateDelegate()
+        uiStateDelegate = UiStateDelegate(mainChatCore.sessionSignals)
         tokenStatsDelegate = mainChatCore.getTokenStatisticsDelegate()
         apiConfigDelegate = mainChatCore.getApiConfigDelegate()
         attachmentDelegate = mainChatCore.getAttachmentDelegate()
@@ -1626,7 +1627,7 @@ class ChatViewModel(context: Context) : ViewModel() {
     }
 
     fun submitA2ui(
-        owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner,
+        owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner,
         text: String,
     ): Boolean = messageCoordinationDelegate.trySendA2ui(owner, text)
 
@@ -2665,7 +2666,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     /** 设置权限系统的颜色方案 */
     fun setPermissionSystemColorScheme(colorScheme: ColorScheme?) {
-        toolPermissionSystem.setColorScheme(colorScheme)
+        PermissionRequestOverlay.shared.setColorScheme(colorScheme)
     }
 
     fun launchFloatingModeIn(

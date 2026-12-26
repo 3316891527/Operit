@@ -1,9 +1,9 @@
 package com.ai.assistance.operit.core.agent
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ChangeLocation
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.FileChangeRecord
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.SnapshotKind
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.historyLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.historyLocation
 
 /** 以真实执行身份取证，不能把根聊天中兄弟任务、旧执行或稍晚落盘的记录当成本次产出。 */
 internal fun subagentProducedFiles(records: List<FileChangeRecord>, executionId: String): List<ChangeLocation> =

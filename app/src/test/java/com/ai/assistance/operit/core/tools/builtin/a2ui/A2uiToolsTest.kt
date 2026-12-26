@@ -5,8 +5,8 @@ import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
-import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
-import com.ai.assistance.operit.ui.common.a2ui.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
 import java.util.UUID
 import kotlinx.serialization.json.*
 import org.junit.Assert.*

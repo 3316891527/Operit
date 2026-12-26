@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.runtime
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.parameters.ProxyParamsDiagnostics
@@ -29,9 +31,8 @@ import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.data.preferences.CharacterCardToolAccessResolver
 import com.ai.assistance.operit.data.preferences.ResolvedCharacterCardToolAccess
-import com.ai.assistance.operit.integrations.tasker.triggerAIAgentAction
+import com.ai.assistance.operit.services.tasker.triggerAIAgentAction
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.android.LocaleUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -449,7 +450,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
             descriptionGenerator = { _ -> s(R.string.toolreg_close_all_virtual_displays_desc) },
             executor = { tool ->
                 try {
-                    VirtualDisplayOverlay.hideAll()
+                    AutomationHost.current.hideAll()
                     ToolResult(
                             toolName = tool.name,
                             success = true,

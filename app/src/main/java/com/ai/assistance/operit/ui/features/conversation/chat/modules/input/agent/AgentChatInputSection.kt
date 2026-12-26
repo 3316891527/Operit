@@ -168,11 +168,11 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.FullscreenInputDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleHookParams
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleDefinition
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuTogglePluginRegistry
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.pluginMenuItems
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.InputMenuToggleSlots
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleHookParams
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleDefinition
+import com.ai.assistance.operit.core.chat.input.InputMenuTogglePluginRegistry
+import com.ai.assistance.operit.core.chat.input.pluginMenuItems
+import com.ai.assistance.operit.core.chat.input.InputMenuToggleSlots
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.PendingMessageQueuePanel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ThinkingQualitySlider
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPermissionSegments
@@ -181,8 +181,8 @@ import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.P
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ToolPromptManagerDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.rememberMentionVisualTransformation
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import com.ai.assistance.operit.ui.floating.FloatingMode
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.navigation.FloatingMode
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.isLiquidGlassSupported
 import com.ai.assistance.operit.ui.theme.isWaterGlassSupported
 import com.ai.assistance.operit.ui.theme.liquidGlass

@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfiguration
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightFiles
 
 import android.content.res.AssetManager
 import android.os.FileObserver

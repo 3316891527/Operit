@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.a2ui.submission
 
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardSubmissionStore
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.common.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
 
 @Composable
 internal fun rememberCardSubmissionStatus(

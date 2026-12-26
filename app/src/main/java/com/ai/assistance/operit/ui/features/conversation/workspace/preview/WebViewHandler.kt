@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.server.LocalWebServer
+
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.content.Context

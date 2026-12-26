@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
-import com.ai.assistance.operit.ui.features.conversation.workspace.key
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
 import com.ai.assistance.operit.ui.features.conversation.workspace.svg.isWorkspaceSvg
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +71,7 @@ internal fun WorkspaceImagePages(file: OpenFileInfo, savedPage: Int?, onPage: (I
 }
 
 @Composable
-private fun WorkspaceImagePreview(
+internal fun WorkspaceImagePreview(
     fileName: String,
     position: String,
     gestures: ImagePageGestures,

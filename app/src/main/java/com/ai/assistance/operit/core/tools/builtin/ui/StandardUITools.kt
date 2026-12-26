@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.ui
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -22,9 +24,6 @@ import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.common.displays.UIOperationOverlay
-import com.ai.assistance.operit.ui.common.displays.UIAutomationProgressOverlay
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.util.android.LocaleUtils
 import com.ai.assistance.operit.util.files.OperitPaths
@@ -297,7 +296,7 @@ open class StandardUITools(protected val context: Context) : ToolImplementations
     }
 
     // UI操作反馈覆盖层（使用单例避免多窗口叠加）
-    protected val operationOverlay = UIOperationOverlay.getInstance(context)
+    internal val operationOverlay get() = AutomationHost.current.actions(context)
 
     private var cachedMediaProjection: MediaProjection? = null
     private var cachedMediaProjectionCaptureManager: MediaProjectionCaptureManager? = null

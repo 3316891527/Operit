@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.core.tools.mcp.McpStartStatus
+
 import com.ai.assistance.operit.ui.main.components.LocalIsCurrentScreen
 import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionSwitch
@@ -42,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.lifecycleScope
 import com.ai.assistance.operit.data.mcp.MCPLocalServer
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import com.ai.assistance.operit.data.mcp.plugins.MCPDeployer
@@ -79,7 +80,6 @@ fun MCPConfigScreen(
     searchQuery: String = ""
 ) {
     val context = LocalContext.current
-    val activity = context as? androidx.activity.ComponentActivity
     val mcpLocalServer = remember { MCPLocalServer.getInstance(context) }
     val mcpRepository = remember { MCPRepository(context) }
 
@@ -1021,12 +1021,21 @@ fun MCPConfigScreen(
             isLoading = isAnyLoading,
             isRefreshing = isRefreshing,
             onStart = {
-                val lifecycleScope = activity?.lifecycleScope
-                if (lifecycleScope != null) {
-                    mcpLoadingState.startConfiguredServers(context, lifecycleScope, showFeedback = true)
-                } else {
-                    AppLogger.e("MCPConfigScreen", "无法获取主界面生命周期，未启动模型上下文协议服务")
-                    OKToast.error(context, R.string.mcp_start_services_failed).show()
+                val batch = mcpLoadingState.startConfiguredServers(context, checkSessions = true)
+                OKToast.info(context, R.string.mcp_starting_services).show()
+                scope.launch {
+                    val result = batch.await()
+                    when (result.status) {
+                        McpStartStatus.EMPTY, McpStartStatus.ALREADY_RUNNING -> OKToast.info(context, result.message).show()
+                        McpStartStatus.SUCCESS -> OKToast.success(context,
+                            context.getString(R.string.mcp_start_services_success, result.started)).show()
+                        McpStartStatus.PARTIAL -> OKToast.warning(context,
+                            context.getString(R.string.mcp_start_services_partial, result.started, result.total - result.started),
+                            OKToast.LENGTH_LONG).show()
+                        McpStartStatus.FAILED -> OKToast.error(context,
+                            context.getString(R.string.mcp_start_services_error, result.message), OKToast.LENGTH_LONG).show()
+                        McpStartStatus.CANCELLED -> OKToast.info(context, R.string.mcp_start_services_cancelled).show()
+                    }
                 }
             },
             onRefresh = {

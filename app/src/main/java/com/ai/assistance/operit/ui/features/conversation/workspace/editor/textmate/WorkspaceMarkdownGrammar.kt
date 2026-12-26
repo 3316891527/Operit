@@ -1,7 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate
 
 import android.content.res.AssetManager
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfiguration
 
 /** 同一套配置下复用 Markdown 及其围栏语言的语法。 */
 internal object WorkspaceMarkdownGrammar {

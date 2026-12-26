@@ -1,10 +1,10 @@
 package com.ai.assistance.operit.core.agent
 
 import android.os.Process
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ChangeLocation
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ChangeSnapshot
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.FileChangeRecord
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.SnapshotKind
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

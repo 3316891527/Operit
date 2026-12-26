@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.displays
 
+import com.ai.assistance.operit.core.tools.agent.ActionFeedback
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -58,7 +60,7 @@ import kotlinx.coroutines.withContext
  * 可以显示点击、滑动、文本输入等操作的位置指示器
  * 使用单例模式避免多实例创建导致窗口叠加
  */
-class UIOperationOverlay private constructor(private val context: Context) {
+class UIOperationOverlay private constructor(private val context: Context) : ActionFeedback {
     private val TAG = "UIOperationOverlay"
     
     companion object {
@@ -79,14 +81,14 @@ class UIOperationOverlay private constructor(private val context: Context) {
     private var agentSessionCount = 0
 
     /** Keep one composed feedback window throughout a main-screen tool call. */
-    fun beginAgentSession() = runOnMainThread {
+    override fun beginAgentSession() = runOnMainThread {
         agentSessionCount++
         clearFeedback()
         initOverlay()
         overlayView?.visibility = View.INVISIBLE
     }
 
-    fun endAgentSession() = runOnMainThread {
+    override fun endAgentSession() = runOnMainThread {
         check(agentSessionCount > 0) { "No active agent feedback session" }
         agentSessionCount--
         if (agentSessionCount == 0) dismissOverlayNow()
@@ -247,7 +249,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     /**
      * 显示点击操作反馈
      */
-    fun showTap(x: Int, y: Int, autoHideDelayMs: Long = 1500) {
+    override fun showTap(x: Int, y: Int, autoHideDelayMs: Long) {
         AppLogger.d(TAG, "Showing tap at ($x, $y)")
         runOnMainThread {
             // Ownership is independent of a visible label: suppress duplicate tool feedback.
@@ -267,7 +269,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     }
 
     /** Keep delivery evidence in diagnostics; the screen shows only the gesture. */
-    fun showAgentTap(x: Int, y: Int, delivered: Boolean, source: String? = null) {
+    override fun showAgentTap(x: Int, y: Int, delivered: Boolean, source: String?) {
         AppLogger.d(TAG, "Agent tap at ($x, $y): delivered=$delivered source=$source")
         runOnMainThread {
             clearFeedback()
@@ -275,7 +277,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
         }
     }
 
-    suspend fun setVisibleForScreenshot(visible: Boolean) = withContext(Dispatchers.Main.immediate) {
+    override suspend fun setVisibleForScreenshot(visible: Boolean) = withContext(Dispatchers.Main.immediate) {
         hiddenForScreenshot = !visible
         val hasEvents = tapEvents.isNotEmpty() || swipeEvents.isNotEmpty() || textInputEvents.isNotEmpty()
         overlayView?.visibility = if (visible && hasEvents) View.VISIBLE else View.INVISIBLE
@@ -284,7 +286,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     /**
      * 显示滑动操作反馈
      */
-    fun showSwipe(startX: Int, startY: Int, endX: Int, endY: Int, autoHideDelayMs: Long = 1500) {
+    override fun showSwipe(startX: Int, startY: Int, endX: Int, endY: Int, autoHideDelayMs: Long) {
         AppLogger.d(TAG, "Showing swipe from ($startX, $startY) to ($endX, $endY)")
         
         val newSwipeEvent = SwipeEvent(startX, startY, endX, endY)
@@ -303,7 +305,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     /**
      * 显示文本输入操作反馈
      */
-    fun showTextInput(x: Int, y: Int, text: String, autoHideDelayMs: Long = 2000) {
+    override fun showTextInput(x: Int, y: Int, text: String, autoHideDelayMs: Long) {
         AppLogger.d(TAG, "Showing text input at ($x, $y): length=${text.length}")
         
         val newTextInputEvent = TextInputEvent(x, y)
@@ -334,7 +336,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     /**
      * 隐藏所有反馈悬浮窗（延迟一点时间，让动画有机会显示）
      */
-    fun hide() {
+    override fun hide() {
         runOnMainThread {
             if (agentSessionCount > 0) return@runOnMainThread
             handler.postDelayed({
@@ -346,7 +348,7 @@ class UIOperationOverlay private constructor(private val context: Context) {
     /**
      * 立即移除反馈悬浮窗，避免下一次注入点击/滑动时被旧反馈层遮挡。
      */
-    fun hideImmediately() {
+    override fun hideImmediately() {
         runOnMainThread {
             if (agentSessionCount > 0) {
                 clearFeedback()

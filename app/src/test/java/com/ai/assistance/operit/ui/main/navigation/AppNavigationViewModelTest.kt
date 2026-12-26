@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.main.navigation
 
+import com.ai.assistance.operit.core.navigation.RouteEntrySource
+
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.ui.main.screens.Screen
 import com.ai.assistance.operit.ui.main.screens.ScreenRouteRegistry

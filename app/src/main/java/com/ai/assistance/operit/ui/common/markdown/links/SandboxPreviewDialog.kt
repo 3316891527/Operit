@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.markdown.links
 
+import com.ai.assistance.operit.ui.common.image.ImagePageGestures
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -219,7 +220,16 @@ private fun SnapshotPreview(file: File) {
         is Preview.Media -> {
             val uri = remember(file) { Uri.fromFile(file) }
             when (content.kind) {
-                AttachmentPreview.IMAGE -> WorkspaceImagePreview(file.name, content.mime == "image/svg+xml", uri, false, null, full)
+                AttachmentPreview.IMAGE -> WorkspaceImagePreview(
+                    fileName = file.name,
+                    position = "",
+                    gestures = remember(uri) { ImagePageGestures() },
+                    isSvg = content.mime == "image/svg+xml",
+                    previewUri = uri,
+                    isSourceLoading = false,
+                    errorMessage = null,
+                    modifier = full,
+                )
                 AttachmentPreview.AUDIO -> AudioAttachmentPlayer(uri, full, autoPlay = false)
                 AttachmentPreview.VIDEO -> VideoAttachmentPlayer(uri, full, autoPlay = false)
                 AttachmentPreview.BINARY -> WorkspaceSnapshotPreview(file, content.mime, full)

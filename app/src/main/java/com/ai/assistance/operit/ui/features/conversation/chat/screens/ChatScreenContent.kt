@@ -42,7 +42,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLinkHost
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageStyleConfig
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

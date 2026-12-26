@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
+import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
+
 import android.content.Context
 import android.os.Build
 import android.system.Os
@@ -9,8 +13,8 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import java.io.IOException
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.readWorkspaceSqliteHeader
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.shouldProbeWorkspaceSqlite
+import com.ai.assistance.operit.core.workspace.files.readWorkspaceSqliteHeader
+import com.ai.assistance.operit.core.workspace.files.shouldProbeWorkspaceSqlite
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.links
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -26,7 +28,7 @@ import com.ai.assistance.operit.core.tools.FileExistsData
 import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.workspace.FileBrowser
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.LocalWorkspaceHeader
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceManager
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations

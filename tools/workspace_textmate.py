@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'app/src/main/assets/workspace-textmate'
-GENERATED = ROOT / 'app/src/main/java/com/ai/assistance/operit/ui/features/conversation/workspace/editor/textmate/TextMateCatalogData.kt'
+GENERATED = ROOT / 'app/src/main/java/com/ai/assistance/operit/core/workspace/language/TextMateCatalogData.kt'
 
 
 def references(value):
@@ -82,7 +82,7 @@ def generate(manifest):
         body += '\n'+block(name, [key+'|'+value for key, value in sorted(manifest[key].items())])
     body += '\n'+block('injections', [scope+'|'+','.join(sorted(set(values))) for scope, values in sorted(injections.items())])
     body += '\n'+block('optionalScopes', sorted(manifest['optionalScopes']))
-    return 'package com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate\n\n// 由 tools/workspace_textmate.py 从 catalog.json 生成；请修改目录后重新生成。\ninternal object TextMateCatalogData {\n'+body+'}\n'
+    return 'package com.ai.assistance.operit.core.workspace.language\n\n// 由 tools/workspace_textmate.py 从 catalog.json 生成；请修改目录后重新生成。\ninternal object TextMateCatalogData {\n'+body+'}\n'
 
 
 def check(manifest):

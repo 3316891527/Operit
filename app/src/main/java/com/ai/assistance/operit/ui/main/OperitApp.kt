@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.main
 
+import com.ai.assistance.operit.core.navigation.ScriptRoute
+
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import com.ai.assistance.operit.ui.main.navigation.AppNavigationViewModel
@@ -41,12 +43,12 @@ import com.ai.assistance.operit.ui.main.layout.TabletLayout
 import com.ai.assistance.operit.ui.main.navigation.AppNavigationModel
 import com.ai.assistance.operit.ui.main.navigation.AppRouteCatalog
 import com.ai.assistance.operit.ui.main.screens.Screen
-import com.ai.assistance.operit.ui.main.navigation.AppRouterGateway
-import com.ai.assistance.operit.ui.main.navigation.AppRouteDiscoveryGateway
+import com.ai.assistance.operit.core.navigation.AppRouterGateway
+import com.ai.assistance.operit.core.navigation.AppRouteDiscoveryGateway
 import com.ai.assistance.operit.ui.main.navigation.screenKeysAliveOnStack
 import com.ai.assistance.operit.ui.main.navigation.NavigationEntrySpec
 import com.ai.assistance.operit.ui.main.navigation.NavigationSurface
-import com.ai.assistance.operit.ui.main.navigation.RouteEntrySource
+import com.ai.assistance.operit.core.navigation.RouteEntrySource
 import com.ai.assistance.operit.ui.main.navigation.LocalRouteBackGuardRegistry
 import com.ai.assistance.operit.ui.main.navigation.RouteBackGuardRegistry
 import com.ai.assistance.operit.util.network.NetworkUtils
@@ -542,7 +544,9 @@ fun OperitApp(
                 }
             )
             AppRouteDiscoveryGateway.install {
-                navigationModel.routes
+                navigationModel.routes.map { route ->
+                    ScriptRoute(route.routeId, route.runtime, route.title, route.ownerPackageName, route.toolPkgUiModuleId)
+                }
             }
             onDispose {
                 AppRouterGateway.clear()

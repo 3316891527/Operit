@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

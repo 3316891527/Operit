@@ -1,9 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.workspaceChild
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isImage
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForPath
+import com.ai.assistance.operit.core.workspace.files.isImage
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForPath
 
 /** 只使用已做完权限、隐藏项、搜索及排序处理的目录。归档临时文件和外部跳转不会扩展目录。 */
 internal fun visibleImageSiblings(
