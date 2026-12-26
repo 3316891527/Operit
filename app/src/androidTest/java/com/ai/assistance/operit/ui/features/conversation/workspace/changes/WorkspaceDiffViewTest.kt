@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffItem
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf

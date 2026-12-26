@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.api.chat
 
+import com.ai.assistance.operit.core.navigation.AppEntry
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,16 +45,15 @@ import com.ai.assistance.operit.core.application.ActivityLifecycleManager
 import com.ai.assistance.operit.core.application.ForegroundServiceCompat
 import com.ai.assistance.operit.data.preferences.ExternalHttpApiConfig
 import com.ai.assistance.operit.data.preferences.ExternalHttpApiPreferences
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpServer
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpState
-import com.ai.assistance.operit.integrations.http.commands.WebChatForegroundControl
+import com.ai.assistance.operit.api.http.ExternalChatHttpServer
+import com.ai.assistance.operit.api.http.ExternalChatHttpState
+import com.ai.assistance.operit.api.http.commands.WebChatForegroundControl
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.services.UIDebuggerService
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.preferences.WakeWordPreferences
 import com.ai.assistance.operit.data.repository.WorkflowRepository
-import com.ai.assistance.operit.ui.main.MainActivity
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -161,13 +162,13 @@ class AIForegroundService : Service() {
         }
 
         private fun createMainActivityPendingIntent(context: Context, chatId: String?): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val intent = AppEntry.intent(context).apply {
                 flags =
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
                 if (!chatId.isNullOrBlank()) {
-                    putExtra(MainActivity.EXTRA_OPEN_CHAT_ID, chatId)
+                    putExtra(AppEntry.EXTRA_OPEN_CHAT_ID, chatId)
                 }
             }
             return PendingIntent.getActivity(
@@ -1829,7 +1830,7 @@ class AIForegroundService : Service() {
         AppLogger.d(TAG, "triggerWakeLaunch: 打开全屏悬浮窗并进入语音")
         try {
             val floatingIntent = Intent(this, FloatingChatService::class.java).apply {
-                putExtra("INITIAL_MODE", com.ai.assistance.operit.ui.floating.FloatingMode.FULLSCREEN.name)
+                putExtra("INITIAL_MODE", com.ai.assistance.operit.core.navigation.FloatingMode.FULLSCREEN.name)
                 putExtra(FloatingChatService.EXTRA_AUTO_ENTER_VOICE_CHAT, true)
                 putExtra(FloatingChatService.EXTRA_WAKE_LAUNCHED, true)
             }
@@ -1925,7 +1926,7 @@ class AIForegroundService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true) // 使通知不可被用户清除
 
-        val contentIntent = Intent(this, MainActivity::class.java).apply {
+        val contentIntent = AppEntry.intent(this).apply {
             flags =
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -1944,7 +1945,7 @@ class AIForegroundService : Service() {
         builder.setContentIntent(contentPendingIntent)
 
         val floatingIntent = Intent(this, FloatingChatService::class.java).apply {
-            putExtra("INITIAL_MODE", com.ai.assistance.operit.ui.floating.FloatingMode.FULLSCREEN.name)
+            putExtra("INITIAL_MODE", com.ai.assistance.operit.core.navigation.FloatingMode.FULLSCREEN.name)
             putExtra(FloatingChatService.EXTRA_AUTO_ENTER_VOICE_CHAT, true)
         }
         val floatingPendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

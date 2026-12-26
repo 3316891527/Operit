@@ -1,5 +1,12 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
+
+import com.ai.assistance.operit.core.workspace.changes.ChangeLocation
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.FileChangeRecord
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

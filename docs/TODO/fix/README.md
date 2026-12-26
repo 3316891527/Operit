@@ -1,11 +1,14 @@
 # 缺陷、崩溃与性能修复
 
+- [消息时间分配与外部时间戳隔离](message-time-isolation/index.md)
 - [深色主题正文继承](readable-content-color/index.md)
 - [工作区文本编码与大文件打开](workspace-text-io/index.md)
 - [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
+- [工具参数生成计数](tool-argument-count/index.md)
 
 - [Token 统计样本与来源覆盖](token-stats-sample-coverage/index.md)
 
+- [Gemini 工具签名与连接探测](gemini-tool-turns/index.md)
 - [Token 统计运行质量、计价与配置显示修补](token-statistics-quality-pricing/index.md)
 
 - [语音服务设置键盘留白与试听按钮](speech-workbench-ime/index.md)
@@ -16,6 +19,7 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [沙箱附件链接预览](sandbox-file-preview/index.md)
 
 - [模型请求能力、切换服务和市场标题](model-capabilities-theme/index.md)
 - [个人化唤醒与 Java 桥扫描缓冲的内存开销](wake-scanner-memory/index.md)

@@ -22,7 +22,7 @@ import com.ai.assistance.operit.data.config.model.ParameterValueType
 import com.ai.assistance.operit.data.stats.ModelPriceSettings
 import com.ai.assistance.operit.data.stats.ReleasedProviderModelKey
 import com.ai.assistance.operit.data.stats.ReleasedProviderModelKeyDecoder
-import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 import com.ai.assistance.operit.util.logging.AppLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first

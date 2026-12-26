@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateCatalog
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
+import com.ai.assistance.operit.core.workspace.language.TextMateCatalog
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateGrammarRegistry
 import java.io.IOException
 import java.time.Duration

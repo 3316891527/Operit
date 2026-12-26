@@ -5,11 +5,11 @@ import com.ai.assistance.operit.core.chat.tools.timing.ToolTimingState
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.MessageSection
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentMessageStore
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Append
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Preview
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Retain
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuSegmentUpdate.Revise
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentMessageStore
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Append
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Preview
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Retain
+import com.ai.assistance.operit.core.chat.waifu.WaifuSegmentUpdate.Revise
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first

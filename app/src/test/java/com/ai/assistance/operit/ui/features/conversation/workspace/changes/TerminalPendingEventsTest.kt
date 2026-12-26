@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservationIndex
+import com.ai.assistance.operit.core.workspace.changes.TerminalPendingChange
+
+import com.ai.assistance.operit.core.workspace.changes.TerminalChangeOrigin
+
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test

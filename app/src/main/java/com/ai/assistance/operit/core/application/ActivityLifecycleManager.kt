@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.application
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
@@ -7,11 +9,10 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import android.view.WindowManager
 import com.ai.assistance.operit.api.chat.AIForegroundService
 import com.ai.assistance.operit.data.preferences.ApiPreferences
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleEvent
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookParams
-import com.ai.assistance.operit.plugins.lifecycle.AppLifecycleHookPluginRegistry
-import com.ai.assistance.operit.integrations.http.ExternalChatHttpAutoStarter
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleEvent
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookParams
+import com.ai.assistance.operit.core.extensions.lifecycle.AppLifecycleHookPluginRegistry
+import com.ai.assistance.operit.api.http.ExternalChatHttpAutoStarter
 import com.ai.assistance.operit.core.tools.agent.ShowerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -253,7 +254,7 @@ object ActivityLifecycleManager : Application.ActivityLifecycleCallbacks {
         if (activityCount <= 0) {
             AppLogger.d(TAG, "最后一个 Activity 被销毁，清理虚拟屏幕资源")
             try {
-                VirtualDisplayOverlay.hideAll()
+                AutomationHost.current.hideAll()
                 AppLogger.d(TAG, "已关闭 VirtualDisplayOverlay")
             } catch (e: Exception) {
                 AppLogger.e(TAG, "清理 VirtualDisplayOverlay 失败", e)

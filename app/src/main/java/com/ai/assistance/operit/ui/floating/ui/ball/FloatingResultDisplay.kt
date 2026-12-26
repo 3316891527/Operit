@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.floating.FloatContext
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 
 /**
  * 显示结果的悬浮组件

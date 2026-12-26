@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardChartSeries
+import com.ai.assistance.operit.core.chat.a2ui.protocol.cardMapMarkers
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -8,18 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
-
-internal fun cardMapMarkers(raw: Any?): List<CardChartPoint> {
-    val markers = raw as? List<*> ?: error("Expected markers")
-    require(markers.size <= 32)
-    return markers.map { item ->
-        val marker = item as? Map<*, *> ?: error("Invalid marker")
-        val latitude = (marker["latitude"] as? Number)?.toDouble() ?: error("Missing latitude")
-        val longitude = (marker["longitude"] as? Number)?.toDouble() ?: error("Missing longitude")
-        require(latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0)
-        CardChartPoint((marker["label"] as? String).orEmpty().take(120), longitude, latitude)
-    }
-}
 
 @Composable
 internal fun CardMap(title: String, raw: Any?, route: Boolean, modifier: Modifier, onOpenUrl: (String) -> Unit) {

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.links
 
+import com.ai.assistance.operit.core.files.sandbox.isSandboxLink
+import com.ai.assistance.operit.ui.common.markdown.links.SandboxPreviewDialog
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptButton as Button
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptOutlinedButton as OutlinedButton
@@ -43,6 +45,10 @@ fun LinkPreviewDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (isSandboxLink(url)) {
+        SandboxPreviewDialog(url, onDismiss)
+        return
+    }
     val context = LocalContext.current
     val fileLink = remember(url) { parseWorkspaceFileLink(url) }
     val openWorkspaceFile = LocalWorkspaceFileLinkOpener.current

@@ -1,7 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightConfiguration
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorStyleResolver
+import com.ai.assistance.operit.core.workspace.language.TextMateCatalog
+
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightConfiguration
+import com.ai.assistance.operit.core.workspace.language.EditorStyleResolver
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorTextMateRules
 import java.io.Reader
 import java.io.StringReader

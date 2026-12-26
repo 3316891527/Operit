@@ -1,7 +1,6 @@
 package com.ai.assistance.operit.data.repository
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.db.ObjectBoxManager
 import com.ai.assistance.operit.data.model.Memory
@@ -19,9 +18,6 @@ import com.ai.assistance.operit.data.embedding.EmbeddingDimensionUsage
 import com.ai.assistance.operit.data.embedding.EmbeddingRebuildProgress
 import com.ai.assistance.operit.data.preferences.MemorySearchSettingsPreferences
 import com.ai.assistance.operit.services.CloudEmbeddingService
-import com.ai.assistance.operit.ui.features.conversation.memory.screens.graph.model.Edge
-import com.ai.assistance.operit.ui.features.conversation.memory.screens.graph.model.Graph
-import com.ai.assistance.operit.ui.features.conversation.memory.screens.graph.model.Node
 import io.objectbox.Box
 import io.objectbox.kotlin.boxFor
 import io.objectbox.kotlin.query
@@ -2062,7 +2058,7 @@ class MemoryRepository(private val context: Context, profileId: String) {
      * @param memories The list of memories to include in the graph.
      * @return A Graph object.
      */
-    suspend fun getGraphForMemories(memories: List<Memory>): Graph = withContext(Dispatchers.IO) {
+    internal suspend fun getGraphForMemories(memories: List<Memory>): MemoryGraphData = withContext(Dispatchers.IO) {
         // Expand the initial list of memories to include direct neighbors
         val expandedMemories = mutableSetOf<Memory>()
         expandedMemories.addAll(memories)
@@ -2124,7 +2120,7 @@ class MemoryRepository(private val context: Context, profileId: String) {
      * @param folderPath 文件夹路径。
      * @return 该文件夹的图谱对象。
      */
-    suspend fun getGraphForFolder(folderPath: String): Graph = withContext(Dispatchers.IO) {
+    internal suspend fun getGraphForFolder(folderPath: String): MemoryGraphData = withContext(Dispatchers.IO) {
         val memories = getMemoriesByFolderPath(folderPath)
         buildGraphFromMemories(memories, folderPath)
     }
@@ -2527,7 +2523,7 @@ class MemoryRepository(private val context: Context, profileId: String) {
         )
     }
 
-    suspend fun getMemoryGraph(): Graph = withContext(Dispatchers.IO) {
+    internal suspend fun getMemoryGraph(): MemoryGraphData = withContext(Dispatchers.IO) {
         cleanupDanglingLinksIfNeeded()
         buildGraphFromMemories(memoryBox.all, null)
     }
@@ -2538,12 +2534,12 @@ class MemoryRepository(private val context: Context, profileId: String) {
      * @param memories 要构建图谱的记忆列表
      * @param currentFolderPath 当前选中的文件夹路径（用于判断跨文件夹连接），null表示显示全部
      */
-    private fun buildGraphFromMemories(memories: List<Memory>, currentFolderPath: String? = null): Graph {
+    private fun buildGraphFromMemories(memories: List<Memory>, currentFolderPath: String? = null): MemoryGraphData {
         val memoryUuids = memories.map { it.uuid }.toSet()
 
         val nodes =
                 memories.map { memory ->
-                    Node(
+                    MemoryGraphNode(
                             id = memory.uuid,
                             label = memory.title,
                             metadata = mapOf(
@@ -2551,20 +2547,12 @@ class MemoryRepository(private val context: Context, profileId: String) {
                                 "document" to memory.isDocumentNode.toString(),
                                 "updatedAt" to memory.updatedAt.time.toString(),
                             ),
-                            color =
-                                    if (memory.isDocumentNode) {
-                                        Color(0xFF9575CD) // Purple for documents
-                                    } else {
-                                    when (memory.tags.firstOrNull()?.name) {
-                                        "Person" -> Color(0xFF81C784) // Green
-                                        "Concept" -> Color(0xFF64B5F6) // Blue
-                                        else -> Color.LightGray
-                                        }
-                                    }
+                            isDocument = memory.isDocumentNode,
+                            firstTag = if (memory.isDocumentNode) null else memory.tags.firstOrNull()?.name,
                     )
                 }
 
-        val edges = mutableListOf<Edge>()
+        val edges = mutableListOf<MemoryGraphEdge>()
         memories.forEach { memory ->
             // 关键：重置关系缓存，确保获取最新的连接信息
             memory.links.reset()
@@ -2591,7 +2579,7 @@ class MemoryRepository(private val context: Context, profileId: String) {
                     }
                     
                     edges.add(
-                        Edge(
+                        MemoryGraphEdge(
                             id = link.id,
                             sourceId = sourceId,
                             targetId = targetId,
@@ -2612,7 +2600,7 @@ class MemoryRepository(private val context: Context, profileId: String) {
                 "MemoryRepo",
                 "Built graph with ${nodes.size} nodes and ${edges.distinct().size} edges."
         )
-        return Graph(nodes = nodes, edges = edges.distinct())
+        return MemoryGraphData(nodes = nodes, edges = edges.distinct())
     }
 
     /**

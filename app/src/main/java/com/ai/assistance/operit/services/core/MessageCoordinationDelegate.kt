@@ -1,7 +1,8 @@
 package com.ai.assistance.operit.services.core
+
+import com.ai.assistance.operit.core.application.OperationFeedback
 import com.ai.assistance.operit.data.stats.TokenRequestSource
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.content.Context
 import com.ai.assistance.operit.R
@@ -30,7 +31,7 @@ import com.ai.assistance.operit.data.character.CharacterCardChatModelBindingMode
 import com.ai.assistance.operit.data.character.CharacterCardMemoryProfileBindingMode
 import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.core.tools.runtime.ToolProgressBus
-import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.UiStateDelegate
+import com.ai.assistance.operit.core.chat.ChatSessionSignals
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
@@ -70,7 +71,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 消息协调委托类
  * 负责消息发送、自动总结、附件清理等核心协调逻辑
  */
-class MessageCoordinationDelegate(
+class MessageCoordinationDelegate internal constructor(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
     private val chatHistoryDelegate: ChatHistoryDelegate,
@@ -78,7 +79,7 @@ class MessageCoordinationDelegate(
     private val tokenStatsDelegate: TokenStatisticsDelegate,
     private val apiConfigDelegate: ApiConfigDelegate,
     private val attachmentDelegate: AttachmentDelegate,
-    private val uiStateDelegate: UiStateDelegate,
+    private val sessionSignals: ChatSessionSignals,
     private val getEnhancedAiService: () -> EnhancedAIService?,
     private var uiBridge: ChatServiceUiBridge
 ) {
@@ -148,7 +149,7 @@ class MessageCoordinationDelegate(
         if (nonFatalErrorCollectorJob?.isActive == true) return
         nonFatalErrorCollectorJob = coroutineScope.launch {
             messageProcessingDelegate.nonFatalErrorEvent.collect { errorMessage ->
-                OKToast.requestError(context, errorMessage).show()
+                OperationFeedback.post(OperationFeedback.Kind.RequestError, errorMessage)
             }
         }
     }
@@ -444,7 +445,7 @@ class MessageCoordinationDelegate(
     private suspend fun reportSendFailure(error: Exception) {
         AppLogger.e(TAG, "发送消息时出错", error)
         withContext(Dispatchers.Main) {
-            uiStateDelegate.showErrorMessage(
+            sessionSignals.showErrorMessage(
                 context.getString(R.string.message_send_failed, error.message.orEmpty())
             )
         }
@@ -485,7 +486,7 @@ class MessageCoordinationDelegate(
                 if (chatHistoryDelegate.currentChatId.value == null) {
                     toolResponseStart?.fail(context.getString(R.string.chat_cannot_create_new))
                     AppLogger.e(TAG, "创建新对话超时，无法发送消息")
-                    uiStateDelegate.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
+                    sessionSignals.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
                     return@launchMessageSend
                 }
 
@@ -636,7 +637,7 @@ class MessageCoordinationDelegate(
 
     /** 卡片提交沿用正常请求管线，同时保留聊天框草稿、附件与回复目标。 */
     fun trySendA2ui(
-        owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner,
+        owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner,
         text: String,
     ): Boolean {
         if (text.isBlank() || text.length > 40_000 || !canSubmitA2ui(owner)) return false
@@ -659,14 +660,14 @@ class MessageCoordinationDelegate(
         return true
     }
 
-    private fun canSubmitA2ui(owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner): Boolean {
+    private fun canSubmitA2ui(owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner): Boolean {
         if (chatHistoryDelegate.currentChatId.value != owner.chatId ||
             messageProcessingDelegate.isChatLoading(owner.chatId) ||
             (isSummarizing.value && summarizingChatId.value == owner.chatId) ||
             (isSendTriggeredSummarizing.value && sendTriggeredSummarizingChatId.value == owner.chatId)) return false
         val message = chatHistoryDelegate.chatHistory.value.firstOrNull { it.timestamp == owner.timestamp }
             ?: return false
-        return com.ai.assistance.operit.ui.common.a2ui.matchesA2uiOwner(
+        return com.ai.assistance.operit.data.chat.a2ui.matchesA2uiOwner(
             chatHistoryDelegate.currentChatId.value, message, owner,
         )
     }
@@ -856,7 +857,7 @@ class MessageCoordinationDelegate(
         replyToMessageOverride: ChatMessage? = null,
         onDeferredRejected: () -> Unit = {},
         consumeComposerState: Boolean = true,
-        a2uiOwner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner? = null,
+        a2uiOwner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner? = null,
         canSubmitVoice: (() -> Boolean)? = null,
         onConfigurationRejected: () -> Unit = {},
         canSubmitQueued: (() -> Boolean)? = null,
@@ -879,7 +880,7 @@ class MessageCoordinationDelegate(
         val chatId = chatIdOverride ?: chatHistoryDelegate.currentChatId.value
         if (chatId == null) {
             turnOptions.toolResponseStart?.fail(context.getString(R.string.chat_please_create_new_chat))
-            OKToast.warning(context, context.getString(R.string.chat_please_create_new_chat), OKToast.LENGTH_SHORT).show()
+            OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.chat_please_create_new_chat))
             return null
         }
         val previousConfiguration = requestConfigurationFor(chatId)
@@ -986,7 +987,7 @@ class MessageCoordinationDelegate(
             AppLogger.e(TAG, "解析角色卡对话模型绑定失败", e)
             val reason = e.message ?: context.getString(R.string.role_card_chat_model_binding_parse_failed)
             turnOptions.toolResponseStart?.fail(reason)
-            uiStateDelegate.showErrorMessage(reason)
+            sessionSignals.showErrorMessage(reason)
             return null
         }
         val resolvedModelBinding = resolvedOverrides.first
@@ -1001,7 +1002,7 @@ class MessageCoordinationDelegate(
         }
         if (configurationError != null) {
             // 在消费草稿、附件和启动总结前返回，让配置修正后可以直接重发。
-            OKToast.requestError(context, configurationError).show()
+            OperationFeedback.post(OperationFeedback.Kind.RequestError, configurationError)
             // 语音需要结束并清理录音，不保留已说明配置错误的发送重试界面。
             turnOptions.toolResponseStart?.fail(configurationError)
             onConfigurationRejected()
@@ -1127,7 +1128,7 @@ class MessageCoordinationDelegate(
                     if (_isSendTriggeredSummarizing.value || _isSummarizing.value) {
                         val error = context.getString(R.string.chat_summarizing_please_wait)
                         toolResponseStart?.fail(error)
-                        uiStateDelegate.showErrorMessage(error)
+                        sessionSignals.showErrorMessage(error)
                         return false
                     }
                     return true
@@ -1293,7 +1294,7 @@ class MessageCoordinationDelegate(
         ) ?: run {
             AppLogger.w(TAG, "回答规划失败，终止本轮群组编排")
             val message = context.getString(R.string.role_response_planner_failed)
-            uiStateDelegate.showErrorMessage(message)
+            sessionSignals.showErrorMessage(message)
             messageProcessingDelegate.setInputProcessingStateForChat(
                 chatId,
                 InputProcessingState.Error(message)
@@ -1755,7 +1756,7 @@ class MessageCoordinationDelegate(
                         val message = context.getString(R.string.summary_continuation_wait_failed)
                         AppLogger.w(TAG, "等待旧回合退出超时: chatId=$chatId, phase=${messageProcessingDelegate.currentSendPhase(chatId)}")
                         messageProcessingDelegate.setInputProcessingStateForChat(chatId, InputProcessingState.Error(message))
-                        uiStateDelegate.showErrorMessage(message)
+                        sessionSignals.showErrorMessage(message)
                     }
                     removePendingAutoContinuation(chatId)
                     messageProcessingDelegate.setSuppressIdleCompletedStateForChat(chatId, false)
@@ -1851,7 +1852,7 @@ class MessageCoordinationDelegate(
      */
     fun manuallyUpdateMemory() {
         if (_isUpdatingMemory.value) {
-            OKToast.info(context, context.getString(R.string.chat_summarizing_memory)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.chat_summarizing_memory))
             return
         }
         coroutineScope.launch {
@@ -1876,13 +1877,11 @@ class MessageCoordinationDelegate(
                     .filter { it.content.isNotBlank() }
 
             if (currentChatId.isNullOrBlank()) {
-                OKToast.info(context, context.getString(R.string.chat_history_empty_no_update)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.chat_history_empty_no_update))
                 return@launch
             }
             if (userMessages.isEmpty()) {
-                OKToast.warning(context,
-                    context.getString(R.string.chat_selected_messages_no_user_for_memory)
-                ).show()
+                OperationFeedback.post(OperationFeedback.Kind.Warning, context.getString(R.string.chat_selected_messages_no_user_for_memory))
                 return@launch
             }
 
@@ -1900,22 +1899,18 @@ class MessageCoordinationDelegate(
                         chatId = currentChatId,
                         triggerMessageTimestamps = userMessages.map { it.timestamp }
                     )
-                OKToast.success(context,
-                    context.getString(
+                OperationFeedback.post(OperationFeedback.Kind.Success, context.getString(
                         R.string.chat_selected_messages_added_to_memory_queue,
                         userMessages.size
-                    )
-                ).show()
+                    ))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "选中消息加入自动记忆队列失败", e)
-                OKToast.error(context,
-                    context.getString(
+                OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(
                         R.string.chat_selected_messages_add_to_memory_queue_failed,
                         e.message ?: ""
-                    )
-                ).show()
+                    ))
             }
         }
     }
@@ -1928,16 +1923,16 @@ class MessageCoordinationDelegate(
     ) {
         val enhancedAiService = getEnhancedAiService()
         if (enhancedAiService == null) {
-            OKToast.error(context, context.getString(R.string.chat_ai_service_unavailable_memory)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.chat_ai_service_unavailable_memory))
             return
         }
         if (sourceMessages.isEmpty()) {
-            OKToast.info(context, emptyToastMessage).show()
+            OperationFeedback.post(OperationFeedback.Kind.Info, emptyToastMessage)
             return
         }
 
         _isUpdatingMemory.value = true
-        OKToast.info(context, context.getString(R.string.chat_summarizing_memory)).show()
+        OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.chat_summarizing_memory))
 
         try {
             val history = sourceMessages.map { it.sender to it.content }
@@ -1958,17 +1953,15 @@ class MessageCoordinationDelegate(
                 lastContent = lastMessageContent,
                 memorySpaceIdOverride = memorySpaceIdOverride,
                 onSuccess = {
-                    OKToast.success(context, context.getString(R.string.chat_memory_manually_updated)).show()
+                    OperationFeedback.post(OperationFeedback.Kind.Success, context.getString(R.string.chat_memory_manually_updated))
                     _isUpdatingMemory.value = false
                 },
                 onError = { e ->
                     AppLogger.e(TAG, "手动更新记忆失败", e)
-                    OKToast.error(context,
-                        context.getString(
+                    OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(
                             R.string.chat_manual_update_memory_failed,
                             e.message ?: ""
-                        )
-                    ).show()
+                        ))
                     _isUpdatingMemory.value = false
                 }
             )
@@ -1978,12 +1971,10 @@ class MessageCoordinationDelegate(
         } catch (e: Exception) {
             _isUpdatingMemory.value = false
             AppLogger.e(TAG, "手动更新记忆失败", e)
-            OKToast.error(context,
-                context.getString(
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(
                     R.string.chat_manual_update_memory_failed,
                     e.message ?: ""
-                )
-            ).show()
+                ))
         }
     }
 
@@ -1997,7 +1988,7 @@ class MessageCoordinationDelegate(
     private fun showSummaryError(error: String, retrying: Boolean = false) {
         val failure = context.getString(R.string.chat_summarize_generation_failed, error)
         val message = if (retrying) failure + "\n" + context.getString(R.string.enhanced_retrying_request) else failure
-        OKToast.requestError(context, message).show()
+        OperationFeedback.post(OperationFeedback.Kind.RequestError, message)
     }
 
     /**
@@ -2005,7 +1996,7 @@ class MessageCoordinationDelegate(
      */
     fun manuallySummarizeConversation() {
         if (_isSummarizing.value || _isSendTriggeredSummarizing.value) {
-            OKToast.info(context, context.getString(R.string.chat_summarizing_please_wait)).show()
+            OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.chat_summarizing_please_wait))
             return
         }
         coroutineScope.launch {
@@ -2017,7 +2008,7 @@ class MessageCoordinationDelegate(
                     isGroupChat = isGroupChatSession(currentChatId)
                 )
             if (success) {
-                OKToast.success(context, context.getString(R.string.chat_conversation_summary_generated)).show()
+                OperationFeedback.post(OperationFeedback.Kind.Success, context.getString(R.string.chat_conversation_summary_generated))
             }
         }
     }
@@ -2058,7 +2049,7 @@ class MessageCoordinationDelegate(
 
     private fun reportBusyAutomaticSummary(chatId: String?) {
         val message = context.getString(R.string.chat_auto_summary_busy)
-        uiStateDelegate.showErrorMessage(message)
+        sessionSignals.showErrorMessage(message)
         if (chatId != null &&
             chatId != _summarizingChatId.value &&
             chatId != _sendTriggeredSummarizingChatId.value
@@ -2298,7 +2289,7 @@ class MessageCoordinationDelegate(
         if (_isSummarizing.value || _isSendTriggeredSummarizing.value) {
             AppLogger.d(TAG, "已在总结中，忽略本次请求")
             if (autoContinue) reportBusyAutomaticSummary(chatIdOverride ?: chatHistoryDelegate.currentChatId.value)
-            else OKToast.info(context, context.getString(R.string.chat_summarizing_please_wait)).show()
+            else OperationFeedback.post(OperationFeedback.Kind.Info, context.getString(R.string.chat_summarizing_please_wait))
             return false
         }
         val currentChatId = chatIdOverride ?: chatHistoryDelegate.currentChatId.value ?: return false
@@ -2326,7 +2317,7 @@ class MessageCoordinationDelegate(
         try {
             val service = getEnhancedAiService()
             if (service == null) {
-                OKToast.requestError(context, context.getString(R.string.chat_ai_service_unavailable_summarize)).show()
+                OperationFeedback.post(OperationFeedback.Kind.RequestError, context.getString(R.string.chat_ai_service_unavailable_summarize))
                 return false
             }
 
@@ -2376,7 +2367,7 @@ class MessageCoordinationDelegate(
                 summarySuccess = true
             } else {
                 AppLogger.w(TAG, "总结失败或无需总结")
-                OKToast.requestError(context, context.getString(R.string.chat_summarize_failed_no_valid_summary)).show()
+                OperationFeedback.post(OperationFeedback.Kind.RequestError, context.getString(R.string.chat_summarize_failed_no_valid_summary))
             }
         } catch (e: CancellationException) {
             // 总结被取消，这是正常流程

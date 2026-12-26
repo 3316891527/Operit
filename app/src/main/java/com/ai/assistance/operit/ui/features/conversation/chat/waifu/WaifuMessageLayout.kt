@@ -1,7 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
+
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
-import com.ai.assistance.operit.ui.common.markdown.isChatImageReference
+import com.ai.assistance.operit.core.chat.protocol.isChatImageReference
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType

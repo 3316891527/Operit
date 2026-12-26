@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewContent
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.ReviewFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
+import com.ai.assistance.operit.core.workspace.changes.reviewSnapshotKey
+
+
 /** 来源和快照版本共同确定缓存，文件切换不重新读取或分词。 */
 internal data class ReviewCacheKey(val file: ReviewFile, val recordId: String?)
 
@@ -33,22 +41,6 @@ internal class WorkspaceReviewCache(private val maximumEntries: Int = 12, privat
         }
     }
 }
-
-/** 只按真实用户消息划分轮次，选取最近一次包含文件操作的请求。 */
-internal fun latestTurnRecords(records: List<FileChangeRecord>, userMessages: List<Long>): List<FileChangeRecord> {
-    val latest = records.maxOfOrNull { it.timestamp } ?: return emptyList()
-    val starts = userMessages.distinct().sorted()
-    val start = starts.lastOrNull { it <= latest } ?: return emptyList()
-    val end = starts.firstOrNull { it > start }
-    return records.filter { it.timestamp >= start && (end == null || it.timestamp < end) }
-}
-
-internal fun reviewDiffSupported(content: ReviewContent): Boolean =
-    WorkspaceDiffPolicy.classify(content) != ReviewDiffLoad.BLOCKED
-
-/** 后台统计不提前计算需要用户主动加载的大型差异。 */
-internal fun reviewDiffAutomatic(content: ReviewContent): Boolean =
-    WorkspaceDiffPolicy.classify(content) == ReviewDiffLoad.AUTOMATIC
 
 /** 行差异可直接显示，高亮使用同一个行模型，避免等候 Markdown 等语法的初始化。 */
 internal fun prepareReviewLines(content: ReviewContent): PreparedReviewDiff {

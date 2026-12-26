@@ -96,57 +96,20 @@ internal class GeminiContentSerializer(
         return if (tools.length() > 0) tools.toString() else null
     }
 
-    private data class GeminiFunctionCallPayload(
-        val textContent: String,
-        val functionCalls: List<JSONObject>,
-        val thoughtSignature: String?
-    )
+    private data class GeminiCall(val function: JSONObject, val signature: String?)
+    private data class GeminiFunctionCallPayload(val textContent: String, val functionCalls: List<GeminiCall>)
 
-    /**
-     * 解析XML格式的tool调用，转换为Gemini FunctionCall格式
-     * @return 文本内容、functionCall对象列表、以及挂在Part级别的thought signature
-     */
     private fun parseXmlToolCalls(content: String): GeminiFunctionCallPayload {
-        if (!enableToolCall) {
-            return GeminiFunctionCallPayload(
-                textContent = content,
-                functionCalls = emptyList(),
-                thoughtSignature = null
-            )
+        val matches = ToolCallMarkup.findCalls(content)
+        val signatures = geminiCallSignatures(content, matches)
+        val calls = matches.mapIndexed { index, match ->
+            val name = match.groupValues[2]
+            val args = StructuredToolCallBridge.parseXmlToolParameters(name, match.groupValues[3])
+            val function = JSONObject().put("name", name).put("args", args)
+            GeminiCall(function, signatures[index])
         }
-
-        val thoughtSignaturePayload = extractGeminiThoughtSignaturePayload(content)
-        val sanitizedContent = thoughtSignaturePayload.contentWithoutMeta
-        val matches = ToolCallMarkup.findCalls(sanitizedContent)
-
-        if (matches.isEmpty()) {
-            return GeminiFunctionCallPayload(
-                textContent = sanitizedContent,
-                functionCalls = emptyList(),
-                thoughtSignature = null
-            )
-        }
-
-        val functionCalls =
-            matches.map { match ->
-                val toolName = match.groupValues[2]
-                val toolBody = match.groupValues[3]
-                val args = StructuredToolCallBridge.parseXmlToolParameters(toolName, toolBody)
-
-                AppLogger.d(GEMINI_TAG, "XML→GeminiFunctionCall: $toolName")
-                JSONObject().apply {
-                    put("name", toolName)
-                    put("args", args)
-                }
-            }
-
-        val textContent = ToolCallMarkup.removeCalls(sanitizedContent, matches).trim()
-
-        return GeminiFunctionCallPayload(
-            textContent = textContent,
-            functionCalls = functionCalls,
-            thoughtSignature = thoughtSignaturePayload.thoughtSignature
-        )
+        val text = ChatMarkupRegex.removeGeminiThoughtSignatureMeta(ToolCallMarkup.removeCalls(content, matches))
+        return GeminiFunctionCallPayload(text.trim(), calls)
     }
 
     /**
@@ -255,8 +218,7 @@ internal class GeminiContentSerializer(
         // Process the rest of the history
         val historyWithoutSystem = effectiveHistory.filter { it.kind != PromptTurnKind.SYSTEM }
         var queuedAssistantToolText: String? = null
-        var queuedAssistantThoughtSignature: String? = null
-        val queuedFunctionCalls = mutableListOf<JSONObject>()
+        val queuedFunctionCalls = mutableListOf<GeminiCall>()
         val openFunctionCalls = mutableListOf<StructuredToolCallBridge.OpenToolCall>()
 
         fun appendParts(target: JSONArray, parts: JSONArray) {
@@ -289,16 +251,9 @@ internal class GeminiContentSerializer(
                 }
         }
 
-        fun queueFunctionCalls(
-            textContent: String,
-            functionCalls: List<JSONObject>,
-            thoughtSignature: String? = null
-        ) {
-            appendQueuedAssistantToolText(textContent)
-            if (queuedAssistantThoughtSignature == null && !thoughtSignature.isNullOrBlank()) {
-                queuedAssistantThoughtSignature = thoughtSignature
-            }
-            queuedFunctionCalls.addAll(functionCalls)
+        fun queueFunctionCalls(payload: GeminiFunctionCallPayload) {
+            appendQueuedAssistantToolText(payload.textContent)
+            queuedFunctionCalls.addAll(payload.functionCalls)
         }
 
         fun emitQueuedFunctionCallsIfNeeded() {
@@ -308,19 +263,13 @@ internal class GeminiContentSerializer(
             if (!queuedAssistantToolText.isNullOrBlank()) {
                 appendParts(partsArray, buildPartsArray(queuedAssistantToolText!!))
             }
-            queuedFunctionCalls.forEachIndexed { index, functionCall ->
-                partsArray.put(
-                    buildGeminiFunctionCallPart(
-                        functionCall = functionCall,
-                        thoughtSignature =
-                            if (index == 0) queuedAssistantThoughtSignature else null,
-                    )
-                )
+            queuedFunctionCalls.forEach { call ->
+                partsArray.put(buildGeminiFunctionCallPart(call.function, call.signature))
             }
 
             putContent("model", partsArray)
 
-            queuedFunctionCalls.forEach { functionCall ->
+            queuedFunctionCalls.forEach { (functionCall, _) ->
                 val functionName = functionCall.optString("name", "").trim()
                 openFunctionCalls.add(
                     StructuredToolCallBridge.OpenToolCall(
@@ -330,7 +279,6 @@ internal class GeminiContentSerializer(
                 )
             }
             queuedAssistantToolText = null
-            queuedAssistantThoughtSignature = null
             queuedFunctionCalls.clear()
         }
 
@@ -391,11 +339,7 @@ internal class GeminiContentSerializer(
                             if (openFunctionCalls.isNotEmpty()) {
                                 flushOpenFunctionCallsAsUnmatched("assistant_function_call_before_result")
                             }
-                            queueFunctionCalls(
-                                functionCallPayload.textContent,
-                                functionCallPayload.functionCalls,
-                                functionCallPayload.thoughtSignature
-                            )
+                            queueFunctionCalls(functionCallPayload)
                         } else {
                             flushOpenFunctionCallsAsUnmatched("assistant_boundary")
                             putContent("model", buildPartsArray(contentWithoutGeminiMeta))
@@ -408,11 +352,7 @@ internal class GeminiContentSerializer(
                             if (openFunctionCalls.isNotEmpty()) {
                                 flushOpenFunctionCallsAsUnmatched("typed_function_call_before_result")
                             }
-                            queueFunctionCalls(
-                                functionCallPayload.textContent,
-                                functionCallPayload.functionCalls,
-                                functionCallPayload.thoughtSignature
-                            )
+                            queueFunctionCalls(functionCallPayload)
                         } else {
                             flushOpenFunctionCallsAsUnmatched("typed_tool_call_without_payload")
                             putContent("model", buildPartsArray(contentWithoutGeminiMeta))

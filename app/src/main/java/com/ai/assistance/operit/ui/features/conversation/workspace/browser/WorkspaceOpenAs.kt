@@ -1,9 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.isWorkspaceApk
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WORKSPACE_SQLITE_MIME
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.isWorkspaceApk
+import com.ai.assistance.operit.core.workspace.files.WORKSPACE_SQLITE_MIME
 import com.ai.assistance.operit.ui.features.conversation.workspace.svg.isWorkspaceSvg
 
 /** 顺序即文件浏览器内置打开方式的展示顺序。选择只影响本次打开，不更改文件关联。 */

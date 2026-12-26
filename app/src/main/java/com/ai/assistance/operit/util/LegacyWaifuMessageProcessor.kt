@@ -1,11 +1,11 @@
 package com.ai.assistance.operit.util
 
 import android.content.Context
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor as ChatWaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor as ChatWaifuMessageProcessor
 import com.ai.assistance.operit.util.stream.Stream
 
 /** 已安装的 Java 桥接脚本继续使用旧类名，所有实现统一由聊天 Waifu 包提供。 */
-@Deprecated("使用 ui.features.conversation.chat.waifu.WaifuMessageProcessor")
+@Deprecated("使用 core.chat.waifu.WaifuMessageProcessor")
 object WaifuMessageProcessor {
     class StreamingSession(removePunctuation: Boolean = false) {
         private val session = ChatWaifuMessageProcessor.StreamingSession(removePunctuation)

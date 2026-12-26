@@ -1,12 +1,15 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.core.workspace.files.WORKSPACE_SQLITE_MIME
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForFile
+
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceArchiveStore
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceLocation
 import java.io.File
 import java.io.RandomAccessFile

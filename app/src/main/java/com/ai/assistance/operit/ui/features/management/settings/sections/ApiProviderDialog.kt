@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import com.ai.assistance.operit.data.config.model.getBuiltInProviderDisplayName
+import com.ai.assistance.operit.data.config.model.getProviderDisplayName
+
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -43,7 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.config.model.ApiProviderType
-import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 import com.ai.assistance.operit.ui.common.icons.rememberProviderLogoPainter
 import com.ai.assistance.operit.ui.features.management.settings.model.ModelWorkspaceDialog
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton

@@ -1,5 +1,16 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.SnapshotPackStore
+import com.ai.assistance.operit.core.workspace.changes.TerminalIndexDatabase
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservationIndex
+import com.ai.assistance.operit.core.workspace.changes.TerminalObservedFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceHistoryIndex
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceInventoryReader
+import com.ai.assistance.operit.core.workspace.changes.snapshot
+
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.runtime
 
+import com.ai.assistance.operit.core.tools.agent.AutomationHost
+
 import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.parameters.ProxyParamsDiagnostics
@@ -7,6 +9,14 @@ import com.ai.assistance.operit.core.config.SystemToolPrompts
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandExecutor
 import com.ai.assistance.operit.core.tools.commands.PlatformCommandDispatcher
 import com.ai.assistance.operit.core.tools.commands.PlatformPackageInstaller
+import com.ai.assistance.operit.core.tools.commands.studio.AndroidStudioProjects
+import com.ai.assistance.operit.core.tools.commands.studio.StudioCommands
+import com.ai.assistance.operit.core.theme.studio.StudioEnvironment
+import com.ai.assistance.operit.core.theme.studio.StudioNativePreview
+import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
+import com.ai.assistance.operit.data.preferences.scriptSettings
+import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
+import com.ai.assistance.operit.core.theme.studio.StudioProtocol
 import com.ai.assistance.operit.core.tools.commands.theme.ThemeSettingsTools
 import com.ai.assistance.operit.core.tools.commands.waifu.WaifuSettingsTools
 import com.ai.assistance.operit.core.tools.skill.SkillManager
@@ -21,9 +31,8 @@ import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.data.preferences.CharacterCardToolAccessResolver
 import com.ai.assistance.operit.data.preferences.ResolvedCharacterCardToolAccess
-import com.ai.assistance.operit.integrations.tasker.triggerAIAgentAction
+import com.ai.assistance.operit.services.tasker.triggerAIAgentAction
 import com.ai.assistance.operit.services.FloatingChatService
-import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.android.LocaleUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -303,6 +312,70 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
         ).execute(target, parameters)
     }
 
+    // 提交权限只从宿主调用，不注册额外的模型工具。提示中显示真实目标和可能导出的资源类别。
+    for (operation in listOf("project_save", "project_stage", "project_apply", "project_rollback", "project_export", "project_export_target", "asset_delete")) {
+        val name = StudioProtocol.PREFIX + "commit_" + operation
+        handler.getToolPermissionSystem().registerOperationDescription(name) { tool ->
+            val details = JSONObject(tool.parameters.single { it.name == "params" }.value)
+            val target = details.getJSONObject("target")
+            val resources = details.optJSONArray("private_resources")
+            buildString {
+                append("Operit Theme Studio: "); append(operation)
+                append(" · "); append(target.getString("target_type")); append(": "); append(target.getString("target_id"))
+                if (resources != null && resources.length() > 0) { append(" · "); append(resources) }
+                if (details.has("destination")) { append(" · "); append(details.get("destination")) }
+                if (details.has("dynamic_risks")) { append(" · "); append(details.get("dynamic_risks").toString().take(320)) }
+            }
+        }
+    }
+    StudioCommands.available.forEach { action ->
+        handler.registerTool(
+            name = StudioProtocol.PREFIX + action,
+            descriptionGenerator = { "Operit Theme Studio: $action" },
+            executor = { tool ->
+                val caller = ToolExecutionManager.currentToolRuntimeContext()
+                val access = resolveCurrentRoleCardToolAccess()
+                val allowed = StudioCommands.available.filterTo(linkedSetOf()) { item ->
+                    isProxyTargetAllowedForRoleCard(StudioProtocol.PREFIX + item, emptyList(), access)
+                }
+                fun authorizeStudioOperation(name: String, parameters: List<ToolParameter>): Boolean {
+                    if (!isProxyTargetAllowedForRoleCard(name, parameters, access)) return false
+                    val operation = AITool(name, parameters)
+                    handler.notifyToolCallRequested(operation)
+                    if (handler.checkToolInterception(operation) is AIToolHookDecision.Block) return false
+                    val permission = runBlocking {
+                        val system = handler.getToolPermissionSystem()
+                        if (name.startsWith(StudioProtocol.PREFIX + "commit_")) system.checkStudioCommit(operation)
+                        else system.checkToolPermission(operation)
+                    }
+                    handler.notifyToolPermissionChecked(operation, granted = permission.isGranted)
+                    return permission.isGranted
+                }
+                val environment = StudioEnvironment(
+                    chatId = caller?.callerChatId, cardId = caller?.callerCardId, actions = allowed,
+                    modelImages = caller?.mediaTurn?.modelImages == true,
+                    chatImages = caller?.mediaTurn?.chatImages == true, presets = ThemeScriptBundleStore.presetIds,
+                    settings = { ThemePreferenceValues.defaultVisual().scriptSettings() },
+                    scenes = if ("preview" in allowed && StudioNativePreview.queue.available) StudioNativePreview.scenes else emptySet(),
+                    inputs = if (isProxyTargetAllowedForRoleCard("read_file", emptyList(), access)) buildSet {
+                        add("android"); add("content"); add("attachment"); add("image")
+                        val root = File(com.ai.assistance.operit.util.files.PathMapper.mapLinuxPath(context, "/"))
+                        if (com.ai.assistance.operit.data.theme.studio.StudioSandbox.available(root)) add("sandbox")
+                    } else emptySet(),
+                    authorizeStep = { name, params ->
+                        authorizeStudioOperation(StudioProtocol.PREFIX + name, listOf(ToolParameter("params", params.toString())))
+                    },
+                )
+                StudioCommands.execute(tool, environment) {
+                    AndroidStudioProjects(context.applicationContext, environment, caller?.mediaTurn, authorizeLinux = { path ->
+                        authorizeStudioOperation("read_file", listOf(ToolParameter("path", path), ToolParameter("environment", "linux")))
+                    }) { path ->
+                        authorizeStudioOperation("read_file", listOf(ToolParameter("path", path), ToolParameter("environment", "android")))
+                    }.projects()
+                }
+            },
+        )
+    }
     val themeSettingsTools = ThemeSettingsTools(context)
     ThemeSettingsTools.toolNames.forEach { name ->
         handler.registerTool(
@@ -377,7 +450,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
             descriptionGenerator = { _ -> s(R.string.toolreg_close_all_virtual_displays_desc) },
             executor = { tool ->
                 try {
-                    VirtualDisplayOverlay.hideAll()
+                    AutomationHost.current.hideAll()
                     ToolResult(
                             toolName = tool.name,
                             success = true,

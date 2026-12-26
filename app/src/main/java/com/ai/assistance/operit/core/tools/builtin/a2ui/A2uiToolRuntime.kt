@@ -1,11 +1,11 @@
 package com.ai.assistance.operit.core.tools.builtin.a2ui
 
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager.ToolRuntimeContext
-import com.ai.assistance.operit.ui.common.a2ui.CardDelivery
-import com.ai.assistance.operit.ui.common.a2ui.CardExpress
-import com.ai.assistance.operit.ui.common.a2ui.CardLiveStore
-import com.ai.assistance.operit.ui.common.a2ui.A2uiProtocol
-import com.ai.assistance.operit.ui.common.a2ui.submission.CardSubmissionStore
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardLiveStore
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardSubmissionStore
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import kotlinx.serialization.json.*

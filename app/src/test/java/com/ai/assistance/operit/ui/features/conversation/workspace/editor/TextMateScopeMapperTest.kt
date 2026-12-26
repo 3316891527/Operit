@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.TextMateScopeMapper
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
+import com.ai.assistance.operit.core.workspace.language.TextMateScopeMapper
 import org.junit.Assert.*
 import org.junit.Test
 

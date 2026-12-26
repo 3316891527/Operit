@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri

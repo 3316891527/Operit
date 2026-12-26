@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.isImage
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
@@ -68,8 +72,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceDetectedMimeType
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceHasTextAssociation
+import com.ai.assistance.operit.core.workspace.files.workspaceDetectedMimeType
+import com.ai.assistance.operit.core.workspace.files.workspaceHasTextAssociation
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.workspaceFileOpenMessage
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
@@ -579,9 +583,17 @@ internal fun FileBrowser(
                         val text = if (action.readText) readWorkspaceTextFile(context, path, env) else null
                         // 已提取的归档条目有独立缓存；成功打开后再关闭归档窗口。
                         archivePath = null
-                        onFileOpen(OpenFileInfo(path, text?.content.orEmpty(), System.currentTimeMillis(), mimeType = action.mime,
+                        val opened = OpenFileInfo(path, text?.content.orEmpty(), System.currentTimeMillis(), mimeType = action.mime,
                             textEncoding = text?.encoding?.name ?: "UTF8",
-                            environment = env, initialLine = initialLine))
+                            environment = env, initialLine = initialLine)
+                        if (opened.isImage) {
+                            val directory = currentLocation
+                            val entries = visibleFiles
+                            opened.imageSiblings = withContext(Dispatchers.Default) {
+                                visibleImageSiblings(directory, entries, opened)
+                            }
+                        }
+                        onFileOpen(opened)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

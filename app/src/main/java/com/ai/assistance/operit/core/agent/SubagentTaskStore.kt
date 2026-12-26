@@ -12,7 +12,7 @@ import com.ai.assistance.operit.data.model.ChatKind
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.SubagentRunEntity
-import com.ai.assistance.operit.ui.common.a2ui.A2uiStateStore
+import com.ai.assistance.operit.data.chat.a2ui.A2uiStateStore
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 

@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.ReviewContent
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLoad
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiffPolicy
+
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import org.junit.Assert.*
 import org.junit.Test
 

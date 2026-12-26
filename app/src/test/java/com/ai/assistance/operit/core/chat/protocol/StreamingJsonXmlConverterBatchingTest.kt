@@ -69,4 +69,32 @@ class StreamingJsonXmlConverterBatchingTest {
         assertEquals("12</param>", render(converter.flush()))
         assertTrue(converter.flush().isEmpty())
     }
+
+    @Test
+    fun objectAndArrayPublishPendingContentWithoutClosingOrRepeatingIt() {
+        for ((opening, closing) in listOf("{\"command\":\"" to "\"}", "[\"" to "\"]")) {
+            val parser = StreamingJsonXmlConverter()
+            val events = parser.feed("{\"params\":" + opening + "a")
+            assertEquals("\n  <param name=\"params\">" + XmlEscaper.escape(opening + "a"), render(events))
+            assertEquals("中文&lt;&amp;", render(parser.feed("中文<&")))
+            assertTrue(parser.flush().isEmpty())
+            assertTrue(parser.hasUnfinishedParam())
+            assertEquals(XmlEscaper.escape(closing) + "</param>", render(parser.feed(closing + "}")))
+            assertFalse(parser.hasUnfinishedParam())
+            assertTrue(parser.flush().isEmpty())
+        }
+    }
+
+    @Test
+    fun everyBoundaryPreservesNestedQuotesEscapesAndAdjacentParameters() {
+        val nested = """{"command":"a\"}],[\\b&<>","options":[null,{},[1,"😀"]]}"""
+        val input = """{"params":$nested,"next":"ok"}"""
+        val expected = "\n  <param name=\"params\">${XmlEscaper.escape(nested)}</param>\n  <param name=\"next\">ok</param>"
+        for (split in 0..input.length) {
+            val parser = StreamingJsonXmlConverter()
+            val events = parser.feed(input.take(split)) + parser.feed(input.drop(split)) + parser.flush()
+            assertEquals("切分位置=$split", expected, render(events))
+            assertFalse(parser.hasUnfinishedParam())
+        }
+    }
 }

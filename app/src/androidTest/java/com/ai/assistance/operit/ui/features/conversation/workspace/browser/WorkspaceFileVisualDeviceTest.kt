@@ -7,10 +7,10 @@ import android.graphics.Color
 import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ai.assistance.operit.integrations.files.ExternalFileKind
-import com.ai.assistance.operit.integrations.files.ExternalFileRequest
-import com.ai.assistance.operit.integrations.files.ExternalFileResolver
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
+import com.ai.assistance.operit.core.files.external.ExternalFileKind
+import com.ai.assistance.operit.core.files.external.ExternalFileRequest
+import com.ai.assistance.operit.core.files.external.ExternalFileResolver
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceApkInstallIntent
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceReadApkIcon
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceReadApkInfo

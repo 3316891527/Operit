@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.web.session.browser
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -182,11 +183,7 @@ internal fun StandardBrowserSessionTools.createDownloadListener(
             )
             AppLogger.e(EXECUTION_SUPPORT_TAG, "Download failed for session=${session.id}: ${e.message}", e)
             StandardBrowserSessionTools.mainHandler.post {
-                OKToast.error(
-                    context,
-                    context.getString(R.string.download_failed, e.message ?: url),
-                    OKToast.LENGTH_LONG
-                ).show()
+                OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.download_failed, e.message ?: url), extended = true)
             }
         }
     }
@@ -1080,11 +1077,7 @@ internal fun StandardBrowserSessionTools.handleInlineDownload(
             )
         )
         StandardBrowserSessionTools.mainHandler.post {
-            OKToast.error(
-                context,
-                context.getString(R.string.download_failed, error.message ?: resolvedFileName),
-                OKToast.LENGTH_LONG
-            ).show()
+            OperationFeedback.post(OperationFeedback.Kind.Error, context.getString(R.string.download_failed, error.message ?: resolvedFileName), extended = true)
         }
     }
 }

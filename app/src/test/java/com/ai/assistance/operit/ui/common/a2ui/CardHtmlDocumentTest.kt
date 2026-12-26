@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardHtmlDocument
+
 import kotlinx.serialization.json.*
 import org.jsoup.Jsoup
 import org.junit.Assert.*

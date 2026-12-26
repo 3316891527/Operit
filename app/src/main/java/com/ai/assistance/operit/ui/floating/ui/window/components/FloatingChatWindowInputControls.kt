@@ -64,7 +64,7 @@ import com.ai.assistance.operit.api.chat.AIForegroundService
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentChip
 import com.ai.assistance.operit.ui.floating.FloatContext
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.ui.floating.ui.window.viewmodel.FloatingChatWindowModeViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

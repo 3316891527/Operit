@@ -34,7 +34,7 @@ import com.ai.assistance.operit.core.tools.packTool.install.PackageFileImportSup
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.data.model.ChatHistory
-import com.ai.assistance.operit.integrations.files.ExternalFilePolicy
+import com.ai.assistance.operit.core.files.external.ExternalFilePolicy
 import com.ai.assistance.operit.ui.features.management.databackup.themes.ThemeTransferEntry
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text

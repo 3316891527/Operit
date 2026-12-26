@@ -1,5 +1,16 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.CHANGE_SNAPSHOT_LIMIT
+import com.ai.assistance.operit.core.workspace.changes.ObservedWorkspaceFile
+import com.ai.assistance.operit.core.workspace.changes.observeLocalWorkspace
+import com.ai.assistance.operit.core.workspace.changes.observedChangeSource
+import com.ai.assistance.operit.core.workspace.changes.observedWorkspaceChanges
+import com.ai.assistance.operit.core.workspace.changes.observedWorkspacePath
+import com.ai.assistance.operit.core.workspace.changes.snapshot
+
+import com.ai.assistance.operit.core.workspace.changes.ChangeSnapshot
+import com.ai.assistance.operit.core.workspace.changes.SnapshotKind
+
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files

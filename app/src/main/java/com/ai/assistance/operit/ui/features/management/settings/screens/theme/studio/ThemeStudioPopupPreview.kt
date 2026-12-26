@@ -25,20 +25,26 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentExtraSettingsPopup
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentModelSelectorPopup
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.agentInputPopupContainerColor
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import kotlinx.coroutines.flow.first
 
 /** 正式菜单作为聊天场景的覆盖层，沿用原图标、分组、尺寸与底色；宿主阻止业务点击。 */
 @Composable
-internal fun StudioChatPopupPreview(state: ThemeStudioState) {
+internal fun StudioChatPopupPreview(state: ThemeStudioState) = StudioPopupContent(state.target.id, false)
+
+@Composable
+internal fun StudioSamplePopup(id: String) = StudioPopupContent(id, true)
+
+@Composable
+private fun StudioPopupContent(id: String, isolated: Boolean) {
     val snapshot = LocalThemePreferenceSnapshot.current
     val color = agentInputPopupContainerColor(
         hasBackgroundImage = snapshot.values.requiredBoolean("use_background_image"),
         chatInputTransparent = snapshot.chatInputTransparent,
         chatInputOpacity = snapshot.values.float(ThemeTransparencyPreferences.INPUT),
     )
-    when (state.target.id) {
+    when (id) {
         "attachmentMenu" -> AttachmentSelector(
             menuMotion = rememberComposerMenuMotion(expanded = true, initiallyExpanded = true),
             placement = AttachmentMenuPlacement.Popup(color, embedded = true),
@@ -50,9 +56,15 @@ internal fun StudioChatPopupPreview(state: ThemeStudioState) {
             onTakePhoto = {},
             onDismiss = {},
         )
-        "modelMenu" -> StudioModelPopupPreview(color)
-        "chatSettingsMenu" -> StudioSettingsPopupPreview(color)
-        else -> error("Unknown chat popup preview: ${state.target.id}")
+        "modelMenu" -> if (isolated) {
+            val sample = com.ai.assistance.operit.data.config.model.ModelConfigSummary(
+                id = "sample", name = "Operit", modelName = stringResource(R.string.theme_workbench_example_model),
+            )
+            ModelPopupContent(color, listOf(sample), FunctionConfigMapping(sample.id, 0),
+                stringResource(R.string.ungrouped), listOf(sample), null)
+        } else StudioModelPopupPreview(color)
+        "chatSettingsMenu" -> if (isolated) SettingsPopupContent(color, emptyList(), "sample") else StudioSettingsPopupPreview(color)
+        else -> error("Unknown chat popup preview: $id")
     }
 }
 
@@ -69,13 +81,26 @@ private fun StudioModelPopupPreview(color: Color) {
     val boundGroup = if (currentConfig != null && currentConfig.groupId != selection.selectedGroupId) {
         selection.groups.firstOrNull { it.id == currentConfig.groupId }?.name ?: ungrouped
     } else null
+    ModelPopupContent(color, selection.allConfigs, mapping, selection.selectedGroup?.name ?: ungrouped,
+        selection.availableConfigs, boundGroup)
+}
+
+@Composable
+private fun ModelPopupContent(
+    color: Color,
+    configs: List<com.ai.assistance.operit.data.config.model.ModelConfigSummary>,
+    mapping: FunctionConfigMapping,
+    groupName: String,
+    available: List<com.ai.assistance.operit.data.config.model.ModelConfigSummary>,
+    boundGroup: String?,
+) {
     AgentModelSelectorPopup(
         visible = true,
         popupContainerColor = color,
-        configSummaries = selection.allConfigs,
+        configSummaries = configs,
         currentConfigMapping = mapping,
-        selectedGroupName = selection.selectedGroup?.name ?: ungrouped,
-        availableConfigs = selection.availableConfigs,
+        selectedGroupName = groupName,
+        availableConfigs = available,
         boundConfigGroupName = boundGroup,
         enableThinkingMode = false,
         onToggleThinkingMode = {},
@@ -101,6 +126,11 @@ private fun StudioSettingsPopupPreview(color: Color) {
     LaunchedEffect(preferences) {
         profiles = preferences.memorySpaceListFlow.first().map { preferences.getMemorySpaceFlow(it).first() }
     }
+    SettingsPopupContent(color, profiles, activeProfile)
+}
+
+@Composable
+private fun SettingsPopupContent(color: Color, profiles: List<MemorySpace>, activeProfile: String) {
     AgentExtraSettingsPopup(
         menuMotion = rememberComposerMenuMotion(expanded = true, initiallyExpanded = true),
         runtime = rememberStudioChatInputRuntime(),

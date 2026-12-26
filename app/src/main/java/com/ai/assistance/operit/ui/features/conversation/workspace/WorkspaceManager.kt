@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.key
+import com.ai.assistance.operit.core.workspace.files.reopenAs
+
 import androidx.compose.material.icons.automirrored.filled.Toc
 
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
@@ -10,7 +14,6 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconBut
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
-import com.ai.assistance.operit.ui.features.conversation.workspace.svg.isWorkspaceSvg
 
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -48,7 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceNavigationTab
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryAction
 import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspaceEntryRequest
@@ -77,7 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.EditorKeyCommand
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.LanguageDetector
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightFiles
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightFiles
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.WorkspaceMarkdownGrammar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -97,19 +100,19 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.markdown.reme
 import com.ai.assistance.operit.ui.features.conversation.workspace.search.activeSearchMatchAfterUpdate
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceDelimitedPreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceFontPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceImagePreview
+import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceImagePages
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceSqlitePreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.delimitedPreviewSeparator
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isFontPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isSqlitePreview
+import com.ai.assistance.operit.core.workspace.files.delimitedPreviewSeparator
+import com.ai.assistance.operit.core.workspace.files.isFontPreview
+import com.ai.assistance.operit.core.workspace.files.isSqlitePreview
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspaceReadOnlyDocumentPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isAudio
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isHtml
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isImage
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isMarkdown
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isReadOnlyDocumentPreviewable
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isReadOnlyPreview
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.isVideo
+import com.ai.assistance.operit.core.workspace.files.isAudio
+import com.ai.assistance.operit.core.workspace.files.isHtml
+import com.ai.assistance.operit.core.workspace.files.isImage
+import com.ai.assistance.operit.core.workspace.files.isMarkdown
+import com.ai.assistance.operit.core.workspace.files.isReadOnlyDocumentPreviewable
+import com.ai.assistance.operit.core.workspace.files.isReadOnlyPreview
+import com.ai.assistance.operit.core.workspace.files.isVideo
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.rememberWorkspacePreviewFileState
 import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspacePreviewUriFromFile
 
@@ -134,6 +137,8 @@ fun WorkspaceManager(
 
     // 文件管理和标签状态 - 使用内存态，避免编辑大文件时频繁持久化整份内容
     var openFiles by remember(workspacePath, workspaceEnv) { mutableStateOf(initialFile?.let { listOf(it) } ?: emptyList()) }
+    // 标签身份不随横滑变化，避免覆盖已在其他标签编辑的同名文件。
+    val imagePositions = remember(workspacePath, workspaceEnv) { mutableStateMapOf<String, Int>() }
     var currentFileIndex by remember(workspacePath, workspaceEnv) { mutableStateOf(if (initialFile == null) -2 else 0) }
     var handledEntrySequence by remember(workspacePath, workspaceEnv) {
         mutableStateOf(if (initialFile != null) entryRequest.sequence else -1L)
@@ -404,6 +409,7 @@ fun WorkspaceManager(
     fun confirmCloseFile(index: Int) {
         if (index >= 0 && index < openFiles.size) {
             val fileToClose = openFiles[index]
+            imagePositions.remove(fileToClose.key)
             val updatedFiles = openFiles.toMutableList()
             updatedFiles.removeAt(index)
             openFiles = updatedFiles
@@ -498,6 +504,7 @@ fun WorkspaceManager(
         handledEntrySequence = entryRequest.sequence
         // 检查文件是否已经打开
         val existingIndex = openFiles.indexOfFirst { it.key == fileInfo.key }
+        if (fileInfo.isImage) imagePositions.remove(fileInfo.key)
 
         if (existingIndex != -1) {
             val existing = openFiles[existingIndex]
@@ -517,6 +524,8 @@ fun WorkspaceManager(
                 }
                 openFiles = openFiles.toMutableList().apply { this[existingIndex] = updated }
                 filePreviewStates = filePreviewStates + (fileInfo.key to (fileInfo.mimeType == "text/html"))
+            } else if (fileInfo.isImage) {
+                openFiles = openFiles.toMutableList().apply { this[existingIndex] = fileInfo }
             } else if (fileInfo.mimeType == "text/html") {
                 filePreviewStates = filePreviewStates + (fileInfo.key to true)
             }
@@ -704,9 +713,11 @@ fun WorkspaceManager(
                         )
                         // 打开的文件标签
                         openFiles.forEachIndexed { index, fileInfo ->
+                            val page = imagePositions[fileInfo.key]
+                            val display = if (page != null && page in fileInfo.imageSiblings.indices) fileInfo.imageSiblings[page] else fileInfo
                             VSCodeTab(
-                                    title = fileInfo.name,
-                                    icon = getFileIcon(fileInfo.name), // 使用统一的 getFileIcon
+                                    title = display.name,
+                                    icon = getFileIcon(display.name), // 使用统一的 getFileIcon
                                     isActive = currentFileIndex == index,
                                     isUnsaved = unsavedFiles.contains(fileInfo.key),
                                     onClose = { closeFile(index) },
@@ -840,25 +851,10 @@ fun WorkspaceManager(
                                 val source = remember(previewSession, revision) { previewSession.document.snapshot() }
                                 WorkspaceDelimitedPreview(source, separator, Modifier.fillMaxSize())
                             }
-                            // 图片文件：显示图片预览
-                            fileInfo.isImage -> {
-                                val previewFileState by rememberWorkspacePreviewFileState(
-                                    fileInfo = fileInfo,
-                                    workspaceEnv = fileInfo.environment.takeUnless { it == "android" },
-                                )
-                                val previewUri = remember(previewFileState.file?.absolutePath) {
-                                    workspacePreviewUriFromFile(previewFileState.file)
+                            fileInfo.isImage -> key(fileInfo.key, fileInfo.lastModified) {
+                                WorkspaceImagePages(fileInfo, imagePositions[fileInfo.key]) { index ->
+                                    imagePositions[fileInfo.key] = index
                                 }
-
-                                WorkspaceImagePreview(
-                                    fileName = fileInfo.name,
-                                    isSvg = fileInfo.mimeType.equals("image/svg+xml", ignoreCase = true) ||
-                                        isWorkspaceSvg(fileInfo.name),
-                                    previewUri = previewUri,
-                                    isSourceLoading = previewFileState.loading,
-                                    errorMessage = previewFileState.errorMessage,
-                                    modifier = Modifier.fillMaxSize()
-                                )
                             }
                             fileInfo.isAudio -> {
                                 val previewFileState by rememberWorkspacePreviewFileState(

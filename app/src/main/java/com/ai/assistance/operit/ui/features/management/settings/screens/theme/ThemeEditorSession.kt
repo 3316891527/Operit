@@ -24,7 +24,36 @@ internal class ThemeEditorSession(
     initialValues: ThemePreferenceValues,
     initialGlobalUserName: String,
     initialLayout: ChatLayoutSettings,
-) {
+) : com.ai.assistance.operit.core.theme.studio.StudioRoleEditor {
+    private val sessionKey = java.util.UUID.randomUUID().toString()
+    private var sequence = 0L
+
+    override fun status() = com.ai.assistance.operit.core.theme.studio.StudioEditorStatus(
+        sessionRevision = "$sessionKey:$sequence", dirty = hasUnsavedChanges,
+        scriptDirty = resetRequested || currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY) !=
+            baselineValues.string(ThemePreferenceValues.SCRIPT_URI_KEY),
+        busy = disposed || inFlightSavedValues != null,
+    )
+
+    override fun stage(reference: String) {
+        check(!disposed && inFlightSavedValues == null)
+        registerStagedAsset(reference)
+        setString(ThemePreferenceValues.SCRIPT_URI_KEY, reference)
+    }
+
+    override fun refresh(reference: String?) {
+        val key = ThemePreferenceValues.SCRIPT_URI_KEY
+        val previous = baselineValues.string(key)
+        if (disposed || inFlightSavedValues != null || currentValues.string(key) != previous) return
+        // 已提交的脚本随基线推进，保留未保存的颜色、布局与其他字段。
+        baselineValues = baselineValues.withString(key, reference)
+        history.advance { frame ->
+            if (frame.theme.string(key) == previous) frame.copy(theme = frame.theme.withString(key, reference)) else frame
+        }
+        _values.value = steps.value.current.theme
+        advanceBaseline()
+    }
+
     private val _values = MutableStateFlow(initialValues)
     private val _hasUnsavedChanges = MutableStateFlow(false)
     private var baselineValues = initialValues
@@ -391,6 +420,7 @@ internal class ThemeEditorSession(
     }
 
     private fun updateDirtyState() {
+        sequence++
         _hasUnsavedChanges.value = hasUnsavedChanges
     }
 }

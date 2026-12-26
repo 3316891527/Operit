@@ -1,6 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.screens
 
-import com.ai.assistance.operit.integrations.files.ExternalOpenHost
+import com.ai.assistance.operit.ui.main.files.ExternalOpenHost
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.chatMessageAppearance
@@ -72,10 +72,10 @@ import com.ai.assistance.operit.data.preferences.WaifuPreferences
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentChatInputSection
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicChatInputSection
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputEvents
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputHookContext
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputHookRegistry
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatInputSubmitActions
+import com.ai.assistance.operit.core.chat.input.ChatInputEvents
+import com.ai.assistance.operit.core.chat.input.ChatInputHookContext
+import com.ai.assistance.operit.core.chat.input.ChatInputHookRegistry
+import com.ai.assistance.operit.core.chat.input.ChatInputSubmitActions
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic.ClassicChatSettingsBar
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.PendingQueueMessageItem
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageStyleConfig
@@ -105,9 +105,9 @@ import com.ai.assistance.operit.data.character.ActivePrompt
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.PendingMessageQueueState
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.ui.theme.getTextColorForBackground
-import com.ai.assistance.operit.plugins.chatview.ChatViewEvent
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookParams
-import com.ai.assistance.operit.plugins.chatview.ChatViewHookPluginRegistry
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewEvent
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookParams
+import com.ai.assistance.operit.core.extensions.chatview.ChatViewHookPluginRegistry
 import java.util.UUID
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.model.ChatStyle
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.memory.MemoryFolderSelectionDialog

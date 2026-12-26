@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.links
 
+import com.ai.assistance.operit.core.files.sandbox.isSandboxLink
 import com.ai.assistance.operit.util.markdown.MarkdownDocumentSyntax
 import java.net.URI
 import java.net.URISyntaxException
@@ -9,6 +10,7 @@ import java.util.Locale
 /** 文档引用按当前文件的目录和来源解析，外链保留交给系统的完整地址。 */
 internal sealed interface WorkspaceMarkdownLink {
     data class File(val target: WorkspaceFileLink) : WorkspaceMarkdownLink
+    data class Sandbox(val url: String) : WorkspaceMarkdownLink
     data class External(val url: String) : WorkspaceMarkdownLink
     data object Invalid : WorkspaceMarkdownLink
 }
@@ -19,6 +21,7 @@ internal fun resolveWorkspaceMarkdownLink(
     documentEnvironment: String,
 ): WorkspaceMarkdownLink {
     val source = url.trim().removeSurrounding("<", ">")
+    if (isSandboxLink(url)) return WorkspaceMarkdownLink.Sandbox(url)
     if (source.isEmpty() || source.any { it.code < 32 } || !documentPath.startsWith('/')) {
         return WorkspaceMarkdownLink.Invalid
     }

@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
+import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
+
 import android.content.Context
 import android.os.Build
 import android.system.Os
@@ -9,8 +13,8 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import java.io.IOException
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.readWorkspaceSqliteHeader
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.shouldProbeWorkspaceSqlite
+import com.ai.assistance.operit.core.workspace.files.readWorkspaceSqliteHeader
+import com.ai.assistance.operit.core.workspace.files.shouldProbeWorkspaceSqlite
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -30,6 +34,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** 附件仅枚举快照中的条目，不创建可写归档会话，也不解压到工作区。 */
+internal suspend fun listArchiveSnapshot(file: File): List<String> {
+    val kind = checkNotNull(workspaceArchiveKind(file.name))
+    return WorkspaceArchiveEngine().list(file, kind, "").map { it.path }
+}
 
 internal data class WorkspaceArchiveSession(
     val source: WorkspaceLocation,

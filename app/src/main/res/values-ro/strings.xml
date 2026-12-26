@@ -6496,6 +6496,8 @@
     <string name="skill_error_only_support_zip">Se acceptă doar .zip Document</string>
     <string name="skill_error_cannot_access_dir">Nu se poate accesa skills Cuprins: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">Eroare la crearea directorului temporar: %1$s</string>
+    <string name="skill_scan_depth">Adâncime</string>
+    <string name="skill_depth_hint">Scanare până la nivelul %1$d. Directoarele imediat sub skills sunt la nivelul 1.</string>
     <string name="skill_error_import_invalid_path">Eroare la import: eroare de cale</string>
     <string name="skill_error_import_path_not_found">Eroare la import: nu s-a găsit calea:%1$s</string>
     <string name="skill_error_import_no_skill_md">Eroare la import:zip Nu s-a găsit nimic în interior SKILL.md</string>
@@ -7462,6 +7464,11 @@
     <string name="notification_kind_review_changes">Trebuie modificat</string>
     <string name="notification_kind_entry_curated">Selectat în selecția de top</string>
     <string name="markdown_link_not_openable">Acest link indică o referință din interiorul documentului și nu poate fi deschis</string>
+    <string name="sandbox_invalid_address">Link nevalid. Pot fi previzualizate doar fișiere individuale din directorul local /mnt/data/.</string>
+    <string name="sandbox_unreadable">Atașamentul lipsește din terminalul local sau nu poate fi citit.</string>
+    <string name="sandbox_preview_limit">Atașamentul depășește %1$d MiB și nu poate fi previzualizat.</string>
+    <string name="sandbox_unsupported">Previzualizarea acestui tip de fișier nu este acceptată.</string>
+    <string name="sandbox_empty">Acest fișier nu are conținut de afișat.</string>
 
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>

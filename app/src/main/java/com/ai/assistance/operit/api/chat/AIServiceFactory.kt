@@ -13,7 +13,7 @@ import com.ai.assistance.operit.data.config.model.ModelConfigData
 import com.ai.assistance.operit.data.config.model.ModelOption
 import com.ai.assistance.operit.data.config.model.getModelList
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
-import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.IOException
 import java.net.InetAddress
@@ -57,7 +57,7 @@ import com.ai.assistance.operit.api.chat.provider.compatible.QwenAIProvider
 import com.ai.assistance.operit.api.chat.provider.compatible.XaiProvider
 import com.ai.assistance.operit.api.chat.transport.UnsafeModelSsl
 import com.ai.assistance.operit.api.chat.transport.ResponseProgressInterceptor
-import com.ai.assistance.operit.plugins.toolpkg.ai.ToolPkgJsAiProviderService
+import com.ai.assistance.operit.core.extensions.toolpkg.ai.ToolPkgJsAiProviderService
 
 /**
  * A factory for creating and managing a shared OkHttpClient instance.

@@ -27,7 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.layout.compactDialogHeightOrWrapContent
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.layout.rememberCompactDialogMetrics
 

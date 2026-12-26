@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">Leyendo en voz alta</string>
+    <string name="message_speech_paused">En pausa</string>
+    <string name="message_image_chat">Esta vista previa pertenece a otra conversación. Ábrela en el chat original.</string>
+    <string name="message_image_expired">La referencia local ha caducado. Genera otra vista previa desde el proyecto original. La caducidad no elimina el proyecto.</string>
+    <string name="message_image_missing">No se encuentra la imagen en caché. Genera otra vista previa desde el proyecto original.</string>
+</resources>

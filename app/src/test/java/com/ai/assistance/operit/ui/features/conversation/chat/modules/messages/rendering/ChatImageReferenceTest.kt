@@ -5,7 +5,7 @@ import com.ai.assistance.operit.core.chat.protocol.ConversationMarkupManager
 import com.ai.assistance.operit.data.preferences.ToolCollapseMode
 import com.ai.assistance.operit.ui.common.markdown.MarkdownGroupedItem
 import com.ai.assistance.operit.ui.common.markdown.completedResponseProcess
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessItem
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuReplyNode
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuStandaloneNode
@@ -70,7 +70,7 @@ class ChatImageReferenceTest {
 
     @Test fun imageIsNeitherProgressTextNorTheFinalAnswer() {
         assertNull(completedResponseProcess(parallel))
-        assertNull(checkNotNull(completedResponseProcess(parallel + body)).foldEnd)
+        assertEquals(parallel.lastIndex, checkNotNull(completedResponseProcess(parallel + body)).foldEnd)
         val grouper = ThinkToolsXmlNodeGrouper(true, toolCollapseMode = ToolCollapseMode.FULL)
         val first = grouper.group(parallel.take(3), "read").single() as MarkdownGroupedItem.Group
         assertTrue(grouper.describeGroup(first, parallel, true).autoExpand)

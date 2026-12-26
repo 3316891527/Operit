@@ -1,5 +1,11 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import com.ai.assistance.operit.core.chat.protocol.ScriptXmlContent
+import com.ai.assistance.operit.core.chat.protocol.ScriptXmlHandler
+import com.ai.assistance.operit.core.chat.protocol.VoiceMessageTag
+import com.ai.assistance.operit.core.chat.protocol.XmlTagCatalog
+import com.ai.assistance.operit.core.chat.protocol.XmlTagHandler
+
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.VoiceMessageXmlPlugin
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -93,35 +99,22 @@ private fun buildXmlRenderComposeDslExecutionContextKey(
 
 object XmlRenderPluginRegistry {
     private const val TAG = "XmlRenderPluginRegistry"
-    private val plugins = CopyOnWriteArrayList<XmlRenderPlugin>().apply { add(VoiceMessageXmlPlugin) }
-    private val changeVersionMutable = MutableStateFlow(0)
-    val changeVersion: StateFlow<Int> = changeVersionMutable.asStateFlow()
-
-    @Synchronized
-    fun register(plugin: XmlRenderPlugin) {
-        unregister(plugin.id)
-        plugins.add(plugin)
-        notifyChanged()
+    private class Native(val plugin: XmlRenderPlugin) : XmlTagHandler {
+        override val id get() = plugin.id
+        override fun supports(tagName: String) = plugin.supports(tagName)
     }
 
-    @Synchronized
-    fun unregister(pluginId: String) {
-        val changed = plugins.removeAll { it.id == pluginId }
-        if (changed) {
-            notifyChanged()
-        }
-    }
+    val changeVersion: StateFlow<Int> = XmlTagCatalog.changeVersion
+    fun register(plugin: XmlRenderPlugin) = XmlTagCatalog.register(Native(plugin))
+    fun unregister(pluginId: String) = XmlTagCatalog.unregister(pluginId)
+    fun notifyChanged() = XmlTagCatalog.notifyChanged()
+    fun supports(tagName: String) = XmlTagCatalog.supports(tagName)
 
-    fun notifyChanged() {
-        changeVersionMutable.update { current -> current + 1 }
-    }
-
-    fun supports(tagName: String): Boolean {
-        val normalizedTagName = tagName.trim()
-        if (normalizedTagName.isBlank()) {
-            return false
-        }
-        return plugins.any { plugin -> plugin.supports(normalizedTagName) }
+    private fun ScriptXmlContent.toRenderResult(): XmlRenderResult = when (this) {
+        is ScriptXmlContent.Text -> XmlRenderResult.Text(text)
+        is ScriptXmlContent.ComposeDslScreen -> XmlRenderResult.ComposeDslScreen(
+            containerPackageName, screenPath, state, memo, moduleSpec,
+        )
     }
 
     @Composable
@@ -134,7 +127,7 @@ object XmlRenderPluginRegistry {
         renderInstanceKey: Any? = null
     ): Boolean {
         val registryVersion = changeVersion.collectAsState().value
-        val plugin = plugins.firstOrNull { it.supports(tagName) } ?: return false
+        val plugin = XmlTagCatalog.match(tagName) ?: return false
 
         val context = LocalContext.current
         var result by remember(renderInstanceKey, tagName, plugin.id, registryVersion) {
@@ -152,15 +145,12 @@ object XmlRenderPluginRegistry {
                 resolutionFinished = false
             }
             try {
-                val resolved =
-                    plugin.resolve(
-                    context = context,
-                    xmlContent = xmlContent,
-                    tagName = tagName,
-                    textColor = textColor,
-                    xmlStream = xmlStream
-                )
-                result = resolved
+                result = when (plugin) {
+                    is ScriptXmlHandler -> plugin.resolve(context, xmlContent, tagName)?.toRenderResult()
+                    is Native -> plugin.plugin.resolve(context, xmlContent, tagName, textColor, xmlStream)
+                    VoiceMessageTag -> VoiceMessageXmlPlugin.resolve(context, xmlContent, tagName, textColor, xmlStream)
+                    else -> error("未注册的 XML 处理器类型")
+                }
                 errorMessage = null
                 resolutionFinished = true
             } catch (error: CancellationException) {

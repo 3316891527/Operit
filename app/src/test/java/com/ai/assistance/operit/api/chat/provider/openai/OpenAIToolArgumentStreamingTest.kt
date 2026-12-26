@@ -86,6 +86,20 @@ class OpenAIToolArgumentStreamingTest {
         }
     }
 
+    @Test fun aStandaloneNullDeltaInsideProxyParametersIsData() = runBlocking {
+        val events = listOf(
+            chat(delta(0, "package_proxy", "{\"params\":{\"command\":\"echo ")),
+            chat(delta(0, args = "null")),
+            chat(delta(0, args = "\",\"option\":")),
+            chat(delta(0, args = "null")),
+            chat(delta(0, args = "},\"tool_name\":\"super_admin:terminal\"}")),
+            finish(),
+        )
+        val xml = render(events)
+        assertTrue(xml, xml.contains("echo null&quot;,&quot;option&quot;:null}</param>"))
+        assertTrue(xml, xml.contains("<param name=\"tool_name\">super_admin:terminal</param>"))
+    }
+
     @Test fun eightInterleavedCallsKeepEveryParameterInsideItsOwnTag() = runBlocking {
         val args = (0..7).map { "{\"value\":$it}" }
         val events = mutableListOf(chat(*(0..7).map { delta(it, "task_$it") }.toTypedArray()))

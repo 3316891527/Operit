@@ -52,7 +52,6 @@ internal suspend fun GeminiStreamProcessor.extractContentFromJson(
 ): GeminiContentExtractionResult {
     val contentBuilder = StringBuilder()
     val searchSourcesBuilder = StringBuilder()
-    val pendingThoughtSignatures = mutableListOf<String>()
     var usage: com.ai.assistance.operit.data.stats.ProviderUsageSnapshot? = null
 
     try {
@@ -285,7 +284,7 @@ internal suspend fun GeminiStreamProcessor.extractContentFromJson(
                     logDebug("Gemini FunctionCall流式转XML: $toolName")
 
                     part.optGeminiThoughtSignature()?.let { signature ->
-                        pendingThoughtSignatures.add(signature)
+                        appendGeminiThoughtSignatureMeta(contentBuilder, signature, toolTagName)
                     }
                 }
             }
@@ -327,10 +326,6 @@ internal suspend fun GeminiStreamProcessor.extractContentFromJson(
                     )
                 }
             }
-        }
-
-        pendingThoughtSignatures.forEach { signature ->
-            appendGeminiThoughtSignatureMeta(contentBuilder, signature)
         }
 
         // 将搜索来源拼接到内容最前面

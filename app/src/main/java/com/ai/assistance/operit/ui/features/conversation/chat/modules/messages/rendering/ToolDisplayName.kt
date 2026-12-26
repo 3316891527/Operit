@@ -8,3 +8,10 @@ internal fun resolveToolDisplayNameForRender(toolName: String, rawTarget: String
     val target = XmlEscaper.unescape(rawTarget.orEmpty().trim(), stripCdata = true).trim()
     return target.ifBlank { toolName }
 }
+
+private val proxyTargetPattern = Regex("""<param\s+name="tool_name">([\s\S]*?)</param>""")
+
+internal fun toolDisplayName(toolName: String, params: String): String {
+    if (toolName != "package_proxy" && toolName != "proxy") return toolName
+    return resolveToolDisplayNameForRender(toolName, proxyTargetPattern.find(params)?.groupValues?.get(1))
+}

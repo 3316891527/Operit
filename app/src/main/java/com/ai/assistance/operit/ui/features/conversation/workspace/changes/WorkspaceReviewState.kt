@@ -1,17 +1,5 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
-import java.security.MessageDigest
-
-/** 摘要只关联两侧内容，重新读取和分词不会改变比较身份。 */
-internal fun reviewSnapshotKey(before: String, after: String): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    for (text in listOf(before, after)) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        digest.update((bytes.size.toString() + ":").toByteArray(Charsets.US_ASCII))
-        digest.update(bytes)
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
 
 internal data class ReviewSnapshotChoices(val loadRequested: Boolean = false, val expanded: Set<Int> = emptySet())
 

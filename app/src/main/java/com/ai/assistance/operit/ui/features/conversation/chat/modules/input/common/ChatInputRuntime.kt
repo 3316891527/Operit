@@ -8,7 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
-import com.ai.assistance.operit.ui.floating.FloatingMode
+import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.ChatContextUsageEntry
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.usage.ChatContextUsageDialog
 

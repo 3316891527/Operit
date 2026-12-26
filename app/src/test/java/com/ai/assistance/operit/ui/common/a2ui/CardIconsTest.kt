@@ -1,8 +1,10 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.VectorPath
-import com.ai.assistance.operit.ui.common.icons.LucideIconData
+import com.ai.assistance.operit.core.icons.LucideIconData
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test

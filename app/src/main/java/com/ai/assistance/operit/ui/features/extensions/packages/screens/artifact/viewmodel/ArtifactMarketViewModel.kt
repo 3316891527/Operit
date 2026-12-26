@@ -28,7 +28,7 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishAt
 import com.ai.assistance.operit.ui.features.extensions.packages.market.PublishProgressStage
 import com.ai.assistance.operit.ui.features.extensions.packages.market.effectiveToolPkgApiVersion
 import com.ai.assistance.operit.ui.features.extensions.packages.market.formatSupportedAppVersions
-import com.ai.assistance.operit.ui.features.extensions.packages.market.normalizeMarketArtifactId
+import com.ai.assistance.operit.core.market.normalizeMarketArtifactId
 import com.ai.assistance.operit.ui.features.extensions.packages.market.normalizeAppVersionOrNull
 import com.ai.assistance.operit.ui.features.extensions.packages.market.sameArtifactRuntimePackageId
 import com.ai.assistance.operit.ui.features.extensions.packages.market.toMarketStatsType

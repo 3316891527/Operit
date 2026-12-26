@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
 import com.google.gson.JsonParser
 import org.eclipse.tm4e.core.internal.oniguruma.OnigRegExp
 import org.junit.After

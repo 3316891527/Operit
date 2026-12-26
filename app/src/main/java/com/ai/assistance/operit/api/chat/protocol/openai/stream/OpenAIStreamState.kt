@@ -71,18 +71,20 @@ internal class StreamEmitter(
     private var discardedTotal = 0
 
     suspend fun emitContent(content: String) {
-        if (content.isProtocolText()) {
-            markFirstOutputIfNeeded()
-            failureTrace?.let { it.outputCharsParsed = (it.outputCharsParsed ?: 0L) + content.length }
-            emit(content)
-            receivedContent.append(content)
-            tokenCacheManager.addOutputTokens(ChatUtils.estimateTokenCount(content))
-            onTokensUpdated(
-                tokenCacheManager.totalInputTokenCount,
-                tokenCacheManager.cachedInputTokenCount,
-                tokenCacheManager.outputTokenCount
-            )
-        }
+        if (content.isProtocolText()) emitParsedContent(content)
+    }
+
+    private suspend fun emitParsedContent(content: String) {
+        markFirstOutputIfNeeded()
+        failureTrace?.let { it.outputCharsParsed = (it.outputCharsParsed ?: 0L) + content.length }
+        emit(content)
+        receivedContent.append(content)
+        tokenCacheManager.addOutputTokens(ChatUtils.estimateTokenCount(content))
+        onTokensUpdated(
+            tokenCacheManager.totalInputTokenCount,
+            tokenCacheManager.cachedInputTokenCount,
+            tokenCacheManager.outputTokenCount
+        )
     }
 
     suspend fun emitThinkContent(thinkContent: String) {
@@ -158,7 +160,8 @@ internal class StreamEmitter(
         for (event in events) {
             when (event) {
                 is StreamingJsonXmlConverter.Event.Tag -> emitTag(event.text)
-                is StreamingJsonXmlConverter.Event.Content -> emitContent(event.text)
+                // 这里是已解析的参数正文，分块恰好为 null 时同样属于命令或 JSON，不能按响应空值丢弃。
+                is StreamingJsonXmlConverter.Event.Content -> emitParsedContent(event.text)
             }
         }
     }

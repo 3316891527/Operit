@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.web
 
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.core.application.OperationFeedback
+
 
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -256,7 +257,7 @@ class StandardBrowserSessionTools(internal val context: Context) : ToolExecutor 
                     refreshSessionUiOnMain(sessionId)
                 }
             },
-            onToast = { message -> OKToast.info(context, message).show() }
+            onToast = { message -> OperationFeedback.post(OperationFeedback.Kind.Info, message) }
         )
     }
 

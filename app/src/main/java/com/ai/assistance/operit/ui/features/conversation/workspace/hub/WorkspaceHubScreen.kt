@@ -6,8 +6,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.ChangeOpenAction
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
-import com.ai.assistance.operit.ui.features.conversation.workspace.git.quoteGitArgument
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.git.quoteGitArgument
 import com.ai.assistance.operit.terminal.provider.type.TerminalType
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -27,7 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeStore
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeStore
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

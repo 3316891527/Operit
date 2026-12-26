@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.workspace.browser
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceArchiveKind
+import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
 import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceArchiveStore
 import java.io.File
 import java.io.IOException

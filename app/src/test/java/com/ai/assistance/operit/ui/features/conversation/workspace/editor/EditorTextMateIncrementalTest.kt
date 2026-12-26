@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightStyle
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightStyle
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.textmate.EditorTextMateRequests
 import org.junit.After
 import org.junit.Assert.*

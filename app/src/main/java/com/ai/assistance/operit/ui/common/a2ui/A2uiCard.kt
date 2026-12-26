@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.A2uiProtocol
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardLiveRules
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRepeat
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardRowState
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardLiveStore
+import com.ai.assistance.operit.data.chat.a2ui.A2uiOwner
+import com.ai.assistance.operit.data.chat.a2ui.A2uiStateStore
+import com.ai.assistance.operit.data.theme.studio.StudioImageStore
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -32,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.markdown.EnhancedCodeBlock
 import com.ai.assistance.operit.util.logging.AppLogger
-import com.ai.assistance.operit.ui.common.a2ui.submission.CardSubmissionStore
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardSubmissionStore
 import com.ai.assistance.operit.ui.common.a2ui.submission.CardSubmissionNotice
 import com.ai.assistance.operit.ui.common.a2ui.submission.rememberCardSubmissionStatus
 import kotlinx.coroutines.*
@@ -117,12 +125,12 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
         val raw = A2uiProtocol.toJson(surface.dataModel[A2uiDataPath("/")]) as? JsonObject ?: JsonObject(emptyMap())
         return JsonObject(raw.filterKeys { it != A2uiProtocol.MARKER }).also {
             // Reserve the independent Agent quota; a progress update must never evict form data.
-            require((if (CardLiveStore.isLive(surface.id)) CardLiveStore.userData(it) else it)
+            require((if (CardLiveRules.isLive(surface.id)) CardLiveRules.userData(it) else it)
                 .toString().length <= A2uiProtocol.MAX_STATE)
         }
     }
     fun restore(surface: A2uiCoreSurfaceModel, data: JsonElement) {
-        val restored = if (CardLiveStore.isLive(surface.id)) JsonObject(data.jsonObject +
+        val restored = if (CardLiveRules.isLive(surface.id)) JsonObject(data.jsonObject +
             ("agent" to A2uiProtocol.toJson(surface.dataModel[A2uiDataPath("/agent")]))) else data
         surface.dataModel.update(A2uiDataPath("/"), A2uiProtocol.toValue(restored))
         surface.dataModel.update(A2uiDataPath("/${A2uiProtocol.MARKER}"), "ready")
@@ -130,8 +138,8 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
     fun persist(surface: A2uiCoreSurfaceModel, data: JsonElement) {
         val file = stateFile(surface.id) ?: return
         A2uiStateStore.save(file, buildJsonObject {
-            put("data", if (CardLiveStore.isLive(surface.id)) CardLiveStore.userData(data.jsonObject) else data)
-            saved[surface.id]?.let { put("saved", if (CardLiveStore.isLive(surface.id)) CardLiveStore.userData(it.jsonObject) else it) }
+            put("data", if (CardLiveRules.isLive(surface.id)) CardLiveRules.userData(data.jsonObject) else data)
+            saved[surface.id]?.let { put("saved", if (CardLiveRules.isLive(surface.id)) CardLiveRules.userData(it.jsonObject) else it) }
             put("result", results[surface.id] == true)
         })
     }
@@ -177,7 +185,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                     "set", "add" -> {
                                         val path = actionContext["path"] as? String ?: error("Missing path")
                                         A2uiProtocol.validatePath(path)
-                                        require(!CardLiveStore.isLive(surface.id) || !CardLiveStore.protectedPath(path)) {
+                                        require(!CardLiveRules.isLive(surface.id) || !CardLiveRules.protectedPath(path)) {
                                             "User actions cannot write Agent data"
                                         }
                                         val next = if (actionContext["op"] == "add") {
@@ -189,10 +197,10 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                         val before = model(surface)
                                         var candidate = CardRowState.userWrite(before.jsonObject, path, A2uiProtocol.toJson(next))
                                         templates[surface.id]?.let { definition ->
-                                            candidate = CardRowState.prepare(definition, candidate, CardLiveStore.isLive(surface.id))
+                                            candidate = CardRowState.prepare(definition, candidate, CardLiveRules.isLive(surface.id))
                                             A2uiProtocol.validateExpanded(CardRepeat.expand(definition, candidate), candidate)
                                         }
-                                        require((if (CardLiveStore.isLive(surface.id)) CardLiveStore.userData(candidate) else candidate)
+                                        require((if (CardLiveRules.isLive(surface.id)) CardLiveRules.userData(candidate) else candidate)
                                             .toString().length <= A2uiProtocol.MAX_STATE) { "Data model too large" }
                                         androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { restore(surface, candidate) }
                                     }
@@ -202,7 +210,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                             actionContext["repeat"] as? String ?: error("Missing Repeat"),
                                             actionContext["key"] as? String ?: error("Missing key"),
                                             actionContext["field"] as? String ?: error("Missing field"),
-                                            A2uiProtocol.toJson(actionContext["value"]), CardLiveStore.isLive(surface.id),
+                                            A2uiProtocol.toJson(actionContext["value"]), CardLiveRules.isLive(surface.id),
                                             (actionContext["parents"] as? List<*>)?.map { it as? String ?: error("Invalid parent key") }.orEmpty())
                                         A2uiProtocol.validateExpanded(CardRepeat.expand(definition, candidate), candidate)
                                         restore(surface, candidate)
@@ -253,7 +261,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
             }
             components = batch.componentsBySurface.mapValues { (id, graph) ->
                 if (id in templates) CardRepeat.expand(graph, CardRowState.prepare(graph,
-                    CardRepeat.initialData(batch.lines, id), CardLiveStore.isLive(id))) else graph
+                    CardRepeat.initialData(batch.lines, id), CardLiveRules.isLive(id))) else graph
             }
             require(batch.lines.take(processed.size) == processed) { "Card changed during streaming" }
             val parser = A2uiMessageParser()
@@ -267,16 +275,16 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
             if (closed) {
                 batch.surfaceIds.forEach { id ->
                     val record = stateFile(id)?.let { A2uiStateStore.read(it) }
-                    val live = if (CardLiveStore.isLive(id)) currentOwner?.let { identity ->
+                    val live = if (CardLiveRules.isLive(id)) currentOwner?.let { identity ->
                         CardLiveStore.observe(identity.chatId, source, id)?.value
                             ?: CardLiveStore.read(requireNotNull(stateFile(id)).parentFile!!, source, id)
                     } else null
                     val initialAgent = CardRepeat.initialData(batch.lines, id)["agent"]
                     val agent = live?.get("agent") ?: initialAgent
                     record?.get("data")?.let { old ->
-                        val data = if (CardLiveStore.isLive(id) && agent != null)
-                            JsonObject(CardLiveStore.userData(old.jsonObject) + ("agent" to agent)) else old
-                        val initialized = templates[id]?.let { CardRowState.prepare(it, data.jsonObject, CardLiveStore.isLive(id)) } ?: data
+                        val data = if (CardLiveRules.isLive(id) && agent != null)
+                            JsonObject(CardLiveRules.userData(old.jsonObject) + ("agent" to agent)) else old
+                        val initialized = templates[id]?.let { CardRowState.prepare(it, data.jsonObject, CardLiveRules.isLive(id)) } ?: data
                         processor.processMessage(A2uiUpdateDataModelMessage(id, "/", A2uiProtocol.toValue(initialized)))
                     }
                     if (live != null) processor.processMessage(A2uiUpdateDataModelMessage(id, "/agent", A2uiProtocol.toValue(live.getValue("agent"))))
@@ -303,7 +311,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
             if (surface.id in surfaceErrors) return@LaunchedEffect
             // Repeat registries still contain the initial rows until their first restored expansion.
             if (surface.id !in templates) ready[surface.id] = true
-            if (CardLiveStore.isLive(surface.id)) currentOwner?.let { identity ->
+            if (CardLiveRules.isLive(surface.id)) currentOwner?.let { identity ->
                 CardLiveStore.observe(identity.chatId, source, surface.id)?.let { updates ->
                     launch {
                         updates.collect { record ->
@@ -322,12 +330,12 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                         runCatching {
                             val current = model(surface).jsonObject
                             CardRepeat.expand(definition, CardRowState.prepare(definition, current,
-                                CardLiveStore.isLive(surface.id))) }.getOrNull()
+                                CardLiveRules.isLive(surface.id))) }.getOrNull()
                     }.collect { items ->
                         try {
                             require(items != null)
                             val before = model(surface).jsonObject
-                            val data = CardRowState.prepare(definition, before, CardLiveStore.isLive(surface.id))
+                            val data = CardRowState.prepare(definition, before, CardLiveRules.isLive(surface.id))
                             val next = CardRepeat.expand(definition, data)
                             A2uiProtocol.validateExpanded(next, data)
                             if (components[surface.id] != next || before != data) {
@@ -391,9 +399,16 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
         if (waiting) {
             // Save only geometry across LazyColumn disposal, never processors or WebViews.
             // Replaying defaults and loading disk state must not collapse this slot or paint stale UI.
-            Spacer(Modifier.fillMaxWidth().height(
-                if (compatibleHeight && measuredHeight > 0) with(density) { measuredHeight.toDp() } else 48.dp
-            ))
+            // 工作室签发时已知宽高；异步校验卡片期间就占好原图和上下内边距。
+            val preview = remember(source, owner?.chatId) {
+                owner?.let { StudioImageStore.cardInfo(it.chatId, source) }
+            }
+            val slot = when {
+                compatibleHeight && measuredHeight > 0 -> with(density) { measuredHeight.toDp() }
+                preview != null && constraints.hasBoundedWidth -> studioPreviewHeight(maxWidth, preview.ratio) + 16.dp
+                else -> 48.dp
+            }
+            Spacer(Modifier.fillMaxWidth().height(slot))
         } else {
         Column(Modifier.fillMaxWidth().onSizeChanged {
             if (closed && restored && error == null && surfaceErrors.isEmpty() && it.height > 0) {
@@ -444,7 +459,7 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
                                             update()
                                             val after = model(core).jsonObject
                                             templates[surface.id]?.let { definition ->
-                                                val initialized = CardRowState.prepare(definition, after, CardLiveStore.isLive(surface.id))
+                                                val initialized = CardRowState.prepare(definition, after, CardLiveRules.isLive(surface.id))
                                                 A2uiProtocol.validateExpanded(CardRepeat.expand(definition, initialized), initialized)
                                                 if (initialized != after) restore(core, initialized)
                                             }

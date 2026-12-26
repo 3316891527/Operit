@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.ui.theme.script
 
-import com.ai.assistance.operit.data.preferences.messagestyle.BubbleSideSetting
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
+import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.resolved
 import androidx.compose.foundation.background
@@ -28,13 +29,13 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContext
-import com.ai.assistance.operit.data.theme.script.ThemeScriptSettings
 import com.ai.assistance.operit.data.theme.script.ThemeScriptViewport
 import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
+import com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
@@ -51,9 +52,14 @@ internal sealed interface ThemeScriptState {
         val images: Map<String, ThemeScriptImage>,
         val textDecorators: ThemeTextDecorators,
     ) : ThemeScriptState
-    data class Failed(val message: String) : ThemeScriptState
+    data class Failed(
+        val message: String,
+        val diagnostic: com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic? = null,
+    ) : ThemeScriptState
 }
 
+internal val LocalCaptureScriptValues = compositionLocalOf<ThemePreferenceValues?> { null }
+internal val LocalCaptureGifTime = compositionLocalOf<Int?> { null }
 internal val LocalThemeScriptState = compositionLocalOf<ThemeScriptState> { ThemeScriptState.Disabled }
 
 /** 主界面和草稿预览各自提供快照，异步结果只写回对应的求值会话。 */
@@ -67,7 +73,9 @@ fun ThemeScriptHost(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val dark = if (snapshot.useSystemTheme) isSystemInDarkTheme() else snapshot.themeMode == "dark"
-    val input = remember(snapshot.values, colors, dark, viewport) { themeScriptContext(snapshot.values, colors, dark, viewport) }
+    // 合成场景隐藏外部媒体，脚本仍按目标设置求值，与 resolve 使用相同的只读输入。
+    val scriptValues = LocalCaptureScriptValues.current ?: snapshot.values
+    val input = remember(scriptValues, colors, dark, viewport) { themeScriptContext(scriptValues, colors, dark, viewport) }
     val uri = snapshot.values.string(ThemePreferenceValues.SCRIPT_URI_KEY)
     val preview = draft != null
     val prepared = remember(uri, preview) { ScriptPreparation() }
@@ -75,7 +83,8 @@ fun ThemeScriptHost(
     var state by remember(uri, preview) {
         mutableStateOf<ThemeScriptState>(if (uri == null && draft == null) ThemeScriptState.Disabled else ThemeScriptState.Loading)
     }
-    LaunchedEffect(uri, input, draft) {
+    val captureTime = LocalCaptureGifTime.current
+    LaunchedEffect(uri, input, draft, captureTime) {
         if (uri == null && draft == null) return@LaunchedEffect
         kotlinx.coroutines.delay(75)
         try {
@@ -85,6 +94,9 @@ fun ThemeScriptHost(
                     ThemeScriptBundleStore.validate(draft)
                     prepared.loadDraft(draft, File(context.cacheDir, "theme-fonts"))
                 }
+            }
+            if (captureTime != null) withContext(Dispatchers.Default) {
+                loaded.images.values.filterIsInstance<ThemeGif>().distinct().forEach { it.freezeAt(captureTime) }
             }
             val base = loaded.bundle.manifest.appearance
             val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input.copy(
@@ -98,7 +110,8 @@ fun ThemeScriptHost(
             throw error
         } catch (error: Exception) {
             AppLogger.e("ThemeScript", "主题脚本求值失败", error)
-            state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096))
+            state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
+                (error as? com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure)?.diagnostic)
         }
     }
     val ready = state as? ThemeScriptState.Ready
@@ -116,7 +129,7 @@ fun ThemeScriptHost(
         Box {
             content()
             val failure = state as? ThemeScriptState.Failed
-            if (failure != null) {
+            if (failure != null && !LocalIsolatedThemeCapture.current) {
                 Text(
                     stringResource(R.string.theme_script_error, failure.message),
                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(8.dp),
@@ -143,14 +156,7 @@ fun themeScriptContext(
         appearance = appearance,
         viewport = viewport,
         colors = themeColorTokens(applyThemePalette(colors, appearance.palette, dark)),
-        settings = ThemeScriptSettings(
-            strings = values.strings.filterKeys { !it.endsWith("_uri") && !it.endsWith("_path") && it != "custom_chat_title" },
-            // 只读兼容旧脚本：旧总开关表示双方同时开启，不写回主题草稿。
-            booleans = values.booleans + BubbleSideSetting.entries.associate { setting ->
-                setting.legacy to (values.boolean(setting.user) == true && values.boolean(setting.ai) == true)
-            },
-            ints = values.ints, floats = values.floats,
-        ),
+        settings = values.scriptSettings(),
     )
 }
 

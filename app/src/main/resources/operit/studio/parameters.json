@@ -1,0 +1,2216 @@
+{
+  "input": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "attachment"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "android"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "path"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "content"
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "uri"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "sandbox"
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "uri"
+        ]
+      }
+    ]
+  },
+  "asset_input": {
+    "oneOf": [
+      {
+        "$ref": "#/$defs/input"
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "image"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ]
+      }
+    ]
+  },
+  "output": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "artifact"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "filename"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "content"
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "uri"
+        ]
+      }
+    ]
+  },
+  "path": {
+    "type": "array",
+    "items": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
+    }
+  },
+  "viewport": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "width_dp": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "height_dp": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "density": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "font_scale": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "required": [
+      "width_dp",
+      "height_dp",
+      "density",
+      "font_scale"
+    ]
+  },
+  "asset_id": {
+    "type": "string",
+    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+  },
+  "file": {
+    "type": "string",
+    "pattern": "^(theme\\.json|manifest\\.json|assets/.+\\.js)$"
+  },
+  "folder": {
+    "type": "string",
+    "pattern": "^assets(?:/.+)?$"
+  },
+  "asset_path": {
+    "type": "string",
+    "pattern": "^assets/.+$"
+  },
+  "edits_json": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "set",
+              "test"
+            ]
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "value": {}
+        },
+        "required": [
+          "op",
+          "path",
+          "value"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "remove"
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "required": [
+          "op",
+          "path"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "insert"
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {}
+        },
+        "required": [
+          "op",
+          "path",
+          "index",
+          "value"
+        ]
+      }
+    ]
+  },
+  "edits_text": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "replace_text"
+          },
+          "old": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "old",
+          "new"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "replace_lines"
+          },
+          "start_line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "end_line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "old": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "start_line",
+          "end_line",
+          "old",
+          "new"
+        ]
+      }
+    ]
+  },
+  "modes": {
+    "type": "array",
+    "minItems": 1,
+    "items": {
+      "enum": [
+        "light",
+        "dark"
+      ]
+    },
+    "maxItems": 2,
+    "uniqueItems": true
+  },
+  "asset_item": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "from": {
+        "$ref": "#/$defs/asset_input"
+      },
+      "path": {
+        "$ref": "#/$defs/asset_path"
+      },
+      "asset_id": {
+        "$ref": "#/$defs/asset_id"
+      }
+    },
+    "required": [
+      "from",
+      "path"
+    ]
+  },
+  "asset_ids": {
+    "type": "array",
+    "minItems": 1,
+    "items": {
+      "$ref": "#/$defs/asset_id"
+    },
+    "maxItems": 96,
+    "uniqueItems": true
+  },
+  "params_inspect": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "topic": {
+        "enum": [
+          "overview",
+          "targets",
+          "fields",
+          "scenes",
+          "presets",
+          "examples",
+          "limits",
+          "settings",
+          "formats"
+        ]
+      },
+      "target": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "path": {
+        "$ref": "#/$defs/path"
+      },
+      "query": {
+        "type": "string"
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    }
+  },
+  "params_project_list": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target_type": {
+        "enum": [
+          "current",
+          "card",
+          "group"
+        ]
+      },
+      "target_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "include_archived": {
+        "type": "boolean"
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "target_type"
+          ],
+          "properties": {
+            "target_type": {
+              "enum": [
+                "card",
+                "group"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "target_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "target_id"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "params_project_open": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target_type": {
+        "enum": [
+          "current",
+          "card",
+          "group"
+        ]
+      },
+      "target_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "from": {
+        "enum": [
+          "applied",
+          "studio",
+          "blank",
+          "preset"
+        ]
+      },
+      "preset_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "from",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "from"
+          ],
+          "properties": {
+            "from": {
+              "const": "preset"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "preset_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "preset_id"
+            ]
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "target_type"
+          ],
+          "properties": {
+            "target_type": {
+              "enum": [
+                "card",
+                "group"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "target_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "target_id"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "params_project_show": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "include": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "enum": [
+            "files",
+            "assets",
+            "history",
+            "bindings",
+            "issues"
+          ]
+        },
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "project_id"
+    ]
+  },
+  "params_project_clone": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target_type": {
+        "enum": [
+          "current",
+          "card",
+          "group"
+        ]
+      },
+      "target_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "revision": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "name",
+      "project_id",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "target_type"
+          ],
+          "properties": {
+            "target_type": {
+              "enum": [
+                "card",
+                "group"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "target_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "target_id"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "params_project_save": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "destination": {
+        "enum": [
+          "private",
+          "studio"
+        ]
+      },
+      "label": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_studio_revision": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "destination"
+          ],
+          "properties": {
+            "destination": {
+              "const": "studio"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "expected_studio_revision"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "expected_studio_revision"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "params_project_stage": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_target_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_session_revision": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "expected_session_revision",
+      "project_id",
+      "expected_revision",
+      "request_id",
+      "expected_target_revision"
+    ]
+  },
+  "params_project_apply": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_target_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "preview_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "dry_run": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "project_id",
+      "expected_revision",
+      "request_id",
+      "expected_target_revision"
+    ]
+  },
+  "params_project_rollback": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_target_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "rollback_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "dry_run": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "rollback_id",
+      "project_id",
+      "expected_revision",
+      "request_id",
+      "expected_target_revision"
+    ]
+  },
+  "params_project_import": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target_type": {
+        "enum": [
+          "current",
+          "card",
+          "group"
+        ]
+      },
+      "target_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "from": {
+        "$ref": "#/$defs/input"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "from",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "target_type"
+          ],
+          "properties": {
+            "target_type": {
+              "enum": [
+                "card",
+                "group"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "target_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "target_id"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "params_project_export": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_target_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "author": {
+        "type": "string",
+        "minLength": 1
+      },
+      "destination": {
+        "$ref": "#/$defs/output"
+      },
+      "profile": {
+        "enum": [
+          "neutral",
+          "target"
+        ]
+      },
+      "dry_run": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "name",
+      "author",
+      "destination",
+      "project_id",
+      "expected_revision",
+      "request_id",
+      "expected_target_revision"
+    ]
+  },
+  "params_project_delete": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_source_list": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "project_id"
+    ]
+  },
+  "params_source_read": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "view": {
+        "enum": [
+          "text",
+          "canonical",
+          "value"
+        ]
+      },
+      "path": {
+        "$ref": "#/$defs/path"
+      },
+      "start_line": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "end_line": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "file",
+      "project_id"
+    ],
+    "allOf": [
+      {
+        "not": {
+          "required": [
+            "cursor"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "start_line"
+              ]
+            },
+            {
+              "required": [
+                "end_line"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "path"
+          ]
+        },
+        "then": {
+          "required": [
+            "view"
+          ],
+          "properties": {
+            "view": {
+              "const": "value"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "params_source_write": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "text": {
+        "type": "string"
+      },
+      "from": {
+        "$ref": "#/$defs/input"
+      },
+      "keep_invalid": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "file",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "oneOf": [
+          {
+            "required": [
+              "text"
+            ]
+          },
+          {
+            "required": [
+              "from"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "params_source_patch": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "edits": {
+        "oneOf": [
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/edits_json"
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/edits_text"
+            }
+          }
+        ]
+      },
+      "keep_invalid": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "file",
+      "edits",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "file": {
+              "pattern": "\\.js$"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "edits": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/edits_text"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "params_asset_list": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "folder": {
+        "$ref": "#/$defs/folder"
+      },
+      "recursive": {
+        "type": "boolean"
+      },
+      "kind": {
+        "enum": [
+          "image",
+          "animated",
+          "font"
+        ]
+      },
+      "query": {
+        "type": "string"
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "required": [
+      "project_id"
+    ]
+  },
+  "params_asset_info": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "asset_id": {
+        "$ref": "#/$defs/asset_id"
+      },
+      "include_references": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "asset_id",
+      "project_id"
+    ]
+  },
+  "params_asset_import": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/asset_item"
+        },
+        "maxItems": 96
+      }
+    },
+    "required": [
+      "items",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_asset_view": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "delivery": {
+        "enum": [
+          "model",
+          "chat",
+          "both"
+        ]
+      },
+      "asset_ids": {
+        "$ref": "#/$defs/asset_ids"
+      },
+      "layout": {
+        "enum": [
+          "single",
+          "gallery",
+          "filmstrip"
+        ]
+      },
+      "time_ms": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "frames": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12
+      },
+      "max_edge_px": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "asset_ids",
+      "project_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "layout"
+          ],
+          "properties": {
+            "layout": {
+              "const": "gallery"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "asset_ids": {
+              "maxItems": 1
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "frames"
+          ]
+        },
+        "then": {
+          "required": [
+            "layout"
+          ],
+          "properties": {
+            "layout": {
+              "const": "filmstrip"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "time_ms"
+          ]
+        },
+        "then": {
+          "properties": {
+            "layout": {
+              "const": "single"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "params_font_sample": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "delivery": {
+        "enum": [
+          "model",
+          "chat",
+          "both"
+        ]
+      },
+      "asset_ids": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/asset_id"
+        },
+        "maxItems": 4,
+        "uniqueItems": true
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sizes_sp": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "modes": {
+        "$ref": "#/$defs/modes"
+      },
+      "weights": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "compare_system": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "asset_ids",
+      "project_id"
+    ]
+  },
+  "params_asset_replace": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "asset_id": {
+        "$ref": "#/$defs/asset_id"
+      },
+      "from": {
+        "$ref": "#/$defs/asset_input"
+      }
+    },
+    "required": [
+      "asset_id",
+      "from",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_asset_move": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "asset_id": {
+        "$ref": "#/$defs/asset_id"
+      },
+      "path": {
+        "$ref": "#/$defs/asset_path"
+      }
+    },
+    "required": [
+      "asset_id",
+      "path",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_asset_delete": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "asset_ids": {
+        "$ref": "#/$defs/asset_ids"
+      },
+      "dry_run": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "asset_ids",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_folder_edit": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "op": {
+        "enum": [
+          "move",
+          "create",
+          "delete"
+        ]
+      },
+      "path": {
+        "$ref": "#/$defs/folder"
+      },
+      "to": {
+        "$ref": "#/$defs/folder"
+      }
+    },
+    "required": [
+      "op",
+      "path",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "const": "move"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "to"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "to"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "batch_step": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "source_write"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "$ref": "#/$defs/file"
+              },
+              "text": {
+                "type": "string"
+              },
+              "from": {
+                "$ref": "#/$defs/input"
+              }
+            },
+            "required": [
+              "file"
+            ],
+            "allOf": [
+              {
+                "oneOf": [
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "from"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "source_patch"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "$ref": "#/$defs/file"
+              },
+              "edits": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/edits_json"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/edits_text"
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "file",
+              "edits"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "file": {
+                      "pattern": "\\.js$"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "edits": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "$ref": "#/$defs/edits_text"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "asset_import"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/asset_item"
+                },
+                "maxItems": 96
+              }
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "asset_replace"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "$ref": "#/$defs/asset_id"
+              },
+              "from": {
+                "$ref": "#/$defs/asset_input"
+              }
+            },
+            "required": [
+              "asset_id",
+              "from"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "asset_move"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "$ref": "#/$defs/asset_id"
+              },
+              "path": {
+                "$ref": "#/$defs/asset_path"
+              }
+            },
+            "required": [
+              "asset_id",
+              "path"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "asset_delete"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_ids": {
+                "$ref": "#/$defs/asset_ids"
+              }
+            },
+            "required": [
+              "asset_ids"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "folder_edit"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "enum": [
+                  "move",
+                  "create",
+                  "delete"
+                ]
+              },
+              "path": {
+                "$ref": "#/$defs/folder"
+              },
+              "to": {
+                "$ref": "#/$defs/folder"
+              }
+            },
+            "required": [
+              "op",
+              "path"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "op"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "move"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "to"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "to"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "params"
+        ]
+      }
+    ]
+  },
+  "params_batch_edit": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "steps": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/batch_step"
+        },
+        "maxItems": 16
+      },
+      "check": {
+        "enum": [
+          "static",
+          "full"
+        ]
+      }
+    },
+    "required": [
+      "steps",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  },
+  "params_validate": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "level": {
+        "enum": [
+          "syntax",
+          "static",
+          "full"
+        ]
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "modes": {
+        "$ref": "#/$defs/modes"
+      },
+      "viewport": {
+        "$ref": "#/$defs/viewport"
+      },
+      "input_style": {
+        "enum": [
+          "classic",
+          "agent"
+        ]
+      }
+    },
+    "required": [
+      "project_id"
+    ]
+  },
+  "params_resolve": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "mode": {
+        "enum": [
+          "light",
+          "dark"
+        ]
+      },
+      "path": {
+        "$ref": "#/$defs/path"
+      },
+      "viewport": {
+        "$ref": "#/$defs/viewport"
+      },
+      "input_style": {
+        "enum": [
+          "classic",
+          "agent"
+        ]
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "mode",
+      "project_id"
+    ]
+  },
+  "params_preview": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "delivery": {
+        "enum": [
+          "model",
+          "chat",
+          "both"
+        ]
+      },
+      "scene": {
+        "enum": [
+          "chat",
+          "components",
+          "navigation",
+          "pages"
+        ]
+      },
+      "modes": {
+        "$ref": "#/$defs/modes"
+      },
+      "input_style": {
+        "enum": [
+          "classic",
+          "agent"
+        ]
+      },
+      "focus": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 1
+      },
+      "page_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "popup": {
+        "type": "string",
+        "minLength": 1
+      },
+      "viewport": {
+        "$ref": "#/$defs/viewport"
+      },
+      "compare_to": {
+        "type": "string",
+        "minLength": 1
+      },
+      "crop": {
+        "enum": [
+          "scene",
+          "focus"
+        ]
+      },
+      "time_ms": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "max_edge_px": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "scene",
+      "project_id"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "scene"
+          ],
+          "properties": {
+            "scene": {
+              "const": "pages"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "page_id"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "page_id"
+            ]
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "crop"
+          ],
+          "properties": {
+            "crop": {
+              "const": "focus"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "focus"
+          ]
+        }
+      }
+    ]
+  },
+  "params_history_list": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "kind": {
+        "enum": [
+          "edit",
+          "save",
+          "apply",
+          "restore"
+        ]
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "required": [
+      "project_id"
+    ]
+  },
+  "params_history_diff": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "from_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "to_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "$ref": "#/$defs/file"
+      },
+      "path": {
+        "$ref": "#/$defs/path"
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "from_revision",
+      "project_id"
+    ]
+  },
+  "params_history_restore": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 1
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "revision": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "revision",
+      "project_id",
+      "expected_revision",
+      "request_id"
+    ]
+  }
+}

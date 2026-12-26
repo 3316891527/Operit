@@ -1,5 +1,12 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardLiveStore
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardReferenceExpander
+
+import com.ai.assistance.operit.core.chat.a2ui.protocol.CardLiveRules
+
 import java.io.File
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -36,10 +43,10 @@ class CardLiveStoreTest {
                 .replace("{progress:10}", """{progress:10,note:""}""")
             assertTrue(runCatching { CardDelivery.register("protected", CardExpress.compile(bad), bad, "chat", File("unused")) }.isFailure)
         } finally { CardDelivery.end("protected") }
-        assertTrue(CardLiveStore.protectedPath("/agent/x"))
-        assertTrue(CardLiveStore.protectedPath("/"))
-        assertFalse(CardLiveStore.protectedPath("/form"))
-        assertFalse(CardLiveStore.userData(Json.parseToJsonElement("""{"agent":{},"form":{}}""").jsonObject).containsKey("agent"))
+        assertTrue(CardLiveRules.protectedPath("/agent/x"))
+        assertTrue(CardLiveRules.protectedPath("/"))
+        assertFalse(CardLiveRules.protectedPath("/form"))
+        assertFalse(CardLiveRules.userData(Json.parseToJsonElement("""{"agent":{},"form":{}}""").jsonObject).containsKey("agent"))
     }
 
     @Test fun failedPublicationNeverExposesAStaleCard() {

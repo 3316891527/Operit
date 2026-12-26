@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.theme.script.*

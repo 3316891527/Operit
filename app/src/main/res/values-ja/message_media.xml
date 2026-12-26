@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">読み上げ中</string>
+    <string name="message_speech_paused">一時停止中</string>
+    <string name="message_image_chat">このプレビューは別の会話のものです。元の会話で開いてください。</string>
+    <string name="message_image_expired">端末上のプレビュー参照が失効しました。元のプロジェクトから再生成してください。失効してもプロジェクトは削除されません。</string>
+    <string name="message_image_missing">キャッシュ画像が見つかりません。元のプロジェクトからプレビューを再生成してください。</string>
+</resources>

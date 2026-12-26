@@ -12,15 +12,36 @@ import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.data.preferences.androidPermissionPreferences
-import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.WorkspaceFileRoute
-import com.ai.assistance.operit.ui.features.conversation.workspace.archive.workspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
+import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
+import com.ai.assistance.operit.core.workspace.files.workspaceFileRoute
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.FileBrowserOperations
-import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceChangeAccess
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.workspaceMimeTypeForFile
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceChangeAccess
+import com.ai.assistance.operit.core.workspace.files.workspaceMimeTypeForFile
 import com.ai.assistance.operit.ui.features.conversation.workspace.text.readWorkspaceTextFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** 只做格式分派，不允许附件进入编辑器、归档写入或系统打开分支。 */
+internal enum class AttachmentPreview { HTML, TABLE, TEXT, IMAGE, AUDIO, VIDEO, DOCUMENT, BINARY, ARCHIVE, UNSUPPORTED }
+
+internal fun attachmentPreview(name: String, mime: String): AttachmentPreview = when (workspaceFileRoute(name, mime)) {
+    WorkspaceFileRoute.ARCHIVE -> AttachmentPreview.ARCHIVE
+    WorkspaceFileRoute.SYSTEM -> AttachmentPreview.UNSUPPORTED
+    WorkspaceFileRoute.TEXT -> when (mime) {
+        "text/html" -> AttachmentPreview.HTML
+        "text/csv", "text/tab-separated-values" -> AttachmentPreview.TABLE
+        else -> AttachmentPreview.TEXT
+    }
+    WorkspaceFileRoute.PREVIEW -> when {
+        mime.startsWith("image/") -> AttachmentPreview.IMAGE
+        mime.startsWith("audio/") -> AttachmentPreview.AUDIO
+        mime.startsWith("video/") -> AttachmentPreview.VIDEO
+        mime in setOf("application/pdf", "application/vnd.sqlite3", "font/ttf", "font/otf") -> AttachmentPreview.BINARY
+        name.substringAfterLast('.').lowercase() in setOf("doc", "docx", "xls", "xlsx") -> AttachmentPreview.DOCUMENT
+        else -> AttachmentPreview.UNSUPPORTED
+    }
+}
 
 internal data class WorkspaceFileLinkContent(val info: FileExistsData, val file: OpenFileInfo?, val route: WorkspaceFileRoute)
 

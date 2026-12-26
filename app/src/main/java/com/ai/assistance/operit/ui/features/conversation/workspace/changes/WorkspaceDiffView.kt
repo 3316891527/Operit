@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.ai.assistance.operit.ui.features.conversation.workspace.changes
 
+import com.ai.assistance.operit.core.workspace.changes.DiffLineKind
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffItem
+import com.ai.assistance.operit.core.workspace.changes.ReviewDiffLine
+import com.ai.assistance.operit.core.workspace.changes.WorkspaceDiff
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable

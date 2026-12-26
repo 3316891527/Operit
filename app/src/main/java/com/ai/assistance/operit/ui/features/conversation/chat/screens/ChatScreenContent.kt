@@ -16,29 +16,23 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -48,7 +42,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.ui.features.conversation.chat.viewmodel.ChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.workspace.links.WorkspaceFileLinkHost
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble.BubbleImageStyleConfig
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,13 +51,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -90,7 +80,6 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.b
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.ShareImagePreviewDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.saveShareImageToGallery
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sharing.rememberMessageImageTheme
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -218,13 +207,9 @@ fun ChatScreenContent(
     // 监听朗读状态
     val isSpeechSessionActive by actualViewModel.isSpeechSessionActive.collectAsState()
     val isSpeechPaused by actualViewModel.isSpeechPaused.collectAsState()
-    val isAutoReadEnabled by actualViewModel.isAutoReadEnabled.collectAsState()
-    LaunchedEffect(isSpeechSessionActive, isSpeechPaused, isAutoReadEnabled) {
-        AppLogger.d(
-            "ChatScreenContent",
-            "speechControls session=$isSpeechSessionActive paused=$isSpeechPaused autoRead=$isAutoReadEnabled visible=${isSpeechSessionActive || isSpeechPaused || isAutoReadEnabled}"
-        )
-    }
+    val readingExcerpt by actualViewModel.readingExcerpt.collectAsState()
+    val speechPlaying by actualViewModel.isPlaying.collectAsState()
+
     LaunchedEffect(pendingRollbackIndex) {
         val index = pendingRollbackIndex
         if (index != null) {
@@ -641,123 +626,17 @@ fun ChatScreenContent(
             }
         }
 
-        // Stop reading button
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val density = LocalDensity.current
-            val endPadding = 16.dp
-            val bottomPadding = 80.dp
-            val fabSize = 40.dp
-
-            val containerWidthPx = with(density) { maxWidth.toPx() }
-            val containerHeightPx = with(density) { maxHeight.toPx() }
-            val fabSizePx = with(density) { fabSize.toPx() }
-            val bottomInsetPx = with(density) { bottomInset.toPx() }
-
-            val initialOffsetXPx =
-                (containerWidthPx - with(density) { (endPadding + fabSize).toPx() }).coerceAtLeast(0f)
-            val initialOffsetYPx =
-                (containerHeightPx - with(density) { (bottomPadding + bottomInset + fabSize).toPx() }).coerceAtLeast(0f)
-
-            var stopButtonOffsetXPx by rememberSaveable { mutableFloatStateOf(initialOffsetXPx) }
-            var stopButtonOffsetYPx by rememberSaveable { mutableFloatStateOf(initialOffsetYPx) }
-
-            val maxX = (containerWidthPx - fabSizePx).coerceAtLeast(0f)
-            val maxY = (containerHeightPx - fabSizePx - bottomInsetPx).coerceAtLeast(0f)
-
-            // 屏幕尺寸变化（旋转/分屏）时，确保按钮仍然在可见区域内
-            LaunchedEffect(maxX, maxY) {
-                stopButtonOffsetXPx = stopButtonOffsetXPx.coerceIn(0f, maxX)
-                stopButtonOffsetYPx = stopButtonOffsetYPx.coerceIn(0f, maxY)
-            }
-
-            AnimatedVisibility(
-                visible = isSpeechSessionActive || isSpeechPaused || isAutoReadEnabled,
-                enter = fadeIn() + slideInHorizontally(initialOffsetX = { it }),
-                exit = fadeOut() + slideOutHorizontally(targetOffsetX = { it }),
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            stopButtonOffsetXPx.roundToInt(),
-                            stopButtonOffsetYPx.roundToInt()
-                        )
-                    }
-                    .pointerInput(maxX, maxY) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            stopButtonOffsetXPx = (stopButtonOffsetXPx + dragAmount.x).coerceIn(0f, maxX)
-                            stopButtonOffsetYPx = (stopButtonOffsetYPx + dragAmount.y).coerceIn(0f, maxY)
-                        }
-                    }
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SmallFloatingActionButton(
-                        modifier = Modifier.align(Alignment.Top),
-                        onClick = {
-                            AppLogger.d(
-                                "ChatScreenContent",
-                                "speechControls pauseClick session=$isSpeechSessionActive paused=$isSpeechPaused autoRead=$isAutoReadEnabled"
-                            )
-                            actualViewModel.pauseSpeaking()
-                        },
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Pause,
-                            contentDescription = stringResource(R.string.pause_reading),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = isSpeechPaused,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.align(Alignment.Top)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallFloatingActionButton(
-                                onClick = {
-                                    AppLogger.d(
-                                        "ChatScreenContent",
-                                        "speechControls resumeClick session=$isSpeechSessionActive paused=$isSpeechPaused autoRead=$isAutoReadEnabled"
-                                    )
-                                    actualViewModel.resumeSpeaking()
-                                },
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(R.string.resume_reading),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            SmallFloatingActionButton(
-                                onClick = {
-                                    AppLogger.d(
-                                        "ChatScreenContent",
-                                        "speechControls stopClick session=$isSpeechSessionActive paused=$isSpeechPaused autoRead=$isAutoReadEnabled"
-                                    )
-                                    actualViewModel.stopSpeaking()
-                                },
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Stop,
-                                    contentDescription = stringResource(R.string.stop_reading),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        if (isSpeechSessionActive || isSpeechPaused) {
+            val excerpt = readingExcerpt?.takeIf { it.chatId == currentChatId }
+            MessageSpeechControls(
+                bottomInset = bottomInset,
+                role = excerpt?.role.orEmpty(),
+                excerpt = excerpt?.text.orEmpty(),
+                paused = isSpeechPaused,
+                playing = speechPlaying,
+                onToggle = if (isSpeechPaused) actualViewModel::resumeSpeaking else actualViewModel::pauseSpeaking,
+                onStop = actualViewModel::stopSpeaking,
+            )
         }
 
         if (showDeleteSelectedConfirmDialog) {

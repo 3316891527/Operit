@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline
 
+import com.ai.assistance.operit.ui.common.markdown.LocalMessageImages
+import com.ai.assistance.operit.ui.common.markdown.MessageImages
 import com.ai.assistance.operit.ui.common.markdown.ResponseProcessExpansionState
 import com.ai.assistance.operit.ui.common.markdown.ResponseActivityHeader
 import com.ai.assistance.operit.ui.common.markdown.responseProcessKey
@@ -11,8 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuReplyNode
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.isWaifuStandaloneNode
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuProcessContent
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.chat.waifu.WaifuProcessContent
 import com.ai.assistance.operit.ui.features.conversation.chat.waifu.waifuJoinsPrevious
 import androidx.compose.runtime.collectAsState
 import com.ai.assistance.operit.ui.common.markdown.lazy.LocalMarkdownCardStateStore
@@ -206,7 +208,7 @@ internal fun rememberChatTimelineEntries(
                     }
                     val processEnd = responseProcess?.foldEnd
                     val responseDurationMs = message.waitDurationMs + message.outputDurationMs
-                    val showProcessHeader = responseProcess?.showsHeader(responseDurationMs) == true
+                    val showProcessHeader = processEnd != null
                     val processId = responseProcessKey(message.timestamp, message.selectedVariantIndex)
                     val processExpanded = processEnd != null && ResponseProcessExpansionState.isExpanded(chatId, processId)
                     // 隐藏协议不触发拆块；原始节点仍用于分组键和 XML 子流索引。
@@ -276,24 +278,25 @@ internal fun rememberChatTimelineEntries(
                             }
                             responseProcessItemVisible(end, processEnd, processExpanded)
                         }
+                        val pictures = MessageImages(nodes, shownRows.mapNotNullTo(mutableSetOf()) {
+                            (it as? ThinkToolsRow.Content)?.index
+                        })
                         when {
                             visibleNodes.isEmpty() -> emptyList()
                             showProcessHeader -> listOf(
                                 ChatMarkdownFragment(
-                                    rendererId, streamingState, nodes, grouper, mode, null, cardStore,
+                                    rendererId, streamingState, nodes, grouper, mode, null, cardStore, pictures,
                                     CompletedResponseProcessHeader(
                                         responseDurationMs,
                                         processExpanded,
-                                        if (processEnd != null) {
-                                            { ResponseProcessExpansionState.toggle(chatId, processId) }
-                                        } else null,
+                                        { ResponseProcessExpansionState.toggle(chatId, processId) },
                                     ),
                                 )
                             ) + shownRows.map { row ->
-                                ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore)
+                                ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore, pictures)
                             }
-                            rows.isEmpty() -> listOf(ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, null, cardStore))
-                            else -> rows.map { row -> ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore) }
+                            rows.isEmpty() -> listOf(ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, null, cardStore, pictures))
+                            else -> rows.map { row -> ChatMarkdownFragment(rendererId, streamingState, nodes, grouper, mode, row, cardStore, pictures) }
                         }
                     }
                     val entries = remember(
@@ -373,7 +376,7 @@ internal fun shouldSplitChatMessage(nodes: List<MarkdownNodeStable>): Boolean =
 private data class CompletedResponseProcessHeader(
     val durationMs: Long,
     val expanded: Boolean,
-    val onToggle: (() -> Unit)?,
+    val onToggle: () -> Unit,
 )
 
 private class ChatMarkdownFragment(
@@ -384,6 +387,7 @@ private class ChatMarkdownFragment(
     val mode: MarkdownRenderMode,
     val row: ThinkToolsRow?,
     val cardStore: MarkdownCardStateStore,
+    val pictures: MessageImages,
     val processHeader: CompletedResponseProcessHeader? = null,
 ) : MarkdownRenderFragment {
     @Composable
@@ -397,7 +401,11 @@ private class ChatMarkdownFragment(
         enableDialogs: Boolean,
         fillMaxWidth: Boolean,
     ) {
-        CompositionLocalProvider(LocalMarkdownRenderMode provides mode, LocalMarkdownCardStateStore provides cardStore) {
+        CompositionLocalProvider(
+            LocalMarkdownRenderMode provides mode,
+            LocalMarkdownCardStateStore provides cardStore,
+            LocalMessageImages provides pictures,
+        ) {
             grouper.RenderScope(nodes) {
             Box(modifier = modifier) {
                 if (processHeader != null) {

@@ -1,10 +1,16 @@
 package com.ai.assistance.operit.core.chat.tools
 
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+
 import com.ai.assistance.operit.core.agent.isActive
 import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
-import com.ai.assistance.operit.ui.common.a2ui.CardFences
+import com.ai.assistance.operit.core.chat.a2ui.CardFences
 import android.content.Context
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.theme.studio.StudioMediaTurn
+import com.ai.assistance.operit.core.theme.studio.StudioFailure
+import com.ai.assistance.operit.core.tools.runtime.ToolExecutionLimits
+import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.runtime.AIToolHookDecision
@@ -34,7 +40,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
-import com.ai.assistance.operit.ui.common.displays.MessageContentParser
 import com.ai.assistance.operit.core.chat.protocol.ToolCallMarkup
 import com.ai.assistance.operit.core.chat.protocol.XmlEscaper
 import com.ai.assistance.operit.util.android.LocaleUtils
@@ -71,7 +76,11 @@ object ToolExecutionManager {
         val callerName: String? = null,
         val workspaceChatId: String? = callerChatId,
         val subagentExecutionId: String? = null,
-    )
+        val directImageInput: Boolean = false,
+    ) {
+        // 仅把本次调用实例绑定到执行末端，不从外部参数或后续批次继承。
+        internal var mediaTurn: StudioMediaTurn? = null
+    }
 
     private data class ToolExecutionOutput(
         val result: ToolResult,
@@ -350,7 +359,7 @@ object ToolExecutionManager {
             val toolName = toolMatch.groupValues[2]
             val toolBody = toolMatch.groupValues[3]
             val parameters = mutableListOf<ToolParameter>()
-            MessageContentParser.toolParamPattern.findAll(toolBody).forEach { paramMatch ->
+            ChatMarkupRegex.toolParamPattern.findAll(toolBody).forEach { paramMatch ->
                 parameters.add(
                     ToolParameter(
                         paramMatch.groupValues[1],
@@ -512,6 +521,7 @@ object ToolExecutionManager {
         a2uiRunId: String? = null,
         onA2uiCard: (suspend (String) -> Unit)? = null,
         toolCallOffset: Int = 0,
+        directImageInput: Boolean = false,
         onToolTiming: suspend (ToolCallExecution) -> Unit = {},
     ): ToolExecutionBatch = PermissionCapabilityResolver.withSession(permissionSession) {
         val outputMutex = Mutex()
@@ -577,6 +587,7 @@ object ToolExecutionManager {
                 workspaceEnv = workspaceEnv,
                 memorySpaceId = memorySpaceId,
                 publishA2ui = publishA2ui,
+                directImageInput = directImageInput,
             )
 
         // 1. 顶层工具暴露模式拦截
@@ -737,57 +748,78 @@ object ToolExecutionManager {
         val toolName = invocation.tool.name
         val displayToolName = resolveDisplayToolName(invocation.tool)
         val a2uiDocuments = mutableListOf<String>()
-        val invocationRuntimeContext = runtimeContext.copy(
-            invokingToolName = displayToolName,
-            cancellationJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job],
-            publishA2uiAfterToolResult = { document -> a2uiDocuments.add(document) },
-        )
-        val result = withContext(toolRuntimeContextThreadLocal.asContextElement(invocationRuntimeContext)) {
-            try {
-                val executor = toolHandler.getToolExecutorOrActivate(toolName)
-                if (executor == null) {
-                    // 如果仍然为 null，则构建错误消息
-                    val errorMessage =
-                        buildToolNotAvailableErrorMessage(toolName, packageManager, toolHandler)
-                    val notAvailableResult =
-                        ToolResult(
-                            toolName = displayToolName,
-                            success = false,
-                            result = StringResultData(""),
-                            error = errorMessage
-                        )
-                    timing.completed(index)
-                    toolHandler.notifyToolExecutionResult(invocation.tool, notAvailableResult)
-                    return@withContext notAvailableResult
-                }
+        val media = runtimeContext.callerChatId?.takeIf(String::isNotBlank)?.let { chat ->
+            StudioMediaTurn(chat, runtimeContext.callerCardId, runtimeContext.directImageInput,
+                runtimeContext.publishA2ui != null && !runtimeContext.delegatedTask)
+        }
+        try {
+            val invocationRuntimeContext = runtimeContext.copy(
+                invokingToolName = displayToolName,
+                cancellationJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job],
+                publishA2uiAfterToolResult = { document -> a2uiDocuments.add(document) },
+            ).also { it.mediaTurn = media }
+            val result = withContext(toolRuntimeContextThreadLocal.asContextElement(invocationRuntimeContext)) {
+                try {
+                    val executor = toolHandler.getToolExecutorOrActivate(toolName)
+                    if (executor == null) {
+                        // 如果仍然为 null，则构建错误消息
+                        val errorMessage =
+                            buildToolNotAvailableErrorMessage(toolName, packageManager, toolHandler)
+                        val notAvailableResult =
+                            ToolResult(
+                                toolName = displayToolName,
+                                success = false,
+                                result = StringResultData(""),
+                                error = errorMessage
+                            )
+                        timing.completed(index)
+                        toolHandler.notifyToolExecutionResult(invocation.tool, notAvailableResult)
+                        return@withContext notAvailableResult
+                    }
 
-                toolHandler.notifyToolExecutionStarted(invocation.tool)
+                    toolHandler.notifyToolExecutionStarted(invocation.tool)
 
-                // 目录浏览和只读工具必须直接执行，文件观察由事件驱动，不能在工具边界等待全盘检查。
-                // 写入快照仍由 WorkspaceChangeRecorder 和终端日志各自保存。
-                val invalidParameters = validateToolParameters(invocation, executor)
-                val source = if (invalidParameters != null) {
-                    flowOf(invalidParameters)
-                } else {
-                    // 默认执行器可能在构造结果流时直接执行工具。
-                    timing.start(index)
-                    streamToolResults(invocation, executor, toolHandler)
+                    // 目录浏览和只读工具必须直接执行，文件观察由事件驱动，不能在工具边界等待全盘检查。
+                    // 写入快照仍由 WorkspaceChangeRecorder 和终端日志各自保存。
+                    val invalidParameters = validateToolParameters(invocation, executor)
+                    val source = if (invalidParameters != null) {
+                        flowOf(invalidParameters)
+                    } else {
+                        // 默认执行器可能在构造结果流时直接执行工具。
+                        timing.start(index)
+                        streamToolResults(invocation, executor, toolHandler)
+                    }
+                    val finalResult = aggregateToolResults(displayToolName, source.onCompletion { cause ->
+                        if (cause == null) timing.completed(index)
+                    })
+                    toolHandler.notifyToolExecutionResult(invocation.tool, finalResult)
+                    return@withContext finalResult
+                } finally {
+                    toolHandler.notifyToolExecutionFinished(invocation.tool)
                 }
-                val finalResult = aggregateToolResults(displayToolName, source.onCompletion { cause ->
-                    if (cause == null) timing.completed(index)
-                })
-                toolHandler.notifyToolExecutionResult(invocation.tool, finalResult)
-                return@withContext finalResult
-            } finally {
-                toolHandler.notifyToolExecutionFinished(invocation.tool)
             }
+            val presentation = withContext(Dispatchers.IO) {
+                TerminalOutputPresentation {
+                    OperitPaths.cleanOnExitInternalDir(toolHandler.applicationContext)
+                }.present(result)
+            }
+            if (result.success && media != null && media.hasImages()) {
+                val delivered = try {
+                    media.finish(result.result.toString(), ToolExecutionLimits.MAX_SINGLE_TOOL_RESULT_MESSAGE_CHARS) {
+                        ImagePoolManager.getImage(it) != null
+                    }
+                } catch (failure: StudioFailure) {
+                    return ToolExecutionOutput(ToolResult(displayToolName, false, StringResultData(""),
+                        failure.message), a2uiDocuments.toList())
+                }
+                if (delivered != null) {
+                    return ToolExecutionOutput(result, a2uiDocuments + delivered.cards, StringResultData(delivered.payload))
+                }
+            }
+            return ToolExecutionOutput(result, a2uiDocuments.toList(), presentation)
+        } finally {
+            media?.close()
         }
-        val presentation = withContext(Dispatchers.IO) {
-            TerminalOutputPresentation {
-                OperitPaths.cleanOnExitInternalDir(toolHandler.applicationContext)
-            }.present(result)
-        }
-        return ToolExecutionOutput(result, a2uiDocuments.toList(), presentation)
     }
 
     /** 聚合保持原始结果类型，展示投影在聚合之后单独生成。 */

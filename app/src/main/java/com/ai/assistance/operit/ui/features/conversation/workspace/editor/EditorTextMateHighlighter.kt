@@ -1,13 +1,14 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorHighlightStyle
-import com.ai.assistance.operit.ui.features.conversation.workspace.editor.highlight.EditorStyleResolver
+import com.ai.assistance.operit.core.workspace.language.EditorTokenKind
+
+import com.ai.assistance.operit.core.workspace.language.EditorHighlightStyle
+import com.ai.assistance.operit.core.workspace.language.EditorStyleResolver
 
 import java.time.Duration
 import org.eclipse.tm4e.core.grammar.IGrammar
 import org.eclipse.tm4e.core.grammar.IStateStack
 
-internal enum class EditorTokenKind { DEFAULT, KEYWORD, FUNCTION, STRING, NUMBER, COMMENT, TYPE, VARIABLE }
 internal data class EditorHighlightSpan(val start: Int, val end: Int, val style: EditorHighlightStyle)
 internal class EditorTextMateRules(
     val language: String,

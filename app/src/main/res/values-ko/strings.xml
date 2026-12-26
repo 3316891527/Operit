@@ -5654,6 +5654,8 @@
     <string name="skill_error_only_support_zip">.zip 파일만 지원됩니다.</string>
     <string name="skill_error_cannot_access_dir">스킬 디렉터리에 접근할 수 없습니다: %1$s</string>
     <string name="skill_error_create_tmp_dir_failed">임시 디렉터리 생성 실패: %1$s</string>
+    <string name="skill_scan_depth">검색 깊이</string>
+    <string name="skill_depth_hint">%1$d단계까지 검색합니다. skills 바로 아래 폴더는 1단계입니다.</string>
     <string name="skill_error_import_invalid_path">가져오기 실패: 잘못된 경로</string>
     <string name="skill_error_import_path_not_found">가져오기 실패: 경로를 찾을 수 없음: %1$s</string>
     <string name="skill_error_import_no_skill_md">가져오기 실패: zip에서 SKILL.md를 찾을 수 없습니다.</string>
@@ -6719,6 +6721,11 @@
     <string name="artifact_publish_github_release">GitHub Release</string>
     <string name="artifact_publish_github_release_asset">Release 자산</string>
     <string name="markdown_link_not_openable">이 링크는 문서 내부의 참조를 가리켜서 열 수 없습니다</string>
+    <string name="sandbox_invalid_address">첨부 파일 링크가 잘못되었습니다. 로컬 /mnt/data/ 디렉터리 바로 아래에 있는 파일만 미리 볼 수 있습니다.</string>
+    <string name="sandbox_unreadable">로컬 터미널에 첨부 파일이 없거나 읽을 수 없습니다.</string>
+    <string name="sandbox_preview_limit">첨부 파일이 %1$d MiB를 초과하여 미리 볼 수 없습니다.</string>
+    <string name="sandbox_unsupported">이 파일 형식은 미리 보기를 지원하지 않습니다.</string>
+    <string name="sandbox_empty">이 파일에 표시할 내용이 없습니다.</string>
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>
     <string name="codex_login_title">Codex 로그인</string>

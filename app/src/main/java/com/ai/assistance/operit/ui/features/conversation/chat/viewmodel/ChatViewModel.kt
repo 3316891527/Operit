@@ -1,8 +1,10 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.ai.assistance.operit.integrations.files.ExternalFile
+import com.ai.assistance.operit.core.files.external.ExternalFile
 
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
@@ -55,9 +57,9 @@ import com.ai.assistance.operit.data.repository.MessageTranslationRepository
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolParameter
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.floating.FloatingMode
-import com.ai.assistance.operit.ui.permissions.PermissionLevel
-import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
+import com.ai.assistance.operit.core.navigation.FloatingMode
+import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
+import com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,13 +98,12 @@ import com.ai.assistance.operit.data.preferences.SpeechServiceProfilesPreference
 import com.ai.assistance.operit.data.preferences.ActivePromptManager
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.character.ActivePrompt
-import com.ai.assistance.operit.ui.features.conversation.chat.waifu.WaifuMessageProcessor
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceBackupManager
-import com.ai.assistance.operit.ui.features.conversation.workspace.CommandConfig
+import com.ai.assistance.operit.core.chat.waifu.WaifuMessageProcessor
+import com.ai.assistance.operit.core.workspace.WorkspaceBackupManager
+import com.ai.assistance.operit.core.workspace.CommandConfig
 import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceCommandExecutionState
-import com.ai.assistance.operit.ui.features.conversation.workspace.WorkspaceConfigReader
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshBus
-import com.ai.assistance.operit.ui.features.conversation.workspace.preview.WorkspacePreviewRefreshEvent
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshBus
+import com.ai.assistance.operit.core.workspace.WorkspacePreviewRefreshEvent
 import com.ai.assistance.operit.ui.features.conversation.workspace.toWorkspaceCommandOutputEntries
 import com.ai.assistance.operit.core.tools.system.terminal.Terminal
 import com.ai.assistance.operit.core.speech.text.TtsCleaner
@@ -169,6 +170,15 @@ class ChatViewModel(context: Context) : ViewModel() {
     private var voiceStateCollectionJob: Job? = null
     private var speechPlaybackJob: Job? = null
     private val speechSubmissionOrder = TtsSubmissionOrder()
+    internal data class ReadingExcerpt(val chatId: String?, val role: String, val text: String)
+    private val pendingExcerpts = linkedMapOf<TtsSubmissionOrder.Turn, ReadingExcerpt>()
+    private val _readingExcerpt = MutableStateFlow<ReadingExcerpt?>(null)
+    internal val readingExcerpt: StateFlow<ReadingExcerpt?> = _readingExcerpt.asStateFlow()
+
+    private fun clearReadingExcerpt() {
+        pendingExcerpts.clear()
+        _readingExcerpt.value = null
+    }
     private var speechControlsHideJob: Job? = null
     private val speechServiceProfiles = SpeechServiceProfilesPreferences(context)
     private val activePromptManager = ActivePromptManager.getInstance(context)
@@ -603,7 +613,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     private fun initializeDelegates() {
         mainChatCore = chatRuntimeHolder.getCore(ChatRuntimeSlot.MAIN)
-        uiStateDelegate = mainChatCore.getUiStateDelegate()
+        uiStateDelegate = UiStateDelegate(mainChatCore.sessionSignals)
         tokenStatsDelegate = mainChatCore.getTokenStatisticsDelegate()
         apiConfigDelegate = mainChatCore.getApiConfigDelegate()
         attachmentDelegate = mainChatCore.getAttachmentDelegate()
@@ -1617,7 +1627,7 @@ class ChatViewModel(context: Context) : ViewModel() {
     }
 
     fun submitA2ui(
-        owner: com.ai.assistance.operit.ui.common.a2ui.A2uiOwner,
+        owner: com.ai.assistance.operit.data.chat.a2ui.A2uiOwner,
         text: String,
     ): Boolean = messageCoordinationDelegate.trySendA2ui(owner, text)
 
@@ -2656,7 +2666,7 @@ class ChatViewModel(context: Context) : ViewModel() {
 
     /** 设置权限系统的颜色方案 */
     fun setPermissionSystemColorScheme(colorScheme: ColorScheme?) {
-        toolPermissionSystem.setColorScheme(colorScheme)
+        PermissionRequestOverlay.shared.setColorScheme(colorScheme)
     }
 
     fun launchFloatingModeIn(
@@ -3238,6 +3248,18 @@ class ChatViewModel(context: Context) : ViewModel() {
         speechControlsHideJob = null
     }
 
+    private fun scheduleSpeechControlsHide() {
+        if (_isPlaying.value || !_isSpeechSessionActive.value || _isSpeechPaused.value || pendingExcerpts.isNotEmpty()) return
+        if (speechControlsHideJob?.isActive == true) return
+        speechControlsHideJob = viewModelScope.launch {
+            delay(3000)
+            if (!_isPlaying.value && !_isSpeechPaused.value && pendingExcerpts.isEmpty()) {
+                _isSpeechSessionActive.value = false
+                clearReadingExcerpt()
+            }
+        }
+    }
+
     private fun observeVoiceState(service: TtsService) {
         voiceStateCollectionJob?.cancel()
         cancelSpeechControlsHide("observeVoiceState.restart provider=${service::class.java.simpleName}")
@@ -3248,31 +3270,22 @@ class ChatViewModel(context: Context) : ViewModel() {
                     event = "speakingStateFlow",
                     extra = "provider=${service::class.java.simpleName} emitted=$isSpeaking"
                 )
-                if (isSpeaking || !_isSpeechSessionActive.value || _isSpeechPaused.value || isAutoReadEnabled.value) {
+                // 自动朗读是后续消息的偏好，不是本次播放仍在进行的信号。
+                if (isSpeaking || !_isSpeechSessionActive.value || _isSpeechPaused.value) {
                     cancelSpeechControlsHide(
                         "stateChanged provider=${service::class.java.simpleName} emitted=$isSpeaking"
                     )
                     return@collect
                 }
 
-                cancelSpeechControlsHide("reschedule provider=${service::class.java.simpleName}")
-                logSpeechState("scheduleHide", "reason=idle provider=${service::class.java.simpleName} delayMs=3000")
-                speechControlsHideJob = viewModelScope.launch {
-                    delay(3000)
-                    if (!_isPlaying.value && _isSpeechSessionActive.value && !_isSpeechPaused.value && !isAutoReadEnabled.value) {
-                        _isSpeechSessionActive.value = false
-                        logSpeechState("hideControls", "reason=idleTimeout provider=${service::class.java.simpleName}")
-                    } else {
-                        logSpeechState("skipHide", "reason=stateChangedDuringDelay provider=${service::class.java.simpleName}")
-                    }
-                }
+                scheduleSpeechControlsHide()
             }
         }
     }
 
     /** 手动朗读使用当前消息片段；编辑后的片段由消息模型统一解析。 */
     fun speakMessage(message: ChatMessage) {
-        speakMessage(message.resolvedSections(), interrupt = true)
+        speakMessage(message.resolvedSections(), interrupt = true, role = message.roleName)
     }
 
     fun speakMessage(message: String) {
@@ -3284,7 +3297,8 @@ class ChatViewModel(context: Context) : ViewModel() {
         speakMessage(MessageSectionCodec.parse(message), interrupt)
     }
 
-    private fun speakMessage(sections: List<MessageSection>, interrupt: Boolean) {
+    private fun speakMessage(sections: List<MessageSection>, interrupt: Boolean, role: String = "") {
+        val owner = currentChatId.value
         val submission = speechSubmissionOrder.reserve(interrupt)
         if (interrupt) {
             speechPlaybackJob?.cancel()
@@ -3293,8 +3307,10 @@ class ChatViewModel(context: Context) : ViewModel() {
         speechPlaybackJob = viewModelScope.launch {
             try {
                 if (!submission.awaitTurn()) return@launch
+                if (interrupt) clearReadingExcerpt()
                 cancelSpeechControlsHide("newSpeak")
                 val currentVoiceService = ensureActiveVoiceService()
+                if (!submission.awaitTurn()) return@launch
                 _isSpeechSessionActive.value = true
                 if (interrupt) _isSpeechPaused.value = false
                 logSpeechState(
@@ -3325,8 +3341,13 @@ class ChatViewModel(context: Context) : ViewModel() {
                 }
 
                 if (!submission.awaitTurn()) return@launch
+                fun showExcerpt(text: String) {
+                    pendingExcerpts[submission] = ReadingExcerpt(owner, role, text.take(128).trim())
+                    _readingExcerpt.value = pendingExcerpts.values.first()
+                }
                 if (currentVoiceService is PrefetchingTtsService) {
                     // 整段文本一次交给云端队列；入队后立即放行后续流式分句，仍等待本段播放结果。
+                    showExcerpt(cleanMessage)
                     val success = coroutineScope {
                         val playback = async(start = CoroutineStart.UNDISPATCHED) {
                             currentVoiceService.speak(cleanMessage, interrupt, rate = null, pitch = null)
@@ -3354,6 +3375,8 @@ class ChatViewModel(context: Context) : ViewModel() {
                         TAG,
                         "speech[segmentSpeak] index=$index/${segments.lastIndex} interrupt=${if (isFirstSegment) interrupt else false} len=${segment.length} preview=\"${speechPreview(segment)}\""
                     )
+                    if (!submission.awaitTurn()) return@launch
+                    showExcerpt(segment)
                     val success = currentVoiceService.speak(
                         text = segment,
                         interrupt = if (isFirstSegment) interrupt else false,
@@ -3381,7 +3404,11 @@ class ChatViewModel(context: Context) : ViewModel() {
                     OKToast.error(context, context.getString(R.string.chat_speak_message_failed, e.message ?: "Unknown error")).show()
                 }
             } finally {
+                if (pendingExcerpts.remove(submission) != null && pendingExcerpts.isNotEmpty()) {
+                    _readingExcerpt.value = pendingExcerpts.values.first()
+                }
                 submission.markSubmitted()
+                scheduleSpeechControlsHide()
             }
         }
     }
@@ -3393,6 +3420,7 @@ class ChatViewModel(context: Context) : ViewModel() {
             try {
                 logSpeechState("stopSpeaking.request")
                 cancelSpeechControlsHide("stopSpeaking")
+                clearReadingExcerpt()
                 speechPlaybackJob?.cancel()
                 speechPlaybackJob = null
                 ensureActiveVoiceService()?.stop()

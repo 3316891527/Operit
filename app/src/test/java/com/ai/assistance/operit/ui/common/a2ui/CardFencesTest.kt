@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.CardFences
+
 import org.junit.Assert.*
 import org.junit.Test
 
