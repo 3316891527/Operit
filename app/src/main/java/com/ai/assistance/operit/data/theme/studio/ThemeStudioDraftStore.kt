@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
+package com.ai.assistance.operit.data.theme.studio
 
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
@@ -25,6 +25,11 @@ internal data class ThemeStudioDraft(
 
 /** 本机草稿保存原文和已同步工程，源码尚未完成时也能恢复；公开主题包仍只接收已同步工程。 */
 internal object ThemeStudioDraftStore {
+    fun idFor(key: String): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    fun fileFor(filesDir: File, key: String) = File(filesDir, "theme-studio/draft_${idFor(key)}.zip")
+
     @Serializable
     private data class Sources(val version: Int = 1, val file: String, val buffers: Map<String, ThemeStudioSourceBuffer>)
 

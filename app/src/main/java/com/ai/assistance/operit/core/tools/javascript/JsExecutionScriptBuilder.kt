@@ -64,6 +64,9 @@ private fun buildExecutionPreludeSource(): String {
         });
         var Tools = Object.assign({}, globalThis.Tools, {
             Files: globalThis.__operitCreateFileTools(toolCall),
+            SoftwareSettings: __operit_call_runtime.chatScoped
+                ? Object.assign({}, globalThis.Tools.SoftwareSettings, { exec: globalThis.__operitCreateSettingsExec(toolCall) })
+                : globalThis.Tools.SoftwareSettings,
             System: systemTools
         });
         var Java = globalThis.Java;
@@ -516,7 +519,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     finalizeCall();
                 }
 
-                function emitError(message) {
+                function emitError(message, data) {
                     var state = getCallState(callId);
                     if (!state || state.completed) {
                         return;
@@ -526,7 +529,8 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         callId,
                         JSON.stringify({
                             success: false,
-                            message: text(message)
+                            message: text(message),
+                            data: data
                         })
                     );
                     finalizeCall();
@@ -607,13 +611,17 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                                 report.details.message
                                     ? report.details.message
                                     : text(error && error.message ? error.message : error);
-                            emitError(rejectionMessage || 'Promise rejection');
+                            // 工作室失败体来自原生 JSON，保留诊断，不转发普通脚本异常上的任意对象。
+                            var detail = error && error.__operitStudioFailure;
+                            emitError(rejectionMessage || 'Promise rejection', detail);
                         });
                     return true;
                 }
 
                 function createRuntime() {
                     return {
+                        // 非对话模块可能跨调用复用，不能把首次调用绑定到后续实例。
+                        chatScoped: !!readCallValue('__operit_package_chat_id', ''),
                         toolCall: root.toolCall.bind({
                             __operitCallId: callId,
                             __operitAsyncToolMethod: 'callToolAsyncForCall',
@@ -680,7 +688,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     )
                 );
                 // 对话脚本独占模块实例，使异步闭包始终持有本次调用的对话上下文。
-                var moduleCache = (registrationMode || readCallValue('__operit_package_chat_id', ''))
+                var moduleCache = (registrationMode || callRuntime.chatScoped)
                     ? Object.create(null)
                     : ensureModuleInstanceCache();
 

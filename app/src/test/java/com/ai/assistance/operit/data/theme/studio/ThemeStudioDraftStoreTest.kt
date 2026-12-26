@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
+package com.ai.assistance.operit.data.theme.studio
 
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore

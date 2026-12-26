@@ -94,7 +94,8 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
     val scriptViewport = remember(viewport, density.density, density.fontScale) {
         ThemeScriptViewport.fromPixels(viewport.width, viewport.height, density.density, density.fontScale)
     }
-    val state = remember(session, projectKey) {
+    var generation by remember(session, projectKey) { mutableIntStateOf(0) }
+    val state = remember(session, projectKey, generation) {
         ThemeStudioState(context, session, projectKey, targetName) { message ->
             OKToast.warning(context, message).show()
         }
@@ -140,7 +141,11 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
         if (state.project != null) snapshotFlow { state.location() }.collect { state.rememberLocation(it) }
     }
     DisposableEffect(state) {
+        val close = com.ai.assistance.operit.core.theme.studio.StudioEditors.live.watch(
+            projectKey, { state.busy || state.hasChanges || state.project == null },
+        ) { generation++ }
         onDispose {
+            close()
             // 关闭前再保存一次，覆盖同一帧内切换组件后立即退出的情况。
             if (state.project != null) state.rememberLocation()
         }

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.text.Spanned

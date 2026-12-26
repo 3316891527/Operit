@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.StudioCaptureHost
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
@@ -586,6 +587,7 @@ class MainActivity : ComponentActivity() {
             OperitTheme {
                 Box {
                     val onboardingCompleted by agreementPreferences.onboardingCompletedFlow.collectAsState()
+                    if (onboardingCompleted) StudioCaptureHost()
                     if (!onboardingCompleted) {
                         WelcomeScreen(
                             onStart = {

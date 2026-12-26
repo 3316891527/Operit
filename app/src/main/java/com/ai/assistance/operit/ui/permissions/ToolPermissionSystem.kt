@@ -220,6 +220,19 @@ class ToolPermissionSystem private constructor(private val context: Context) {
     /**
      * Check if a tool is allowed to execute
      */
+    /** 影响角色或包含个人资源的操作单独授权；全局放行不代表确认此类写入。 */
+    internal suspend fun checkStudioCommit(tool: AITool): ToolPermissionCheckResult {
+        val preferences = context.toolPermissionsDataStore.data.first()
+        val master = PermissionLevel.fromString(preferences[MASTER_SWITCH] ?: DEFAULT_MASTER_SWITCH)
+        val decision = preferences[toolPermissionKey(tool.name)]?.let { PermissionLevel.fromString(it) }
+        if (decision == PermissionLevel.FORBID || decision == null && master == PermissionLevel.FORBID) {
+            return ToolPermissionCheckResult.DENIED
+        }
+        if (decision == PermissionLevel.ALLOW) return ToolPermissionCheckResult.GRANTED
+        if (hasActivePermissionRequest()) return ToolPermissionCheckResult.DENIED
+        return requestPermission(tool)
+    }
+
     suspend fun checkToolPermission(tool: AITool): ToolPermissionCheckResult {
         AppLogger.d(TAG, "Starting permission check: ${tool.name}")
         

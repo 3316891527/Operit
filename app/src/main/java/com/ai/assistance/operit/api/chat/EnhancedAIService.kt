@@ -2125,6 +2125,7 @@ class EnhancedAIService private constructor(context: Context) {
                 packageManager = packageManager,
                 collector = toolOutputCountingCollector,
                 permissionSession = context.permissionSession,
+                directImageInput = config.enableDirectImageProcessing,
                 toolExposureMode = ToolExposureMode.resolve(config.apiProviderType),
                 callerName = characterName,
                 callerChatId = chatId,

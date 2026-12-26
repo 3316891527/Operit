@@ -425,7 +425,12 @@ private fun buildRuntimeToolCallScript(): String {
                     result && typeof result === 'object' && Object.prototype.hasOwnProperty.call(result, 'data')
                         ? result.data
                         : undefined;
-                return createUserFacingError(message, detailData);
+                var failure = createUserFacingError(message, detailData);
+                if (detailData && detailData.api_version === 1 && typeof detailData.action === 'string' &&
+                    typeof detailData.code === 'string' && Array.isArray(detailData.diagnostics)) {
+                    Object.defineProperty(failure, '__operitStudioFailure', { value: detailData });
+                }
+                return failure;
             }
 
             function parseToolResult(result, isError) {

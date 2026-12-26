@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.theme.script
+package com.ai.assistance.operit.core.theme.studio
 
 import com.ai.assistance.operit.core.tools.javascript.QuickJsNativeRuntime
 import com.ai.assistance.operit.data.theme.script.forMode
