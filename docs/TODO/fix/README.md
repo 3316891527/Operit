@@ -4,6 +4,7 @@
 - [深色主题正文继承](readable-content-color/index.md)
 - [工作区文本编码与大文件打开](workspace-text-io/index.md)
 - [长工具回合：内存与气泡更新](chat-long-tool-rounds/index.md)
+- [工具参数生成计数](tool-argument-count/index.md)
 
 - [Token 统计样本与来源覆盖](token-stats-sample-coverage/index.md)
 

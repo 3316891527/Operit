@@ -34,6 +34,10 @@ import com.ai.assistance.operit.ui.common.markdown.StreamMarkdownRenderer
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPluginRegistry
 import com.ai.assistance.operit.ui.common.markdown.lazy.rememberMarkdownCardValue
 import com.ai.assistance.operit.ui.common.markdown.lazy.splitPlainMarkdownNode
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.toolDisplayName
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.isToolRequestClosed
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.rememberToolArgumentLabel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.FileDiff
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.FileDiffDisplay
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.rendering.tooltiming.LocalToolTimingIndex
@@ -53,7 +57,16 @@ internal fun WaifuProcessToolCard(
     val request = call.requestIndex?.let { nodes[it].content }
     val result = call.resultIndex?.let { nodes[it].content }
     // 大参数只随请求变化解析，逐步到达的结果不会反复复制同一份参数。
-    val requestContent = remember(request) { waifuToolContent(request, null) }
+    val pending = request?.takeIf { result == null && !isToolRequestClosed(it) }
+    val rawName = pending?.let { ChatMarkupRegex.extractOpeningTagAttribute(it, "name") }.orEmpty()
+    val requestContent = remember(request, pending) {
+        // 生成中不为摘要反复解析尚未完成的长命令；展开详情仍可读取原文。
+        if (pending != null) {
+            WaifuToolContent(toolDisplayName(rawName, pending), "", "", false, null)
+        } else {
+            waifuToolContent(request, null)
+        }
+    }
     val resultContent = remember(result) { waifuToolContent(null, result) }
     val content = resultContent.copy(
         name = if (request != null) requestContent.name else resultContent.name,
@@ -62,6 +75,7 @@ internal fun WaifuProcessToolCard(
     val requestStatus = call.requestIndex?.let { LocalToolTimingIndex.current.toolStatus(it) }
     val normalizedStatus = content.status?.lowercase()
     val state = when {
+        pending != null -> rememberToolArgumentLabel(rawName, pending)
         normalizedStatus == "success" -> stringResource(R.string.success)
         normalizedStatus == "error" -> stringResource(R.string.failed)
         content.status != null -> content.status
