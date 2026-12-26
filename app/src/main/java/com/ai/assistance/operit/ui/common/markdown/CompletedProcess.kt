@@ -5,10 +5,8 @@ import com.ai.assistance.operit.util.markdown.MarkdownFence
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 
-/** 有尾答时沿用原回复用时；只有过程里夹着普通正文时，顶部才可折叠。 */
-internal data class CompletedResponseProcess(val foldEnd: Int?) {
-    fun showsHeader(durationMs: Long): Boolean = foldEnd != null || durationMs > 0L
-}
+/** 折叠区只覆盖尾答之前的过程；标题与折叠范围一起出现。 */
+internal data class CompletedResponseProcess(val foldEnd: Int)
 
 internal fun completedResponseProcess(
     nodes: List<MarkdownNodeStable>,
@@ -47,7 +45,7 @@ internal fun completedResponseProcess(
     }
     // 没有真实尾答时（例如在卡片等待输入），过程仍应可见。
     if (lastActivity < 0 || !hasAnswer || (!hasProgressBody && !hasVisibleActivity)) return null
-    return CompletedResponseProcess(foldEnd = if (hasProgressBody) tailStart - 1 else null)
+    return CompletedResponseProcess(foldEnd = tailStart - 1)
 }
 
 private enum class ResponseProcessRole { ACTIVITY, THINKING, BODY, CARD, OTHER }

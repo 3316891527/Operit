@@ -169,6 +169,15 @@ class ChatViewModel(context: Context) : ViewModel() {
     private var voiceStateCollectionJob: Job? = null
     private var speechPlaybackJob: Job? = null
     private val speechSubmissionOrder = TtsSubmissionOrder()
+    internal data class ReadingExcerpt(val chatId: String?, val role: String, val text: String)
+    private val pendingExcerpts = linkedMapOf<TtsSubmissionOrder.Turn, ReadingExcerpt>()
+    private val _readingExcerpt = MutableStateFlow<ReadingExcerpt?>(null)
+    internal val readingExcerpt: StateFlow<ReadingExcerpt?> = _readingExcerpt.asStateFlow()
+
+    private fun clearReadingExcerpt() {
+        pendingExcerpts.clear()
+        _readingExcerpt.value = null
+    }
     private var speechControlsHideJob: Job? = null
     private val speechServiceProfiles = SpeechServiceProfilesPreferences(context)
     private val activePromptManager = ActivePromptManager.getInstance(context)
@@ -3238,6 +3247,18 @@ class ChatViewModel(context: Context) : ViewModel() {
         speechControlsHideJob = null
     }
 
+    private fun scheduleSpeechControlsHide() {
+        if (_isPlaying.value || !_isSpeechSessionActive.value || _isSpeechPaused.value || pendingExcerpts.isNotEmpty()) return
+        if (speechControlsHideJob?.isActive == true) return
+        speechControlsHideJob = viewModelScope.launch {
+            delay(3000)
+            if (!_isPlaying.value && !_isSpeechPaused.value && pendingExcerpts.isEmpty()) {
+                _isSpeechSessionActive.value = false
+                clearReadingExcerpt()
+            }
+        }
+    }
+
     private fun observeVoiceState(service: TtsService) {
         voiceStateCollectionJob?.cancel()
         cancelSpeechControlsHide("observeVoiceState.restart provider=${service::class.java.simpleName}")
@@ -3248,31 +3269,22 @@ class ChatViewModel(context: Context) : ViewModel() {
                     event = "speakingStateFlow",
                     extra = "provider=${service::class.java.simpleName} emitted=$isSpeaking"
                 )
-                if (isSpeaking || !_isSpeechSessionActive.value || _isSpeechPaused.value || isAutoReadEnabled.value) {
+                // 自动朗读是后续消息的偏好，不是本次播放仍在进行的信号。
+                if (isSpeaking || !_isSpeechSessionActive.value || _isSpeechPaused.value) {
                     cancelSpeechControlsHide(
                         "stateChanged provider=${service::class.java.simpleName} emitted=$isSpeaking"
                     )
                     return@collect
                 }
 
-                cancelSpeechControlsHide("reschedule provider=${service::class.java.simpleName}")
-                logSpeechState("scheduleHide", "reason=idle provider=${service::class.java.simpleName} delayMs=3000")
-                speechControlsHideJob = viewModelScope.launch {
-                    delay(3000)
-                    if (!_isPlaying.value && _isSpeechSessionActive.value && !_isSpeechPaused.value && !isAutoReadEnabled.value) {
-                        _isSpeechSessionActive.value = false
-                        logSpeechState("hideControls", "reason=idleTimeout provider=${service::class.java.simpleName}")
-                    } else {
-                        logSpeechState("skipHide", "reason=stateChangedDuringDelay provider=${service::class.java.simpleName}")
-                    }
-                }
+                scheduleSpeechControlsHide()
             }
         }
     }
 
     /** 手动朗读使用当前消息片段；编辑后的片段由消息模型统一解析。 */
     fun speakMessage(message: ChatMessage) {
-        speakMessage(message.resolvedSections(), interrupt = true)
+        speakMessage(message.resolvedSections(), interrupt = true, role = message.roleName)
     }
 
     fun speakMessage(message: String) {
@@ -3284,7 +3296,8 @@ class ChatViewModel(context: Context) : ViewModel() {
         speakMessage(MessageSectionCodec.parse(message), interrupt)
     }
 
-    private fun speakMessage(sections: List<MessageSection>, interrupt: Boolean) {
+    private fun speakMessage(sections: List<MessageSection>, interrupt: Boolean, role: String = "") {
+        val owner = currentChatId.value
         val submission = speechSubmissionOrder.reserve(interrupt)
         if (interrupt) {
             speechPlaybackJob?.cancel()
@@ -3293,8 +3306,10 @@ class ChatViewModel(context: Context) : ViewModel() {
         speechPlaybackJob = viewModelScope.launch {
             try {
                 if (!submission.awaitTurn()) return@launch
+                if (interrupt) clearReadingExcerpt()
                 cancelSpeechControlsHide("newSpeak")
                 val currentVoiceService = ensureActiveVoiceService()
+                if (!submission.awaitTurn()) return@launch
                 _isSpeechSessionActive.value = true
                 if (interrupt) _isSpeechPaused.value = false
                 logSpeechState(
@@ -3325,8 +3340,13 @@ class ChatViewModel(context: Context) : ViewModel() {
                 }
 
                 if (!submission.awaitTurn()) return@launch
+                fun showExcerpt(text: String) {
+                    pendingExcerpts[submission] = ReadingExcerpt(owner, role, text.take(128).trim())
+                    _readingExcerpt.value = pendingExcerpts.values.first()
+                }
                 if (currentVoiceService is PrefetchingTtsService) {
                     // 整段文本一次交给云端队列；入队后立即放行后续流式分句，仍等待本段播放结果。
+                    showExcerpt(cleanMessage)
                     val success = coroutineScope {
                         val playback = async(start = CoroutineStart.UNDISPATCHED) {
                             currentVoiceService.speak(cleanMessage, interrupt, rate = null, pitch = null)
@@ -3354,6 +3374,8 @@ class ChatViewModel(context: Context) : ViewModel() {
                         TAG,
                         "speech[segmentSpeak] index=$index/${segments.lastIndex} interrupt=${if (isFirstSegment) interrupt else false} len=${segment.length} preview=\"${speechPreview(segment)}\""
                     )
+                    if (!submission.awaitTurn()) return@launch
+                    showExcerpt(segment)
                     val success = currentVoiceService.speak(
                         text = segment,
                         interrupt = if (isFirstSegment) interrupt else false,
@@ -3381,7 +3403,11 @@ class ChatViewModel(context: Context) : ViewModel() {
                     OKToast.error(context, context.getString(R.string.chat_speak_message_failed, e.message ?: "Unknown error")).show()
                 }
             } finally {
+                if (pendingExcerpts.remove(submission) != null && pendingExcerpts.isNotEmpty()) {
+                    _readingExcerpt.value = pendingExcerpts.values.first()
+                }
                 submission.markSubmitted()
+                scheduleSpeechControlsHide()
             }
         }
     }
@@ -3393,6 +3419,7 @@ class ChatViewModel(context: Context) : ViewModel() {
             try {
                 logSpeechState("stopSpeaking.request")
                 cancelSpeechControlsHide("stopSpeaking")
+                clearReadingExcerpt()
                 speechPlaybackJob?.cancel()
                 speechPlaybackJob = null
                 ensureActiveVoiceService()?.stop()

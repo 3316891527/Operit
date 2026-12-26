@@ -102,6 +102,22 @@ internal class ThemeStudioState(
     var resourceFilter by mutableStateOf("all")
     var resourceQuery by mutableStateOf("")
     var resourceList by mutableStateOf(false)
+
+    val canGoUpInResources: Boolean
+        get() = workspace == StudioWorkspace.Resources && currentFolder != "assets"
+
+    fun openResourceFolder(folder: String) {
+        currentFolder = folder
+        resourceQuery = ""
+        resourceFilter = "all"
+    }
+
+    fun navigateUpInResources(): Boolean {
+        if (!canGoUpInResources) return false
+        openResourceFolder(currentFolder.substringBeforeLast('/'))
+        return true
+    }
+
     var sourceFile by mutableStateOf("theme.json")
         private set
     var sourceText by mutableStateOf("")

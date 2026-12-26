@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ai.assistance.operit.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -71,7 +73,7 @@ class CardFormContentAndroidTest {
         compose.runOnIdle { assertEquals(source, copied) }
     }
 
-    @Test fun invalidResourcesHaveNoActionsAndMediaStartsWithSourcePrompt() {
+    @Test fun invalidImagesOnlyOfferDetailsAndMediaStartsWithSourcePrompt() {
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalCardBrowse provides true) {
@@ -84,9 +86,13 @@ class CardFormContentAndroidTest {
             }
         }
         compose.onNodeWithText("文件").assertHasNoClickAction()
-        compose.onNodeWithText("无效图片").assertHasNoClickAction()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNode(hasText("试听") and hasText("example.org")).assertHasClickAction()
-        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(2)
+        compose.onNodeWithText(context.getString(R.string.image_load_failed)).performClick()
+        compose.onNodeWithText(context.getString(R.string.a2ui_bad_url)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.a2ui_retry_media)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.common_close)).performClick()
     }
 
     @Test fun pressableCodeDoesNotInstallNestedActions() {

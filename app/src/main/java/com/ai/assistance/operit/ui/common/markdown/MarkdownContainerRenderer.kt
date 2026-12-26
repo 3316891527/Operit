@@ -114,9 +114,9 @@ internal fun MarkdownContainerRenderer(
             }
         }
         MarkdownProcessorType.HTML_BLOCK -> {
-            HtmlPreviewRenderer(
+            InlineHtmlPreview(
                 code = "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" + node.content,
-                modifier = Modifier.fillMaxWidth().height(180.dp).padding(vertical = 2.dp),
+                enableDialogs = enableDialogs,
             )
         }
         else -> error("Unsupported Markdown container: ${node.type}")

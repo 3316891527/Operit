@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">Lendo em voz alta</string>
+    <string name="message_speech_paused">Em pausa</string>
+    <string name="message_image_chat">Esta prévia pertence a outra conversa. Abra a conversa original.</string>
+    <string name="message_image_expired">A referência da prévia local expirou. Gere outra prévia a partir do projeto original. A expiração não exclui o projeto.</string>
+    <string name="message_image_missing">A imagem em cache não foi encontrada. Gere outra prévia a partir do projeto original.</string>
+</resources>

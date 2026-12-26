@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
+import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -86,6 +90,33 @@ class EnhancedTableBlockAndroidTest {
         composeTestRule.waitForIdle()
         val afterSecondSwipe = table.captureToImage().asAndroidBitmap()
         assertFalse(afterStreamingUpdate.sameAs(afterSecondSwipe))
+    }
+
+    @Test
+    fun richLinkWinsTapInsideClickableBubbleButNeverWinsDragOrLongPress() {
+        val description = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.table_block)
+        val opened = mutableListOf<String>()
+        var parentClicks = 0
+        composeTestRule.setContent {
+            MaterialTheme {
+                Column(Modifier.width(210.dp).clickable { parentClicks++ }.verticalScroll(rememberScrollState())) {
+                    EnhancedTableBlock(
+                        tableContent = "| [**查看文件**](https://example.org/file) | long long long long long column |\n| --- | --- |\n| other | text |",
+                        onLinkClick = { opened.add(it) },
+                    )
+                    Spacer(Modifier.height(700.dp))
+                }
+            }
+        }
+        val table = composeTestRule.onNodeWithContentDescription(description, useUnmergedTree = true)
+        table.performTouchInput { click(Offset(25.dp.toPx(), 26.dp.toPx())) }
+        composeTestRule.runOnIdle {
+            assertEquals(listOf("https://example.org/file"), opened)
+            assertEquals(0, parentClicks)
+        }
+        table.performTouchInput { longClick(Offset(25.dp.toPx(), 26.dp.toPx())) }
+        table.performTouchInput { swipe(Offset(45.dp.toPx(), 26.dp.toPx()), Offset(1f, 26.dp.toPx()), 400L) }
+        composeTestRule.runOnIdle { assertEquals(1, opened.size) }
     }
 
     private companion object {

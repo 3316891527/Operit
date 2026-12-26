@@ -16,7 +16,15 @@ internal class StudioMediaTurn(
         val poolId: String?,
         val display: Boolean,
         val discard: () -> Unit,
-    )
+    ) {
+        // 预览登记和发送共用同一张卡片，未授权展示的模型图片没有卡片。
+        val card: String? = if (!display) null else run {
+            val surface = "studio-" + UUID.randomUUID()
+            """{"version":"v0.9","createSurface":{"surfaceId":"$surface","catalogId":"https://operit.ai/a2ui/catalog/v1"}}
+{"version":"v0.9","updateComponents":{"surfaceId":"$surface","components":[{"id":"root","component":"Image","url":"$SCHEME${reference}","label":"Theme Studio"}]}}"""
+        }
+    }
+
     data class Output(val payload: String, val cards: List<String>)
 
     private val pending = mutableListOf<Image>()
@@ -53,11 +61,7 @@ internal class StudioMediaTurn(
             ids.forEach { append("\n<link type=\"image\" id=\"$it\"></link>") }
         }
         if (payload.length + 512 > maxChars) reject("IMAGE_DELIVERY_FAILED", "Result cannot fit all images")
-        val cards = pending.filter { it.display }.map { image ->
-            val surface = "studio-" + UUID.randomUUID()
-            """{"version":"v0.9","createSurface":{"surfaceId":"$surface","catalogId":"https://operit.ai/a2ui/catalog/v1"}}
-{"version":"v0.9","updateComponents":{"surfaceId":"$surface","components":[{"id":"root","component":"Image","url":"$SCHEME${image.reference}","label":"Theme Studio"}]}}"""
-        }
+        val cards = pending.mapNotNull { it.card }
         closed = true
         pending.clear()
         return Output(payload, cards)

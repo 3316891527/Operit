@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">朗读中</string>
+    <string name="message_speech_paused">已暂停</string>
+    <string name="message_image_chat">此预览不属于当前对话，请在生成图片的原对话中查看。</string>
+    <string name="message_image_expired">本机预览引用已失效。可从原工程重新生成预览，工程本身未因此被删除。</string>
+    <string name="message_image_missing">本机已找不到这张缓存图片。请从原工程重新生成预览。</string>
+</resources>

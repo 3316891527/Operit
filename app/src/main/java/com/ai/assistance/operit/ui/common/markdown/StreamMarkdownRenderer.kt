@@ -1349,17 +1349,20 @@ internal fun UnifiedMarkdownCanvas(
         is MarkdownGroupedItem.Group -> item.endIndexInclusive
     }
     // 只观察当前文档的顶层节点，嵌套渲染器不会覆盖目录。
-    CompositionLocalProvider(LocalMarkdownOutline provides null, LocalMarkdownAnchorRegistry provides anchors) {
+    val photos = remember(nodes.toList(), processEnd, processExpanded) {
+        val shown = if (processEnd != null && !processExpanded) (processEnd + 1..nodes.lastIndex).toSet() else null
+        MessageImages(nodes.toList(), shown)
+    }
+    CompositionLocalProvider(LocalMarkdownOutline provides null, LocalMarkdownAnchorRegistry provides anchors,
+        LocalMessageImages provides photos) {
     nodeGrouper.RenderScope(nodes) {
     Column(modifier = modifier) {
-        if (responseProcess?.showsHeader(responseDurationMs) == true) {
+        if (processEnd != null && processId != null) {
             ResponseActivityHeader(
                 durationMs = responseDurationMs,
                 expanded = processExpanded,
                 textColor = textColor,
-                onClick = if (processEnd != null && processId != null) {
-                    { ResponseProcessExpansionState.toggle(processChatId, processId) }
-                } else null,
+                onClick = { ResponseProcessExpansionState.toggle(processChatId, processId) },
             )
         }
         val renderItem: @Composable (MarkdownGroupedItem) -> Unit = render@{ item ->

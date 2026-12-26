@@ -13,8 +13,8 @@ static Groups parse(const std::u16string& source, bool block, size_t split) {
     MarkdownSession* session = block ? createMarkdownBlockSession() : createMarkdownInlineSession();
     Groups groups;
     bool boundary = true;
-    auto push = [&](size_t start, size_t count) {
-        auto segments = markdownSessionPush(session, reinterpret_cast<const jchar*>(source.data() + start), static_cast<int>(count));
+    auto push = [&](size_t start, size_t count, bool endOfInput) {
+        auto segments = markdownSessionPush(session, reinterpret_cast<const jchar*>(source.data() + start), static_cast<int>(count), endOfInput);
         for (const auto& segment : segments) {
             if (segment.type < 0) { boundary = true; continue; }
             if (segment.start < 0 || segment.end < segment.start || static_cast<size_t>(segment.end) > source.size()) std::abort();
@@ -23,8 +23,8 @@ static Groups parse(const std::u16string& source, bool block, size_t split) {
             boundary = false;
         }
     };
-    push(0, split);
-    push(split, source.size() - split);
+    push(0, split, false);
+    push(split, source.size() - split, true);
     destroyMarkdownSession(session);
     return groups;
 }
@@ -49,6 +49,14 @@ int main() {
         {u"```text\n\\*literal\\* ==code==\n```\nAfter\n", true},
         {u"[ordinary] text and [link](a.png)\n", false},
         {u"literal \\<tool/> and \\*stars\\*\n", true},
+        {u"[**下载文件**](sandbox:/mnt/data/demo.html)\n", false},
+        {u"[`示例`](https://example.org/a_(b)) [第二条](#next)\n", false},
+        {u"[普通]**强调** [**加粗**] [链接](a)\n", false},
+        {u"`[不可点击](doc.md)` [可点击](path)\n", false},
+        {u"前缀 [**强调**]", false},
+        {u"前缀 [文字", false},
+        {u"[单元格]", false},
+        {u"[1][2](https://example.org)", false},
     };
     size_t chunkChecks = 0;
     for (const auto& [source, block] : fixtures) {
@@ -77,5 +85,16 @@ int main() {
     require(contains(parse(fixtures[8].first, false, 0), 12, u"[link](a.png)"), "普通方括号不能吞掉后续链接");
     const auto escapedHtml = parse(fixtures[9].first, true, 0);
     require(std::none_of(escapedHtml.begin(), escapedHtml.end(), [](const auto& value) { return value.first == 8; }), "转义的 HTML 起始符不能变成 XML");
+    require(contains(parse(fixtures[10].first, false, 0), 12, u"[**下载文件**](sandbox:/mnt/data/demo.html)"), "标签里的粗体不能抢走整个链接");
+    const auto rich = parse(fixtures[11].first, false, 0);
+    require(contains(rich, 12, u"[`示例`](https://example.org/a_(b))") && contains(rich, 12, u"[第二条](#next)"), "代码标签与相邻链接各自保持完整");
+    const auto ordinary = parse(fixtures[12].first, false, 0);
+    require(contains(ordinary, 9, u"强调") && contains(ordinary, 9, u"加粗") && contains(ordinary, 12, u"[链接](a)"), "非链接方括号不妨碍普通行内排版");
+    const auto quotedLink = parse(fixtures[13].first, false, 0);
+    require(contains(quotedLink, 11, u"[不可点击](doc.md)") && contains(quotedLink, 12, u"[可点击](path)"), "代码中的链接保持原文");
+    require(contains(parse(fixtures[14].first, false, 0), 9, u"强调"), "末尾普通括号内仍应排版");
+    require(contains(parse(fixtures[15].first, false, 0), 17, fixtures[15].first), "不能吞掉未闭合的标签");
+    require(contains(parse(fixtures[16].first, false, 0), 17, fixtures[16].first), "单元格以普通括号结尾");
+    require(contains(parse(fixtures[17].first, false, 0), 12, u"[2](https://example.org)"), "相邻标签互不吞并");
     std::cout << "Native Markdown: " << fixtures.size() << " fixtures, " << chunkChecks << " chunk boundaries passed\n";
 }

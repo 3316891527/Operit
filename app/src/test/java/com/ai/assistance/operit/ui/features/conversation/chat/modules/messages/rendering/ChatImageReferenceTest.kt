@@ -70,7 +70,7 @@ class ChatImageReferenceTest {
 
     @Test fun imageIsNeitherProgressTextNorTheFinalAnswer() {
         assertNull(completedResponseProcess(parallel))
-        assertNull(checkNotNull(completedResponseProcess(parallel + body)).foldEnd)
+        assertEquals(parallel.lastIndex, checkNotNull(completedResponseProcess(parallel + body)).foldEnd)
         val grouper = ThinkToolsXmlNodeGrouper(true, toolCollapseMode = ToolCollapseMode.FULL)
         val first = grouper.group(parallel.take(3), "read").single() as MarkdownGroupedItem.Group
         assertTrue(grouper.describeGroup(first, parallel, true).autoExpand)
