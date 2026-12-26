@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">Citire cu voce tare</string>
+    <string name="message_speech_paused">În pauză</string>
+    <string name="message_image_chat">Această previzualizare aparține altei conversații. Deschide conversația inițială.</string>
+    <string name="message_image_expired">Referința previzualizării locale a expirat. Generează o nouă previzualizare din proiectul inițial. Expirarea nu șterge proiectul.</string>
+    <string name="message_image_missing">Imaginea nu mai există în memoria cache. Generează o nouă previzualizare din proiectul inițial.</string>
+</resources>

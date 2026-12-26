@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import android.content.ClipData
 import com.ai.assistance.operit.ui.common.markdown.responseProcessKey
 import com.ai.assistance.operit.ui.common.markdown.ResponseProcessExpansionState
@@ -411,6 +412,7 @@ fun ChatArea(
     }
     val tailIndex = timelineEntries.size + historyHeaderCount +
         (if (hasNewerDisplayHistory) 1 else 0) + (if (showLoadingIndicator) 1 else 0)
+    val draggingMessages by scrollState.interactionSource.collectIsDraggedAsState()
     // 流式通知、节点更新和输入栏高度只驱动这一处自动跟随，避免动画与立即滚动争用列表。
     // 展开历史卡片不触发跳到底部；窗口正在重载或用户上翻时也不抢占位置。
     LaunchedEffect(
@@ -427,7 +429,9 @@ fun ChatArea(
         lastRenderNodes?.size,
         lastRenderNodes?.lastOrNull()?.content?.length,
     ) {
-        if (!autoScrollToBottom || isLoadingDisplayWindow) return@LaunchedEffect
+        if (!autoScrollToBottom || isLoadingDisplayWindow || draggingMessages || scrollState.isScrollInProgress) {
+            return@LaunchedEffect
+        }
         if (hasNewerDisplayHistory && onShowLatestDisplayWindow != null) {
             onShowLatestDisplayWindow.invoke()
         } else if (messagesCount > 0) {

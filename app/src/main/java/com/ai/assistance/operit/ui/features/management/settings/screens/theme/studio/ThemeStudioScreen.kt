@@ -130,7 +130,13 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
         if (state.busy || !state.hasChanges) return
         scope.launch { saveDraftWithNotice() }
     }
-    fun close() { if (!state.busy) { finishEditing(); if (state.hasChanges) leaving = true else onClose() } }
+    // 工作室是独立对话框，系统返回与顶栏返回必须共用同一个目录边界。
+    fun close() {
+        if (state.busy) return
+        finishEditing()
+        if (state.navigateUpInResources()) return
+        if (state.hasChanges) leaving = true else onClose()
+    }
     LaunchedEffect(state) { state.load() }
     // 工程菜单可在设计或资源页导入脚本，重开的草稿也可能在这些页面恢复待同步原文。
     if (state.workspace != StudioWorkspace.Source && state.sourceDirty) {
@@ -205,7 +211,11 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
             Box(Modifier.fillMaxSize().background(StudioBackground).systemBarsPadding().imePadding()) {
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = ::close, enabled = !state.busy) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.studio_close)) }
+                        IconButton(onClick = ::close, enabled = !state.busy) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(
+                                if (state.canGoUpInResources) R.string.filelist_go_back else R.string.studio_close
+                            ))
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(state.project?.manifest?.studio?.name?.ifBlank { targetName } ?: targetName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(stringResource(R.string.studio_title), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

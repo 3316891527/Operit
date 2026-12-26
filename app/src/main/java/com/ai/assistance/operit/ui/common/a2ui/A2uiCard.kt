@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.a2ui
 
+import com.ai.assistance.operit.data.theme.studio.StudioImageStore
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -391,9 +392,16 @@ private fun A2uiCardContent(source: String, closed: Boolean, streaming: Boolean,
         if (waiting) {
             // Save only geometry across LazyColumn disposal, never processors or WebViews.
             // Replaying defaults and loading disk state must not collapse this slot or paint stale UI.
-            Spacer(Modifier.fillMaxWidth().height(
-                if (compatibleHeight && measuredHeight > 0) with(density) { measuredHeight.toDp() } else 48.dp
-            ))
+            // 工作室签发时已知宽高；异步校验卡片期间就占好原图和上下内边距。
+            val preview = remember(source, owner?.chatId) {
+                owner?.let { StudioImageStore.cardInfo(it.chatId, source) }
+            }
+            val slot = when {
+                compatibleHeight && measuredHeight > 0 -> with(density) { measuredHeight.toDp() }
+                preview != null && constraints.hasBoundedWidth -> studioPreviewHeight(maxWidth, preview.ratio) + 16.dp
+                else -> 48.dp
+            }
+            Spacer(Modifier.fillMaxWidth().height(slot))
         } else {
         Column(Modifier.fillMaxWidth().onSizeChanged {
             if (closed && restored && error == null && surfaceErrors.isEmpty() && it.height > 0) {

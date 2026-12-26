@@ -34,7 +34,7 @@ internal fun ResponseActivityHeader(
     durationMs: Long,
     expanded: Boolean,
     textColor: Color,
-    onClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
     val title = if (durationMs > 0L) {
         stringResource(R.string.collapse_process_duration, formatElapsedDuration(durationMs))
@@ -42,15 +42,6 @@ internal fun ResponseActivityHeader(
         stringResource(R.string.collapse_process_title)
     }
     val color = textColor.copy(alpha = 0.55f)
-    if (onClick == null) {
-        Row(
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 32.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, color = color, style = MaterialTheme.typography.labelMedium)
-        }
-        return
-    }
     val action = stringResource(
         if (expanded) R.string.collapse_process_hide else R.string.collapse_process_show
     )

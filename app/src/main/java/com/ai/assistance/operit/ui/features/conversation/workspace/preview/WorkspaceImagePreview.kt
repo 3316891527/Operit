@@ -1,13 +1,19 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.preview
 
+import com.ai.assistance.operit.ui.features.conversation.workspace.OpenFileInfo
+import com.ai.assistance.operit.ui.features.conversation.workspace.key
+import com.ai.assistance.operit.ui.features.conversation.workspace.svg.isWorkspaceSvg
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import com.ai.assistance.operit.ui.common.image.ImagePageGestures
+import com.ai.assistance.operit.ui.common.image.ImagePages
+import com.ai.assistance.operit.ui.common.image.ZoomableImageViewport
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,24 +28,17 @@ import androidx.compose.material3.Surface
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
@@ -48,13 +47,34 @@ import coil.request.ImageRequest
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.icons.SvgImageAssetDecoder
 
-private const val WORKSPACE_IMAGE_MIN_SCALE = 1f
-private const val WORKSPACE_IMAGE_DOUBLE_TAP_SCALE = 2.5f
-private const val WORKSPACE_IMAGE_MAX_SCALE = 5f
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun WorkspaceImagePages(file: OpenFileInfo, savedPage: Int?, onPage: (Int) -> Unit) {
+    val pages = remember(file) { file.imageSiblings.ifEmpty { listOf(file) } }
+    val initial = remember(file) { pages.indexOfFirst { it.key == file.key }.also { require(it >= 0) } }
+    val pager = rememberPagerState(initialPage = savedPage ?: initial, pageCount = { pages.size })
+    LaunchedEffect(pager.settledPage) { onPage(pager.settledPage) }
+    ImagePages(pager, { pages[it].key }) { index, gestures ->
+        val target = pages[index]
+        val source by rememberWorkspacePreviewFileState(target, target.environment.takeUnless { it == "android" })
+        val uri = remember(source.file) { workspacePreviewUriFromFile(source.file) }
+        WorkspaceImagePreview(
+            fileName = target.name,
+            position = if (pages.size == 1) "" else "${index + 1} / ${pages.size}",
+            gestures = gestures,
+            isSvg = target.mimeType.equals("image/svg+xml", ignoreCase = true) || isWorkspaceSvg(target.name),
+            previewUri = uri,
+            isSourceLoading = source.loading,
+            errorMessage = source.errorMessage,
+        )
+    }
+}
 
 @Composable
-internal fun WorkspaceImagePreview(
+private fun WorkspaceImagePreview(
     fileName: String,
+    position: String,
+    gestures: ImagePageGestures,
     isSvg: Boolean,
     previewUri: Uri?,
     isSourceLoading: Boolean,
@@ -62,9 +82,6 @@ internal fun WorkspaceImagePreview(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var scale by remember(previewUri) { mutableStateOf(WORKSPACE_IMAGE_MIN_SCALE) }
-    var offset by remember(previewUri) { mutableStateOf(Offset.Zero) }
-    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     val resolvedErrorMessage = errorMessage ?: context.getString(R.string.cannot_open_file, fileName)
 
     val painter =
@@ -112,8 +129,7 @@ internal fun WorkspaceImagePreview(
                             }
                         }
                     }
-                }
-                .onSizeChanged { viewportSize = it },
+                },
         contentAlignment = Alignment.Center
     ) {
         when {
@@ -128,58 +144,16 @@ internal fun WorkspaceImagePreview(
             }
 
             painter != null -> {
-                Image(
-                    painter = painter,
-                    contentDescription = fileName,
-                    contentScale = ContentScale.Fit,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clipToBounds()
-                            .pointerInput(previewUri) {
-                                detectTapGestures(
-                                    onDoubleTap = { tapOffset ->
-                                        if (scale > WORKSPACE_IMAGE_MIN_SCALE) {
-                                            scale = WORKSPACE_IMAGE_MIN_SCALE
-                                            offset = Offset.Zero
-                                        } else {
-                                            scale = WORKSPACE_IMAGE_DOUBLE_TAP_SCALE
-                                            offset =
-                                                doubleTapOffset(
-                                                    tapOffset = tapOffset,
-                                                    viewportSize = viewportSize,
-                                                    scale = WORKSPACE_IMAGE_DOUBLE_TAP_SCALE
-                                                )
-                                        }
-                                    }
-                                )
-                            }
-                            .pointerInput(previewUri) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    val nextScale =
-                                        (scale * zoom).coerceIn(
-                                            WORKSPACE_IMAGE_MIN_SCALE,
-                                            WORKSPACE_IMAGE_MAX_SCALE
-                                        )
-                                    scale = nextScale
-                                    offset =
-                                        clampImageOffset(
-                                            rawOffset = if (nextScale <= WORKSPACE_IMAGE_MIN_SCALE) Offset.Zero else offset + pan,
-                                            viewportSize = viewportSize,
-                                            scale = nextScale
-                                        )
-                                }
-                            }
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = offset.x
-                                translationY = offset.y
-                            }
-                )
+                ZoomableImageViewport(gestures, painter.intrinsicSize, doubleTapScale = 2.5f) { imageModifier ->
+                    Image(
+                        painter = painter,
+                        contentDescription = fileName,
+                        contentScale = ContentScale.Fit,
+                        modifier = imageModifier,
+                    )
+                }
             }
         }
-
         AnimatedVisibility(
             visible = isSourceLoading || (!hasImageError && isImageLoading),
             enter = fadeIn(),
@@ -198,7 +172,7 @@ internal fun WorkspaceImagePreview(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = fileName,
+                text = if (position.isEmpty()) fileName else "$position  ·  $fileName",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.bodySmall,
@@ -250,42 +224,5 @@ private fun WorkspaceImageErrorMessage(message: String, lightBackground: Boolean
         text = message,
         color = if (lightBackground) Color(0xFF202124) else Color.White,
         style = MaterialTheme.typography.bodyMedium
-    )
-}
-
-private fun clampImageOffset(
-    rawOffset: Offset,
-    viewportSize: IntSize,
-    scale: Float
-): Offset {
-    if (scale <= WORKSPACE_IMAGE_MIN_SCALE || viewportSize == IntSize.Zero) {
-        return Offset.Zero
-    }
-
-    val maxX = (viewportSize.width * (scale - 1f)) / 2f
-    val maxY = (viewportSize.height * (scale - 1f)) / 2f
-    return Offset(
-        x = rawOffset.x.coerceIn(-maxX, maxX),
-        y = rawOffset.y.coerceIn(-maxY, maxY)
-    )
-}
-
-private fun doubleTapOffset(
-    tapOffset: Offset,
-    viewportSize: IntSize,
-    scale: Float
-): Offset {
-    if (viewportSize == IntSize.Zero) {
-        return Offset.Zero
-    }
-
-    return clampImageOffset(
-        rawOffset =
-            Offset(
-                x = (viewportSize.width / 2f - tapOffset.x) * (scale - 1f),
-                y = (viewportSize.height / 2f - tapOffset.y) * (scale - 1f)
-            ),
-        viewportSize = viewportSize,
-        scale = scale
     )
 }

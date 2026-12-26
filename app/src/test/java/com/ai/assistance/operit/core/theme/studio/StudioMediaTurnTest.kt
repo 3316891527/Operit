@@ -15,10 +15,12 @@ class StudioMediaTurnTest {
     @Test fun separateRecipients() {
         for (delivery in listOf("chat", "model", "both")) {
             val turn = turn(delivery != "chat")
-            turn.stage(binding, delivery, listOf(picture(delivery)))
+            val image = picture(delivery)
+            turn.stage(binding, delivery, listOf(image))
             val out = checkNotNull(turn.finish("{}", 64000) { true })
             assertEquals(if (delivery == "chat") emptyList<String>() else listOf("image1"), MediaLinkParser.extractImageLinkIds(out.payload))
             assertEquals(delivery != "model", out.cards.isNotEmpty())
+            assertEquals(image.card, out.cards.singleOrNull())
             assertFalse(out.payload.contains(StudioMediaTurn.SCHEME))
             out.cards.forEach { assertTrue(MediaLinkParser.extractImageLinkIds(it).isEmpty()) }
             assertNull(turn.finish("{}", 64000) { true })

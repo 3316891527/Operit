@@ -58,7 +58,9 @@ internal class AdvancedCardComponent(override val name: String) : A2uiComponent 
             if (A2uiProtocol.safeUrl(link)) dispatchAction(mapOf("event" to mapOf("name" to "open_url", "context" to mapOf("url" to link))))
         }
         when (name) {
-            "Image", "Video", "Audio" -> CardMedia(name, link, title, modifier)
+            "Image", "Video", "Audio" -> CompositionLocalProvider(LocalCardBrowse provides browse) {
+                CardMedia(name, link, title, modifier)
+            }
             "RichText" -> CardRichText(properties.bind(runs) as? List<*> ?: emptyList<Any>(), modifier) { if (browse) open(it) }
             "Chart" -> {
                 val raw = properties.bind(series)

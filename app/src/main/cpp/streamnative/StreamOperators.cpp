@@ -136,12 +136,13 @@ class MarkdownSession {
 public:
     explicit MarkdownSession(std::vector<PluginEntry> plugins)
             : plugins_(std::move(plugins)) {
-        for (auto& e : plugins_) {
-            e.plugin->initPlugin();
+        for (int i = 0; i < static_cast<int>(plugins_.size()); ++i) {
+            plugins_[i].plugin->initPlugin();
+            if (plugins_[i].tag == MD_LINK) linkIndex_ = i;
         }
     }
 
-    std::vector<Segment> push(const jchar* chars, int len) {
+    std::vector<Segment> push(const jchar* chars, int len, bool endOfInput) {
         std::vector<Segment> out;
         out.reserve(64);
 
@@ -149,6 +150,18 @@ public:
         int runStart = -1;
         int runEnd = -1;
 
+        auto releaseLabel = [&](int replayEnd) {
+            // 普通方括号只提交首字符，内部仍按普通行内格式处理。已判定的范围只重放一次。
+            emitIndex(out, MD_PLAIN_TEXT, evalStartGlobal_, runTag, runStart, runEnd);
+            replayUntil_ = replayEnd;
+            for (int i = static_cast<int>(evaluationBuffer_.size()) - 1; i > 0; --i) {
+                pendingChars_.push_front({evaluationBuffer_[i], evalStartGlobal_ + i});
+            }
+            evaluationBuffer_.clear();
+            evaluationEmitMask_.clear();
+            evalStartGlobal_ = -1;
+            plugins_[linkIndex_].plugin->reset();
+        };
         auto processOne = [&](char16_t c, bool atStartOfLine, int forcedGlobalIndex) {
             const int globalIndex = (forcedGlobalIndex >= 0) ? forcedGlobalIndex : globalOffset_;
             if (forcedGlobalIndex < 0) {
@@ -231,14 +244,23 @@ public:
             }
 
             evaluationBuffer_.push_back(c);
+            // 行内链接的标签也允许粗体和代码。先确认外层 ](，再由排版器递归解析标签。
+            const bool tryingLabel = linkIndex_ >= 0 && evalStartGlobal_ >= replayUntil_ &&
+                    evaluationBuffer_.front() == u'[';
             uint32_t emitMask = 0;
 
             int successful = -1;
             for (int pi = 0; pi < static_cast<int>(plugins_.size()); pi++) {
+                if (tryingLabel && pi != linkIndex_) continue;
+                if (pi == linkIndex_ && globalIndex < replayUntil_) continue;
                 const bool se = plugins_[pi].plugin->processChar(c, atStartOfLine);
                 if (se) {
                     emitMask |= (1u << static_cast<uint32_t>(pi));
                 }
+            }
+            if (tryingLabel && plugins_[linkIndex_].plugin->state() == PluginState::IDLE) {
+                releaseLabel(globalIndex);
+                return;
             }
             evaluationEmitMask_.push_back(emitMask);
 
@@ -329,7 +351,14 @@ public:
         bool atStartOfLine = atStartOfLine_;
 
         int i = 0;
-        while (i < len || !pendingChars_.empty()) {
+        while (true) {
+            if (i == len && pendingChars_.empty()) {
+                // 只有完整输入结束才可判定末尾的方括号不是链接，不能把任意分片末尾当作结束。
+                if (!endOfInput || linkIndex_ < 0 || evaluationBuffer_.empty() ||
+                    evaluationBuffer_.front() != u'[' || evalStartGlobal_ < replayUntil_) break;
+                releaseLabel(globalOffset_);
+                if (pendingChars_.empty()) break;
+            }
             char16_t c;
             int forcedIndex = -1;
 
@@ -367,6 +396,8 @@ private:
     };
 
     std::vector<PluginEntry> plugins_;
+    int linkIndex_ = -1;
+    int replayUntil_ = 0;
 
     int globalOffset_ = 0;
     bool atStartOfLine_ = true;
@@ -436,11 +467,11 @@ void destroyMarkdownSession(MarkdownSession* session) {
     delete session;
 }
 
-std::vector<Segment> markdownSessionPush(MarkdownSession* session, const jchar* chars, int len) {
-    if (session == nullptr || chars == nullptr || len <= 0) {
+std::vector<Segment> markdownSessionPush(MarkdownSession* session, const jchar* chars, int len, bool endOfInput) {
+    if (session == nullptr || (len > 0 && chars == nullptr) || len < 0) {
         return {};
     }
-    return session->push(chars, len);
+    return session->push(chars, len, endOfInput);
 }
 
 std::vector<Segment> splitByXml(const jchar* chars, int len) {

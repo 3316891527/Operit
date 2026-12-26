@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import androidx.compose.ui.test.assertIsDisplayed
 import android.graphics.Paint
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +41,23 @@ import org.junit.runner.RunWith
 class EnhancedCodeBlockAndroidTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun inlineHtmlOpensAndClosesWithoutReplacingItsBubble() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val enabled = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme { InlineHtmlPreview("<p>内容</p>", enabled.value) }
+        }
+        val open = context.getString(R.string.common_fullscreen_preview)
+        val close = context.getString(R.string.common_exit_fullscreen)
+        compose.onNodeWithContentDescription(open).performClick()
+        compose.onNodeWithContentDescription(close).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(close).assertDoesNotExist()
+        compose.onNodeWithContentDescription(open).assertIsDisplayed()
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithContentDescription(open).assertDoesNotExist()
+    }
 
     @Test
     fun emptyAndLongLanguageLabelsKeepActionsAtTheSameRightEdge() {

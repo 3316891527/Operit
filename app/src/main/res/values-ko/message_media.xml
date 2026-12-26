@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message_speech_playing">읽는 중</string>
+    <string name="message_speech_paused">일시 정지됨</string>
+    <string name="message_image_chat">이 미리보기는 다른 대화에 속합니다. 원래 대화에서 확인하세요.</string>
+    <string name="message_image_expired">기기의 미리보기 참조가 만료되었습니다. 원래 프로젝트에서 다시 생성하세요. 만료되어도 프로젝트는 삭제되지 않습니다.</string>
+    <string name="message_image_missing">캐시 이미지를 찾을 수 없습니다. 원래 프로젝트에서 미리보기를 다시 생성하세요.</string>
+</resources>

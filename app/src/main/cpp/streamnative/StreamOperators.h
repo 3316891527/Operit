@@ -15,6 +15,6 @@ MarkdownSession* createMarkdownBlockSession();
 MarkdownSession* createMarkdownInlineSession();
 void destroyMarkdownSession(MarkdownSession* session);
 
-std::vector<Segment> markdownSessionPush(MarkdownSession* session, const jchar* chars, int len);
+std::vector<Segment> markdownSessionPush(MarkdownSession* session, const jchar* chars, int len, bool endOfInput = false);
 
 } // namespace streamnative

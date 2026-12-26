@@ -56,8 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.ImagePreviewTransform
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.transformImagePreview
+import com.ai.assistance.operit.ui.common.image.ImagePreviewTransform
+import com.ai.assistance.operit.ui.common.image.transformImagePreview
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import kotlinx.coroutines.Dispatchers

@@ -97,7 +97,7 @@ internal fun StudioResources(state: ThemeStudioState, onImport: () -> Unit) {
             val segments = state.currentFolder.split('/')
             segments.forEachIndexed { index, name ->
                 if (index > 0) Text("›", Modifier.align(Alignment.CenterVertically))
-                TextButton(onClick = { state.currentFolder = segments.take(index + 1).joinToString("/"); state.resourceQuery = ""; state.resourceFilter = "all" }) { Text(if (index == 0) stringResource(R.string.studio_resources) else name) }
+                TextButton(onClick = { state.openResourceFolder(segments.take(index + 1).joinToString("/")) }) { Text(if (index == 0) stringResource(R.string.studio_resources) else name) }
             }
         }
         SecondaryScrollableTabRow(selectedTabIndex = listOf("all", "image", "icon", "font").indexOf(state.resourceFilter), edgePadding = 12.dp, containerColor = StudioBackground, contentColor = TabRowDefaults.primaryContentColor) {
@@ -111,7 +111,7 @@ internal fun StudioResources(state: ThemeStudioState, onImport: () -> Unit) {
         } else if (state.resourceList) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                 items(folders, key = { "folder:$it" }) { path ->
-                    Row(Modifier.fillMaxWidth().clickable { state.currentFolder = path }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Folder, null, tint = StudioAccent); Text(path.substringAfterLast('/'), Modifier.weight(1f).padding(horizontal = 12.dp)); IconButton(onClick = { folderMenu = path }) { Icon(Icons.Default.MoreVert, null) } }
+                    Row(Modifier.fillMaxWidth().clickable { state.openResourceFolder(path) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Folder, null, tint = StudioAccent); Text(path.substringAfterLast('/'), Modifier.weight(1f).padding(horizontal = 12.dp)); IconButton(onClick = { folderMenu = path }) { Icon(Icons.Default.MoreVert, null) } }
                     HorizontalDivider(color = StudioLine)
                 }
                 items(files, key = { it.first }) { (id, path) ->
@@ -127,7 +127,7 @@ internal fun StudioResources(state: ThemeStudioState, onImport: () -> Unit) {
             LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(folders, key = { "folder:$it" }) { path ->
                     Column {
-                        Box(Modifier.fillMaxWidth().aspectRatio(1.15f).border(1.dp, StudioLine, RoundedCornerShape(8.dp)).background(StudioPanel, RoundedCornerShape(8.dp)).clickable { state.currentFolder = path }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, null, Modifier.size(42.dp), tint = StudioAccent) }
+                        Box(Modifier.fillMaxWidth().aspectRatio(1.15f).border(1.dp, StudioLine, RoundedCornerShape(8.dp)).background(StudioPanel, RoundedCornerShape(8.dp)).clickable { state.openResourceFolder(path) }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, null, Modifier.size(42.dp), tint = StudioAccent) }
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(path.substringAfterLast('/'), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall); IconButton(onClick = { folderMenu = path }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, null, Modifier.size(17.dp)) } }
                     }
                 }

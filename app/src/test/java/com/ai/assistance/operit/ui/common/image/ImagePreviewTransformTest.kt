@@ -1,4 +1,5 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images
+package com.ai.assistance.operit.ui.common.image
+
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size

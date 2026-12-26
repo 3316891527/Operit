@@ -89,12 +89,24 @@ class StudioCommandPreviewTest {
             for (frame in frames) {
                 val id = checkNotNull(frame.text("image_id"))
                 assertNull(StudioImageStore.preview("other-chat", id))
+                assertNull(StudioImageStore.aspectRatio("other-chat", id))
+                assertEquals(StudioImageStore.Lookup.OtherChat, StudioImageStore.lookup("other-chat", id))
                 val file = checkNotNull(StudioImageStore.preview(turn.chatId, id))
                 val image = checkNotNull(BitmapFactory.decodeFile(file.path))
                 try {
                     assertEquals(listOf(0, 0, image.width, image.height), frame.getValue("rect_px").jsonArray.map { it.jsonPrimitive.int })
                     assertTrue(image.width in 1..360 && image.height in 1 until 720)
+                    assertEquals(image.width.toFloat() / image.height,
+                        checkNotNull(StudioImageStore.aspectRatio(turn.chatId, id)), .001f)
                 } finally { image.recycle() }
+            }
+            val output = checkNotNull(turn.finish("{}", 64000) { true })
+            assertEquals(frames.size, output.cards.size)
+            output.cards.forEachIndexed { index, source ->
+                val info = checkNotNull(StudioImageStore.cardInfo(turn.chatId, source))
+                assertEquals(frames[index].text("image_id"), info.reference)
+                assertNull(StudioImageStore.cardInfo("other-chat", source))
+                assertNull(StudioImageStore.cardInfo(turn.chatId, source + "!"))
             }
         } finally { turn.close(); root.deleteRecursively() }
     }

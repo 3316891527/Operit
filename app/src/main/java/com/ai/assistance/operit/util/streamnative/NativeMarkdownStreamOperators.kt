@@ -111,17 +111,19 @@ private fun <T> Stream<T>.nativeMarkdownSplitBySessionCore(
                                 activeTag = null
                             }
 
-                            suspend fun flushDelta() {
+                            suspend fun flushDelta(endOfInput: Boolean = false) {
                                 // 原生解析和分组发布共用一把锁，定时刷新不能越过上游刷新。
                                 flushMutex.withLock {
                                     val delta = mutex.withLock {
-                                        if (deltaBuffer.isEmpty()) {
+                                        if (deltaBuffer.isEmpty() && !endOfInput) {
                                             null
                                         } else {
                                             deltaBuffer.toString().also { deltaBuffer.setLength(0) }
                                         }
                                     } ?: return
-                                    val segments = withContext(Dispatchers.Default) { session.push(delta) }
+                                    val segments = withContext(Dispatchers.Default) {
+                                        if (endOfInput) session.finish(delta) else session.push(delta)
+                                    }
                                     if (segments.isEmpty()) return
 
                                     data class Action(val type: MarkdownProcessorType?, val text: String?)
@@ -194,7 +196,7 @@ private fun <T> Stream<T>.nativeMarkdownSplitBySessionCore(
                                     }
                                     if (noBatching || shouldFlush) flushDelta()
                                 }
-                                flushDelta()
+                                flushDelta(endOfInput = true)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

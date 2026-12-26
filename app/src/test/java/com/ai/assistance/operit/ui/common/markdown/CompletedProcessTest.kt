@@ -22,15 +22,14 @@ class CompletedProcessTest {
         val nodes = listOf(text("Checking"), tool, text("Investigating"), result,
             node(MarkdownProcessorType.HEADER, "# Final heading"), answer, text("Second paragraph"))
         assertEquals(CompletedResponseProcess(foldEnd = 3), completedResponseProcess(nodes))
-        assertTrue(completedResponseProcess(nodes)!!.showsHeader(0))
     }
 
-    @Test fun reasoningAndToolsKeepTheirLocalControlsWithOnlyAnApplicableDurationAbove() {
-        for (prefix in listOf(listOf(thought), listOf(tool, result), listOf(thought, tool, result))) {
+    @Test fun aSingleVisibleActivityIsEnoughEvenWithoutProgressText() {
+        for (prefix in listOf(listOf(thought), listOf(tool), listOf(tool, result), listOf(thought, tool, result))) {
             val process = requireNotNull(completedResponseProcess(prefix + answer))
-            assertNull(process.foldEnd)
-            assertTrue(process.showsHeader(1400))
-            assertFalse(process.showsHeader(0))
+            assertEquals(prefix.lastIndex, process.foldEnd)
+            assertFalse(responseProcessItemVisible(prefix.lastIndex, process.foldEnd, false))
+            assertTrue(responseProcessItemVisible(prefix.size, process.foldEnd, false))
         }
     }
 
@@ -44,7 +43,7 @@ class CompletedProcessTest {
         val ignored = listOf(node(MarkdownProcessorType.HTML_BREAK, "\n"), text("\n"),
             xml("<meta provider=\"gemini:thought_signature\">hidden</meta>"),
             xml("<status type=\"wait_for_user_need\">waiting</status>"))
-        assertEquals(CompletedResponseProcess(foldEnd = null), completedResponseProcess(ignored + tool + answer))
+        assertEquals(CompletedResponseProcess(foldEnd = ignored.size), completedResponseProcess(ignored + tool + answer))
         assertNull(completedResponseProcess(listOf(text("Working"), tool) + ignored))
         assertEquals(CompletedResponseProcess(foldEnd = 5),
             completedResponseProcess(listOf(text("Working"), tool) + ignored + answer))
@@ -56,7 +55,9 @@ class CompletedProcessTest {
             assertNull(completedResponseProcess(listOf(text("Working"), tool, card)))
             assertEquals(CompletedResponseProcess(foldEnd = 1),
                 completedResponseProcess(listOf(text("Working"), tool, card), hasCardOwner = false))
-            assertEquals(CompletedResponseProcess(foldEnd = null), completedResponseProcess(listOf(card, tool, answer)))
+            assertEquals(CompletedResponseProcess(foldEnd = 1), completedResponseProcess(listOf(card, tool, answer)))
+            assertEquals(CompletedResponseProcess(foldEnd = 0), completedResponseProcess(listOf(tool, card, answer)))
+            assertNull(completedResponseProcess(listOf(tool, card)))
             assertEquals(CompletedResponseProcess(foldEnd = 1), completedResponseProcess(listOf(text("Working"), tool, card, answer)))
         }
     }
