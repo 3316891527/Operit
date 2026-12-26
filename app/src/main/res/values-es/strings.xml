@@ -5988,6 +5988,8 @@
     <string name="web_session_userscript_status_error">Error</string>
     <string name="web_session_userscript_invalid_url">La dirección del script no es válida</string>
 
+    <string name="skill_scan_depth">Profundidad</string>
+    <string name="skill_depth_hint">Buscar hasta el nivel %1$d. Las carpetas dentro de skills están en el nivel 1.</string>
     <string name="skill_error_import_invalid_path">Error de importación: ruta no válida</string>
     <string name="skill_error_import_path_not_found">Error de importación: ruta no encontrada: %1$s</string>
     <string name="skill_error_import_no_skill_md">Error de importación: no se encontró SKILL.md en el zip</string>

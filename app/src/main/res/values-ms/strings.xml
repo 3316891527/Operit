@@ -5464,6 +5464,8 @@
     <string name="phone_agent_virtual_screen_prewarm_failed">Gagal pra-mula skrin maya: %1$s</string>
 
     <string name="skill_error_create_tmp_dir_failed">Gagal mencipta direktori sementara: %1$s</string>
+    <string name="skill_scan_depth">Kedalaman imbasan</string>
+    <string name="skill_depth_hint">Imbas hingga aras %1$d. Folder terus di bawah skills ialah aras 1.</string>
     <string name="skill_error_import_invalid_path">Import gagal: laluan tidak normal</string>
     <string name="skill_error_import_path_not_found">Import gagal: laluan tidak ditemui: %1$s</string>
     <string name="skill_error_import_no_skill_md">Import gagal: SKILL.md tidak ditemui dalam zip</string>
