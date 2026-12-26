@@ -45,7 +45,13 @@
 
 ## 会话中的本机图片
 
-`MarkdownImageRenderer` 的内嵌图和全屏图共用 `markdownImageRequest`。`sandbox:/mnt/data/设计%20图.png` 表示当前设备内置 Ubuntu 输出目录中的一个直接子文件，不是远端下载地址。文件名按 URI 解码，拒绝目录分隔符、隐藏文件、控制字符、查询参数、片段、其他主机以及符号链接。`PathMapper` 只提供根目录，目录与普通文件检查由 `SandboxMarkdownImage` 执行。
+`MarkdownImageRenderer` 的内嵌图和全屏图共用 `markdownImageRequest`。`sandbox:/mnt/data/设计%20图.png` 表示当前设备内置 Ubuntu 输出目录中的一个直接子文件，不是远端下载地址。文件名按 URI 解码，拒绝目录分隔符、隐藏文件、控制字符、查询参数、片段、其他主机以及符号链接。`PathMapper` 只提供根目录，目录与普通文件检查由 `SandboxOutput` 执行，内嵌图另校验图片格式。
+
+聊天、通用 Markdown 与工作区文档中的 `sandbox:` 附件链接在外链分发前进入 `SandboxPreviewDialog`。即使地址非法、文件已清理或来自其他设备，也不会向外部应用发送该协议，不会切换到工作区、SSH 或仓库环境。
+
+- 点击时在后台将单个文件复制到独立的应用缓存目录，单次最多 128 MiB。关闭或取消时清理副本；有系统文档选择器宿主时，可点「保存」另存副本。
+- HTML 和转换后的 Word、Excel 使用独立离线视图，不执行脚本，不访问网络、其他文件、原生桥或外部导航。需要脚本的筛选和动态生成内容不在预览中运行。
+- CSV、TSV 显示表格，Markdown 和源码按纯文本显示，不执行聊天标记。图片、音视频、PDF、字体与 SQLite 复用只读预览；音视频不自动播放，SQLite 不读取同目录的日志文件。归档仅展示条目，不解压。未支持的格式显示本地提示。
 
 本机读取支持 JPG、JPEG、PNG、GIF、WebP、BMP、AVIF 和 HEIC 后缀，实际解码取决于系统与图片加载器。保存使用同一来源，复制原始字节并保留对应后缀与 MIME。Android 10 及以上通过 MediaStore 发布到 `Pictures/Markdown`，旧系统直接写入同名相册目录。写入失败时清理未完成的条目。普通网址和工作区相对路径继续使用原有解析路径。
 

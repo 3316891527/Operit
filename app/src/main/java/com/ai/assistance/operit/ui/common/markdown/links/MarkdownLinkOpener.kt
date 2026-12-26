@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.common.markdown.links
 
+import com.ai.assistance.operit.core.files.sandbox.isSandboxLink
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
 
 import android.content.ActivityNotFoundException
@@ -15,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 /** 外链失败属于可提示的操作结果，不让异常离开 Markdown 的点击回调。 */
 internal fun openMarkdownLink(context: Context, url: String): Boolean {
     try {
+        // 只有应用内的组合宿主可以接收沙箱链接，外链出口不得代为启动。
+        if (isSandboxLink(url)) return false
         if (url.isBlank() || url.any { it.code < 32 }) return showMarkdownLinkFailure(context)
         val uri = Uri.parse(URI(url.trim().replace(" ", "%20")).toString())
         if (uri.scheme.isNullOrEmpty()) return showMarkdownLinkFailure(context)

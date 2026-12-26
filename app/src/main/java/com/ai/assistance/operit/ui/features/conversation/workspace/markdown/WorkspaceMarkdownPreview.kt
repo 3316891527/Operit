@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.markdown
 
+import com.ai.assistance.operit.ui.common.markdown.links.SandboxPreviewDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,12 +78,15 @@ internal fun WorkspaceMarkdownPreview(
             val textColor = MaterialTheme.colorScheme.onSurface
             val documentPath = fileInfo.path.takeIf { fileInfo.environment == "android" || fileInfo.environment.isNullOrBlank() }
             val rendererId = remember(fileInfo.key) { "workspace-markdown:${fileInfo.key}" }
+            var attachment by remember(fileInfo.key) { mutableStateOf<String?>(null) }
+            attachment?.let { url -> SandboxPreviewDialog(url) { attachment = null } }
             val handleLink: (String) -> Unit = { url ->
                 if (url.startsWith('#')) {
                     navigate { anchors.reveal(url.drop(1)) }
                 } else {
                     try {
                         when (val link = resolveWorkspaceMarkdownLink(url, fileInfo.path, fileInfo.environment)) {
+                            is WorkspaceMarkdownLink.Sandbox -> attachment = link.url
                             is WorkspaceMarkdownLink.File -> onFileLink(link.target)
                             is WorkspaceMarkdownLink.External -> openMarkdownLink(context, link.url)
                             WorkspaceMarkdownLink.Invalid -> OKToast.error(context, R.string.markdown_link_not_openable, OKToast.LENGTH_SHORT).show()

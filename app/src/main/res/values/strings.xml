@@ -7999,6 +7999,11 @@
     <string name="token_stats_detail_close">关闭</string>
     <string name="token_stats_detail_open">点击查看详细数据</string>
     <string name="markdown_link_not_openable">无法打开该链接，请检查链接地址或是否已安装对应应用。</string>
+    <string name="sandbox_invalid_address">附件地址无效。只能预览本机 /mnt/data/ 目录下的单个文件。</string>
+    <string name="sandbox_unreadable">本机终端中未找到此附件，或文件不可读取。</string>
+    <string name="sandbox_preview_limit">此附件超过 %1$d MiB，无法预览。</string>
+    <string name="sandbox_unsupported">暂不支持预览此文件格式。</string>
+    <string name="sandbox_empty">文件中没有可显示的内容。</string>
 
     <string name="provider_openai_codex">Codex（OpenAI）</string>
     <string name="codex_login_title">登录 Codex</string>

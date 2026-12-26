@@ -6874,6 +6874,11 @@
     <string name="artifact_publish_github_release">GitHub Release</string>
     <string name="artifact_publish_github_release_asset">Aset Release</string>
     <string name="markdown_link_not_openable">Tautan ini menunjuk ke referensi di dalam dokumen dan tidak dapat dibuka</string>
+    <string name="sandbox_invalid_address">Tautan lampiran tidak valid. Hanya file yang berada langsung di direktori lokal /mnt/data/ yang dapat dipratinjau.</string>
+    <string name="sandbox_unreadable">Lampiran tidak ditemukan di terminal lokal atau tidak dapat dibaca.</string>
+    <string name="sandbox_preview_limit">Lampiran melebihi %1$d MiB sehingga tidak dapat dipratinjau.</string>
+    <string name="sandbox_unsupported">Pratinjau tidak tersedia untuk jenis file ini.</string>
+    <string name="sandbox_empty">File ini tidak memiliki konten untuk ditampilkan.</string>
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>
     <string name="codex_login_title">Masuk ke Codex</string>

@@ -177,6 +177,22 @@ private fun WorkspaceHtmlDocumentPreview(
     }
 }
 
+/** 本地只读副本按原文件名识别，不通过工作区工具重新查找来源。 */
+private fun snapshotInfo(file: File) = OpenFileInfo(file.path, "", 0L)
+
+internal fun snapshotMimeType(file: File): String = snapshotInfo(file).resolvedMimeType
+
+@Composable
+internal fun WorkspaceSnapshotPreview(file: File, mime: String, modifier: Modifier = Modifier) {
+    val info = snapshotInfo(file).copy(mimeType = mime)
+    when {
+        info.isPdf -> WorkspacePdfPreview(file, modifier)
+        mime.startsWith("font/") -> WorkspaceFontPreview(info, modifier)
+        mime == "application/vnd.sqlite3" -> WorkspaceSqlitePreview(info, modifier)
+        else -> error("不是受支持的只读副本类型")
+    }
+}
+
 @Composable
 private fun WorkspacePdfPreview(
     sourceFile: File?,

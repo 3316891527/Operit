@@ -31,6 +31,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** 附件仅枚举快照中的条目，不创建可写归档会话，也不解压到工作区。 */
+internal suspend fun listArchiveSnapshot(file: File): List<String> {
+    val kind = checkNotNull(workspaceArchiveKind(file.name))
+    return WorkspaceArchiveEngine().list(file, kind, "").map { it.path }
+}
+
 internal data class WorkspaceArchiveSession(
     val source: WorkspaceLocation,
     val directory: File,

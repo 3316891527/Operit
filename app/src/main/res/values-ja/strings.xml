@@ -239,6 +239,11 @@
     <string name="provider_opencode">OpenCode (Anomaly Innovations)</string>
     <string name="provider_minimax">MiniMax (MiniMax)</string>
     <string name="markdown_link_not_openable">このリンクは文書内の参照先を示しているため、直接開けません</string>
+    <string name="sandbox_invalid_address">添付ファイルのリンクが無効です。端末内の /mnt/data/ 直下にあるファイルのみプレビューできます。</string>
+    <string name="sandbox_unreadable">ローカル端末に添付ファイルがないか、読み取れません。</string>
+    <string name="sandbox_preview_limit">添付ファイルが %1$d MiB を超えているためプレビューできません。</string>
+    <string name="sandbox_unsupported">この形式のファイルはプレビューできません。</string>
+    <string name="sandbox_empty">表示できる内容がありません。</string>
 
     <!-- Keys not yet present in the English resource set -->
     <string name="package_market_origin_title">外部パッケージの入手元</string>

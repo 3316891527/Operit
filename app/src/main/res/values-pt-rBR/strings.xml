@@ -6714,6 +6714,11 @@
     <string name="artifact_publish_github_release">GitHub Release</string>
     <string name="artifact_publish_github_release_asset">Ativo do Release</string>
     <string name="markdown_link_not_openable">Este link aponta para uma referência dentro do documento e não pode ser aberto</string>
+    <string name="sandbox_invalid_address">Link de anexo inválido. Só é possível visualizar arquivos individuais do diretório local /mnt/data/.</string>
+    <string name="sandbox_unreadable">O anexo não foi encontrado no terminal local ou não pode ser lido.</string>
+    <string name="sandbox_preview_limit">O anexo excede %1$d MiB e não pode ser visualizado.</string>
+    <string name="sandbox_unsupported">A visualização deste tipo de arquivo não é compatível.</string>
+    <string name="sandbox_empty">Este arquivo não tem conteúdo para exibir.</string>
     <string name="provider_openai_codex">Codex (OpenAI)</string>
     <string name="provider_antigravity">Antigravity (Google)</string>
     <string name="codex_login_title">Login no Codex</string>
