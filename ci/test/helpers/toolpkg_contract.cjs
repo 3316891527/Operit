@@ -67,23 +67,41 @@ function register(host, source, owner, globals = {}) {
   };
 }
 
-const pages = ['overview', 'details'];
-const routes = pages.map(id => ({ id, screen: 'dist/main.js', screenExport: id }));
+// 路由 ID 故意与导出名不同，防止依赖“同名”推断的实现误通过。
+const routes = [
+  { id: 'home', screen: 'dist/main.js', screenExport: 'overview' },
+  { id: 'more', screen: 'dist/main.js', screenExport: 'details' },
+];
+const pageModule = `
+  module.exports.default = () => { throw new Error('错误地使用了默认页'); };
+  module.exports.overview = function overview(ctx) {
+    return ctx.UI.Button({ text: 'summary', onClick: () => 7 });
+  };
+  module.exports.details = function details(ctx) {
+    return ctx.UI.Button({ text: 'detail', onClick: async () => 11 });
+  };
+  module.exports.registerToolPkg = function () {
+    for (const [id, name] of [['home', 'overview'], ['more', 'details']]) {
+      ToolPkg.registerUiRoute({ id, route: 'toolpkg:lab.pages:ui:' + id,
+        runtime: 'compose_dsl', screen: module.exports[name], title: { en: id } });
+    }
+    return true;
+  };
+`;
 
 function namedRoutes(host) {
-  const sample = `
-    module.exports.overview = function overview() {};
-    module.exports.details = function details() {};
-    module.exports.registerToolPkg = function () {
-      for (const id of ['overview', 'details']) {
-        ToolPkg.registerUiRoute({ id, route: 'toolpkg:lab.pages:ui:' + id,
-          runtime: 'compose_dsl', screen: module.exports[id], title: { en: id } });
-      }
-      return true;
-    };
-  `;
-  return register(host, sample, 'lab.pages').routes.map(({ id, screen, screenExport }) =>
+  return register(host, pageModule, 'lab.pages').routes.map(({ id, screen, screenExport }) =>
     ({ id, screen, screenExport }));
+}
+
+async function replayNamed(host) {
+  const [home, more] = namedRoutes(host);
+  const trace = [];
+  for (const spec of [home, more, home]) {
+    const page = await openPage(host, pageModule, spec);
+    trace.push([page.text(), await page.click(null)]);
+  }
+  return trace;
 }
 
 // 使用注册回执提供的实际函数名，而非直接调用预先选定的回调。
@@ -115,15 +133,16 @@ const counter = `
   };
 `;
 
-async function openPage(host, source = counter) {
+async function openPage(host, source = counter, moduleSpec = {}) {
   const context = vm.createContext({ module: { exports: {} } });
   host.page(context, source);
-  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'contract:counter' });
+  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'contract:page', moduleSpec });
   return {
     text: () => frame.tree.props.text,
-    async click(payload) {
+    childText: index => frame.tree.children[index].props.text,
+    async click(payload, select = tree => tree) {
       // 每次从最新提交的页面取事件引用。两端的事件编号不属于插件可见契约。
-      const actionId = frame.tree.props.onClick.__actionId;
+      const actionId = select(frame.tree).props.onClick.__actionId;
       assert.ok(typeof actionId === 'string' && actionId.length > 0);
       frame = await context.__operit_dispatch_compose_dsl_action({ actionId, payload });
       return frame.actionResult;
@@ -138,4 +157,4 @@ async function replay(host) {
   return trace;
 }
 
-module.exports = { kong, namedRoutes, routes, navigation, openPage, replay };
+module.exports = { kong, namedRoutes, routes, navigation, openPage, replay, replayNamed, kotlinScript, register };

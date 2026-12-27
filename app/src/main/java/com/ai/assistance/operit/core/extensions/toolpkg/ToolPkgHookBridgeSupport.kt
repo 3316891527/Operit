@@ -64,6 +64,7 @@ internal data class ToolPkgChatMessageHookRegistration(
 
 internal data class ToolPkgChatMessageMenuDialogRegistration(
     val screenPath: String,
+    val screenExport: String?,
     val title: LocalizedText
 )
 

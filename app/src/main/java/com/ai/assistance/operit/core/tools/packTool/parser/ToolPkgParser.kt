@@ -12,7 +12,6 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.hjson.JsonValue
@@ -84,7 +83,8 @@ internal data class ToolPkgUiModuleRuntime(
     val runtime: String,
     val screen: String,
     val title: LocalizedText,
-    val keepAlive: Boolean = false
+    val keepAlive: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgUiRouteRuntime(
@@ -94,7 +94,8 @@ internal data class ToolPkgUiRouteRuntime(
     val screen: String,
     val title: LocalizedText,
     val keepAlive: Boolean = false,
-    val registeredAsUiModule: Boolean = false
+    val registeredAsUiModule: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgNavigationEntryRuntime(
@@ -138,7 +139,8 @@ internal data class ToolPkgFunctionHookRuntime(
 
 internal data class ToolPkgChatMessageMenuDialogRuntime(
     val screen: String,
-    val title: LocalizedText
+    val title: LocalizedText,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgChatMessageMenuItemRuntime(
@@ -256,7 +258,10 @@ internal data class ToolPkgManifest(
     @SerialName("workflow_templates")
     val workflowTemplates: List<ToolPkgManifestWorkflowTemplate> = emptyList(),
     @SerialName("workspace_templates")
-    val workspaceTemplates: List<ToolPkgManifestWorkspaceTemplate> = emptyList()
+    val workspaceTemplates: List<ToolPkgManifestWorkspaceTemplate> = emptyList(),
+    // 旧契约可携带同名扩展字段，仅在二代预检时解释这些声明。
+    @SerialName("themes") val themeDeclarations: JsonElement? = null,
+    @SerialName("public_api") val publicApiDeclaration: JsonElement? = null
 ) {
     val logo: String?
         get() = (logoElement as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -290,7 +295,8 @@ internal data class ToolPkgRegisteredUiModule(
     val runtime: String,
     val screen: String,
     val title: LocalizedText,
-    val keepAlive: Boolean = false
+    val keepAlive: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredUiRoute(
@@ -300,7 +306,8 @@ internal data class ToolPkgRegisteredUiRoute(
     val screen: String,
     val title: LocalizedText,
     val keepAlive: Boolean = false,
-    val registeredAsUiModule: Boolean = false
+    val registeredAsUiModule: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredNavigationEntry(
@@ -339,7 +346,8 @@ internal data class ToolPkgRegisteredFunctionHook(
 
 internal data class ToolPkgRegisteredChatMessageMenuDialog(
     val screen: String,
-    val title: LocalizedText
+    val title: LocalizedText,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredChatMessageMenuItem(
@@ -439,6 +447,23 @@ internal data class ToolPkgManifestPreview(
 )
 
 internal object ToolPkgArchiveParser {
+    private fun readIndexedManifest(
+        entryIndex: ToolPkgEntryIndex,
+        readEntryText: (String) -> String?
+    ): ToolPkgManifestPreview {
+        val entry = findManifestEntry(entryIndex.entryNames)
+            ?: throw IllegalArgumentException("manifest.hjson or manifest.json not found")
+        val text = readEntryText(entry) ?: throw IllegalArgumentException("Failed to read manifest entry")
+        return ToolPkgManifestPreview(entry, parseToolPkgManifest(text, entry))
+    }
+
+    /** 只读清单与条目索引，不加载主脚本、注册回调、解压资源或修改安装状态。 */
+    internal fun inspectArchive(archive: ZipFile): ToolPkgArchivePlan {
+        val index = buildZipEntryIndex(archive)
+        val preview = readIndexedManifest(index) { readZipEntryText(archive, index, it) }
+        return planArchive(preview, index)
+    }
+
     fun parseToolPkgFromIndexedEntries(
         entryIndex: ToolPkgEntryIndex,
         readEntryText: (String) -> String?,
@@ -449,25 +474,14 @@ internal object ToolPkgArchiveParser {
         parseMainRegistration: (String, String, String, String) -> ToolPkgMainRegistrationParseResult,
         reportPackageLoadError: (String, String) -> Unit
     ): ToolPkgLoadResult {
-        val manifestEntryName = findManifestEntry(entryIndex.entryNames)
-            ?: throw IllegalArgumentException("manifest.hjson or manifest.json not found")
-        val manifestText =
-            readEntryText(manifestEntryName)
-                ?: throw IllegalArgumentException("Failed to read manifest entry")
-        val manifest = parseToolPkgManifest(manifestText, manifestEntryName)
+        val preview = readIndexedManifest(entryIndex, readEntryText)
+        val manifest = preview.manifest
+        // 真实加载始终走已发布版本表，不能由预检结果开启脚本执行。
         val apiVersion = ToolPkgApiCompatibility.requireSupported(manifest.apiVersion)
-        val requires = normalizeRequirements("manifest.requires", manifest.requires)
-        val manifestBasePath = manifestEntryName.substringBeforeLast('/', missingDelimiterValue = "")
-
-        if (manifest.toolpkgId.isBlank()) {
-            throw IllegalArgumentException("manifest.toolpkg_id is required")
-        }
-        val normalizedMainEntry =
-            resolveManifestRelativeZipEntryPath(manifestBasePath, manifest.main)
-                ?: throw IllegalArgumentException("manifest.main is required")
-        if (!entryIndex.containsEntry(normalizedMainEntry)) {
-            throw IllegalArgumentException("Cannot find manifest.main entry '${manifest.main}'")
-        }
+        val plan = planArchive(preview, entryIndex)
+        val manifestBasePath = preview.entryName.substringBeforeLast('/', missingDelimiterValue = "")
+        val requires = plan.requirements
+        val normalizedMainEntry = requireNotNull(plan.mainEntry) { "Executable package requires manifest.main" }
         val mainScriptText =
             readEntryText(normalizedMainEntry)
                 ?: throw IllegalArgumentException("Failed to read manifest.main entry '${manifest.main}'")
@@ -763,6 +777,7 @@ internal object ToolPkgArchiveParser {
                             routeId = buildToolPkgRouteId(manifest.toolpkgId, module.id),
                             runtime = module.runtime,
                             screen = module.screen,
+                            screenExport = module.screenExport,
                             title = module.title,
                             keepAlive = module.keepAlive,
                             registeredAsUiModule = true
@@ -812,6 +827,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     runtime = runtimeName,
                     screen = normalizedScreenPath,
+                    screenExport = module.screenExport,
                     title = module.title,
                     keepAlive = module.keepAlive
                 )
@@ -822,6 +838,7 @@ internal object ToolPkgArchiveParser {
                     routeId = routeId,
                     runtime = runtimeName,
                     screen = normalizedScreenPath,
+                    screenExport = module.screenExport,
                     title = module.title,
                     keepAlive = module.keepAlive,
                     registeredAsUiModule = module.registeredAsUiModule
@@ -1136,6 +1153,7 @@ internal object ToolPkgArchiveParser {
                     }
                     ToolPkgChatMessageMenuDialogRuntime(
                         screen = normalizedScreenPath,
+                        screenExport = dialog.screenExport,
                         title = dialog.title
                     )
                 }
@@ -1812,13 +1830,13 @@ internal object ToolPkgArchiveParser {
                 content
             }
 
-        val jsonConfig = Json { ignoreUnknownKeys = true }
-        return jsonConfig.decodeFromString<ToolPkgManifest>(manifestJson)
+        return decodeArchiveManifest(manifestJson)
     }
 
-    private fun normalizeRequirements(
+    internal fun normalizeRequirements(
         fieldName: String,
-        requirements: List<ToolPkgManifestRequirement>
+        requirements: List<ToolPkgManifestRequirement>,
+        descriptionRequired: Boolean
     ): List<ToolPkgManifestRequirement> {
         val normalized = requirements.mapIndexed { index, requirement ->
             val id = requirement.id.trim()
@@ -1829,7 +1847,7 @@ internal object ToolPkgArchiveParser {
             require(id.isNotBlank()) {
                 "$fieldName[$index].id is required"
             }
-            require(description.isNotBlank()) {
+            require(!descriptionRequired || description.isNotBlank()) {
                 "$fieldName[$index].description is required"
             }
 

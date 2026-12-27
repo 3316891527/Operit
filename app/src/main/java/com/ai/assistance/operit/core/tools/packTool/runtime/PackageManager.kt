@@ -1768,6 +1768,25 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         )
     }
 
+    /** 将脚本、路径和导出名绑定到同一份已启用的模块，避免跨两次查询拼接入口。 */
+    internal data class ToolPkgComposeSource(
+        val script: String,
+        val screen: String,
+        val screenExport: String?
+    )
+
+    internal fun getToolPkgComposeDslSource(
+        containerPackageName: String,
+        uiModuleId: String?
+    ): ToolPkgComposeSource? = toolPkgFacade.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+
+    internal fun getToolPkgComposeDslScriptForRoute(route: ToolPkgUiRoute): String? {
+        val source = getToolPkgComposeDslSource(route.containerPackageName, route.uiModuleId) ?: return null
+        // 归档更新可能改变同一路由的文件或导出名，必须使用同一份已核对的入口。
+        if (source.screen != route.screen || source.screenExport != route.moduleSpec["screenExport"]) return null
+        return source.script
+    }
+
     fun getToolPkgComposeDslScript(
         containerPackageName: String,
         uiModuleId: String? = null

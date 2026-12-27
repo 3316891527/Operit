@@ -20,6 +20,8 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COM
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSourceType
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgUiRouteRuntime
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgUiModuleRuntime
 
 internal class PackageManagerToolPkgFacade(
     private val packageManager: PackageManager
@@ -28,6 +30,18 @@ internal class PackageManagerToolPkgFacade(
         Json {
             ignoreUnknownKeys = true
             classDiscriminator = "__type"
+        }
+
+    private fun ToolPkgUiRouteRuntime.moduleSpec(packageName: String, resolvedTitle: String): Map<String, Any?> =
+        buildMap {
+            put("id", id)
+            put("routeId", routeId)
+            put("runtime", runtime)
+            put("screen", screen)
+            screenExport?.let { put("screenExport", it) }
+            put("title", resolvedTitle)
+            put("toolPkgId", packageName)
+            put("keepAlive", keepAlive)
         }
 
     private fun buildToolPkgUiModules(
@@ -61,16 +75,7 @@ internal class PackageManagerToolPkgFacade(
                     title = moduleTitle,
                     description = containerDescription,
                     keepAlive = route.keepAlive,
-                    moduleSpec =
-                        mapOf(
-                            "id" to route.id,
-                            "routeId" to route.routeId,
-                            "runtime" to route.runtime,
-                            "screen" to route.screen,
-                            "title" to moduleTitle,
-                            "toolPkgId" to container.packageName,
-                            "keepAlive" to route.keepAlive
-                        )
+                    moduleSpec = route.moduleSpec(container.packageName, moduleTitle)
                 )
             }
             .sortedWith(
@@ -105,16 +110,7 @@ internal class PackageManagerToolPkgFacade(
                     title = routeTitle,
                     description = containerDescription,
                     keepAlive = route.keepAlive,
-                    moduleSpec =
-                        mapOf(
-                            "id" to route.id,
-                            "routeId" to route.routeId,
-                            "runtime" to route.runtime,
-                            "screen" to route.screen,
-                            "title" to routeTitle,
-                            "toolPkgId" to container.packageName,
-                            "keepAlive" to route.keepAlive
-                        )
+                    moduleSpec = route.moduleSpec(container.packageName, routeTitle)
                 )
             }
             .sortedWith(
@@ -836,73 +832,49 @@ internal class PackageManagerToolPkgFacade(
         return null
     }
 
-    fun getToolPkgComposeDslScript(
+    private fun resolveComposeModule(
         containerPackageName: String,
-        uiModuleId: String? = null
-    ): String? {
+        uiModuleId: String?
+    ): Pair<ToolPkgContainerRuntime, ToolPkgUiModuleRuntime>? {
         packageManager.ensureInitialized()
-        val normalizedContainerPackageName = packageManager.normalizePackageName(containerPackageName)
-        val runtime = packageManager.toolPkgContainersInternal[normalizedContainerPackageName] ?: return null
-        val enabledSet = packageManager.getEnabledPackageNameSetInternal()
-        if (!enabledSet.contains(runtime.packageName)) {
-            return null
-        }
+        val name = packageManager.normalizePackageName(containerPackageName)
+        val runtime = packageManager.toolPkgContainersInternal[name] ?: return null
+        if (runtime.packageName !in packageManager.getEnabledPackageNameSetInternal()) return null
+        val module = runtime.uiModules.firstOrNull {
+            (uiModuleId.isNullOrBlank() || it.id.equals(uiModuleId, ignoreCase = true)) &&
+                it.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
+        } ?: return null
+        if (module.screen.isBlank()) return null
+        return runtime to module
+    }
 
-        val uiModule =
-            if (!uiModuleId.isNullOrBlank()) {
-                runtime.uiModules.firstOrNull { module ->
-                    module.id.equals(uiModuleId, ignoreCase = true) &&
-                        module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } else {
-                runtime.uiModules.firstOrNull { module ->
-                    module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } ?: return null
-
-        if (uiModule.screen.isBlank()) {
-            return null
-        }
-
+    fun getToolPkgComposeDslSource(
+        containerPackageName: String,
+        uiModuleId: String?
+    ): PackageManager.ToolPkgComposeSource? {
+        val (runtime, module) = resolveComposeModule(containerPackageName, uiModuleId) ?: return null
         return try {
-            val bytes = packageManager.readToolPkgResourceBytes(runtime, uiModule.screen) ?: return null
-            bytes.toString(StandardCharsets.UTF_8)
+            val bytes = packageManager.readToolPkgResourceBytes(runtime, module.screen) ?: return null
+            PackageManager.ToolPkgComposeSource(bytes.toString(StandardCharsets.UTF_8), module.screen, module.screenExport)
         } catch (e: Exception) {
             AppLogger.e(
                 "PackageManager",
-                "Failed to read toolpkg compose_dsl script: ${runtime.packageName}:${uiModule.id}",
+                "Failed to read toolpkg compose_dsl script: ${runtime.packageName}:${module.id}",
                 e
             )
             null
         }
     }
 
+    fun getToolPkgComposeDslScript(
+        containerPackageName: String,
+        uiModuleId: String? = null
+    ): String? = getToolPkgComposeDslSource(containerPackageName, uiModuleId)?.script
+
     fun getToolPkgComposeDslScreenPath(
         containerPackageName: String,
         uiModuleId: String? = null
-    ): String? {
-        packageManager.ensureInitialized()
-        val normalizedContainerPackageName = packageManager.normalizePackageName(containerPackageName)
-        val runtime = packageManager.toolPkgContainersInternal[normalizedContainerPackageName] ?: return null
-        val enabledSet = packageManager.getEnabledPackageNameSetInternal()
-        if (!enabledSet.contains(runtime.packageName)) {
-            return null
-        }
-
-        val uiModule =
-            if (!uiModuleId.isNullOrBlank()) {
-                runtime.uiModules.firstOrNull { module ->
-                    module.id.equals(uiModuleId, ignoreCase = true) &&
-                        module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } else {
-                runtime.uiModules.firstOrNull { module ->
-                    module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } ?: return null
-
-        return uiModule.screen.trim().ifBlank { null }
-    }
+    ): String? = resolveComposeModule(containerPackageName, uiModuleId)?.second?.screen?.trim()
 
     fun runToolPkgMainHook(
         containerPackageName: String,

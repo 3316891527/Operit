@@ -2,6 +2,7 @@ package com.ai.assistance.operit.core.tools.packTool.parser
 
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
+import com.ai.assistance.operit.core.tools.javascript.ToolPkgMainRegistrationCapture
 import com.ai.assistance.operit.util.logging.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,22 +42,29 @@ internal object ToolPkgMainRegistrationScriptParser {
         mainScriptPath: String,
         apiVersion: String,
         jsEngine: JsEngine
+    ): ToolPkgMainRegistrationParseResult = parseRegistration(toolPkgId, mainScriptPath) {
+        jsEngine.executeToolPkgMainRegistrationFunction(
+            script = script,
+            functionName = "registerToolPkg",
+            apiVersion = apiVersion,
+            params =
+                mapOf(
+                    "toolPkgId" to toolPkgId,
+                    "__operit_ui_package_name" to toolPkgId,
+                    "__operit_plugin_id" to "registerToolPkg:$toolPkgId",
+                    "__operit_registration_mode" to true,
+                    "__operit_script_screen" to mainScriptPath
+                )
+        )
+    }
+
+    internal fun parseRegistration(
+        toolPkgId: String,
+        mainScriptPath: String,
+        capture: () -> ToolPkgMainRegistrationCapture
     ): ToolPkgMainRegistrationParseResult {
         return try {
-            val captured =
-                jsEngine.executeToolPkgMainRegistrationFunction(
-                    script = script,
-                    functionName = "registerToolPkg",
-                    apiVersion = apiVersion,
-                    params =
-                        mapOf(
-                            "toolPkgId" to toolPkgId,
-                            "__operit_ui_package_name" to toolPkgId,
-                            "__operit_plugin_id" to "registerToolPkg:$toolPkgId",
-                            "__operit_registration_mode" to true,
-                            "__operit_script_screen" to mainScriptPath
-                        )
-                )
+            val captured = capture()
             val uiModules = parseRegisteredUiModules(captured.uiModules)
             val uiRoutes = parseRegisteredUiRoutes(captured.uiRoutes, toolPkgId)
             val navigationEntries = parseRegisteredNavigationEntries(captured.navigationEntries)
@@ -217,6 +225,15 @@ internal object ToolPkgMainRegistrationScriptParser {
         return "main script '$mainScriptPath' failed while loading or running registerToolPkg(): $compactMessage"
     }
 
+    private fun JSONObject.screenExport(): String? {
+        if (!has("screenExport")) return null
+        val name = opt("screenExport")
+        require(name is String && name.isNotBlank() && name == name.trim() && !name.startsWith("__operit_")) {
+            "Invalid compose_dsl screenExport"
+        }
+        return name
+    }
+
     private fun parseRegisteredUiModules(
         registrations: List<String>
     ): List<ToolPkgRegisteredUiModule> {
@@ -249,6 +266,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     id = id,
                     runtime = runtime,
                     screen = screen,
+                    screenExport = item.screenExport(),
                     title = title,
                     keepAlive = keepAlive
                 )
@@ -300,6 +318,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     routeId = routeId,
                     runtime = runtime,
                     screen = screen,
+                    screenExport = item.screenExport(),
                     title = title,
                     keepAlive = keepAlive
                 )
@@ -547,6 +566,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     }
                     ToolPkgRegisteredChatMessageMenuDialog(
                         screen = screen,
+                        screenExport = dialogObject.screenExport(),
                         title = parseLocalizedText(dialogObject.opt("title"), "")
                     )
                 }

@@ -51,10 +51,6 @@ class ToolPkgFloatingWindowSession private constructor(
 
     val executionContextKey = "toolpkg_floating:$owner:$id"
 
-    private val screenPath = packageManager.getToolPkgComposeDslScreenPath(
-        containerPackageName = route.containerPackageName,
-        uiModuleId = route.uiModuleId
-    ).orEmpty()
     private val jsEngine: JsEngine
 
     private var renderResult by mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
@@ -63,12 +59,9 @@ class ToolPkgFloatingWindowSession private constructor(
     private val host: ToolPkgFloatingWindowHost
 
     init {
-        val script = checkNotNull(
-            packageManager.getToolPkgComposeDslScript(
-                containerPackageName = route.containerPackageName,
-                uiModuleId = route.uiModuleId,
-            )
-        ) { "Floating window render script not found: ${route.uiModuleId}" }
+        val script = checkNotNull(packageManager.getToolPkgComposeDslScriptForRoute(route)) {
+            "Floating window render script not found: ${route.uiModuleId}"
+        }
         jsEngine = packageManager.acquireToolPkgExecutionEngine(
             contextKey = executionContextKey,
             containerPackageName = route.containerPackageName
@@ -260,7 +253,7 @@ class ToolPkgFloatingWindowSession private constructor(
             "executionContextKey" to executionContextKey,
             "__operit_execution_context_key" to executionContextKey,
             "__operit_compose_execution_context_key" to executionContextKey,
-            "__operit_script_screen" to screenPath,
+            "__operit_script_screen" to route.screen,
             "moduleSpec" to route.moduleSpec,
             "state" to jsonObjectToMap(state),
             "memo" to emptyMap<String, Any?>(),

@@ -436,6 +436,8 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                     throw new Error(label + ' expects an object');
                 }
                 var normalized = copyObject(definition, 'screen');
+                // 导出名来自模块引用，不能由调用者给字符串路径附带另一个入口。
+                delete normalized.screenExport;
                 var screen = definition.screen;
                 var path = '';
                 if (typeof screen === 'string') {
@@ -452,6 +454,14 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                 }
                 if (!path) {
                     throw new Error(label + ' requires a serializable screen reference');
+                }
+                var ref = typeof screen === 'function' ? screen : typeof screen === 'object' && screen.default;
+                if (ref && typeof ref.__operit_toolpkg_export_name === 'string') {
+                    var name = ref.__operit_toolpkg_export_name;
+                    if (!name.trim() || name !== name.trim() || name.startsWith('__operit_')) {
+                        throw new Error(label + ' has an invalid screen export');
+                    }
+                    normalized.screenExport = name;
                 }
                 normalized.screen = path;
                 return normalized;

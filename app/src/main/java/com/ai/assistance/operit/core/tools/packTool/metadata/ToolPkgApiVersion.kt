@@ -71,6 +71,35 @@ private data class OperitVersion(
     }
 }
 
+/** 识别某份契约并不授予加载资格。未发布的契约只能参与只读归档分析。 */
+internal enum class ToolPkgApiContract(versionText: String, introducedIn: String?) {
+    LEGACY(ToolPkgApiCompatibility.LEGACY_API_VERSION, null),
+    CHAT(ToolPkgApiCompatibility.API_VERSION_1_0_1, ToolPkgApiCompatibility.API_VERSION_1_0_1_INTRODUCED_IN_OPERIT),
+    FLOATING(ToolPkgApiCompatibility.API_VERSION_1_1_0, ToolPkgApiCompatibility.API_VERSION_1_1_0_INTRODUCED_IN_OPERIT),
+    V200("2.0.0", null),
+    V201("2.0.1", null);
+
+    val version = ToolPkgApiVersion.parse(versionText)
+    val isV2: Boolean get() = this == V200 || this == V201
+    private val minimumHost = introducedIn?.let { OperitVersion.parse(it) }
+
+    companion object {
+        fun find(version: ToolPkgApiVersion): ToolPkgApiContract? = entries.singleOrNull { it.version == version }
+
+        fun identify(version: ToolPkgApiVersion): ToolPkgApiContract =
+            find(version)
+                ?: throw IllegalArgumentException("Unknown ToolPkg API contract: $version")
+
+        fun availableVersions(host: String): List<ToolPkgApiVersion> {
+            val current = OperitVersion.parse(host)
+            return entries.filter { contract ->
+                val minimum = contract.minimumHost
+                contract == LEGACY || (minimum != null && current >= minimum)
+            }.map { it.version }
+        }
+    }
+}
+
 internal object ToolPkgApiCompatibility {
     const val LEGACY_API_VERSION = "1.0.0"
     const val API_VERSION_1_0_1 = "1.0.1"
@@ -80,30 +109,14 @@ internal object ToolPkgApiCompatibility {
     // 沿用上游引入版本，Kong 构建由本代码向加载器和市场提供支持集合。
     const val API_VERSION_1_1_0_INTRODUCED_IN_OPERIT = "1.12.2"
 
-    private val legacyApiVersion = ToolPkgApiVersion.parse(LEGACY_API_VERSION)
-    private val apiVersion101 = ToolPkgApiVersion.parse(API_VERSION_1_0_1)
-    private val apiVersion101IntroducedIn =
-        OperitVersion.parse(API_VERSION_1_0_1_INTRODUCED_IN_OPERIT)
-    val floatingWindowApiVersion = ToolPkgApiVersion.parse(API_VERSION_1_1_0)
-    private val apiVersion110IntroducedIn =
-        OperitVersion.parse(API_VERSION_1_1_0_INTRODUCED_IN_OPERIT)
+    val floatingWindowApiVersion: ToolPkgApiVersion get() = ToolPkgApiContract.FLOATING.version
 
     fun parseDeclaredApiVersion(apiVersion: String): ToolPkgApiVersion {
         return ToolPkgApiVersion.parse(apiVersion.trim().ifBlank { LEGACY_API_VERSION })
     }
 
-    fun supportedApiVersions(operitVersion: String = BuildConfig.VERSION_NAME): List<ToolPkgApiVersion> {
-        val currentVersion = OperitVersion.parse(operitVersion)
-        return buildList {
-            add(legacyApiVersion)
-            if (currentVersion >= apiVersion101IntroducedIn) {
-                add(apiVersion101)
-            }
-            if (currentVersion >= apiVersion110IntroducedIn) {
-                add(floatingWindowApiVersion)
-            }
-        }
-    }
+    fun supportedApiVersions(operitVersion: String = BuildConfig.VERSION_NAME): List<ToolPkgApiVersion> =
+        ToolPkgApiContract.availableVersions(operitVersion)
 
     fun supportedApiVersionText(operitVersion: String = BuildConfig.VERSION_NAME): String {
         return supportedApiVersions(operitVersion).joinToString(", ")

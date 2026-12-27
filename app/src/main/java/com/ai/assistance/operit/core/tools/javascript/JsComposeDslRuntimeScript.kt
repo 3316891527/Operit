@@ -4,7 +4,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
     return """
         $script
 
-        (function() {
+        ;(function() {
             function __operit_is_promise(__value) {
                 return !!(__value && typeof __value.then === 'function');
             }
@@ -38,7 +38,22 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 return __operit_wrap_compose_response(__bundle, __tree, __actionResult);
             }
 
-            function __operitResolveComposeEntry() {
+            function __operitResolveComposeEntry(options) {
+                // 明确登记的入口只能来自当前模块。页面名不是路由 id，找不到时要报告原始错误。
+                var spec = options.moduleSpec;
+                if (spec && Object.prototype.hasOwnProperty.call(spec, 'screenExport')) {
+                    var name = spec.screenExport;
+                    if (typeof name !== 'string' || !name.trim() || name !== name.trim() || name.startsWith('__operit_')) {
+                        throw new Error('Invalid compose_dsl screen export');
+                    }
+                    var namespace = typeof module !== 'undefined' && module && module.exports;
+                    if (name === 'default' && typeof namespace === 'function') return namespace;
+                    if (namespace && Object.prototype.hasOwnProperty.call(namespace, name) &&
+                        typeof namespace[name] === 'function') {
+                        return namespace[name];
+                    }
+                    throw new Error('compose_dsl entry not found: ' + spec.screen + ' export ' + name);
+                }
                 try {
                     if (typeof module !== 'undefined' && module && module.exports) {
                         if (typeof module.exports.default === 'function') {
@@ -88,7 +103,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     __options.__operit_call_runtime = __activeCallRuntime;
                 }
                 var __bundle = OperitComposeDslRuntime.createContext(__options);
-                var __entry = __operitResolveComposeEntry();
+                var __entry = __operitResolveComposeEntry(__options);
                 if (typeof __entry !== 'function') {
                     throw new Error(
                         'compose_dsl entry function not found, expected default export or Screen function'

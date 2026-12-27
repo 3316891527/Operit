@@ -874,8 +874,9 @@ fun ToolPkgComposeDslToolScreen(
         )
     }
 
-    var script by remember(containerPackageName, uiModuleId) { mutableStateOf<String?>(null) }
-    var scriptScreenPath by remember(containerPackageName, uiModuleId) { mutableStateOf<String?>(null) }
+    var pageSource by remember(routeInstanceId, containerPackageName, uiModuleId) {
+        mutableStateOf<PackageManager.ToolPkgComposeSource?>(null)
+    }
     var renderResult by remember(containerPackageName, uiModuleId) {
         mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
     }
@@ -901,15 +902,6 @@ fun ToolPkgComposeDslToolScreen(
     // 若状态只 remember 在树内部，条件分支切换或宿主重建时就会丢回顶部。
     val scrollStateStore = rememberComposeDslScrollStateStore(routeInstanceId)
 
-    fun buildModuleSpec(screenPath: String?): Map<String, Any?> =
-        mapOf(
-            "id" to uiModuleId,
-            "runtime" to "compose_dsl",
-            "screen" to (screenPath ?: ""),
-            "title" to fallbackTitle,
-            "toolPkgId" to containerPackageName
-        )
-
     fun buildActionRuntimeOptions(): Map<String, Any?> {
         val runtimeOptions =
             mutableMapOf<String, Any?>(
@@ -927,9 +919,18 @@ fun ToolPkgComposeDslToolScreen(
                 "__operit_compose_execution_context_key" to executionContextKey,
                 "__operit_package_lang" to currentLanguage
             )
-        val currentScreenPath = scriptScreenPath?.trim().orEmpty()
-        if (currentScreenPath.isNotEmpty()) {
-            runtimeOptions["__operit_script_screen"] = currentScreenPath
+        pageSource?.let { source ->
+            runtimeOptions["__operit_script_screen"] = source.screen
+            source.screenExport?.let { name ->
+                runtimeOptions["moduleSpec"] = mapOf(
+                    "id" to uiModuleId,
+                    "runtime" to "compose_dsl",
+                    "screen" to source.screen,
+                    "screenExport" to name,
+                    "title" to fallbackTitle,
+                    "toolPkgId" to containerPackageName
+                )
+            }
         }
         return runtimeOptions
     }
@@ -946,8 +947,8 @@ fun ToolPkgComposeDslToolScreen(
                 containerPackageName = containerPackageName,
                 uiModuleId = uiModuleId,
                 fallbackTitle = fallbackTitle,
-                scriptScreenPath = scriptScreenPath,
-                scriptSource = script,
+                scriptScreenPath = pageSource?.screen,
+                scriptSource = pageSource?.script,
                 phase = phase,
                 rawRenderResultText = rawRenderResult?.toString(),
                 renderResult = parsedRenderResult,
@@ -1274,29 +1275,10 @@ fun ToolPkgComposeDslToolScreen(
                 isDispatching = false
                 errorMessage = null
 
-                val scriptText: String? =
-                    if (script == null) {
-                        val loaded =
-                            withContext(Dispatchers.IO) {
-                                Pair(
-                                    packageManager.getToolPkgComposeDslScript(
-                                        containerPackageName = containerPackageName,
-                                        uiModuleId = uiModuleId
-                                    ),
-                                    packageManager.getToolPkgComposeDslScreenPath(
-                                        containerPackageName = containerPackageName,
-                                        uiModuleId = uiModuleId
-                                    )
-                                )
-                            }
-                        if (scriptScreenPath.isNullOrBlank() && !loaded.second.isNullOrBlank()) {
-                            scriptScreenPath = loaded.second
-                        }
-                        loaded.first
-                    } else {
-                        script
-                    }
-
+                val source = pageSource ?: withContext(Dispatchers.IO) {
+                    packageManager.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+                }
+                val scriptText = source?.script
                 if (scriptText.isNullOrBlank()) {
                     renderResult = null
                     errorMessage =
@@ -1306,9 +1288,7 @@ fun ToolPkgComposeDslToolScreen(
                     snapshotError = errorMessage
                     return
                 }
-                if (script == null) {
-                    script = scriptText
-                }
+                pageSource = source
 
                 val rawResult =
                     runInterruptible(Dispatchers.IO) {

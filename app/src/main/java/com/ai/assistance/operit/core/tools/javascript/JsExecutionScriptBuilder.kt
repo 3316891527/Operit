@@ -342,11 +342,26 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
             }
 
             function createRegistrationScreenPlaceholder(modulePath) {
-                function ScreenPlaceholder() {
-                    return null;
+                // 只登记引用，不在注册阶段执行界面脚本。保留历史直接传入整个模块的写法。
+                function reference(name) {
+                    function screen() {
+                        throw new Error('Cannot execute a UI entry during registration');
+                    }
+                    screen.__operit_toolpkg_module_path = modulePath;
+                    if (name !== null) screen.__operit_toolpkg_export_name = name;
+                    return screen;
                 }
-                try { ScreenPlaceholder.__operit_toolpkg_module_path = modulePath; } catch (_e) {}
-                return ScreenPlaceholder;
+                var named = Object.create(null);
+                return new Proxy(reference(null), {
+                    get: function(target, key) {
+                        if (key === '__esModule') return true;
+                        if (typeof key !== 'string' || key.startsWith('__operit_') || key === 'then' || key in target) {
+                            return target[key];
+                        }
+                        if (!named[key]) named[key] = reference(key);
+                        return named[key];
+                    }
+                });
             }
 
             function normalizeComposeResult(value) {

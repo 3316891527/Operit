@@ -10,10 +10,11 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isDeepStrictEqual } = require('node:util');
 const vm = require('node:vm');
-const { kong, namedRoutes, routes, navigation, replay } = require('../test/helpers/toolpkg_contract.cjs');
+const { kong, namedRoutes, routes, navigation, replay, replayNamed, register, openPage } = require('../test/helpers/toolpkg_contract.cjs');
 
 const { revision } = require('./toolpkg_reference.cjs');
-const sample = 'plugins/packages/external/sidebar_bing_action';
+const sidebarSample = 'plugins/packages/external/sidebar_bing_action';
+const windowSample = 'plugins/packages/external/floating_window_demo';
 
 function extract(repository, target) {
   const archive = path.join(target, 'sdk.tar');
@@ -22,7 +23,7 @@ function extract(repository, target) {
     'core/crates/plugin/sdk/src/compat/compose_webview.js',
     'plugins/tools/compose_scripts.mjs', 'plugins/tools/compile_compose_module.mjs',
     'tools/tests/support/compose_stream_fixture.mjs', 'tools/tests/support/compose_buffer_fixture.mjs',
-    sample + '/manifest.json', sample + '/src/main.ts'], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
+    ...[sidebarSample, windowSample].flatMap(dir => [dir + '/manifest.json', dir + '/src/main.ts'])], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
   execFileSync('tar', ['-xf', archive, '-C', target]);
 }
 
@@ -75,15 +76,29 @@ async function reference(root) {
   };
 }
 
-// 只针对该固定示例，将两个具名函数导出为宿主使用的模块对象，不改函数体。
-function sidebar(root) {
+// 只对固定示例做类型擦除和具名导出转换，不改函数体。
+function fixture(root, sample, expectedExports) {
   const read = file => readFileSync(path.join(root, sample, file), 'utf8');
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.api_version, '2.0.0');
   const source = stripTypeScriptTypes(read('src/main.ts'));
   const names = Array.from(source.matchAll(/^export (?:async )?function (\w+)\(/gm), match => match[1]);
-  assert.deepEqual(names, ['registerToolPkg', 'openBingFromSidebar']);
+  assert.deepEqual(names, expectedExports);
   return { owner: manifest.toolpkg_id, code: source.replace(/^export /gm, '') + `\nmodule.exports = {${names.join(',')}};` };
+}
+
+// 这里只核对官方示例的页面行为；不创建 Android 窗口，也不代表工具箱入口已能安装。
+async function floatingPages(host, { code, owner }) {
+  const result = register(host, code, owner);
+  assert.equal(result.routes.length, 2);
+  const control = await openPage(host, code, result.routes.find(route => route.id === 'control'));
+  const pet = await openPage(host, code, result.routes.find(route => route.id === 'pet'));
+  const trace = [control.childText(0), pet.childText(1)];
+  for (let i = 0; i < 2; i++) {
+    await pet.click(null, tree => tree.children[1]);
+    trace.push(pet.childText(1));
+  }
+  return trace;
 }
 
 async function compare(repository) {
@@ -92,10 +107,14 @@ async function compare(repository) {
     extract(repository, root);
     const v2 = await reference(root);
     const v1 = kong();
-    const { code, owner } = sidebar(root);
+    const { code, owner } = fixture(root, sidebarSample, ['registerToolPkg', 'openBingFromSidebar']);
+    const demo = fixture(root, windowSample, ['pet', 'control', 'registerToolPkg']);
+    const demoTrace = await floatingPages(v2, demo);
+    assert.deepEqual(demoTrace, ['通用悬浮窗示例', '摸摸 0', '摸摸 1', '摸摸 2']);
     const action = await navigation(v2, code, owner);
     const counter = await replay(v2);
     const pages = namedRoutes(v2);
+    const opened = await replayNamed(v2);
     // 上游结果也必须符合夹具意图，不能把双方都没有执行当成兼容。
     assert.equal(action.id, 'open_bing_with_action');
     assert.equal(action.surface, 'main_sidebar_plugins');
@@ -104,6 +123,7 @@ async function compare(repository) {
     assert.deepEqual(action.response, { ok: true, openedUrl: 'https://www.bing.com', sourceEntryId: action.id });
     assert.deepEqual(counter, ['0', 2, '2', 5, '5']);
     assert.deepEqual(pages, routes);
+    assert.deepEqual(opened, [['summary', 7], ['detail', 11], ['summary', 7]]);
     const sdkOnly = { '2.0.0': await v2.readState('2.0.0'), '2.0.1': await v2.readState('2.0.1') };
     assert.deepEqual(sdkOnly['2.0.0'], { async: false, value: null, commands: [] });
     assert.deepEqual(sdkOnly['2.0.1'], { async: true, value: { title: 'fixture' }, commands: ['getState'] });
@@ -111,6 +131,8 @@ async function compare(repository) {
       ['sidebar-action', action, await navigation(v1, code, owner)],
       ['async-page', counter, await replay(v1)],
       ['named-pages', pages, namedRoutes(v1)],
+      ['open-click-reopen', opened, await replayNamed(v1)],
+      ['official-window-pages', demoTrace, await floatingPages(v1, demo)],
     ].map(([name, expected, observed]) => ({ name, match: isDeepStrictEqual(expected, observed), expected, observed }));
     console.log(JSON.stringify({ revision, sdkOnly, checks }, null, 2));
     if (checks.some(item => !item.match)) process.exitCode = 2;

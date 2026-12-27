@@ -62,21 +62,12 @@ internal fun loadToolPkgDesktopWidgetRenderData(
             )
 
     val script =
-        packageManager.getToolPkgComposeDslScript(
-            containerPackageName = renderRoute.containerPackageName,
-            uiModuleId = renderRoute.uiModuleId
-        )
+        packageManager.getToolPkgComposeDslScriptForRoute(renderRoute)
             ?: return ToolPkgDesktopWidgetRenderData(
                 renderRouteId = selection.widget.renderRouteId,
                 renderResult = null,
                 errorMessage = "widget render script not found: ${renderRoute.uiModuleId}"
             )
-
-    val screenPath =
-        packageManager.getToolPkgComposeDslScreenPath(
-            containerPackageName = renderRoute.containerPackageName,
-            uiModuleId = renderRoute.uiModuleId
-        ).orEmpty()
 
     val executionContextKey =
         "toolpkg_widget:${appWidgetId}:${renderRoute.containerPackageName}:${renderRoute.uiModuleId}"
@@ -94,7 +85,7 @@ internal fun loadToolPkgDesktopWidgetRenderData(
                 "__operit_ui_package_name" to renderRoute.containerPackageName,
                 "__operit_ui_toolpkg_id" to renderRoute.toolPkgId,
                 "__operit_ui_module_id" to renderRoute.uiModuleId,
-                "__operit_script_screen" to screenPath,
+                "__operit_script_screen" to renderRoute.screen,
                 "moduleSpec" to renderRoute.moduleSpec,
                 "state" to emptyMap<String, Any?>(),
                 "memo" to emptyMap<String, Any?>()
