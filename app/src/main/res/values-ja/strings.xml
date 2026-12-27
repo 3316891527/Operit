@@ -6163,7 +6163,6 @@
     <string name="attachment_device_summary">録音・画面・通知・位置</string>
     <string name="attachment_record_audio">音声を録音</string>
     <string name="attachment_record_description">最長 %1$d 分間録音して添付</string>
-    <string name="attachment_record_hint">下書きに追加し、自動送信はしません</string>
     <string name="attachment_record_limit">録音時間の上限に達し、下書きに追加しました</string>
     <string name="attachment_menu_device_perception">デバイスの現在の状況</string>
     <string name="attachment_menu_screen_description">現在の画面を画像として添付</string>

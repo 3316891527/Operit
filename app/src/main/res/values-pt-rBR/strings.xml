@@ -6247,7 +6247,6 @@
     <string name="attachment_device_summary">Áudio · Tela · Avisos · Local</string>
     <string name="attachment_record_audio">Gravar áudio</string>
     <string name="attachment_record_description">Anexe até %1$d minutos de áudio</string>
-    <string name="attachment_record_hint">Adicionado ao rascunho sem envio automático</string>
     <string name="attachment_record_limit">Limite atingido. Áudio adicionado ao rascunho.</string>
     <string name="attachment_menu_device_perception">Contexto do dispositivo em tempo real</string>
     <string name="attachment_menu_screen_description">Capturar a tela atual como imagem</string>

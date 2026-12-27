@@ -210,7 +210,7 @@ class AttachmentMenuAndroidTest {
                         ComposerMenuButton(ComposerMenu.Attachment, motion, onClick = { onRequest(!motion.expanded) }, classic = !popup)
                         AttachmentSelector(
                             menuMotion = motion,
-                            placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, alignStart = !popup),
+                            placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, classic = !popup),
                             onContinueGeneration = {}, continueGenerationEnabled = false,
                             onAttachImage = {}, onAttachFile = {}, onAttachScreenContent = {}, onTakePhoto = {},
                             onRecordAudio = { record() },
@@ -279,7 +279,7 @@ class AttachmentMenuAndroidTest {
                 CompositionLocalProvider(LocalHapticFeedback provides taps) {
                     AttachmentSelector(
                         menuMotion = rememberComposerMenuMotion(true) { true },
-                        placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, alignStart = true),
+                        placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, classic = true),
                         onContinueGeneration = { actions++ }, continueGenerationEnabled = true,
                         onVoiceCall = { actions++ }, onAttachImage = {}, onAttachFile = {},
                         onAttachScreenContent = {}, onTakePhoto = {}, onDismiss = {},

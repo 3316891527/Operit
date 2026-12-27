@@ -4961,7 +4961,6 @@
     <string name="attachment_device_summary">Audio · Ecran · Notificări · Locație</string>
     <string name="attachment_record_audio">Înregistrează audio</string>
     <string name="attachment_record_description">Atașează o înregistrare de până la %1$d minute</string>
-    <string name="attachment_record_hint">Se adaugă la schiță fără trimitere automată</string>
     <string name="attachment_record_limit">Limită atinsă. Înregistrarea a fost adăugată la schiță.</string>
     <string name="attachment_menu_device_perception">Contextul dispozitivului în timp real</string>
     <string name="attachment_menu_screen_description">Capturează ecranul curent ca imagine</string>

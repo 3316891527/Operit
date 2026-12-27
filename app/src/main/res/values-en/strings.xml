@@ -7606,7 +7606,6 @@
     <string name="attachment_device_summary">Audio · Screen · Alerts · Location</string>
     <string name="attachment_record_audio">Record audio</string>
     <string name="attachment_record_description">Record up to %1$d minutes as an attachment</string>
-    <string name="attachment_record_hint">Added to your draft, not sent automatically</string>
     <string name="attachment_record_limit">Recording limit reached. Audio added to draft.</string>
     <string name="attachment_menu_device_perception">Live device context</string>
     <string name="attachment_menu_screen_description">Capture the current screen as an image</string>

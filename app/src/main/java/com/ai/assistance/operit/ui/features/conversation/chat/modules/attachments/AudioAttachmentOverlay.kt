@@ -22,11 +22,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.speech.audio.AudioAttachmentRecorder
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.VoiceWaveform
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.RecordingWaveform
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.voiceDurationLabel
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
@@ -69,8 +68,7 @@ internal fun AudioAttachmentOverlay(
                         Text(" / " + voiceDurationLabel(AudioAttachmentRecorder.MAX_DURATION_MS),
                             color = colors.onPrimary.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
                     }
-                    VoiceWaveform(levels, Modifier.fillMaxWidth().height(if (compact) 23.dp else 34.dp),
-                        live = true, color = colors.onPrimary)
+                    RecordingWaveform(levels, compact, colors.onPrimary)
                 }
                 Canvas(Modifier.size(20.dp, 10.dp)) {
                     drawPath(Path().apply {
@@ -89,9 +87,6 @@ internal fun AudioAttachmentOverlay(
                         else -> R.string.voice_message_preparing
                     }), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.attachment_record_hint), style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(actionSpacing))
                 Row(Modifier.fillMaxWidth(.94f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val size = Modifier.weight(1f).heightIn(min = if (compact) 44.dp else 52.dp)

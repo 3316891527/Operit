@@ -94,7 +94,7 @@ internal fun Modifier.attachmentPopupAnchor(motion: ComposerMenuMotion): Modifie
 internal data class AttachmentMenuPlacement(
     val containerColor: Color,
     val embedded: Boolean = false,
-    val alignStart: Boolean = false,
+    val classic: Boolean = false,
 )
 
 private enum class AttachmentMenuPage { Home, DeviceContext, Packages }
@@ -202,8 +202,9 @@ internal fun AttachmentSelector(
             ThemeScriptPopupPanel(
                 surfaceId = "attachmentMenu",
                 containerColor = placement.containerColor,
-                alignStart = placement.alignStart,
-                aboveComposer = !placement.embedded,
+                // 经典菜单避开整条输入栏；Agent 沿用底部操作行的定位和主题偏移。
+                alignStart = placement.classic,
+                aboveComposer = placement.classic && !placement.embedded,
                 // 保留面板空白区域的命中，触摸事件仍能到达行和搜索框。
                 modifier = Modifier.width(272.dp).heightIn(max = 320.dp).pointerInput(Unit) {},
                 menuMotion = menuMotion,

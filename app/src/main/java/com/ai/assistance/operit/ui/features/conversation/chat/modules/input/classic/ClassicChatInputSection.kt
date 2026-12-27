@@ -699,7 +699,7 @@ internal fun ClassicChatInputContent(
                 onRecordAudio = runtime.onRecordAudio,
                 placement = AttachmentMenuPlacement(
                     inputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity),
-                    alignStart = true,
+                    classic = true,
                 ),
                 onContinueGeneration = onContinueGeneration,
                 continueGenerationEnabled = continueGenerationEnabled && !isProcessing,

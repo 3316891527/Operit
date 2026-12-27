@@ -166,7 +166,6 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentMenuPlacement
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentSelector
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.inputPopupContainerColor
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.attachmentPopupAnchor
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberAttachmentStrip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.FullscreenInputDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
@@ -867,7 +866,7 @@ internal fun AgentChatInputContent(
             modifier
         }
 
-    Surface(color = Color.Transparent, modifier = floatingContainerModifier.attachmentPopupAnchor(attachmentMenu)) {
+    Surface(color = Color.Transparent, modifier = floatingContainerModifier) {
         Column {
             replyToMessage?.let { message ->
                 Surface(
