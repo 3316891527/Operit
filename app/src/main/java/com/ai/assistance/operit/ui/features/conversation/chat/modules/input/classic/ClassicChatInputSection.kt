@@ -97,6 +97,9 @@ import com.ai.assistance.operit.ui.common.animations.SimpleAnimatedVisibility
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentChip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentMenuPlacement
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentSelector
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.inputPopupContainerColor
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.attachmentPopupAnchor
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberAttachmentStrip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.FullscreenInputDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.rememberMentionVisualTransformation
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.progress.SimpleLinearProgressIndicator
@@ -390,9 +393,10 @@ internal fun ClassicChatInputContent(
         hasTransparentBackground && chatInputOpacity != 0f && chatInputWaterGlass && isWaterGlassSupported()
     val containerShape = if (chatInputFloating) RoundedCornerShape(22.dp) else RoundedCornerShape(0.dp)
     // 附件计入底栏总高度，但不进入输入卡片的裁剪、玻璃或脚本背景。
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().attachmentPopupAnchor(attachmentMenu)) {
         if (attachments.isNotEmpty()) {
             LazyRow(
+                state = rememberAttachmentStrip(attachments),
                 modifier =
                     Modifier.testTag("classic.attachments")
                         .fillMaxWidth()
@@ -692,7 +696,11 @@ internal fun ClassicChatInputContent(
             }
             AttachmentSelector(
                 menuMotion = attachmentMenu,
-                placement = AttachmentMenuPlacement.Inline,
+                onRecordAudio = runtime.onRecordAudio,
+                placement = AttachmentMenuPlacement(
+                    inputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity),
+                    alignStart = true,
+                ),
                 onContinueGeneration = onContinueGeneration,
                 continueGenerationEnabled = continueGenerationEnabled && !isProcessing,
                 onAttachImage = { filePath ->

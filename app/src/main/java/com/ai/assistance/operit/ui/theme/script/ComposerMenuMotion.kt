@@ -32,6 +32,7 @@ internal class ComposerMenuMotion(
     val panelScale: State<Float>,
 ) {
     val anchorInScreen = mutableStateOf(Offset.Unspecified)
+    val composerTopInScreen = mutableStateOf<Float?>(null)
     val expanded: Boolean get() = state.targetState
     val mounted: Boolean get() = expanded || state.currentState || !state.isIdle
     // 状态请求先于下一帧重组；同一帧的第二次点击也必须被拦下。

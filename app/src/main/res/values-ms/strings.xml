@@ -6403,6 +6403,11 @@
     <string name="attachment_menu_direct_input">Input langsung</string>
     <string name="attachment_menu_context_capabilities">Konteks dan keupayaan</string>
     <string name="attachment_menu_tools">Kemahiran dan pakej alat</string>
+    <string name="attachment_device_summary">Audio · Skrin · Notis · Lokasi</string>
+    <string name="attachment_record_audio">Rakam audio</string>
+    <string name="attachment_record_description">Rakam sehingga %1$d minit sebagai lampiran</string>
+    <string name="attachment_record_hint">Ditambah ke draf tanpa dihantar secara automatik</string>
+    <string name="attachment_record_limit">Had dicapai. Audio ditambahkan ke draf.</string>
     <string name="attachment_menu_device_perception">Konteks peranti masa nyata</string>
     <string name="attachment_menu_screen_description">Tangkap skrin semasa sebagai imej</string>
     <string name="attachment_menu_notifications_description">Baca pemberitahuan peranti semasa</string>

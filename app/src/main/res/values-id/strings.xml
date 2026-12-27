@@ -6405,6 +6405,11 @@
     <string name="attachment_menu_direct_input">Input langsung</string>
     <string name="attachment_menu_context_capabilities">Konteks dan kemampuan</string>
     <string name="attachment_menu_tools">Keterampilan dan paket alat</string>
+    <string name="attachment_device_summary">Audio · Layar · Notifikasi · Lokasi</string>
+    <string name="attachment_record_audio">Rekam audio</string>
+    <string name="attachment_record_description">Rekam hingga %1$d menit sebagai lampiran</string>
+    <string name="attachment_record_hint">Ditambahkan ke draf, tidak dikirim otomatis</string>
+    <string name="attachment_record_limit">Batas tercapai. Audio ditambahkan ke draf.</string>
     <string name="attachment_menu_device_perception">Konteks perangkat saat ini</string>
     <string name="attachment_menu_screen_description">Ambil tangkapan layar saat ini sebagai gambar</string>
     <string name="attachment_menu_notifications_description">Baca notifikasi perangkat saat ini</string>

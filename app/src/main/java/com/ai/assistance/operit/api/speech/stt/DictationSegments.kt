@@ -1,17 +1,17 @@
 package com.ai.assistance.operit.api.speech.stt
 
-import com.ai.assistance.operit.api.speech.audio.VoiceMessageRecorder
+import com.ai.assistance.operit.api.speech.audio.PcmWave
 
 /** 文件型接口按短暂停顿切分；连续说话也定期提交，每个样本至多发送一次。 */
 internal class DictationSegments(private val publish: (FloatArray) -> Unit) {
-    private val samples = FloatArray(VoiceMessageRecorder.SAMPLE_RATE * 4)
+    private val samples = FloatArray(PcmWave.SAMPLE_RATE * 4)
     private var size = 0
     private var silence = 0
     private var heardSpeech = false
 
     fun accept(frame: ShortArray, speech: Boolean) {
         // 保留起音前的一小段，避免语音检测刚触发时丢失首字。
-        if (!speech && !heardSpeech && size >= VoiceMessageRecorder.SAMPLE_RATE / 5) {
+        if (!speech && !heardSpeech && size >= PcmWave.SAMPLE_RATE / 5) {
             samples.copyInto(samples, 0, frame.size, size)
             size -= frame.size
         }
@@ -19,7 +19,7 @@ internal class DictationSegments(private val publish: (FloatArray) -> Unit) {
         for (sample in frame) samples[size++] = sample / 32768f
         heardSpeech = heardSpeech || speech
         silence = if (speech) 0 else silence + frame.size
-        if (heardSpeech && size >= VoiceMessageRecorder.SAMPLE_RATE && silence >= VoiceMessageRecorder.SAMPLE_RATE / 4) flush()
+        if (heardSpeech && size >= PcmWave.SAMPLE_RATE && silence >= PcmWave.SAMPLE_RATE / 4) flush()
     }
 
     fun flush() {

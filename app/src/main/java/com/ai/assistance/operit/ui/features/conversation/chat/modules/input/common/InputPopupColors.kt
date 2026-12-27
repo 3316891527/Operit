@@ -1,4 +1,4 @@
-package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
+package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -9,7 +9,7 @@ import com.ai.assistance.operit.ui.theme.script.themeScriptFill
 
 /** 正式菜单与完整聊天预览使用相同的输入主题底色和背景透明度。 */
 @Composable
-internal fun agentInputPopupContainerColor(
+internal fun inputPopupContainerColor(
     hasBackgroundImage: Boolean,
     chatInputTransparent: Boolean,
     chatInputOpacity: Float?,

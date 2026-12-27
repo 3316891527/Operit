@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 
-private object VoicePlaybackCoordinator {
+internal object VoicePlaybackCoordinator {
     var stopCurrent: (() -> Unit)? = null
 }
 
@@ -73,6 +73,17 @@ fun VoiceMessagePlayer(
     }
 }
 
+/** 草稿复用文件校验、播放器、互斥和生命周期，只切换为附件的紧凑外观。 */
+@Composable
+internal fun DraftRecordingPlayer(filePath: String, durationMs: Long, waveform: List<Float>) {
+    MediaFileGuard(filePath, File(filePath).name, "audio/wav") { checkFile ->
+        VoiceMessagePlayerContent(
+            filePath, durationMs, waveform, contentColor = MaterialTheme.colorScheme.primary,
+            checkFile = checkFile, draft = true,
+        )
+    }
+}
+
 @Composable
 private fun VoiceMessagePlayerContent(
     filePath: String,
@@ -83,6 +94,7 @@ private fun VoiceMessagePlayerContent(
     embedded: Boolean = false,
     contentColor: Color,
     checkFile: (() -> Unit) -> Unit,
+    draft: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -111,7 +123,7 @@ private fun VoiceMessagePlayerContent(
             stop()
         }
     }
-    LaunchedEffect(playing) {
+    LaunchedEffect(filePath, playing) {
         while (playing) {
             position = player?.currentPosition ?: 0L
             delay(150)
@@ -155,7 +167,12 @@ private fun VoiceMessagePlayerContent(
         active.play()
     }
     fun toggle() { checkFile { toggleAvailable() } }
-    val playAction = stringResource(if (playing) R.string.voice_message_pause else R.string.voice_message_play)
+    val playAction = stringResource(when {
+        draft && playing -> R.string.pause
+        draft -> R.string.workspace_as_audio
+        playing -> R.string.voice_message_pause
+        else -> R.string.voice_message_play
+    })
     val textAction = stringResource(if (showText) R.string.voice_message_hide_text else R.string.voice_message_show_text)
     // 嵌入语音沿用正文行高，消息气泡负责提供统一的内边距。
     val controlHeight = if (embedded) {
@@ -166,11 +183,18 @@ private fun VoiceMessagePlayerContent(
     // 正文放大时同步增加宽度，为播放、时长和转写按钮保留空间。
     val widthScale = if (embedded) controlHeight / 20.dp else 1f
     Surface(
-        modifier = modifier.animateContentSize().width(if (showText) 280.dp else voiceMessageWidth(durationMs, embedded) * widthScale),
+        modifier = modifier.animateContentSize().width(when {
+            draft -> 174.dp
+            showText -> 280.dp
+            else -> voiceMessageWidth(durationMs, embedded) * widthScale
+        }),
         shape = if (embedded) RectangleShape else RoundedCornerShape(18.dp),
-        color = if (embedded) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        color = if (embedded || draft) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
     ) {
-        Column(Modifier.padding(horizontal = if (embedded) 0.dp else 12.dp, vertical = if (embedded) 0.dp else 6.dp)) {
+        Column(Modifier.padding(
+            horizontal = when { draft -> 7.dp; embedded -> 0.dp; else -> 12.dp },
+            vertical = if (embedded || draft) 0.dp else 6.dp,
+        )) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -187,8 +211,12 @@ private fun VoiceMessagePlayerContent(
                     }
                     VoiceWaveform(waveform, Modifier.weight(1f).height(if (embedded) controlHeight else 28.dp),
                         progress = if (durationMs > 0) position.toFloat() / durationMs else 0f, color = contentColor)
-                    Text(voiceCompactDurationLabel(durationMs), style = MaterialTheme.typography.labelLarge,
-                        color = contentColor, maxLines = 1)
+                    val remaining = (durationMs - position).coerceAtLeast(0L)
+                    Text(
+                        if (draft) voiceDurationLabel(((remaining + 999) / 1000) * 1000) else voiceCompactDurationLabel(durationMs),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (draft) MaterialTheme.colorScheme.onSurface else contentColor, maxLines = 1,
+                    )
                 }
                 if (transcript.isNotBlank()) {
                     Box(Modifier.width(1.dp).height(16.dp).background(contentColor.copy(alpha = 0.15f)))

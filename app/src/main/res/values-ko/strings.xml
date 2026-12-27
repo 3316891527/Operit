@@ -4272,6 +4272,11 @@
     <string name="attachment_menu_direct_input">직접 입력</string>
     <string name="attachment_menu_context_capabilities">컨텍스트 및 기능</string>
     <string name="attachment_menu_tools">스킬 및 도구 패키지</string>
+    <string name="attachment_device_summary">녹음 · 화면 · 알림 · 위치</string>
+    <string name="attachment_record_audio">오디오 녹음</string>
+    <string name="attachment_record_description">최대 %1$d분 녹음 후 첨부</string>
+    <string name="attachment_record_hint">초안에 추가되며 자동으로 전송되지 않습니다</string>
+    <string name="attachment_record_limit">녹음 제한 시간에 도달하여 초안에 추가했습니다</string>
     <string name="attachment_menu_device_perception">실시간 기기 정보</string>
     <string name="attachment_menu_screen_description">현재 화면을 이미지로 캡처</string>
     <string name="attachment_menu_notifications_description">기기의 현재 알림 읽기</string>
