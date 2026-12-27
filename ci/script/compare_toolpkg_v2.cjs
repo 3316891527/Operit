@@ -12,7 +12,7 @@ const { isDeepStrictEqual } = require('node:util');
 const vm = require('node:vm');
 const { kong, namedRoutes, routes, navigation, replay } = require('../test/helpers/toolpkg_contract.cjs');
 
-const revision = 'e5b7d9ac2af7f96f57489942421dd7cad5da6223';
+const { revision } = require('./toolpkg_reference.cjs');
 const sample = 'plugins/packages/external/sidebar_bing_action';
 
 function extract(repository, target) {
