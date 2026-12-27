@@ -51,6 +51,7 @@ internal fun AudioAttachmentOverlay(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val compact = maxHeight < 460.dp
+            val actionSpacing = if (compact) 16.dp else (maxHeight * .07f).coerceAtMost(65.dp)
             Column(
                 Modifier.widthIn(max = 388.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp)
@@ -91,7 +92,7 @@ internal fun AudioAttachmentOverlay(
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.attachment_record_hint), style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center, color = colors.onSurfaceVariant)
-                Spacer(Modifier.height(if (compact) 16.dp else (maxHeight * .07f).coerceAtMost(65.dp)))
+                Spacer(Modifier.height(actionSpacing))
                 Row(Modifier.fillMaxWidth(.94f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val size = Modifier.weight(1f).heightIn(min = if (compact) 44.dp else 52.dp)
                     val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
