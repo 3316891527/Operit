@@ -75,11 +75,16 @@ internal class PlatformPackageInstaller(
                 require(isExternalSourceAllowed(subpackages.getValue(id))) { "The current role card cannot activate subpackage: $id" }
             }
             val directory = packages.getExternalPackagesDirectory()
-            val target = PlatformPackageFiles.destination(directory, packageName, if (isScript) "js" else "toolpkg")
+            val target = if (isScript) {
+                PlatformPackageFiles.destination(directory, packageName, "js")
+            } else {
+                packages.externalToolPkgSource(packageName)
+                    ?: PlatformPackageFiles.destination(directory, packageName, "toolpkg")
+            }
             targetPath = target.absolutePath
             logs += "Installing $packageName from $sourcePath to $targetPath"
-            PlatformPackageFiles.replace(installFile, target)
             if (isScript) {
+                PlatformPackageFiles.replace(installFile, target)
                 // 与包管理器使用同一个解析器识别同名脚本，避免用文件名推测包身份。
                 packages.findDuplicateExternalJsPackageFiles(packageName, target).forEach { candidate ->
                     check(candidate.delete()) { "Failed to remove duplicate package: $candidate" }
@@ -88,7 +93,10 @@ internal class PlatformPackageInstaller(
                 packages.getAvailablePackages(forceRefresh = true)
                 packages.unregisterPackageTools(packageName)
             } else {
-                val result = packages.installDebugToolPkgResult(packageName, targetPath, resetStates, enableContainer = false, reactivatePackages = false)
+                val result = packages.installDebugToolPkgResult(
+                    packageName, targetPath, resetStates,
+                    enableContainer = false, reactivatePackages = false, sourceArchive = installFile
+                )
                 logs += result.message
                 installed = result.installed
                 previouslyActiveSubpackages = result.activationTargets

@@ -10,7 +10,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResolver
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
-import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgLoadResult
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSubpackageRuntime
 
 /**
@@ -59,42 +58,6 @@ internal class ToolPkgManager(
 
     fun getToolPkgContainerRuntime(containerPackageName: String): ToolPkgContainerRuntime? {
         return containersInternal[containerPackageName.trim()]
-    }
-
-    fun canRegisterToolPkg(
-        loadResult: ToolPkgLoadResult,
-        availablePackages: Map<String, ToolPackage>
-    ): Boolean {
-        val containerName = loadResult.containerPackage.name.trim()
-        if (
-            containerName.isBlank() ||
-                containersInternal.containsKey(containerName) ||
-                availablePackages.containsKey(containerName)
-        ) {
-            return false
-        }
-
-        loadResult.subpackagePackages.forEach { subpackage ->
-            val packageName = subpackage.name.trim()
-            if (
-                packageName.isBlank() ||
-                    containersInternal.containsKey(packageName) ||
-                    availablePackages.containsKey(packageName) ||
-                    subpackageByPackageNameInternal.containsKey(packageName)
-            ) {
-                return false
-            }
-        }
-        return true
-    }
-
-    fun registerToolPkg(loadResult: ToolPkgLoadResult): List<ToolPackage> {
-        val containerName = loadResult.containerPackage.name
-        containersInternal[containerName] = loadResult.containerRuntime
-        loadResult.containerRuntime.subpackages.forEach { runtime ->
-            subpackageByPackageNameInternal[runtime.packageName] = runtime
-        }
-        return loadResult.subpackagePackages
     }
 
     fun getEnabledToolPkgContainerRuntimes(

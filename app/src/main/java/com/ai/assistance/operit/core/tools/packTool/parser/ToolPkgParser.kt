@@ -15,8 +15,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.hjson.JsonValue
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_AI_PROVIDER
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_APP_LIFECYCLE_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_CHAT_INPUT_HOOK
@@ -27,7 +25,6 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATIO
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_DESKTOP_WIDGET
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_INPUT_MENU_TOGGLE_PLUGIN
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_MESSAGE_PROCESSING_PLUGIN
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_NAVIGATION_ENTRY
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_ESTIMATE_FINALIZE_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_ESTIMATE_HISTORY_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_FINALIZE_HOOK
@@ -317,7 +314,8 @@ internal data class ToolPkgRegisteredNavigationEntry(
     val title: LocalizedText,
     val action: ToolPkgNavigationActionHookRuntime? = null,
     val icon: String? = null,
-    val order: Int = 0
+    val order: Int = 0,
+    val hasParams: Boolean = false
 )
 
 internal data class ToolPkgRegisteredDesktopWidget(
@@ -489,6 +487,13 @@ internal object ToolPkgArchiveParser {
         val subpackagePackages = mutableListOf<ToolPackage>()
         val subpackageRuntimes = mutableListOf<ToolPkgSubpackageRuntime>()
 
+        // 在解析任何子包之前确认整批身份，不能让后一个同名声明覆盖已登记的包。
+        val declaredNames = mutableSetOf(manifest.toolpkgId.trim().lowercase())
+        manifest.subpackages.forEach { subpackage ->
+            require(declaredNames.add(subpackage.id.trim().lowercase())) {
+                "Duplicate toolpkg package name: ${subpackage.id}"
+            }
+        }
         manifest.subpackages.forEach { subpackage ->
             val rawSubpackageId = subpackage.id.trim()
             val subpackageErrorKey =
@@ -568,9 +573,9 @@ internal object ToolPkgArchiveParser {
             }
         }
 
-        if (manifest.subpackages.isNotEmpty() && subpackagePackages.isEmpty()) {
+        if (subpackagePackages.size != manifest.subpackages.size) {
             throw IllegalArgumentException(
-                "No valid subpackages were loaded from toolpkg '${manifest.toolpkgId}'"
+                "Incomplete subpackage registration for toolpkg '${manifest.toolpkgId}'"
             )
         }
 
@@ -846,50 +851,7 @@ internal object ToolPkgArchiveParser {
             )
         }
 
-        val navigationEntries = mutableListOf<ToolPkgNavigationEntryRuntime>()
-        val navigationEntryIds = linkedSetOf<String>()
-        registeredNavigationEntries.forEachIndexed { index, entry ->
-            val id = entry.id.trim()
-            val routeId = entry.routeId.trim()
-            val surface = entry.surface.trim().lowercase()
-            val action = entry.action
-            if (id.isBlank()) {
-                throw IllegalArgumentException("$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].id is required")
-            }
-            if (!navigationEntryIds.add(id.lowercase())) {
-                throw IllegalArgumentException("Duplicate toolpkg navigation entry id: $id")
-            }
-            if (routeId.isBlank() && action == null) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route or action is required"
-                )
-            }
-            if (routeId.isNotBlank() && uiRoutes.none { it.routeId.equals(routeId, ignoreCase = true) }) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route not found: $routeId"
-                )
-            }
-            if (
-                surface != TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS &&
-                    surface != TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
-            ) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].surface is unsupported: $surface"
-                )
-            }
-            navigationEntries.add(
-                ToolPkgNavigationEntryRuntime(
-                    id = id,
-                    routeId = routeId,
-                    surface = surface,
-                    title = entry.title,
-                    action = action,
-                    icon = entry.icon,
-                    order = entry.order
-                )
-            )
-        }
-
+        val navigationEntries = bindToolPkgNavigation(plan.contract, registeredNavigationEntries, uiRoutes)
         val desktopWidgets = mutableListOf<ToolPkgDesktopWidgetRuntime>()
         val desktopWidgetIds = linkedSetOf<String>()
         mainRegistration.desktopWidgets.forEachIndexed { index, widget ->

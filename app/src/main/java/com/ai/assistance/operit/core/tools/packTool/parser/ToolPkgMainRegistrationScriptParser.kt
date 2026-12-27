@@ -4,6 +4,8 @@ import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.javascript.ToolPkgMainRegistrationCapture
 import com.ai.assistance.operit.util.logging.AppLogger
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import org.json.JSONArray
 import org.json.JSONObject
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_AI_PROVIDER
@@ -42,7 +44,9 @@ internal object ToolPkgMainRegistrationScriptParser {
         mainScriptPath: String,
         apiVersion: String,
         jsEngine: JsEngine
-    ): ToolPkgMainRegistrationParseResult = parseRegistration(toolPkgId, mainScriptPath) {
+    ): ToolPkgMainRegistrationParseResult = parseRegistration(
+        toolPkgId, mainScriptPath, ToolPkgApiContract.identify(ToolPkgApiVersion.parse(apiVersion))
+    ) {
         jsEngine.executeToolPkgMainRegistrationFunction(
             script = script,
             functionName = "registerToolPkg",
@@ -61,13 +65,14 @@ internal object ToolPkgMainRegistrationScriptParser {
     internal fun parseRegistration(
         toolPkgId: String,
         mainScriptPath: String,
+        contract: ToolPkgApiContract,
         capture: () -> ToolPkgMainRegistrationCapture
     ): ToolPkgMainRegistrationParseResult {
         return try {
             val captured = capture()
             val uiModules = parseRegisteredUiModules(captured.uiModules)
             val uiRoutes = parseRegisteredUiRoutes(captured.uiRoutes, toolPkgId)
-            val navigationEntries = parseRegisteredNavigationEntries(captured.navigationEntries)
+            val navigationEntries = parseRegisteredNavigationEntries(captured.navigationEntries, contract)
             val desktopWidgets = parseRegisteredDesktopWidgets(captured.desktopWidgets)
             val appLifecycleHooks = parseRegisteredAppLifecycleHooks(captured.appLifecycleHooks)
             val messageProcessingPlugins =
@@ -328,7 +333,8 @@ internal object ToolPkgMainRegistrationScriptParser {
     }
 
     private fun parseRegisteredNavigationEntries(
-        registrations: List<String>
+        registrations: List<String>,
+        contract: ToolPkgApiContract
     ): List<ToolPkgRegisteredNavigationEntry> {
         val entries = mutableListOf<ToolPkgRegisteredNavigationEntry>()
         registrations.forEachIndexed { index, raw ->
@@ -348,7 +354,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                 }
             val surface = item.optString("surface").trim().lowercase()
             // 旧工具箱导航不生成入口，也不校验已经停用的界面路由。
-            if (surface == "toolbox") {
+            if (!contract.isV2 && surface == "toolbox") {
                 return@forEachIndexed
             }
             val action = parseNavigationEntryAction(item, index)
@@ -370,6 +376,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     surface = surface,
                     title = parseLocalizedText(item.opt("title"), fallback = id),
                     action = action,
+                    hasParams = !item.isNull("params"),
                     icon = item.optString("icon").trim().ifBlank { null },
                     order = item.optInt("order", 0)
                 )
@@ -429,7 +436,13 @@ internal object ToolPkgMainRegistrationScriptParser {
         item: JSONObject,
         index: Int
     ): ToolPkgNavigationActionHookRuntime? {
-        val directFunctionName = item.optString("action").trim()
+        // JSONObject.optString 会把对象转成整段 JSON，不能将其作为导出的函数名。
+        val action = item.opt("action")
+        if (action == null || action === JSONObject.NULL) return null
+        require(action is String || action is JSONObject) {
+            "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].action must be a function reference"
+        }
+        val directFunctionName = (action as? String)?.trim().orEmpty()
         val directFunctionSource = item.optString("function_source").trim().ifBlank { null }
         if (directFunctionName.isNotBlank()) {
             return ToolPkgNavigationActionHookRuntime(
@@ -438,10 +451,8 @@ internal object ToolPkgMainRegistrationScriptParser {
             )
         }
 
-        val actionObj =
-            item.optJSONObject("action")
-                ?: return null
-        val functionName = actionObj.optString("function").trim()
+        val actionObj = action as? JSONObject ?: return null
+        val functionName = (actionObj.opt("function") as? String)?.trim().orEmpty()
         if (functionName.isBlank()) {
             throw IllegalArgumentException(
                 "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].action function is required"

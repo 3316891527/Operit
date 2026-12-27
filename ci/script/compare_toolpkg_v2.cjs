@@ -87,7 +87,18 @@ function fixture(root, sample, expectedExports) {
   return { owner: manifest.toolpkg_id, code: source.replace(/^export /gm, '') + `\nmodule.exports = {${names.join(',')}};` };
 }
 
-// 这里只核对官方示例的页面行为；不创建 Android 窗口，也不代表工具箱入口已能安装。
+// 校验入口实际引用的页面与导出，而非从页面 ID 猜出控制页。
+function windowNavigation(host, { code, owner }) {
+  const result = register(host, code, owner);
+  assert.equal(result.navigation.length, 1);
+  const [{ id, surface, route }] = result.navigation;
+  const pages = result.routes.filter(page => page.route === route);
+  assert.equal(pages.length, 1);
+  const [{ screen, screenExport }] = pages;
+  return { id, surface, route, screen, screenExport };
+}
+
+// 只核对脚本层，不创建 Android 窗口，也不代表工具箱入口已能安装。
 async function floatingPages(host, { code, owner }) {
   const result = register(host, code, owner);
   assert.equal(result.routes.length, 2);
@@ -109,6 +120,11 @@ async function compare(repository) {
     const v1 = kong();
     const { code, owner } = fixture(root, sidebarSample, ['registerToolPkg', 'openBingFromSidebar']);
     const demo = fixture(root, windowSample, ['pet', 'control', 'registerToolPkg']);
+    const demoNavigation = windowNavigation(v2, demo);
+    assert.deepEqual(demoNavigation, {
+      id: 'control', surface: 'toolbox', route: `toolpkg:${demo.owner}:ui:control`,
+      screen: 'dist/main.js', screenExport: 'control',
+    });
     const demoTrace = await floatingPages(v2, demo);
     assert.deepEqual(demoTrace, ['通用悬浮窗示例', '摸摸 0', '摸摸 1', '摸摸 2']);
     const action = await navigation(v2, code, owner);
@@ -132,6 +148,7 @@ async function compare(repository) {
       ['async-page', counter, await replay(v1)],
       ['named-pages', pages, namedRoutes(v1)],
       ['open-click-reopen', opened, await replayNamed(v1)],
+      ['official-window-entry', demoNavigation, windowNavigation(v1, demo)],
       ['official-window-pages', demoTrace, await floatingPages(v1, demo)],
     ].map(([name, expected, observed]) => ({ name, match: isDeepStrictEqual(expected, observed), expected, observed }));
     console.log(JSON.stringify({ revision, sdkOnly, checks }, null, 2));

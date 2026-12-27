@@ -42,10 +42,27 @@ class ToolPkgArchivePlanTest {
         val plan = inspect("""{$declared,"themes":[$theme]}""", "moss/theme.json", "moss/preview.png")
         assertEquals(ToolPkgApiContract.V200, plan.contract)
         assertNull(plan.mainEntry)
+        assertEquals(ToolPkgArchiveKind.EXCLUDED_THEME_ONLY, plan.kind)
         assertEquals(mapOf("moss" to "wrapper/moss/theme.json"), plan.themeEntries)
         val resource = inspect("""{$declared,"resources":[{"key":"doc","path":"doc.txt"}]}""", "doc.txt")
         assertNull(resource.mainEntry)
+        assertEquals(ToolPkgArchiveKind.RESOURCES, resource.kind)
+        val mixed = inspect("""{$declared,"themes":[$theme],"main":"main.js"}""", "main.js", "moss/theme.json", "moss/preview.png")
+        assertEquals(ToolPkgArchiveKind.SCRIPT, mixed.kind)
         assertTrue(resource.themeEntries.isEmpty())
+    }
+
+    @Test
+    fun logoIsNotAnIndependentResourceButAnotherAssetIs() {
+        val logo = """{"key":"icon","path":"resources/logo.svg","mime":"image/svg+xml"}"""
+        val doc = """{"key":"doc","path":"doc.txt"}"""
+        fun classify(resources: String) = inspect(
+            """{$declared,"themes":[$theme],"logo":"icon","resources":[$resources]}""",
+            "moss/theme.json", "moss/preview.png", "resources/logo.svg", "doc.txt"
+        ).kind
+        assertEquals(ToolPkgArchiveKind.EXCLUDED_THEME_ONLY, classify(logo))
+        assertEquals(ToolPkgArchiveKind.RESOURCES, classify("$logo,$doc"))
+        assertEquals(ToolPkgArchiveKind.RESOURCES, inspect("""{$declared,"resources":[$logo]}""", "resources/logo.svg").kind)
     }
 
     @Test
@@ -159,7 +176,7 @@ class ToolPkgArchivePlanTest {
         archive("""{"toolpkg_id":"demo","main":"main.js"}""", "main.js", "pages.ui.js") { zip ->
             repeat(2) {
                 val loaded = load(zip) {
-                    ToolPkgMainRegistrationScriptParser.parseRegistration("demo", "wrapper/main.js") {
+                    ToolPkgMainRegistrationScriptParser.parseRegistration("demo", "wrapper/main.js", ToolPkgApiContract.LEGACY) {
                         val session = JsToolPkgRegistrationSession()
                         session.begin()
                         try {

@@ -18,6 +18,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_NAVIG
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
+import com.ai.assistance.operit.core.tools.packTool.parser.selectPackageDetailsRoutes
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSourceType
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgUiRouteRuntime
@@ -52,16 +53,7 @@ internal class PackageManagerToolPkgFacade(
         val containerDisplayName =
             container.displayName.resolve(localizationContext).ifBlank { container.packageName }
         val containerDescription = container.description.resolve(localizationContext)
-        val packageDetailsRouteIds =
-            container.navigationEntries
-                .filter { it.surface.equals(TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS, ignoreCase = true) }
-                .map { it.routeId.lowercase() }
-                .toSet()
-        return container.uiRoutes
-            .filter { route ->
-                route.runtime.equals(runtime, ignoreCase = true) &&
-                    (route.registeredAsUiModule || packageDetailsRouteIds.contains(route.routeId.lowercase()))
-            }
+        return selectPackageDetailsRoutes(container.uiRoutes, container.navigationEntries, runtime)
             .map { route ->
                 val moduleTitle =
                     route.title.resolve(localizationContext).trim().ifBlank { containerDisplayName }

@@ -11,10 +11,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 
+internal enum class ToolPkgArchiveKind { SCRIPT, RESOURCES, EXCLUDED_THEME_ONLY }
+
 /** 只表示清单及归档中存在的入口，不能用于启用插件或跳过安装校验。 */
 internal data class ToolPkgArchivePlan(
     val packageId: String,
     val contract: ToolPkgApiContract,
+    val kind: ToolPkgArchiveKind,
     val mainEntry: String?,
     val requirements: List<ToolPkgManifestRequirement>,
     val themeEntries: Map<String, String>,
@@ -100,5 +103,13 @@ internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryInd
     } else {
         resolve(manifest.main, "manifest.main")
     }
-    return ToolPkgArchivePlan(manifest.toolpkgId, contract, main, requirements, themes, publicApi)
+    // 图标是归档元数据，不是独立的资源能力；混合包中的普通资源和模板仍需单独评估。
+    val onlyThemes = themes.isNotEmpty() && manifest.resources.all { it.key == manifest.logo } &&
+        manifest.workflowTemplates.isEmpty() && manifest.workspaceTemplates.isEmpty() && manifest.wasmModules.isEmpty()
+    val kind = when {
+        main != null -> ToolPkgArchiveKind.SCRIPT
+        onlyThemes -> ToolPkgArchiveKind.EXCLUDED_THEME_ONLY
+        else -> ToolPkgArchiveKind.RESOURCES
+    }
+    return ToolPkgArchivePlan(manifest.toolpkgId, contract, kind, main, requirements, themes, publicApi)
 }

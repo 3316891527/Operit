@@ -181,6 +181,14 @@ suspend fun installArtifactProjectVersion(
     val tempFile = withContext(Dispatchers.IO) { downloadArtifactProjectVersionToTempFile(context, version, onProgress) }
     try {
         onProgress(MarketInstallStage.INSTALLING, null)
+        // 归档更新由包管理器一次性校验并替换，不能先删除旧包再检查下载内容。
+        if (PublishArtifactType.fromWireValue(version.type) == PublishArtifactType.PACKAGE) {
+            withContext(Dispatchers.IO) {
+                packageManager.installMarketToolPkg(tempFile, version.runtimePackageId.trim(), installState.snapshot?.packageName)
+            }
+            return
+        }
+        require(!tempFile.extension.equals("toolpkg", ignoreCase = true)) { "Unexpected ToolPkg in script update" }
         if (
             installState.kind == LocalArtifactInstallStateKind.SAME_PROJECT_VARIANT_INSTALLED ||
             installState.kind == LocalArtifactInstallStateKind.NAME_CONFLICT
@@ -188,6 +196,9 @@ suspend fun installArtifactProjectVersion(
             val installedPackageName = installState.snapshot?.packageName ?: version.runtimePackageId
             val deleted =
                 withContext(Dispatchers.IO) {
+                    require(!packageManager.isToolPkgContainer(installedPackageName)) {
+                        "Cannot replace a ToolPkg container with a script: $installedPackageName"
+                    }
                     // 更新只重置安装时间，保留插件之前的实际使用记录。
                     packageManager.deletePackage(installedPackageName, preservePluginActivity = true, forUpdate = true)
                 }
