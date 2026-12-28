@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.core.tools.packTool.install.packageErrorSummary
 import com.ai.assistance.operit.ui.features.extensions.packages.components.ExtensionTitleLogo
 import com.ai.assistance.operit.ui.features.extensions.packages.components.rememberBuiltInExtensionLogo
 import android.content.Context
@@ -82,16 +83,8 @@ fun PackageLoadErrorsDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    errorInfo.sourcePath?.let { sourcePath ->
-                        Text(
-                            text = sourcePath,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
                     Text(
-                        text = errorInfo.message,
+                        text = packageErrorSummary(errorInfo.message) ?: stringResource(R.string.unknown_error),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

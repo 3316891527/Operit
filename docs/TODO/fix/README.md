@@ -226,3 +226,5 @@
 
 - [包创作技能下载字节错位](skill-install-range-download/index.md)
 - [自定义主题占位符与输入焦点](theme-input-placeholder-focus/index.md)
+
+- [插件导入和加载错误摘要](package-import-error-summary/index.md)

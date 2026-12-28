@@ -91,8 +91,11 @@ object PackageFileImportSupport {
             if (result.message.startsWith(prefix = "Successfully imported", ignoreCase = true)) {
                 successCount += 1
             } else {
-                val name = queryDisplayName(context, uri) ?: uri.toString()
-                errors += "$name: ${result.message}"
+                val name = queryDisplayName(context, uri)?.substringAfterLast('/')?.substringAfterLast('\\')
+                    ?.lineSequence()?.firstOrNull()
+                val reason = packageErrorSummary(result.message)
+                    ?: context.getString(com.ai.assistance.operit.R.string.package_share_import_failed)
+                errors += if (name.isNullOrBlank()) reason else "$name: $reason"
             }
         }
         return PackageShareImportSummary(
