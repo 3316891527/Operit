@@ -226,9 +226,12 @@ internal class ToolPkgManager(
                     null
                 }
             }
-        if (removedEntry != null) {
-            removedEntry.engine.destroy()
-        }
+        removedEntry?.engine?.let(::releaseExecutionEngine)
+    }
+
+    private fun releaseExecutionEngine(engine: JsEngine) {
+        // 只有正常释放的二代页面需要异步清理。强制停用、更新和销毁仍直接中断引擎。
+        if (!engine.releaseComposePage()) engine.destroy()
     }
 
     fun releaseToolPkgExecutionEngine(contextKey: String) {
@@ -247,7 +250,7 @@ internal class ToolPkgManager(
                     executionEngines.remove(normalizedKey)
                 }
             }
-        removedEntry?.engine?.destroy()
+        removedEntry?.engine?.let(::releaseExecutionEngine)
     }
 
     fun cancelExecutionsForChat(chatId: String, reason: String): Boolean {

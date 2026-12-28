@@ -99,6 +99,7 @@ class JsEngine(private val context: Context) {
     // A disposed Compose host can otherwise close QuickJS between setup and task dispatch.
     private val executionStartLock = Any()
     private val destroyed = AtomicBoolean(false)
+    internal val composePage = ComposeDslPageLifecycle()
 
     @Volatile
     private var quickJs: OperitQuickJsEngine? = null
@@ -416,12 +417,17 @@ class JsEngine(private val context: Context) {
         return ToolPkgApiCompatibility.requireSupported(declaredVersion)
     }
 
-    private fun buildToolPkgApiContextJson(apiVersion: ToolPkgApiVersion?): Any {
+    private fun buildToolPkgApiContextJson(apiVersion: ToolPkgApiVersion?, functionName: String): Any {
         return if (apiVersion == null) {
             JSONObject.NULL
         } else {
             JSONObject()
                 .put("apiVersion", apiVersion.toString())
+                .apply {
+                    if (functionName == "__operit_render_compose_dsl" && composePage.mount(apiVersion)) {
+                        put("composeEffects", true)
+                    }
+                }
         }
     }
 
@@ -850,7 +856,7 @@ class JsEngine(private val context: Context) {
 
         val initQuickJsStartTime = if (shouldLogTiming) messageTimingNow() else 0L
         val dispatch = synchronized(executionStartLock) {
-            if (destroyed.get()) {
+            if (destroyed.get() || composePage.closing) {
                 return buildJsExecutionErrorPayload("JsEngine already destroyed")
             }
             ensureQuickJs()
@@ -918,7 +924,7 @@ class JsEngine(private val context: Context) {
                     .put(functionName)
                     .put(safeTimeoutSec ?: JSONObject.NULL)
                     .put(preTimeoutMs ?: JSONObject.NULL)
-                    .put(buildToolPkgApiContextJson(executionToolPkgApiVersion))
+                    .put(buildToolPkgApiContextJson(executionToolPkgApiVersion, functionName))
                     .toString()
             if (shouldLogTiming) {
                 logMessageTiming(
@@ -2356,6 +2362,11 @@ class JsEngine(private val context: Context) {
         }
 
         @JavascriptInterface
+        fun requestComposeDslFrame(contextId: String) {
+            composePage.requestFrame(contextId)
+        }
+
+        @JavascriptInterface
         fun getPendingComposeActionIds(): String = synchronized(pendingComposeActionIds) {
             JSONArray(pendingComposeActionIds.keys.toList()).toString()
         }
@@ -2897,6 +2908,26 @@ class JsEngine(private val context: Context) {
         }
     }
 
+    internal fun releaseComposePage(): Boolean {
+        val engine = quickJs ?: return false
+        return composePage.release(
+            scope = engineScope,
+            dispose = {
+                try {
+                    if (quickJs === engine) {
+                        engine.evaluate<Any?>(
+                            "globalThis.__operit_dispose_compose_dsl()",
+                            "quickjs/runtime/compose-dispose.js"
+                        )
+                    }
+                } catch (error: Exception) {
+                    AppLogger.e(TAG, "Compose DSL 页面清理失败", error)
+                }
+            },
+            destroy = ::destroy
+        )
+    }
+
     /** 销毁引擎资源 */
     fun destroy() {
         val engine =
@@ -2922,6 +2953,7 @@ class JsEngine(private val context: Context) {
         }
 
         try {
+            composePage.close()
             engineScope.cancel()
             // 确保任何挂起的回调被完成
             drainExecutionSessions("Engine destroyed")

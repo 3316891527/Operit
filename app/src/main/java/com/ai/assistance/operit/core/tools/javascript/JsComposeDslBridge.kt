@@ -183,7 +183,131 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                 };
             }
 
+            // 只从宿主调用记录选择页面契约，模块参数和页面状态不能授予能力。
+            function supportsPageEffects() {
+                var root = globalThis;
+                var id = root.__operitCurrentCallId;
+                var call = id && typeof root.__operitGetCallState === 'function' && root.__operitGetCallState(id);
+                return !!(call && call.toolPkgApi && call.toolPkgApi.composeEffects === true);
+            }
+
+            // 用页面与嵌套的记忆单元管理生命周期，清理函数和依赖引用不进入跨端状态快照。
+            function createPageEffects() {
+                function owner() {
+                    return { effects: new Map(), children: new Map(), actions: [] };
+                }
+                var page = owner();
+                var current = null;
+                function release(scope, retained) {
+                    var failure, failed = false;
+                    function clean(items, used, dispose) {
+                        items.forEach(function(item, key) {
+                            if (used && used.has(key)) return;
+                            items.delete(key);
+                            try {
+                                dispose(item);
+                            } catch (error) {
+                                if (!failed) { failure = error; failed = true; }
+                                else console.error('compose_dsl cleanup failed:', error);
+                            }
+                        });
+                    }
+                    clean(scope.children, retained && retained.children, function(child) { release(child); });
+                    clean(scope.effects, retained && retained.effects, function(effect) { effect.cleanup(); });
+                    if (failed) throw failure;
+                }
+                function compose(scope, run) {
+                    var parent = current;
+                    var pass = { scope: scope, effects: new Set(), children: new Set(), actions: [] };
+                    current = pass;
+                    var result;
+                    try {
+                        result = run();
+                    } finally {
+                        current = parent;
+                    }
+                    // 仅在本次组合成功后清理不再出现的分支，异常不能被误判为分支移除。
+                    scope.actions = pass.actions;
+                    release(scope, pass);
+                    return result;
+                }
+                function sameDeps(previous, next) {
+                    return previous.length === next.length && next.every(function(value, index) {
+                        return Object.is(previous[index], value);
+                    });
+                }
+                function useEffect(key, setup, dependencies) {
+                    if (!current) throw new Error('useEffect requires an active composition');
+                    if (!Array.isArray(dependencies) || typeof setup !== 'function') {
+                        throw new TypeError('useEffect requires a setup function and a dependency array');
+                    }
+                    var id = String(key);
+                    var effects = current.scope.effects;
+                    var previous = effects.get(id);
+                    current.effects.add(id);
+                    if (previous) {
+                        if (sameDeps(previous.dependencies, dependencies)) return;
+                        effects.delete(id);
+                        previous.cleanup();
+                    }
+                    var cleanup = setup();
+                    if (typeof cleanup !== 'function') throw new TypeError('useEffect must return a cleanup function');
+                    effects.set(id, { dependencies: dependencies.slice(), cleanup: cleanup });
+                }
+                function memo(key, factory, dependencies) {
+                    if (!current) throw new Error('useMemo requires an active composition');
+                    var id = String(key);
+                    var children = current.scope.children;
+                    var child = children.get(id);
+                    if (!child) {
+                        child = owner();
+                        children.set(id, child);
+                    }
+                    current.children.add(id);
+                    var deps = Array.isArray(dependencies) ? dependencies : [];
+                    if (!child.dependencies || !sameDeps(child.dependencies, deps)) {
+                        var encoded = JSON.stringify(deps);
+                        if (!child.dependencies || child.encoded !== encoded) {
+                            child.value = compose(child, factory);
+                            child.encoded = encoded;
+                        }
+                        child.dependencies = deps.slice();
+                    }
+                    return child.value;
+                }
+                return {
+                    // 缓存节点暂时不可见时仍可复用；只保留还属于存活记忆单元的回调。
+                    rememberAction: function(id) {
+                        if (current && current.scope !== page) current.actions.push(id);
+                    },
+                    retainActions: function(retained) {
+                        function visit(scope) {
+                            scope.actions.forEach(function(id) { retained[id] = true; });
+                            scope.children.forEach(visit);
+                        }
+                        visit(page);
+                    },
+                    render: function(run) { return compose(page, run); },
+                    dispose: function() { release(page); },
+                    effect: useEffect,
+                    memo: memo
+                };
+            }
+
             function createContext(runtimeOptions) {
+                var effects = supportsPageEffects() ? createPageEffects() : null;
+                var disposed = false;
+                var commands = 0;
+                var pendingFrame = false;
+                function requestIdleFrame() {
+                    if (!pendingFrame || commands !== 0 || disposed) return;
+                    pendingFrame = false;
+                    NativeInterface.requestComposeDslFrame(runtime.actionContextId);
+                }
+                function requireActive() {
+                    if (disposed) throw new Error('compose_dsl page disposed');
+                }
+
                 var options = runtimeOptions && typeof runtimeOptions === 'object' ? runtimeOptions : {};
                 var runtime = {
                     stateStore: cloneObject(options.state),
@@ -217,10 +341,11 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
 
                 function registerAction(handler, renderOwned) {
                     runtime.actionCounter += 1;
-                    var actionId = '__action_' + runtime.actionCounter;
+                    var actionId = '__action_' + (effects ? runtime.actionContextId + '_' : '') + runtime.actionCounter;
                     runtime.actionStore[actionId] = handler;
                     if (renderOwned === true) {
                         runtime.renderActionIds[actionId] = runtime.actionCounter;
+                        if (effects) effects.rememberAction(actionId);
                     }
                     return actionId;
                 }
@@ -234,11 +359,16 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     runtime.pendingStateChangePromise = Promise.resolve().then(function() {
                         try {
                             runtime.stateChangeScheduled = false;
-                            if (!runtime.stateDirty) {
+                            if (disposed || !runtime.stateDirty) {
                                 return;
                             }
                             runtime.stateDirty = false;
                             flushStateChangeListeners();
+                            // 无进行中的动作时，由页面宿主调度下一帧，不能借用已结束的调用回执。
+                            if (effects) {
+                                pendingFrame = true;
+                                requestIdleFrame();
+                            }
                         } finally {
                             runtime.pendingStateChangePromise = null;
                         }
@@ -349,6 +479,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     return [
                         runtime.stateStore[stateKey],
                         function(nextValue) {
+                            if (disposed) return;
                             runtime.stateStore[stateKey] = nextValue;
                             notifyStateChanged();
                         }
@@ -366,6 +497,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     return [
                         runtime.memoStore[stateKey],
                         function(nextValue) {
+                            if (disposed) return;
                             runtime.memoStore[stateKey] = nextValue;
                         }
                     ];
@@ -886,8 +1018,38 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     UI: uiProxy
                 };
 
+                if (effects) {
+                    ctx.useEffect = effects.effect;
+                    ctx.useMemo = effects.memo;
+                }
                 return {
                     ctx: ctx,
+                    executionContextKey: runtime.executionContextKey,
+                    hasEffects: !!effects,
+                    requireActive: requireActive,
+                    beginCommand: function() { requireActive(); commands += 1; },
+                    endCommand: function(noRender) {
+                        commands -= 1;
+                        // 终态渲染期间启动的效果可能再次写入状态，不能遗漏这一帧。
+                        if (noRender && commands === 0) pendingFrame = false;
+                        requestIdleFrame();
+                    },
+                    render: function(entry) {
+                        requireActive();
+                        if (!effects) return entry(ctx);
+                        pendingFrame = false;
+                        runtime.stateDirty = false;
+                        return effects.render(function() { return entry(ctx); });
+                    },
+                    dispose: function() {
+                        if (disposed) return;
+                        disposed = true;
+                        runtime.stateDirty = false;
+                        runtime.stateChangeListeners.length = 0;
+                        runtime.actionStore = {};
+                        runtime.renderActionIds = {};
+                        if (effects) effects.dispose();
+                    },
                     state: runtime.stateStore,
                     memo: runtime.memoStore,
                     setCallRuntime: function(nextCallRuntime) {
@@ -913,6 +1075,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         runtime.acknowledgedRenderSequence = snapshot.generation;
                         var retained = Object.create(null);
                         actionIds.forEach(function(id) { retained[id] = true; });
+                        if (effects) effects.retainActions(retained);
                         // 界面确认提交后才释放旧树回调，尚未提交的新树及独立接口回调继续保留。
                         Object.keys(runtime.renderActionIds).forEach(function(id) {
                             if (runtime.renderActionIds[id] <= snapshot.counter && !retained[id]) {
@@ -923,6 +1086,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         return Object.keys(runtime.actionStore).length;
                     },
                     invokeAction: function(actionId, payload) {
+                        requireActive();
                         var id = String(actionId || '').trim();
                         if (!id) {
                             throw new Error('compose action id is required');

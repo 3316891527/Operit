@@ -22,7 +22,14 @@ data class ToolPkgComposeDslRenderResult(
     val state: Map<String, Any?>,
     val memo: Map<String, Any?>,
     val actionSnapshot: ToolPkgComposeDslActionSnapshot? = null
-)
+) {
+    // 仅用于已挂载页面的增量回执，首次加载由页面宿主建立新的实例身份。
+    internal fun canReplace(current: ToolPkgComposeDslRenderResult?): Boolean {
+        val shown = current?.actionSnapshot ?: return current != null
+        val incoming = actionSnapshot ?: return false
+        return incoming.contextId == shown.contextId && incoming.generation > shown.generation
+    }
+}
 
 object ToolPkgComposeDslParser {
     fun parseRenderResult(rawResult: Any?): ToolPkgComposeDslRenderResult? {

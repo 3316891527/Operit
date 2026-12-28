@@ -157,4 +157,45 @@ async function replay(host) {
   return trace;
 }
 
-module.exports = { kong, namedRoutes, routes, navigation, openPage, replay, replayNamed, kotlinScript, register };
+// 模拟宿主从已识别契约选择的内部页面能力，不改变产品的版本许可或插件传入参数。
+function effectsHost() {
+  const host = kong();
+  return {
+    page(context, source, onFrame = () => {}) {
+      vm.runInContext(kotlinScript('JsInitRuntimeScriptBuilder', 'buildRuntimeExposeScript'), context);
+      vm.runInContext(kotlinScript('JsInitRuntimeScriptBuilder', 'buildRuntimeCallRegistryScript'), context);
+      context.__operitCurrentCallId = 'fixture-page';
+      context.__operitRegisterCallSession('fixture-page', {}, { composeEffects: true });
+      context.NativeInterface = { requestComposeDslFrame: onFrame };
+      host.page(context, source);
+    },
+  };
+}
+
+const effectPage = `
+module.exports.default = function Page(ctx) {
+  const [step, setStep] = ctx.useState('step', 0);
+  ctx.useEffect('mounted', () => { record('mount'); return () => record('close'); }, []);
+  if (step !== 2) {
+    ctx.useEffect('data', () => { record('start:' + step); return () => record('stop:' + step); }, [step]);
+  }
+  return ctx.UI.Button({ text: String(step), onClick: value => { setStep(value); } });
+};
+`;
+
+async function replayEffects(host) {
+  const events = [];
+  const context = vm.createContext({ module: { exports: {} }, record: event => events.push(event) });
+  host.page(context, effectPage);
+  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'first' });
+  const values = [frame.tree.props.text];
+  for (const payload of [0, 1, 2, 0]) {
+    const actionId = frame.tree.props.onClick.__actionId;
+    frame = await context.__operit_dispatch_compose_dsl_action({ actionId, payload });
+    values.push(frame.tree.props.text);
+  }
+  await context.__operit_render_compose_dsl({ executionContextKey: 'second' });
+  return { events, values };
+}
+
+module.exports = { effectsHost, replayEffects, kong, namedRoutes, routes, navigation, openPage, replay, replayNamed, kotlinScript, register };

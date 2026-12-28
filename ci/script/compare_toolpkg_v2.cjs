@@ -10,9 +10,10 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isDeepStrictEqual } = require('node:util');
 const vm = require('node:vm');
-const { kong, namedRoutes, routes, navigation, replay, replayNamed, register, openPage } = require('../test/helpers/toolpkg_contract.cjs');
+const { effectsHost, replayEffects, kong, namedRoutes, routes, navigation, replay, replayNamed, register, openPage } = require('../test/helpers/toolpkg_contract.cjs');
 
 const { revision } = require('./toolpkg_reference.cjs');
+const quickSample = 'plugins/packages/buildin/automatic_ui_base';
 const sidebarSample = 'plugins/packages/external/sidebar_bing_action';
 const windowSample = 'plugins/packages/external/floating_window_demo';
 
@@ -23,6 +24,7 @@ function extract(repository, target) {
     'core/crates/plugin/sdk/src/compat/compose_webview.js',
     'plugins/tools/compose_scripts.mjs', 'plugins/tools/compile_compose_module.mjs',
     'tools/tests/support/compose_stream_fixture.mjs', 'tools/tests/support/compose_buffer_fixture.mjs',
+    quickSample + '/manifest.json', quickSample + '/src/quick.ts',
     ...[sidebarSample, windowSample].flatMap(dir => [dir + '/manifest.json', dir + '/src/main.ts'])], { env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
   execFileSync('tar', ['-xf', archive, '-C', target]);
 }
@@ -67,11 +69,15 @@ async function reference(root) {
     tag(context) { context.OperitToolPkgExports.tag('dist/main.js', context.module.exports); },
     capture: context => context.__operitToolPkgRegistrationCapture,
     actionName: entry => entry.action.function,
-    page(context, source) {
+    page(context, source, _onFrame, onResponse = () => {}) {
       vm.runInContext(sdk.composeContextScript(), context);
       const artifact = compileComposeModule(source, 'lab.pages:dist/counter.ui.js');
       vm.runInContext(sdk.wrapComposeScript(artifact), context);
-      composeStreamFixture(context).adapt();
+      context.__operitCurrentCallId = 'fixture-page';
+      context.__operit_call_runtime_ref = { callId: context.__operitCurrentCallId };
+      const stream = composeStreamFixture(context, { onResponse });
+      stream.adapt();
+      return stream;
     },
   };
 }
@@ -112,6 +118,55 @@ async function floatingPages(host, { code, owner }) {
   return trace;
 }
 
+// 只剥离固定页面的类型和模块导入，异步探测及窗口列表由受控回执提供。
+function quickSource(root) {
+  const read = file => readFileSync(path.join(root, quickSample, file), 'utf8');
+  assert.equal(JSON.parse(read('manifest.json')).api_version, '2.0.1');
+  const source = stripTypeScriptTypes(read('src/quick.ts'));
+  assert.match(source, /^import \{\s*automationMode,?\s*\} from "\.\/freefall";/m);
+  return source.replace(/^import .*$/gm, '').replace(/^export /gm, '') + '\nmodule.exports = {quickScreen};';
+}
+
+async function quickPage(host, source, failed) {
+  const calls = [];
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const context = vm.createContext({
+    module: { exports: {} },
+    automationMode() { calls.push('mode'); return promise; },
+    Tools: { UI: { async listWindows() { calls.push('windows'); return []; } } },
+  });
+  const titles = [];
+  const recordTree = tree => {
+    const labels = [];
+    function visit(node) {
+      if (node.props.text) labels.push(node.props.text);
+      for (const child of node.children) visit(child);
+    }
+    visit(tree);
+    titles.push(labels.slice(0, labels[0] === '正在检查' ? 1 : failed ? 2 : 3));
+  };
+  const requests = [];
+  const stream = host.page(context, source, id => requests.push(id), (phase, response) => {
+    if (phase === 'intermediate' && response.tree) recordTree(response.tree);
+  });
+  const frame = await context.__operit_render_compose_dsl({
+    executionContextKey: 'quick', moduleSpec: { screenExport: 'quickScreen' },
+  });
+  recordTree(frame.tree);
+  if (!stream) context.__operitCleanupCallSession('fixture-page');
+  if (failed) reject('fixture-error');
+  else resolve({ mode: 'fast', model: 'fixture-model' });
+  await new Promise(setImmediate);
+  if (stream) {
+    assert.deepEqual(stream.errors, []);
+  } else {
+    // 只在实际收到且归属于此页的帧请求时重绘，不能靠主动刷新让测试通过。
+    assert.deepEqual(requests, [frame.__composeActions.contextId]);
+    recordTree((await context.__operit_rerender_compose_dsl({})).tree);
+  }
+  return { titles, calls };
+}
+
 async function compare(repository) {
   const root = mkdtempSync(path.join(tmpdir(), 'toolpkg-reference-'));
   try {
@@ -143,7 +198,21 @@ async function compare(repository) {
     const sdkOnly = { '2.0.0': await v2.readState('2.0.0'), '2.0.1': await v2.readState('2.0.1') };
     assert.deepEqual(sdkOnly['2.0.0'], { async: false, value: null, commands: [] });
     assert.deepEqual(sdkOnly['2.0.1'], { async: true, value: { title: 'fixture' }, commands: ['getState'] });
+    const lifecycle = await replayEffects(v2);
+    assert.deepEqual(lifecycle, {
+      events: ['mount', 'start:0', 'stop:0', 'start:1', 'stop:1', 'start:0', 'close', 'stop:0', 'mount', 'start:0'],
+      values: ['0', '0', '1', '2', '0'],
+    });
+    const quick = quickSource(root);
+    const loaded = await quickPage(v2, quick, false);
+    const failed = await quickPage(v2, quick, true);
+    assert.deepEqual(loaded, { titles: [['正在检查'], ['快速流式', '自动选择', 'fixture-model']], calls: ['mode', 'windows'] });
+    assert.deepEqual(failed, { titles: [['正在检查'], ['暂不可用', 'fixture-error']], calls: ['mode', 'windows'] });
+    const candidate = effectsHost();
     const checks = [
+      ['effect-lifecycle', lifecycle, await replayEffects(candidate)],
+      ['official-quick-success', loaded, await quickPage(candidate, quick, false)],
+      ['official-quick-failure', failed, await quickPage(candidate, quick, true)],
       ['sidebar-action', action, await navigation(v1, code, owner)],
       ['async-page', counter, await replay(v1)],
       ['named-pages', pages, namedRoutes(v1)],

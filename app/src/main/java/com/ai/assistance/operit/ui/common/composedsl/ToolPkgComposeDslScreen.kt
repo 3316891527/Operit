@@ -877,19 +877,19 @@ fun ToolPkgComposeDslToolScreen(
     var pageSource by remember(routeInstanceId, containerPackageName, uiModuleId) {
         mutableStateOf<PackageManager.ToolPkgComposeSource?>(null)
     }
-    var renderResult by remember(containerPackageName, uiModuleId) {
+    var renderResult by remember(jsEngine) {
         mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
     }
-    var errorMessage by remember(containerPackageName, uiModuleId) { mutableStateOf<String?>(null) }
-    var isLoading by remember(containerPackageName, uiModuleId) { mutableStateOf(true) }
-    var isDispatching by remember(containerPackageName, uiModuleId) { mutableStateOf(false) }
-    var dispatchingCount by remember(containerPackageName, uiModuleId) { mutableStateOf(0) }
+    var errorMessage by remember(jsEngine) { mutableStateOf<String?>(null) }
+    var isLoading by remember(jsEngine) { mutableStateOf(true) }
+    var isDispatching by remember(jsEngine) { mutableStateOf(false) }
+    var dispatchingCount by remember(jsEngine) { mutableStateOf(0) }
     var hasDispatchedInitialOnLoad by
         // 新引擎必须重新触发 onLoad，不能恢复上一个已销毁页面的加载标记。
         remember(jsEngine) { mutableStateOf(false) }
-    var nextDispatchTicket by remember(containerPackageName, uiModuleId) { mutableStateOf(1L) }
-    var pendingTreeRerenderJob by remember(containerPackageName, uiModuleId) { mutableStateOf<Job?>(null) }
-    val settledDispatchTickets = remember(containerPackageName, uiModuleId) { mutableSetOf<Long>() }
+    var nextDispatchTicket by remember(jsEngine) { mutableStateOf(1L) }
+    var pendingTreeRerenderJob by remember(jsEngine) { mutableStateOf<Job?>(null) }
+    val settledDispatchTickets = remember(jsEngine) { mutableSetOf<Long>() }
     val requiresWebViewImeResize =
         remember(renderResult?.tree) {
             renderResult?.tree?.containsNodeType("webview") == true
@@ -901,6 +901,8 @@ fun ToolPkgComposeDslToolScreen(
     // 列表滚动状态必须由宿主持有。JS 每次状态更新都会重建整棵 Compose DSL 树，
     // 若状态只 remember 在树内部，条件分支切换或宿主重建时就会丢回顶部。
     val scrollStateStore = rememberComposeDslScrollStateStore(routeInstanceId)
+
+    val pageActive = remember(jsEngine) { AtomicBoolean(true) }
 
     fun buildActionRuntimeOptions(): Map<String, Any?> {
         val runtimeOptions =
@@ -941,6 +943,7 @@ fun ToolPkgComposeDslToolScreen(
         parsedRenderResult: ToolPkgComposeDslRenderResult? = renderResult,
         error: String? = errorMessage
     ) {
+        if (!pageActive.get()) return
         ToolPkgComposeDslDebugSnapshotStore.update(
             ToolPkgComposeDslDebugSnapshot(
                 routeInstanceId = routeInstanceId,
@@ -975,6 +978,7 @@ fun ToolPkgComposeDslToolScreen(
             return
         }
         composeDslWebViewMainHandler.post {
+            if (!pageActive.get() || !parsed.canReplace(renderResult)) return@post
             renderResult = parsed
             errorMessage = null
             updateDebugSnapshot(
@@ -1019,6 +1023,7 @@ fun ToolPkgComposeDslToolScreen(
             )
             return
         }
+        if (!pageActive.get() || !parsed.canReplace(renderResult)) return
         renderResult = parsed
         errorMessage = null
         updateDebugSnapshot(
@@ -1027,6 +1032,12 @@ fun ToolPkgComposeDslToolScreen(
             parsedRenderResult = parsed,
             error = null
         )
+    }
+
+    ObserveToolPkgComposeDslFrames(jsEngine, renderMutex, {
+        if (pageActive.get()) renderResult?.actionSnapshot?.contextId else null
+    }) {
+        rerenderComposeDslTreeInternal("effect")
     }
 
     fun requestComposeDslTreeRerender(immediate: Boolean = false) {
@@ -1047,7 +1058,7 @@ fun ToolPkgComposeDslToolScreen(
     // Text edits must reach the JS runtime in keystroke order; dispatching each keystroke on its
     // own thread lets later edits apply first and regresses the runtime state behind the field.
     val textInputDispatchQueue =
-        remember(containerPackageName, uiModuleId) {
+        remember(jsEngine) {
             ComposeDslTextInputDispatchQueue(
                 onAllSettled = { requestComposeDslTreeRerender(false) }
             )
@@ -1072,7 +1083,7 @@ fun ToolPkgComposeDslToolScreen(
         timeoutSec: Long? = null
     ): Boolean {
         val normalizedActionId = actionId.trim()
-        if (normalizedActionId.isBlank()) {
+        if (!pageActive.get() || normalizedActionId.isBlank()) {
             onSettled?.invoke()
             return false
         }
@@ -1108,12 +1119,12 @@ fun ToolPkgComposeDslToolScreen(
                 runtimeOptions = buildActionRuntimeOptions(),
                 timeoutSec = timeoutSec,
                 onIntermediateResult = { intermediateResult ->
-                    if (settledDispatchTickets.contains(dispatchTicket)) {
+                    if (!pageActive.get() || settledDispatchTickets.contains(dispatchTicket)) {
                         return@dispatchComposeDslActionAsync
                     }
                     val parsedIntermediate =
                         ToolPkgComposeDslParser.parseRenderResult(intermediateResult)
-                    if (parsedIntermediate != null) {
+                    if (parsedIntermediate != null && parsedIntermediate.canReplace(renderResult)) {
                         renderResult = parsedIntermediate
                         errorMessage = null
                         updateDebugSnapshot(
@@ -1125,12 +1136,12 @@ fun ToolPkgComposeDslToolScreen(
                     }
                 },
                 onFinalResult = { finalResult ->
-                    if (settledDispatchTickets.contains(dispatchTicket)) {
+                    if (!pageActive.get() || settledDispatchTickets.contains(dispatchTicket)) {
                         return@dispatchComposeDslActionAsync
                     }
                     val parsedFinal =
                         ToolPkgComposeDslParser.parseRenderResult(finalResult)
-                    if (parsedFinal != null) {
+                    if (parsedFinal != null && parsedFinal.canReplace(renderResult)) {
                         renderResult = parsedFinal
                         errorMessage = null
                         updateDebugSnapshot(
@@ -1142,6 +1153,10 @@ fun ToolPkgComposeDslToolScreen(
                     }
                 },
                 onComplete = {
+                    if (!pageActive.get()) {
+                        onSettled?.invoke()
+                        return@dispatchComposeDslActionAsync
+                    }
                     dispatchingCount = (dispatchingCount - 1).coerceAtLeast(0)
                     isDispatching = dispatchingCount > 0
                     updateDebugSnapshot(
@@ -1157,6 +1172,7 @@ fun ToolPkgComposeDslToolScreen(
                     onSettled?.invoke()
                 },
                 onError = { error ->
+                    if (!pageActive.get()) return@dispatchComposeDslActionAsync
                     errorMessage = "compose_dsl runtime error: $error"
                     updateDebugSnapshot(
                         phase = "dispatch_error",
@@ -1190,7 +1206,7 @@ fun ToolPkgComposeDslToolScreen(
 
     fun dispatchTextInputAction(actionId: String, text: String) {
         val normalizedActionId = actionId.trim()
-        if (normalizedActionId.isBlank()) {
+        if (!pageActive.get() || normalizedActionId.isBlank()) {
             return
         }
         textInputDispatchQueue.enqueue(normalizedActionId, text) { entry, onSettled ->
@@ -1349,7 +1365,7 @@ fun ToolPkgComposeDslToolScreen(
         render()
     }
 
-    DisposableEffect(executionContextKey) {
+    DisposableEffect(executionContextKey, jsEngine) {
         ComposeDslFilePickerHostRegistry.bind(executionContextKey) { request, onComplete ->
             if (pendingFilePickerLaunch != null) {
                 onComplete(Result.failure(IllegalStateException("a compose file picker request is already active")))
@@ -1445,6 +1461,7 @@ fun ToolPkgComposeDslToolScreen(
             }
         }
         onDispose {
+            pageActive.set(false)
             pendingFilePickerLaunch?.onComplete?.invoke(
                 Result.failure(IllegalStateException("compose file picker disposed"))
             )
@@ -1619,6 +1636,8 @@ fun ToolPkgComposeDslDialogHost(
             putAll(request.state)
         }
 
+    val pageActive = remember(jsEngine) { AtomicBoolean(true) }
+
     fun buildActionRuntimeOptions(): Map<String, Any?> =
         mapOf(
             "packageName" to request.containerPackageName,
@@ -1650,6 +1669,7 @@ fun ToolPkgComposeDslDialogHost(
             return
         }
         composeDslWebViewMainHandler.post {
+            if (!pageActive.get() || !parsed.canReplace(renderResult)) return@post
             renderResult = parsed
             errorMessage = null
         }
@@ -1682,8 +1702,15 @@ fun ToolPkgComposeDslDialogHost(
             )
             return
         }
+        if (!pageActive.get() || !parsed.canReplace(renderResult)) return
         renderResult = parsed
         errorMessage = null
+    }
+
+    ObserveToolPkgComposeDslFrames(jsEngine, renderMutex, {
+        if (pageActive.get()) renderResult?.actionSnapshot?.contextId else null
+    }) {
+        rerenderComposeDslTreeInternal("effect")
     }
 
     fun requestComposeDslTreeRerender(immediate: Boolean = false) {
@@ -1729,7 +1756,7 @@ fun ToolPkgComposeDslDialogHost(
         timeoutSec: Long? = null
     ): Boolean {
         val normalizedActionId = actionId.trim()
-        if (normalizedActionId.isBlank()) {
+        if (!pageActive.get() || normalizedActionId.isBlank()) {
             onSettled?.invoke()
             return false
         }
@@ -1760,28 +1787,32 @@ fun ToolPkgComposeDslDialogHost(
                 runtimeOptions = buildActionRuntimeOptions(),
                 timeoutSec = timeoutSec,
                 onIntermediateResult = { intermediateResult ->
-                    if (settledDispatchTickets.contains(dispatchTicket)) {
+                    if (!pageActive.get() || settledDispatchTickets.contains(dispatchTicket)) {
                         return@dispatchComposeDslActionAsync
                     }
                     val parsedIntermediate =
                         ToolPkgComposeDslParser.parseRenderResult(intermediateResult)
-                    if (parsedIntermediate != null) {
+                    if (parsedIntermediate != null && parsedIntermediate.canReplace(renderResult)) {
                         renderResult = parsedIntermediate
                         errorMessage = null
                     }
                 },
                 onFinalResult = { finalResult ->
-                    if (settledDispatchTickets.contains(dispatchTicket)) {
+                    if (!pageActive.get() || settledDispatchTickets.contains(dispatchTicket)) {
                         return@dispatchComposeDslActionAsync
                     }
                     val parsedFinal =
                         ToolPkgComposeDslParser.parseRenderResult(finalResult)
-                    if (parsedFinal != null) {
+                    if (parsedFinal != null && parsedFinal.canReplace(renderResult)) {
                         renderResult = parsedFinal
                         errorMessage = null
                     }
                 },
                 onComplete = {
+                    if (!pageActive.get()) {
+                        onSettled?.invoke()
+                        return@dispatchComposeDslActionAsync
+                    }
                     dispatchingCount = (dispatchingCount - 1).coerceAtLeast(0)
                     settledDispatchTickets.add(dispatchTicket)
                     if (settledDispatchTickets.size > 64) {
@@ -1791,6 +1822,7 @@ fun ToolPkgComposeDslDialogHost(
                     onSettled?.invoke()
                 },
                 onError = { error ->
+                    if (!pageActive.get()) return@dispatchComposeDslActionAsync
                     errorMessage = "compose_dsl dialog runtime error: $error"
                     AppLogger.e(
                         TAG,
@@ -1813,7 +1845,7 @@ fun ToolPkgComposeDslDialogHost(
 
     fun dispatchTextInputAction(actionId: String, text: String) {
         val normalizedActionId = actionId.trim()
-        if (normalizedActionId.isBlank()) {
+        if (!pageActive.get() || normalizedActionId.isBlank()) {
             return
         }
         textInputDispatchQueue.enqueue(normalizedActionId, text) { entry, onSettled ->
@@ -1913,8 +1945,9 @@ fun ToolPkgComposeDslDialogHost(
         render()
     }
 
-    DisposableEffect(executionContextKey) {
+    DisposableEffect(executionContextKey, jsEngine) {
         onDispose {
+            pageActive.set(false)
             pendingTreeRerenderJob?.cancel()
             pendingTreeRerenderJob = null
             textInputDispatchQueue.completeAll()

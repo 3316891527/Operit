@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const vm = require('node:vm');
-const { kong, namedRoutes, navigation, openPage, replay, replayNamed, routes, kotlinScript } = require('./helpers/toolpkg_contract.cjs');
+const { effectsHost, replayEffects, kong, namedRoutes, navigation, openPage, replay, replayNamed, routes, kotlinScript } = require('./helpers/toolpkg_contract.cjs');
 
 const sidebar = `
   module.exports.openPanel = async function openPanel(event) {
@@ -116,4 +116,228 @@ test('独立 UI 模块只登记命名和默认引用，不提前读取、执行�
     { id: 'legacy', screen: 'dist/settings.ui.js' },
     { id: 'plain', screen: 'dist/path.js' },
   ]);
+});
+
+// 使用产品桥接脚本，只有调用记录和下一帧交付由测试宿主提供。
+function effectRuntime(source, globals = {}) {
+  const frames = [], events = [];
+  const context = vm.createContext({ module: { exports: {} }, record: event => events.push(event), ...globals });
+  effectsHost().page(context, `module.exports.default = function(ctx) { ${source} };`, id => frames.push(id));
+  return {
+    context, frames, events,
+    render: (session = 'one') => context.__operit_render_compose_dsl({
+      executionContextKey: 'page', __operit_compose_session_id: session,
+    }),
+    refresh: () => context.__operit_rerender_compose_dsl({}),
+    click: (frame, payload) => context.__operit_dispatch_compose_dsl_action({
+      actionId: frame.tree.props.onClick.__actionId, payload,
+    }),
+    close: () => context.__operit_dispose_compose_dsl(),
+  };
+}
+
+const tick = () => new Promise(setImmediate);
+
+test('一代和无契约页面不能通过参数注入二代效果能力', () => {
+  for (const apiVersion of ['', '1.0.0', '1.0.1', '1.1.0']) {
+    const context = vm.createContext({ module: { exports: {} }, __operitCurrentCallId: 'page',
+      __operitGetCallState: () => ({ toolPkgApi: { apiVersion } }) });
+    kong().page(context, `module.exports.default = ctx => ctx.UI.Text({ text: typeof ctx.useEffect });`);
+    const opts = { composeEffects: true, apiVersion: '2.0.1', moduleSpec: { composeEffects: true } };
+    assert.equal(context.__operit_render_compose_dsl(opts).tree.props.text, 'undefined');
+  }
+});
+
+test('同依赖不重复启动，变更、分支消失及替换实例时精确清理', async () => {
+  assert.deepEqual(await replayEffects(effectsHost()), {
+    events: ['mount', 'start:0', 'stop:0', 'start:1', 'stop:1', 'start:0', 'close', 'stop:0', 'mount', 'start:0'],
+    values: ['0', '0', '1', '2', '0'],
+  });
+});
+
+test('依赖数组使用快照和 Object.is，保留 NaN、正负零及对象身份差异', () => {
+  const deps = [NaN, 0, {}];
+  const page = effectRuntime(`
+    ctx.useEffect('__proto__', () => { record('start'); return () => record('end'); }, deps);
+    return ctx.UI.Text({ text: 'ok' });`, { deps });
+  page.render(); page.render(); page.refresh();
+  assert.deepEqual(page.events, ['start']);
+  deps[1] = -0; page.refresh();
+  deps[2] = {}; page.refresh();
+  deps.pop(); page.refresh();
+  page.close(); page.close();
+  assert.deepEqual(page.events, Array(4).fill(['start', 'end']).flat());
+});
+
+test('记忆单元与页面同名效果相互独立，跳过工厂不释放，离开分支才清理', () => {
+  const flags = { visible: true };
+  const page = effectRuntime(`
+    ctx.useEffect('task', () => () => record('page-closed'), []);
+    if (flags.visible) ctx.useMemo('cache', () => {
+      ctx.useEffect('task', () => { record('nested'); return () => record('removed'); }, []);
+      return 1;
+    }, []);
+    return ctx.UI.Text({ text: 'ok' });`, { flags });
+  page.render(); page.refresh();
+  assert.deepEqual(page.events, ['nested']);
+  flags.visible = false; page.refresh();
+  assert.deepEqual(page.events, ['nested', 'removed']);
+  page.close();
+  assert.deepEqual(page.events, ['nested', 'removed', 'page-closed']);
+});
+
+test('空闲状态写入合并为一次刷新，页面重开后旧异步任务不得发送帧或污染状态', async () => {
+  const callbacks = [];
+  const page = effectRuntime(`
+    const [value, setValue] = ctx.useState('value', 0);
+    ctx.useEffect('load', () => { callbacks.push(setValue); return () => record('stop'); }, []);
+    return ctx.UI.Text({ text: String(value) });`, { callbacks });
+  const old = page.render();
+  callbacks[0](1); callbacks[0](2); await tick();
+  assert.deepEqual(page.frames, [old.__composeActions.contextId]);
+  assert.equal(page.refresh().tree.props.text, '2');
+  callbacks[0](3);
+  const fresh = page.render('two');
+  callbacks[0](4); await tick();
+  assert.equal(page.frames.length, 1);
+  assert.equal(old.state.value, 3);
+  assert.equal(fresh.state.value, 0);
+  callbacks[1](5); await tick();
+  assert.equal(page.frames[1], fresh.__composeActions.contextId);
+  assert.equal(page.refresh().tree.props.text, '5');
+  page.close(); callbacks[1](6); await tick();
+  assert.equal(page.frames.length, 2);
+  assert.deepEqual(page.events, ['stop', 'stop']);
+});
+
+test('旧动作在新实例中不可用，旧 Promise 完成时不能向新页面提交树', async () => {
+  let finish;
+  const gate = new Promise(resolve => { finish = resolve; });
+  const page = effectRuntime(`
+    const [text, setText] = ctx.useState('text', 'new');
+    return ctx.UI.Button({ text, onClick: async () => { await gate; setText('late'); return 7; } });`, { gate });
+  const old = page.render();
+  const pending = page.click(old);
+  const fresh = page.render('new');
+  assert.throws(() => page.click(old), /action not found/);
+  finish();
+  await assert.rejects(pending, /page disposed/);
+  assert.equal(page.refresh().tree.props.text, 'new');
+  assert.equal(fresh.state.text, 'new');
+  assert.deepEqual(page.frames, []);
+});
+
+test('挂载失败释放已启动的工作，单个清理异常不阻止其他清理', () => {
+  const invalid = effectRuntime(`
+    ctx.useEffect('ok', () => () => record('released'), []);
+    ctx.useEffect('bad', () => undefined, []);`);
+  assert.throws(invalid.render, /must return a cleanup function/);
+  assert.deepEqual(invalid.events, ['released']);
+  const page = effectRuntime(`
+    ctx.useEffect('one', () => () => { throw new Error('cleanup-error'); }, []);
+    ctx.useEffect('two', () => () => record('released'), []);
+    return ctx.UI.Text({ text: 'ok' });`);
+  page.render();
+  assert.throws(page.close, /cleanup-error/);
+  page.close();
+  assert.deepEqual(page.events, ['released']);
+});
+
+test('动作内不能登记效果；动作失败后空闲刷新仍可用', async () => {
+  const state = {};
+  const page = effectRuntime(`
+    const [value, setValue] = ctx.useState('value', 'start');
+    state.update = setValue;
+    return ctx.UI.Button({ text: value, onClick: async () => {
+      ctx.useEffect('invalid', () => () => {}, []);
+    }});`, { state });
+  const frame = page.render();
+  await assert.rejects(page.click(frame), /active composition/);
+  state.update('ok'); await tick();
+  assert.deepEqual(page.frames, [frame.__composeActions.contextId]);
+  assert.equal(page.refresh().tree.props.text, 'ok');
+});
+
+test('动作期间不重复提交空闲刷新，终态失败不得留下状态监听', async () => {
+  const state = { fail: false };
+  const page = effectRuntime(`
+    const [value, setValue] = ctx.useState('value', 0);
+    state.update = setValue;
+    if (state.fail) throw new Error('bad render');
+    return ctx.UI.Button({ text: String(value), onClick: delta => { setValue(value + delta); return value + delta; } });`, { state });
+  const frame = await page.click(page.render(), 1);
+  assert.equal(frame.actionResult, 1);
+  assert.deepEqual(page.frames, []);
+  state.fail = true;
+  await assert.rejects(page.click(frame, 2), /bad render/);
+  state.fail = false;
+  state.update(5); await tick();
+  assert.deepEqual(page.frames, [frame.__composeActions.contextId]);
+  assert.equal(page.refresh().tree.props.text, '5');
+});
+
+test('记忆工厂生成的按钮暂时不显示时保留事件，整个记忆分支移除才释放', async () => {
+  const flags = { enabled: true, visible: true };
+  const page = effectRuntime(`
+    const button = flags.enabled && ctx.useMemo('cached', () => ctx.UI.Button({
+      text: 'button', onClick: () => 23,
+    }), []);
+    return flags.visible && button ? button : ctx.UI.Text({ text: 'hidden' });`, { flags });
+  const initial = page.render();
+  flags.visible = false;
+  const hidden = page.refresh();
+  const bundle = page.context.__operit_compose_bundle;
+  bundle.retainActions(hidden.__composeActions, []);
+  flags.visible = true;
+  assert.equal((await page.click(page.refresh())).actionResult, 23);
+  flags.enabled = false;
+  bundle.retainActions(page.refresh().__composeActions, []);
+  assert.throws(() => page.click(initial), /action not found/);
+  page.close();
+});
+
+test('终态触发的同步效果写入不能丢失，不靠下一次点击刷新', async () => {
+  const page = effectRuntime(`
+    const [key, choose] = ctx.useState('key', 0);
+    const [value, setValue] = ctx.useState('value', 0);
+    ctx.useEffect('sync', () => { if (key) setValue(key); return () => {}; }, [key]);
+    return ctx.UI.Button({ text: key + ':' + value, onClick: () => choose(1) });`);
+  const result = await page.click(page.render());
+  await tick();
+  const shown = page.frames.length ? page.refresh() : result;
+  assert.equal(shown.tree.props.text, '1:1');
+  assert.ok(page.frames.length <= 1);
+});
+
+test('首屏调用记录已释放时，定时回执仍由原页面接收；关闭后彻底失效', async () => {
+  const state = {};
+  const page = effectRuntime(`
+    const [text, setText] = ctx.useState('text', 'waiting');
+    ctx.useEffect('load', () => { state.write = setText; return () => record('closed'); }, []);
+    return ctx.UI.Text({ text });`, { state });
+  const frame = page.render();
+  page.context.__operitCleanupCallSession('fixture-page');
+  state.write('loaded'); await tick();
+  assert.deepEqual(page.frames, [frame.__composeActions.contextId]);
+  assert.equal(page.refresh().tree.props.text, 'loaded');
+  page.close(); state.write('expired'); await tick();
+  assert.equal(page.frames.length, 1);
+  assert.deepEqual(page.events, ['closed']);
+});
+
+test('异步页面逆序完成时，较早开始的页面树不会得到更新的版本号', async () => {
+  const waiting = [];
+  const page = effectRuntime(`
+    return new Promise(resolve => {
+      const label = String(waiting.length);
+      waiting.push(() => resolve(ctx.UI.Text({ text: label })));
+    });`, { waiting });
+  const older = page.render();
+  const newer = page.refresh();
+  waiting[1](); const second = await newer;
+  waiting[0](); const first = await older;
+  assert.equal(first.tree.props.text, '0');
+  assert.equal(second.tree.props.text, '1');
+  assert.ok(first.__composeActions.generation < second.__composeActions.generation);
+  page.close();
 });
