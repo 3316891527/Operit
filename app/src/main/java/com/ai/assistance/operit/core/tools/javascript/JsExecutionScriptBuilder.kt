@@ -69,6 +69,12 @@ private fun buildExecutionPreludeSource(): String {
                 : globalThis.Tools.SoftwareSettings,
             System: systemTools
         });
+        // 业务契约来自宿主调用记录，插件参数和一代全局对象均不能改变选择。
+        if (__operit_call_runtime.business) {
+            var __operit_business_bindings = globalThis.__operitBindBusinessTools(__operit_call_runtime, ToolPkg);
+            Tools = __operit_business_bindings.tools;
+            ToolPkg = __operit_business_bindings.pkg;
+        }
         var Java = globalThis.Java;
         var Android = globalThis.Android;
         var Intent = globalThis.Intent;
@@ -636,11 +642,19 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 function createRuntime() {
                     return {
                         // 非对话模块可能跨调用复用，不能把首次调用绑定到后续实例。
+                        business: toolPkgApi && toolPkgApi.businessOwner ? {
+                            version: toolPkgApi.apiVersion,
+                            owner: toolPkgApi.businessOwner,
+                            invoke: root.toolCall.bind({
+                                __operitCallId: callId,
+                                __operitAsyncToolMethod: 'callToolPkgBusinessForCall'
+                            })
+                        } : null,
                         chatScoped: !!readCallValue('__operit_package_chat_id', ''),
                         toolCall: root.toolCall.bind({
                             __operitCallId: callId,
-                            __operitAsyncToolMethod: 'callToolAsyncForCall',
-                            __operitStreamingToolMethod: 'callToolAsyncStreamingForCall'
+                            __operitAsyncToolMethod: toolPkgApi && toolPkgApi.businessOwner ? 'callToolPkgAsync' : 'callToolAsyncForCall',
+                            __operitStreamingToolMethod: toolPkgApi && toolPkgApi.businessOwner ? 'callToolPkgStreaming' : 'callToolAsyncStreamingForCall'
                         }),
                         emit: emitIntermediate,
                         delta: emitIntermediate,
@@ -703,7 +717,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     )
                 );
                 // 对话脚本独占模块实例，使异步闭包始终持有本次调用的对话上下文。
-                var moduleCache = (registrationMode || callRuntime.chatScoped)
+                var moduleCache = (registrationMode || callRuntime.chatScoped || callRuntime.business)
                     ? Object.create(null)
                     : ensureModuleInstanceCache();
 

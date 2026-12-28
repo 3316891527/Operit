@@ -80,6 +80,8 @@ object ToolExecutionManager {
     ) {
         // 仅把本次调用实例绑定到执行末端，不从外部参数或后续批次继承。
         internal var mediaTurn: StudioMediaTurn? = null
+        // 只由二代宿主在调用前设置；脚本不能提交或伪造取消句柄。
+        internal var capturePluginReply: ((String, () -> Unit) -> (() -> Unit))? = null
     }
 
     private data class ToolExecutionOutput(

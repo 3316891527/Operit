@@ -1678,6 +1678,17 @@ class StandardChatManagerTool(private val context: Context) {
         }
     }
 
+    internal suspend fun streamPluginModel(args: JSONObject, receive: suspend (String) -> Unit) {
+        EnhancedAIService.getInstance(appContext).collectFunctionModel(
+            functionType = parseChatCallFunctionType(args.getString("function_type")),
+            turns = parseChatCallPromptTurns(args.getString("turns")),
+            enableThinking = parseChatCallBoolean(args.optString("enable_thinking"), "enableThinking", false),
+            recordTokenUsage = parseChatCallBoolean(args.optString("record_token_usage"), "recordTokenUsage", true),
+            streaming = true,
+            receive = receive
+        )
+    }
+
     suspend fun callChatModel(tool: AITool): ToolResult {
         return try {
             val functionType =
@@ -1963,7 +1974,13 @@ class StandardChatManagerTool(private val context: Context) {
         }
     }
 
-    suspend fun sendMessageToAI(tool: AITool): ToolResult {
+    suspend fun sendMessageToAI(tool: AITool): ToolResult = sendOwnedMessageToAI(tool, null)
+
+    internal suspend fun sendOwnedMessageToAI(
+        tool: AITool,
+        capture: ((String, () -> Unit) -> (() -> Unit))?
+    ): ToolResult {
+        var release: (() -> Unit)? = null
         var activeSession: MessageSendStreamSession? = null
         return try {
             when (val startResult = startMessageToAIStream(tool)) {
@@ -1971,6 +1988,7 @@ class StandardChatManagerTool(private val context: Context) {
                 is MessageSendStreamStartResult.Started -> {
                     val session = startResult.session
                     activeSession = session
+                    release = capture?.invoke(session.chatId, session::cancel)
                     val aiResponse = withTimeoutOrNull(session.responseTimeoutMs) {
                         session.responseStream.collectRevisionAppliedText()
                     }
@@ -2009,9 +2027,10 @@ class StandardChatManagerTool(private val context: Context) {
                 result = MessageSendResultData(chatId = "", message = ""),
                 error = "Error sending message: ${e.message}"
             )
+        } finally {
+            release?.invoke()
         }
     }
-
     fun sendMessageToAIStream(tool: AITool): Flow<ToolResult> = channelFlow {
         val message = tool.parameters.find { it.name == "message" }?.value ?: ""
         val waifuParam = tool.parameters.find { it.name == "waifu" }?.value?.trim()

@@ -344,6 +344,9 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     pendingStateChangePromise: null
                 };
 
+                // 首帧持有页面租约，后续刷新不能用短生命周期的重绘会话替换它。
+                var pageToolCall = runtime.callRuntime && runtime.callRuntime.business
+                    ? runtime.callRuntime.toolCall : function() { return toolCall.apply(null, arguments); };
                 function registerAction(handler, renderOwned) {
                     runtime.actionCounter += 1;
                     var actionId = '__action_' + (effects ? runtime.actionContextId + '_' : '') + runtime.actionCounter;
@@ -833,10 +836,10 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     useRef: useRef,
                     useMemo: useMemo,
                     callTool: function(toolName, params) {
-                        return toolCall(toolName, params || {});
+                        return pageToolCall(toolName, params || {});
                     },
                     toolCall: function() {
-                        return toolCall.apply(null, arguments);
+                        return pageToolCall.apply(null, arguments);
                     },
                     getEnv: function(key) {
                         if (runtime.callRuntime && typeof runtime.callRuntime.getEnv === 'function') {
@@ -892,7 +895,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         }
                     },
                     showToast: function(message) {
-                        return toolCall('toast', { message: String(message || '') });
+                        return pageToolCall('toast', { message: String(message || '') });
                     },
                     reportError: function(error) {
                         console.error('compose_dsl reportError:', error);
@@ -991,7 +994,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         if (result === true || result === false || result === 'true' || result === 'false') {
                             return Promise.resolve(result === true || result === 'true');
                         }
-                        return toolCall('is_package_imported', { package_name: target });
+                        return pageToolCall('is_package_imported', { package_name: target });
                     },
                     importPackage: function(packageName) {
                         var target = resolvePackageName(packageName);
@@ -1002,7 +1005,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         if (result !== undefined && result !== null) {
                             return Promise.resolve(result);
                         }
-                        return toolCall('import_package', { package_name: target });
+                        return pageToolCall('import_package', { package_name: target });
                     },
                     removePackage: function(packageName) {
                         var target = resolvePackageName(packageName);
@@ -1013,7 +1016,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         if (result !== undefined && result !== null) {
                             return Promise.resolve(result);
                         }
-                        return toolCall('remove_package', { package_name: target });
+                        return pageToolCall('remove_package', { package_name: target });
                     },
                     usePackage: function(packageName) {
                         var target = resolvePackageName(packageName);
@@ -1024,7 +1027,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         if (result !== undefined && result !== null) {
                             return Promise.resolve(result);
                         }
-                        return toolCall('use_package', { package_name: target });
+                        return pageToolCall('use_package', { package_name: target });
                     },
                     listImportedPackages: function() {
                         var json = invokeNative('listImportedPackagesJson', []);
@@ -1035,7 +1038,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                                 return Promise.resolve([]);
                             }
                         }
-                        return toolCall('list_imported_packages', {});
+                        return pageToolCall('list_imported_packages', {});
                     },
                     resolveToolName: function(request) {
                         var req = request && typeof request === 'object' ? request : {};

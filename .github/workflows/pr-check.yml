@@ -266,7 +266,7 @@ jobs:
           steps.plan.outputs.toolpkg == 'true' ||
           steps.plan.outputs.ci == 'true'
         timeout-minutes: 5
-        run: node --test ci/test/toolpkg_contract.test.cjs
+        run: node --test ci/test/toolpkg_contract.test.cjs ci/test/toolpkg_business.test.cjs
 
       - name: Check skill installer completeness
         if: >-

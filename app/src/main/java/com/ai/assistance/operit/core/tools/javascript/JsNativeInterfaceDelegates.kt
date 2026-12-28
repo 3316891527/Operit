@@ -699,6 +699,7 @@ internal object JsNativeInterfaceDelegates {
         sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
         runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null,
         executionCallId: String? = null,
+        authorize: ((AITool) -> Unit)? = null,
     ) {
         val terminalStarted = System.nanoTime()
         fun traceTerminal(phase: String) {
@@ -709,6 +710,7 @@ internal object JsNativeInterfaceDelegates {
         asyncToolDispatcher.dispatch(scope) {
             val (envelope, isError) = try {
                 val parsed = parseToolCall(toolType, toolName, paramsJson)
+                authorize?.invoke(parsed.aiTool)
                 traceTerminal("native.begin")
                 val result = ToolExecutionManager.withToolRuntimeContext(runtimeContext) { toolHandler.executeTool(parsed.aiTool) }
                 traceTerminal("native.returned success=${result.success}")
@@ -739,11 +741,13 @@ internal object JsNativeInterfaceDelegates {
         binaryDataThreshold: Int,
         sendToolResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
         sendIntermediateResult: (callbackId: String, result: JsonObject, isError: Boolean) -> Job?,
-        runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null
+        runtimeContext: ToolExecutionManager.ToolRuntimeContext? = null,
+        authorize: ((AITool) -> Unit)? = null,
     ) {
         asyncToolDispatcher.dispatch(scope) {
             val (envelope, isError) = try {
                 val parsed = parseToolCall(toolType, toolName, paramsJson)
+                authorize?.invoke(parsed.aiTool)
                 var pendingFinalResult: ToolResult? = null
                 ToolExecutionManager.withToolRuntimeContext(runtimeContext) { runBlocking {
                     toolHandler.executeToolAndStream(parsed.aiTool).collect { result ->
