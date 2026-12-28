@@ -102,7 +102,8 @@ internal data class ToolPkgNavigationEntryRuntime(
     val title: LocalizedText,
     val action: ToolPkgNavigationActionHookRuntime? = null,
     val icon: String? = null,
-    val order: Int = 0
+    val order: Int = 0,
+    val mount: ToolPkgNavigationMount? = null
 )
 
 internal data class ToolPkgNavigationActionHookRuntime(
@@ -319,7 +320,7 @@ internal data class ToolPkgRegisteredNavigationEntry(
     val action: ToolPkgNavigationActionHookRuntime? = null,
     val icon: String? = null,
     val order: Int = 0,
-    val hasParams: Boolean = false
+    val params: JsonElement? = null
 )
 
 internal data class ToolPkgRegisteredDesktopWidget(
@@ -808,7 +809,7 @@ internal object ToolPkgArchiveParser {
                 addAll(mainRegistration.uiRoutes)
             }
 
-        // 界面模块生成包内路由；导航声明按插件详情或主侧边栏的挂载面分别校验。
+        // 先解析并验证全部页面，导航只绑定本包的路由和已验证的脚本入口。
         val registeredNavigationEntries = mainRegistration.navigationEntries
 
         val uiModules = mutableListOf<ToolPkgUiModuleRuntime>()
@@ -867,7 +868,7 @@ internal object ToolPkgArchiveParser {
             )
         }
 
-        val navigationEntries = bindToolPkgNavigation(plan.contract, registeredNavigationEntries, uiRoutes)
+        val navigationEntries = bindToolPkgNavigation(plan.contract, manifest.toolpkgId, registeredNavigationEntries, uiRoutes)
         val desktopWidgets = mutableListOf<ToolPkgDesktopWidgetRuntime>()
         val desktopWidgetIds = linkedSetOf<String>()
         mainRegistration.desktopWidgets.forEachIndexed { index, widget ->

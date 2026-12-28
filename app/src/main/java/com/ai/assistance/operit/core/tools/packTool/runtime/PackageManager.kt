@@ -2784,7 +2784,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val runtime = commitToolPkgLocked(file, destination, expectedName, previous)
         pluginActivityStore.recordInstallation(runtime.packageName)
         return ExternalPackageImportResult(
-            buildToolPkgImportSuccessMessage(runtime.packageName, destination, runtime.marketOrigin), runtime.marketOrigin
+            buildToolPkgImportSuccessMessage(runtime, destination), runtime.marketOrigin
         )
     }
 
@@ -2826,14 +2826,18 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     }
 
     private fun buildToolPkgImportSuccessMessage(
-        containerName: String,
-        destinationFile: File,
-        marketOrigin: ToolPkgMarketOrigin?
+        runtime: ToolPkgContainerRuntime,
+        destinationFile: File
     ): String {
         return buildString {
-            append("Successfully imported toolpkg: $containerName")
+            append("Successfully imported toolpkg: ${runtime.packageName}")
             append("\nStored at: ${destinationFile.absolutePath}")
-            appendMarketOriginNotice(marketOrigin, "ToolPkg")
+            // 挂载与导入是两个阶段。只提示位置，不记录页面参数、动作正文或任何插件数据。
+            val pending = runtime.navigationEntries.mapNotNull { it.mount?.host?.surface }.distinct()
+            if (pending.isNotEmpty()) {
+                append("\nRegistered but not yet displayed: ${pending.joinToString()}")
+            }
+            appendMarketOriginNotice(runtime.marketOrigin, "ToolPkg")
         }
     }
 

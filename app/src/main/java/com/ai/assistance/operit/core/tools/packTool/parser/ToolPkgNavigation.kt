@@ -5,16 +5,71 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_NAVIGATION_ENTRY
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.metadata.buildToolPkgRouteId
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
-// 这几种挂载面在二代有定义，但不能由侧栏或插件详情代替。
-private val unmountedSurfaces = setOf(
-    "app_bar", "chat_attachments", "chat_sidebar_tabs", "chat_input_menu", "chat_input_menu_sections",
-    "chat_message_after", "workspace", "workspace_file", "workspace_home"
+/** 导入时只绑定合法的声明，不把嵌入页面投送到不相关的侧栏或插件详情。 */
+internal enum class ToolPkgNavigationHost(val surface: String, val embedded: Boolean) {
+    APP_BAR("app_bar", false),
+    ATTACHMENTS("chat_attachments", false),
+    SIDEBAR_TABS("chat_sidebar_tabs", true),
+    INPUT_MENU("chat_input_menu", true),
+    INPUT_MENU_SECTIONS("chat_input_menu_sections", true),
+    MESSAGE_AFTER("chat_message_after", true),
+    WORKSPACE("workspace", true),
+    WORKSPACE_FILE("workspace_file", true),
+    WORKSPACE_HOME("workspace_home", true);
+
+    companion object {
+        fun find(surface: String) = entries.singleOrNull { it.surface == surface }
+    }
+}
+
+/** 路由已经校验过归属、导出名和文件路径。仅顶栏可只登记动作而没有页面。 */
+internal data class ToolPkgNavigationMount(
+    val host: ToolPkgNavigationHost,
+    val page: ToolPkgUiRouteRuntime?,
+    val params: JsonElement?
 )
+
+private val extensionPattern = Regex("[a-z0-9]+(?:[._+-][a-z0-9]+)*")
+
+private fun validateWorkspaceExtensions(params: JsonElement?) {
+    val values = (params as? JsonObject)?.get("extensions") as? JsonArray
+    val seen = mutableSetOf<String>()
+    require(!values.isNullOrEmpty() && values.all { value ->
+        value is JsonPrimitive && value.isString && extensionPattern.matches(value.content) && seen.add(value.content)
+    }) { "workspace_file requires unique lowercase params.extensions without leading dots" }
+}
+
+private fun bindHostMount(
+    host: ToolPkgNavigationHost,
+    owner: String,
+    entry: ToolPkgRegisteredNavigationEntry,
+    page: ToolPkgUiRouteRuntime?
+): ToolPkgNavigationMount {
+    if (host != ToolPkgNavigationHost.APP_BAR) {
+        require(entry.action == null) { "ToolPkg navigation '${entry.id}' cannot use an action on ${host.surface}" }
+        requireNotNull(page) { "ToolPkg navigation '${entry.id}' requires a route on ${host.surface}" }
+    }
+    if (host.embedded || page?.routeId?.startsWith("toolpkg:") == true) {
+        val prefix = buildToolPkgRouteId(owner, "")
+        require(page != null && page.routeId.startsWith(prefix) && page.routeId.length > prefix.length) {
+            "ToolPkg navigation '${entry.id}' must use a route owned by $owner"
+        }
+    }
+    if (host == ToolPkgNavigationHost.WORKSPACE_FILE) validateWorkspaceExtensions(entry.params)
+    return ToolPkgNavigationMount(host, page, entry.params)
+}
 
 /** 整批校验后才返回宿主入口；不改写路由、页面导出或插件回调。 */
 internal fun bindToolPkgNavigation(
     contract: ToolPkgApiContract,
+    owner: String,
     registeredNavigationEntries: List<ToolPkgRegisteredNavigationEntry>,
     uiRoutes: List<ToolPkgUiRouteRuntime>
 ): List<ToolPkgNavigationEntryRuntime> {
@@ -22,7 +77,7 @@ internal fun bindToolPkgNavigation(
     return registeredNavigationEntries.mapIndexed { index, entry ->
         val id = entry.id.trim()
         val routeId = entry.routeId.trim()
-        val surface = entry.surface.trim().lowercase()
+        val surface = if (contract.isV2) entry.surface else entry.surface.trim().lowercase()
         val action = entry.action
         if (id.isBlank()) {
             throw IllegalArgumentException("$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].id is required")
@@ -35,17 +90,20 @@ internal fun bindToolPkgNavigation(
                 "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route or action is required"
             )
         }
-        if (routeId.isNotBlank()) {
+        val page = if (routeId.isBlank()) null else {
             val route = requireNotNull(uiRoutes.singleOrNull { it.routeId.equals(routeId, ignoreCase = !contract.isV2) }) {
                 "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route not found: $routeId"
             }
             require(!contract.isV2 || route.runtime == TOOLPKG_RUNTIME_COMPOSE_DSL) {
                 "ToolPkg navigation '$id' needs a page host: ${route.runtime}"
             }
+            route
         }
-        val hostSurface = if (contract.isV2) {
-            require(surface !in unmountedSurfaces) { "ToolPkg navigation '$id' needs a UI host: $surface" }
-            require(!entry.hasParams) { "ToolPkg navigation '$id' cannot deliver params on $surface" }
+        val host = if (contract.isV2) ToolPkgNavigationHost.find(surface) else null
+        val hostSurface = if (host != null) {
+            host.surface
+        } else if (contract.isV2) {
+            require(entry.params == null || entry.params == JsonNull) { "ToolPkg navigation '$id' cannot deliver params on $surface" }
             when (surface) {
                 "toolbox" -> {
                     // 插件详情宿主只从路由构建页面，不会执行工具箱动作。
@@ -68,7 +126,8 @@ internal fun bindToolPkgNavigation(
             title = entry.title,
             action = action,
             icon = entry.icon,
-            order = entry.order
+            order = entry.order,
+            mount = host?.let { bindHostMount(it, owner, entry, page) }
         )
     }
 }

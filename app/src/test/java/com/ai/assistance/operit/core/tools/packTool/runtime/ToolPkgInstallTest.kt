@@ -3,6 +3,10 @@ package com.ai.assistance.operit.core.tools.packTool.runtime
 import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.ToolPackage
+import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgMainRegistrationScriptParser
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgLoadResult
@@ -59,13 +63,20 @@ class ToolPkgInstallTest {
     }
 
     // 只替代 JS 引擎；归档读取、清单解析、依赖校验和目标文件移动都走真实实现。
-    private fun load(file: File): ToolPkgLoadResult = ZipFile(file).use { zip ->
+    private fun load(file: File): ToolPkgLoadResult = loadWithRegistration(file) { _, _ ->
+        ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration())
+    }
+
+    private fun loadWithRegistration(
+        file: File,
+        register: (String, String) -> ToolPkgMainRegistrationParseResult
+    ): ToolPkgLoadResult = ZipFile(file).use { zip ->
         val index = ToolPkgArchiveParser.buildZipEntryIndex(zip)
         ToolPkgArchiveParser.parseToolPkgFromIndexedEntries(
             index, { ToolPkgArchiveParser.readZipEntryText(zip, index, it) },
             ToolPkgSourceType.EXTERNAL, file.absolutePath, false,
             { script, _ -> ToolPackage(name = script, description = LocalizedText.of(script), tools = emptyList()) },
-            { _, _, _, _ -> ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration()) },
+            { _, owner, _, api -> register(owner, api) },
             { _, _ -> }
         )
     }
@@ -95,6 +106,42 @@ class ToolPkgInstallTest {
         assertThrows(IllegalArgumentException::class.java) { install(archive(ids = listOf("demo"))) }
         assertTrue(directory.listFiles()!!.isEmpty())
         assertTrue(available.isEmpty() && children.isEmpty() && containers.isEmpty())
+    }
+
+    @Test
+    fun mixedTopBarAndMessagePagesSurviveReopenAndAnInvalidNavigationUpgrade() {
+        val source = archive(api = "2.0.1")
+        fun parsed(file: File, bar: String) = loadWithRegistration(file) { owner, version ->
+            val contract = ToolPkgApiContract.identify(ToolPkgApiVersion.parse(version))
+            ToolPkgMainRegistrationScriptParser.parseRegistration(owner, "main.js", contract) {
+                val session = JsToolPkgRegistrationSession()
+                session.begin()
+                try {
+                    session.appendUiRoute("""{"id":"panel","screen":"main.js","screenExport":"panel"}""")
+                    session.appendNavigationEntry("""{"id":"after-reply","surface":"chat_message_after","route":"toolpkg:demo:ui:panel"}""")
+                    session.appendNavigationEntry("""{"id":"top-action","surface":"$bar","action":"open"}""")
+                    session.finish(null)
+                } finally {
+                    session.end()
+                }
+            }
+        }
+        fun put(file: File, bar: String) = installer.install(file, destination, "demo", containers["demo"]) { parsed(it, bar) }
+        if (BuildConfig.BUILD_TYPE != "debug") {
+            assertThrows(IllegalArgumentException::class.java) { put(source, "app_bar") }
+            assertFalse(destination.exists())
+            return
+        }
+        val installed = put(source, "app_bar").containerRuntime
+        assertEquals(listOf("chat_message_after", "app_bar"), installed.navigationEntries.map { it.surface })
+        assertEquals("panel", installed.navigationEntries.first().mount?.page?.screenExport)
+        assertEquals("open", installed.navigationEntries.last().action?.function)
+        assertOldSurvives {
+            assertThrows(IllegalArgumentException::class.java) {
+                put(archive(version = "1.0.1", api = "2.0.1"), "unknown")
+            }
+        }
+        assertEquals(installed.navigationEntries, parsed(destination, "app_bar").containerRuntime.navigationEntries)
     }
 
     @Test

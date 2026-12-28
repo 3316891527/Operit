@@ -297,3 +297,34 @@ test('两版 WASM 同步实例按调用归属传输字节，卸载不关闭显�
     assert.equal(actions.filter(x=>x==='close').length,1);
   }
 });
+
+test('二代导航保留嵌套参数，拒绝会被 JSON 静默改写的值，不触发动作', async () => {
+  const {context, execute, calls} = fixture();
+  const entries = [];
+  context.NativeInterface.registerToolPkgNavigationEntry = raw => entries.push(JSON.parse(raw));
+  for (const version of ['2.0.0', '2.0.1']) {
+    await execute(`
+      const item = {enabled:false, value:null};
+      ToolPkg.registerNavigationEntry({id:'page', surface:'workspace_file', route:'toolpkg:lab.test:ui:file',
+        params:{extensions:['pdf','tar.gz'], extra:[item,item,0,'9223372036854775807']}});
+      return true;
+    `, 'nav', version, 'lab.test', {__operit_registration_mode:true});
+    const item = {enabled:false, value:null};
+    assert.deepEqual(entries.at(-1).params, {extensions:['pdf','tar.gz'], extra:[item,item,0,'9223372036854775807']});
+  }
+  for (const bad of ['undefined', 'Infinity', 'new Date()', '[()=>true]', 'BigInt(1)', 'cycle', '[,1]', 'Symbol()']) {
+    await assert.rejects(execute(`
+      const cycle = {}; cycle.value = cycle;
+      ToolPkg.registerNavigationEntry({id:'file', surface:'chat_attachments', route:'toolpkg:lab.test:ui:file', params:${bad}});
+      return true;
+    `), /registerNavigationEntry.params/);
+  }
+  assert.equal(entries.length,2);
+  await execute(`
+    ToolPkg.registerNavigationEntry({id:'meter', surface:'app_bar', action:exports.check});
+    return true;
+  `, 'top', '2.0.1', 'lab.test', {__operit_registration_mode:true});
+  assert.deepEqual(entries[2], {id:'meter',surface:'app_bar',action:'check'});
+  assert.equal(entries.length,3);
+  assert.deepEqual(calls,[]);
+});

@@ -7,10 +7,17 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgMarketOrigin
 import org.json.JSONObject
 import org.json.JSONTokener
 
+/** 嵌入入口只能引用此前登记的页面。数量在同一登记锁内记录，不接受脚本自报的顺序。 */
+internal data class ToolPkgNavigationCapture(
+    val json: String,
+    val moduleCount: Int,
+    val routeCount: Int
+)
+
 internal data class ToolPkgMainRegistrationCapture(
     val uiModules: List<String>,
     val uiRoutes: List<String>,
-    val navigationEntries: List<String>,
+    val navigationEntries: List<ToolPkgNavigationCapture>,
     val desktopWidgets: List<String>,
     val appLifecycleHooks: List<String>,
     val messageProcessingPlugins: List<String>,
@@ -40,7 +47,6 @@ private enum class RegistrationBucket(
 ) {
     UI_MODULE,
     UI_ROUTE,
-    NAVIGATION_ENTRY,
     DESKTOP_WIDGET,
     APP_LIFECYCLE,
     MESSAGE_PROCESSING,
@@ -68,9 +74,11 @@ internal class JsToolPkgRegistrationSession {
     private val lock = Any()
     private var capture: MutableMap<RegistrationBucket, MutableList<String>>? = null
     private var marketOrigin: ToolPkgMarketOrigin? = null
+    private val navigation = mutableListOf<ToolPkgNavigationCapture>()
     fun begin() {
         synchronized(lock) {
             capture = mutableMapOf()
+            navigation.clear()
             marketOrigin = null
         }
     }
@@ -84,7 +92,17 @@ internal class JsToolPkgRegistrationSession {
     fun appendUiModule(specJson: String) = append(RegistrationBucket.UI_MODULE, specJson)
     fun appendV2Extension(specJson: String) = append(RegistrationBucket.V2_EXTENSION, specJson)
     fun appendUiRoute(specJson: String) = append(RegistrationBucket.UI_ROUTE, specJson)
-    fun appendNavigationEntry(specJson: String) = append(RegistrationBucket.NAVIGATION_ENTRY, specJson)
+    fun appendNavigationEntry(specJson: String) {
+        val normalized = normalizeRegistrationSpec(specJson)
+        synchronized(lock) {
+            val current = capture ?: error("toolpkg registration session is not active")
+            navigation += ToolPkgNavigationCapture(
+                normalized,
+                current[RegistrationBucket.UI_MODULE].orEmpty().size,
+                current[RegistrationBucket.UI_ROUTE].orEmpty().size
+            )
+        }
+    }
     fun appendDesktopWidget(specJson: String) = append(RegistrationBucket.DESKTOP_WIDGET, specJson)
     fun appendAppLifecycleHook(specJson: String) = append(RegistrationBucket.APP_LIFECYCLE, specJson)
     fun appendMessageProcessingPlugin(specJson: String) =
@@ -155,7 +173,7 @@ internal class JsToolPkgRegistrationSession {
             return ToolPkgMainRegistrationCapture(
                 uiModules = read(RegistrationBucket.UI_MODULE),
                 uiRoutes = read(RegistrationBucket.UI_ROUTE),
-                navigationEntries = read(RegistrationBucket.NAVIGATION_ENTRY),
+                navigationEntries = navigation.toList(),
                 desktopWidgets = read(RegistrationBucket.DESKTOP_WIDGET),
                 appLifecycleHooks = read(RegistrationBucket.APP_LIFECYCLE),
                 messageProcessingPlugins = read(RegistrationBucket.MESSAGE_PROCESSING),
@@ -185,6 +203,7 @@ internal class JsToolPkgRegistrationSession {
     fun end() {
         synchronized(lock) {
             capture = null
+            navigation.clear()
             marketOrigin = null
         }
     }
@@ -492,6 +511,28 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
             function registerNormalizedWithNative(definition, label, nativeMethod, normalizer) {
                 var normalized = normalizer(definition, label);
                 requireNative(nativeMethod)(JSON.stringify(normalized));
+            }
+
+            // JSON.stringify 会丢失函数和 undefined，或将非有限数变成 null。登记前拒绝这些输入。
+            function validateNavigationParams(value, parents) {
+                if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
+                    (typeof value === 'number' && Number.isFinite(value))) return;
+                if (typeof value !== 'object' || parents.has(value)) {
+                    throw new TypeError('registerNavigationEntry.params requires acyclic JSON');
+                }
+                const array = Array.isArray(value);
+                const type = Object.getPrototypeOf(value);
+                if ((!array && type !== null && type !== Object.prototype) ||
+                    Object.getOwnPropertySymbols(value).length || typeof value.toJSON === 'function') {
+                    throw new TypeError('registerNavigationEntry.params requires plain JSON');
+                }
+                parents.add(value);
+                if (array) {
+                    for (let i = 0; i < value.length; i++) validateNavigationParams(value[i], parents);
+                } else {
+                    for (const key of Object.keys(value)) validateNavigationParams(value[key], parents);
+                }
+                parents.delete(value);
             }
 
             function normalizeNavigationEntryDefinition(definition, label) {
@@ -807,6 +848,15 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                     windows[key]=async()=>unsupported('floatingWindows.'+key);
                 }
                 pkg.ui={floatingWindows:windows};
+                pkg.registerNavigationEntry = function(definition) {
+                    if (definition && Object.prototype.hasOwnProperty.call(definition, 'params')) {
+                        validateNavigationParams(definition.params, new Set());
+                    }
+                    if (definition && definition.action != null && typeof definition.action !== 'function') {
+                        throw new TypeError('registerNavigationEntry.action requires an exported function');
+                    }
+                    return api.registerNavigationEntry(definition);
+                };
                 ['registerApi','registerChatComposerSlot','registerChatLifecycleHook','registerChatResponseHook',
                  'registerCoreCommand','registerHostEventHook','registerManifestExtension','registerMessageStreamTransform',
                  'registerMessageTransformHook','registerToolPermissionHook'].forEach(function(kind) {

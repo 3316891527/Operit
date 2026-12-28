@@ -87,15 +87,22 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 
 ### 导航入口
 
-固定参考版本的两份 `NavigationSurface` 声明均列出 11 种位置。`ToolPkgNavigation` 在包内校验路由和入口 ID，按实际消费端映射，不增加 UI 位置。
+固定参考版本的两份 `NavigationSurface` 声明均列出 11 种位置。`ToolPkgNavigation` 区分导入时绑定与 Android 界面呈现。位置严格匹配二代声明，非二代仍按原规则处理。
 
 | 二代声明 | Kong 处理 |
 | --- | --- |
 | `main_sidebar_plugins` | 现有主侧栏，保留路由或回调。解析字符串和对象两种回调记录，避免把整段 JSON 当作函数名。 |
 | `toolbox` 的页面入口 | 二代 `ToolPkgPackageService` 和 Kong `PackageManagerToolPkgFacade` 均按路由筛选页面，映射到插件详情的 `package_details`。一代仍忽略已停用的 `toolbox`。 |
-| `app_bar`、`chat_attachments`、`chat_sidebar_tabs`、`chat_input_menu`、`chat_input_menu_sections`、`chat_message_after`、`workspace`、`workspace_file`、`workspace_home` | 已识别但缺少对应宿主，标出入口 ID 和位置，不挪到侧栏或详情。 |
+| `app_bar` | 可登记页面或已导出的动作，导入时不触发回调。 |
+| `chat_attachments` | 必须有本包已声明的页面，禁止动作。 |
+| `chat_sidebar_tabs`、`chat_input_menu`、`chat_input_menu_sections`、`chat_message_after` | 必须先登记本包 Compose DSL 路由或生成该路由的页面模块，禁止动作。 |
+| `workspace`、`workspace_home`、`workspace_file` | 与聊天嵌入页的校验相同。文件入口额外校验 `params.extensions` 为非空、不重复的小写扩展名列表，不能带前导点。 |
 
-二代暂不接受需要传递 `params` 的入口、工具箱动作、无对应渲染器或未知位置。任一入口失败都不交付部分列表。该映射仅通过注册捕获和独立宿主选择验证，仍需在 Debug 真机上检查。`official-window-entry` 从官方示例的 `toolbox` 声明跟到 `control` 路由及同名导出，`pet` 不是详情页。侧栏和详情的 Android 点击仍待验证。
+九种新增位置在导入时保留挂载声明、精确页面导出和 JSON 参数，按容器归属保存，不显示在主侧栏或详情页。导入回执注明未展示的位置；市场是否呈现提示取决于调用方。此阶段没有新建 Android UI 宿主，不等于相应位置已经可见、可点击或可向插件投递事件。
+
+二代工具箱和主侧栏暂不接受非空 `params`，工具箱动作仍拒绝。未知位置、重复入口、跨包嵌入、错误运行时、缺失路由或无效参数仍阻止整批提交。`ToolPkgNavigationTest` 校验两个二代契约及一代隔离，`ToolPkgInstallTest` 以本地 ZIP 验证顶栏与消息后置入口共同导入、重开和非法升级保留旧包。脚本桥回归覆盖参数无损传递及拒绝循环、非有限值等无法表达为 JSON 的数据。
+
+`official-window-entry` 从官方示例的 `toolbox` 声明跟到 `control` 路由及同名导出，`pet` 不是详情页。侧栏和详情的 Android 点击仍待验证。
 
 ### 安装提交边界
 
@@ -103,7 +110,7 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 - 首次安装拒绝占用的文件名；市场更新只替换原外部归档，使用同目录原子移动。移动失败不改动原索引或删除旧归档。成功后绑定正式路径，更新扫描缓存，清除旧脚本与解压缓存。市场发现同包多来源时拒绝自动替换。独立脚本不经 ToolPkg 更新逻辑，禁止跨类型误删。
 - 新增严格检查也影响损坏的一代包：同包重复 ID、与容器重名或缺失部分子包时不再登记残缺结果。扫描、常规导入和删除共享来源写锁；现有运行时的读取和启用机制不改为全局锁。命令安装改为校验后替换；调试广播只能验证收到的文件，无法恢复广播前已由外部工具覆盖的内容。
 - `ToolPkgInstallTest` 使用临时目录、真实 ZIP、解析器和依赖计算，JS 注册与子包元数据使用测试替身。覆盖错误包 ID、损坏归档、子包缺失或冲突、依赖方版本限制、已停用依赖、同名文件、移动失败及成功重开。`ToolPkgNavigationTest` 覆盖五个契约、同源多页、对象动作、参数、重复和缺失路由。
-- 这里验证的是归档提交前的失败隔离，不是全链路事务。提交后发生的市场标记写入、调试清理、工具再激活、进程中断与 Android 外部存储行为需独立验证。没有验证生产环境的 API 2 安装或真实市场整包。
+- 这里验证的是归档提交前的失败隔离，不是全链路事务。提交后发生的市场标记写入、调试清理、工具再激活、进程中断与 Android 外部存储行为需独立验证。已有 Debug 设备试用反馈，尚无正式构建的 API 2 安装或本轮新增位置的真机整包验证。
 
 ## 第四阶段：页面效果与异步刷新
 

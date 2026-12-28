@@ -3,6 +3,9 @@ package com.ai.assistance.operit.core.tools.packTool.parser
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.javascript.ToolPkgMainRegistrationCapture
+import com.ai.assistance.operit.core.tools.javascript.ToolPkgNavigationCapture
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
@@ -72,7 +75,9 @@ internal object ToolPkgMainRegistrationScriptParser {
             val captured = capture()
             val uiModules = parseRegisteredUiModules(captured.uiModules)
             val uiRoutes = parseRegisteredUiRoutes(captured.uiRoutes, toolPkgId)
-            val navigationEntries = parseRegisteredNavigationEntries(captured.navigationEntries, contract)
+            val navigationEntries = parseRegisteredNavigationEntries(
+                captured.navigationEntries, contract, toolPkgId, uiModules, uiRoutes
+            )
             val desktopWidgets = parseRegisteredDesktopWidgets(captured.desktopWidgets)
             val appLifecycleHooks = parseRegisteredAppLifecycleHooks(captured.appLifecycleHooks)
             val messageProcessingPlugins =
@@ -335,11 +340,15 @@ internal object ToolPkgMainRegistrationScriptParser {
     }
 
     private fun parseRegisteredNavigationEntries(
-        registrations: List<String>,
-        contract: ToolPkgApiContract
+        registrations: List<ToolPkgNavigationCapture>,
+        contract: ToolPkgApiContract,
+        toolPkgId: String,
+        modules: List<ToolPkgRegisteredUiModule>,
+        routes: List<ToolPkgRegisteredUiRoute>
     ): List<ToolPkgRegisteredNavigationEntry> {
         val entries = mutableListOf<ToolPkgRegisteredNavigationEntry>()
-        registrations.forEachIndexed { index, raw ->
+        registrations.forEachIndexed { index, captured ->
+            val raw = captured.json
             val item =
                 try {
                     JSONObject(raw)
@@ -354,7 +363,14 @@ internal object ToolPkgMainRegistrationScriptParser {
                 item.optString("route").trim().ifBlank {
                     item.optString("routeId").trim()
                 }
-            val surface = item.optString("surface").trim().lowercase()
+            val surface = if (contract.isV2) item.optString("surface") else item.optString("surface").trim().lowercase()
+            if (contract.isV2 && ToolPkgNavigationHost.find(surface)?.embedded == true) {
+                val routeIndex = routes.indexOfFirst { it.routeId == routeId }
+                val moduleIndex = modules.indexOfFirst { buildToolPkgRouteId(toolPkgId, it.id) == routeId }
+                require(routeIndex in 0 until captured.routeCount || moduleIndex in 0 until captured.moduleCount) {
+                    "ToolPkg navigation '$id' requires a previously registered route for $surface: $routeId"
+                }
+            }
             // 旧工具箱导航不生成入口，也不校验已经停用的界面路由。
             if (!contract.isV2 && surface == "toolbox") {
                 return@forEachIndexed
@@ -378,7 +394,9 @@ internal object ToolPkgMainRegistrationScriptParser {
                     surface = surface,
                     title = parseLocalizedText(item.opt("title"), fallback = id),
                     action = action,
-                    hasParams = !item.isNull("params"),
+                    params = if (contract.isV2 && item.has("params")) {
+                        Json.parseToJsonElement(raw).jsonObject["params"]
+                    } else null,
                     icon = item.optString("icon").trim().ifBlank { null },
                     order = item.optInt("order", 0)
                 )

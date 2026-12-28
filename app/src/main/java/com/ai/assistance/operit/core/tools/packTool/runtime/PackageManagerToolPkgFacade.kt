@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_MESSAGE_PROCESSING
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_NAVIGATION_ENTRY_ACTION
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS
+import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
 import com.ai.assistance.operit.core.tools.packTool.parser.selectPackageDetailsRoutes
@@ -120,8 +120,8 @@ internal class PackageManagerToolPkgFacade(
     ): List<PackageManager.ToolPkgNavigationEntry> {
         val containerDescription = container.description.resolve(localizationContext)
         return container.navigationEntries
-            // 插件详情入口由界面模块列表展示，主导航目录只发布主侧边栏入口。
-            .filterNot { entry -> entry.surface.equals(TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS, ignoreCase = true) }
+            // 宿主挂载声明留在容器中，避免被不带页面参数的主侧栏目录消费。
+            .filter { entry -> entry.surface == TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS }
             .map { entry ->
                 PackageManager.ToolPkgNavigationEntry(
                     containerPackageName = container.packageName,

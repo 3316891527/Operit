@@ -3,7 +3,10 @@ package com.ai.assistance.operit.core.tools.packTool.parser
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.util.logging.AppLogger
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +23,7 @@ class ToolPkgNavigationTest {
             val session = JsToolPkgRegistrationSession()
             session.begin()
             try {
+                session.appendUiRoute("""{"id":"control","screen":"main.js","screenExport":"panel"}""")
                 entries.forEach(session::appendNavigationEntry)
                 session.finish(null)
             } finally {
@@ -27,7 +31,7 @@ class ToolPkgNavigationTest {
             }
         }
         require(parsed is ToolPkgMainRegistrationParseResult.Success) { parsed.toString() }
-        return bindToolPkgNavigation(contract, parsed.registration.navigationEntries, listOf(route))
+        return bindToolPkgNavigation(contract, "demo", parsed.registration.navigationEntries, listOf(route))
     }
 
     @Test
@@ -69,16 +73,96 @@ class ToolPkgNavigationTest {
         }
     }
 
+    private val positions = listOf(
+        "app_bar", "chat_attachments", "chat_sidebar_tabs", "chat_input_menu", "chat_input_menu_sections",
+        "chat_message_after", "workspace", "workspace_file", "workspace_home"
+    )
+
     @Test
-    fun unmountedSurfacesAreNotSilentlyDroppedOrRedirected() {
-        for (surface in listOf("app_bar", "chat_attachments", "chat_sidebar_tabs", "chat_input_menu",
-            "chat_input_menu_sections", "chat_message_after", "workspace", "workspace_file", "workspace_home")) {
-            val error = assertThrows(IllegalArgumentException::class.java) {
-                bind(ToolPkgApiContract.V201, sidebar, toolbox.replace("toolbox", surface))
+    fun bothV2ContractsBindAllNineHostsWithoutAddingDetailPages() {
+        val params = """{"extensions":["docx","tar.gz","c-x"],"opaque":[null,false,2.5,"9223372036854775807"]}"""
+        val entries = positions.mapIndexed { index, surface ->
+            """{"id":"item$index","route":"${route.routeId}","surface":"$surface","params":$params,"order":-4,"icon":"List"}"""
+        }
+        for (contract in listOf(ToolPkgApiContract.V200, ToolPkgApiContract.V201)) {
+            val result = bind(contract, *entries.toTypedArray())
+            assertEquals(positions, result.map { it.surface })
+            assertEquals(positions, result.map { it.mount?.host?.surface })
+            assertTrue(selectPackageDetailsRoutes(listOf(route), result, "compose_dsl").isEmpty())
+            for (entry in result) {
+                val mount = requireNotNull(entry.mount)
+                assertEquals("panel", mount.page?.screenExport)
+                assertEquals(Json.parseToJsonElement(params), mount.params)
+                assertEquals("List", entry.icon)
+                assertEquals(-4, entry.order)
             }
-            assertTrue(error.message.orEmpty().contains("needs a UI host: $surface"))
+        }
+    }
+
+    @Test
+    fun onlyAppBarAllowsAnActionAndAttachmentsNeverExecuteAnAction() {
+        val action = sidebar.replace("main_sidebar_plugins", "app_bar")
+        val result = bind(ToolPkgApiContract.V201, action).single()
+        assertEquals(ToolPkgNavigationHost.APP_BAR, result.mount?.host)
+        assertEquals("open", result.action?.function)
+        assertNull(result.mount?.page)
+        for (surface in positions.drop(1)) {
+            val invalid = action.replace("app_bar", surface).dropLast(1) + """, "route":"${route.routeId}"}"""
+            assertThrows(IllegalArgumentException::class.java) { bind(ToolPkgApiContract.V201, invalid) }
+        }
+    }
+
+    @Test
+    fun invalidExtensionsAndMisspelledSurfacesCannotCommitOtherEntries() {
+        val file = toolbox.replace("toolbox", "workspace_file")
+        for (params in listOf("{}", "null", "[]", """{"extensions":[]}""", """{"extensions":[1]}""",
+            """{"extensions":["PDF"]}""", """{"extensions":[".pdf"]}""", """{"extensions":["pdf","pdf"]}""",
+            """{"extensions":["a/b"]}""", """{"extensions":["tar..gz"]}""")) {
+            val invalid = file.dropLast(1) + """, "params":$params}"""
+            assertThrows(IllegalArgumentException::class.java) { bind(ToolPkgApiContract.V200, sidebar, invalid) }
+        }
+        for (invalid in listOf(file, toolbox.replace("toolbox", "APP_BAR"), toolbox.replace("toolbox", " app_bar"),
+            toolbox.replace("toolbox", "chat_attachments "), toolbox.replace("toolbox", "app_bar").replace("demo:ui", "other:ui"))) {
+            assertThrows(IllegalArgumentException::class.java) { bind(ToolPkgApiContract.V201, sidebar, invalid) }
         }
         assertEquals(1, bind(ToolPkgApiContract.V201, sidebar).size)
+    }
+
+    @Test
+    fun foreignOwnedPageAndWrongRuntimeAreRejectedEvenWhenDeclaredLocally() {
+        val registration = ToolPkgRegisteredNavigationEntry("item", route.routeId, "chat_message_after", route.title)
+        for (invalid in listOf(route.copy(routeId = "toolpkg:other:ui:control"), route.copy(runtime = "unknown"))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                bindToolPkgNavigation(ToolPkgApiContract.V201, "demo",
+                    listOf(registration.copy(routeId = invalid.routeId)), listOf(invalid))
+            }
+        }
+    }
+
+    @Test
+    fun embeddedRegistrationUsesOnlyRoutesFromEarlierInThisSession() {
+        val session = JsToolPkgRegistrationSession()
+        val item = toolbox.replace("toolbox", "chat_message_after")
+        fun capture(register: () -> Unit) = ToolPkgMainRegistrationScriptParser.parseRegistration(
+            "demo", "main.js", ToolPkgApiContract.V201
+        ) {
+            session.begin()
+            try { register(); session.finish(null) } finally { session.end() }
+        }
+        val page = """{"id":"control","screen":"main.js"}"""
+        val ok = capture { session.appendUiModule(page); session.appendNavigationEntry(item) }
+        assertTrue(ok is ToolPkgMainRegistrationParseResult.Success)
+        // 错误回执会走系统日志，纯 JVM 用例只暂时关闭这一输出并恢复现场。
+        val original = AppLogger.enableSystemLog
+        AppLogger.enableSystemLog = false
+        try {
+            val late = capture { session.appendNavigationEntry(item); session.appendUiRoute(page) }
+            assertTrue(late is ToolPkgMainRegistrationParseResult.Failure)
+        } finally {
+            AppLogger.enableSystemLog = original
+        }
+        val clean = capture { session.appendNavigationEntry(sidebar) } as ToolPkgMainRegistrationParseResult.Success
+        assertEquals(listOf("show"), clean.registration.navigationEntries.map { it.id })
     }
 
     @Test
