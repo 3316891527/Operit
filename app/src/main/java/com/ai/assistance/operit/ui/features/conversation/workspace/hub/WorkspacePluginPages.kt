@@ -47,11 +47,14 @@ internal fun WorkspaceHomeContributions(chat: ChatHistory?, messages: List<ChatM
     val entries = LocalToolPkgHosts.current[ToolPkgNavigationHost.WORKSPACE_HOME]
     if (entries.isEmpty() || chat == null || chat.workspace.isNullOrBlank()) return
     key(chat.id, chat.workspace, chat.workspaceEnv) {
-        val state = workspaceState(chat, messages) ?: return@key
-        val limit = (LocalConfiguration.current.screenHeightDp * .5f).dp
-        for (entry in entries) key(entry) {
-            Column(Modifier.fillMaxWidth().heightIn(max = limit)) {
-                ToolPkgHostPage(entry, chat.id, state + ("input" to entry.input))
+        // 不从 Compose 的 key 块提前返回，避免编译器留下 D8 无法转换的非局部返回标记。
+        val state = workspaceState(chat, messages)
+        if (state != null) {
+            val limit = (LocalConfiguration.current.screenHeightDp * .5f).dp
+            for (entry in entries) key(entry) {
+                Column(Modifier.fillMaxWidth().heightIn(max = limit)) {
+                    ToolPkgHostPage(entry, chat.id, state + ("input" to entry.input))
+                }
             }
         }
     }
@@ -64,15 +67,19 @@ internal fun WorkspacePluginPages(
 ) {
     if (chat == null || tabs.isEmpty()) return
     val catalog = LocalToolPkgHosts.current
-    for (tab in tabs) key(tab.identity, chat.workspace, chat.workspaceEnv) {
-        if (tab.chatId != chat.id || tab.entry !in catalog[tab.entry.host]) return@key
-        val active = visible && tab == selected
-        // 文件编辑页切换到原生标签时也不能丢失尚未保存的页面状态。关闭标签才释放。
-        val retain = tab.entry.host == ToolPkgNavigationHost.WORKSPACE_FILE || tab.entry.route.keepAlive
-        var last by remember { mutableStateOf<Map<String, Any?>?>(null) }
-        val projection = if (active) workspaceState(chat, messages) else null
-        if (retain && projection != null) SideEffect { last = projection }
-        val current = projection ?: last ?: return@key
-        ToolPkgHostPage(tab.entry, chat.id, current + ("input" to tab.request.input), visible = active)
+    for (tab in tabs) {
+        if (tab.chatId != chat.id || tab.entry !in catalog[tab.entry.host]) continue
+        key(tab.identity, chat.workspace, chat.workspaceEnv) {
+            val active = visible && tab == selected
+            // 文件编辑页切换到原生标签时也不能丢失尚未保存的页面状态。关闭标签才释放。
+            val retain = tab.entry.host == ToolPkgNavigationHost.WORKSPACE_FILE || tab.entry.route.keepAlive
+            var last by remember { mutableStateOf<Map<String, Any?>?>(null) }
+            val projection = if (active) workspaceState(chat, messages) else null
+            if (retain && projection != null) SideEffect { last = projection }
+            val current = projection ?: last
+            if (current != null) {
+                ToolPkgHostPage(tab.entry, chat.id, current + ("input" to tab.request.input), visible = active)
+            }
+        }
     }
 }
