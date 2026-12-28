@@ -20,6 +20,11 @@ class ToolPkgGlobalsTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun wavPreservesSlice() {
+        val wav = encodeToolPkgWav(shortArrayOf(11, 0, 16384, -32768, 7), 1, 4)
+        assertArrayEquals(floatArrayOf(0f, 0.5f, -1f), toolPkgPcm16(wav), 0f)
+    }
+
     @Test fun binaryRoundTrip() {
         val key = ToolPkgBinary.execute("randomHex", "16", "")
         assertEquals(32, key.length)

@@ -18,7 +18,6 @@ internal fun buildToolPkgBusinessScript(): String {
             const kong = globalThis.__operitCreateToolSet(call);
             const pkg = Object.create(basePackage);
             globalThis.__operitInstallV2Registrations(pkg,runtime.business.callId,unsupported);
-            pkg.toolPermissions = {list:unavailable('toolPermissions.list'),respond:unavailable('toolPermissions.respond')};
             function wasmRequest(request) {
                 if (typeof NativeInterface.toolPkgWasmForCall !== 'function') unsupported('wasm.'+request.op);
                 const reply = JSON.parse(NativeInterface.toolPkgWasmForCall(runtime.business.callId, JSON.stringify(request)));
@@ -71,7 +70,13 @@ internal fun buildToolPkgBusinessScript(): String {
                 },
                 unload(moduleId) { wasmRequest({op:'unload',moduleId}); }
             };
-            // 注册装饰器时不执行方法。没有 Binding 协议时不能擅自改为本地调用。
+            pkg.toolPermissions = {
+                list: () => invoke('approval.list',{}),
+                async respond(chatId, requestId, result) {
+                    if (!['allow','deny','allow_session'].includes(result)) throw new TypeError('Invalid approval decision');
+                    await invoke('approval.respond',{chatId:text(chatId,'chatId'),requestId:text(requestId,'requestId'),result});
+                }
+            };
             pkg.ipc = runtime.business.ipc;
             pkg.readResourceFromPackage = async (packageName,key,outputFileName,internal) => {
                 text(packageName,'packageName'); text(key,'key');
@@ -90,7 +95,6 @@ internal fun buildToolPkgBusinessScript(): String {
                 throw error;
             }
             function unavailable(name) { return async function() { unsupported(name); }; }
-            function unavailableStream(name) { return async function*() { unsupported(name); }; }
             function object(value, name) {
                 if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(name + ' requires an object');
                 return value;
@@ -183,7 +187,7 @@ internal fun buildToolPkgBusinessScript(): String {
                     {runtime:request.runtime, persist_turn:true, notify_reply:request.notifyReply, hide_user_message:request.turn.hideUserMessage}];
             }
             tools.Chat.sendMessage = async request => kong.Chat.sendMessage(...submission(request));
-            // 一代文本分块没有二代的消息修订号和部件身份，不把文本块伪装成已提交的消息。
+            // 模型流、扩展观察和聊天流共用迭代协议，各自持有独立的原生句柄。
             function pull(family, request) {
                 let opening, disposal, closed=false, pulling=false;
                 async function dispose() {
@@ -352,8 +356,8 @@ internal fun buildToolPkgBusinessScript(): String {
                 if (id != null) unsupported('UI.getPageInfo.window');
                 return kong.UI.getPageInfo();
             };
-            tools.UI.listWindows = unavailable('UI.listWindows');
-            tools.UI.focusWindow = unavailable('UI.focusWindow');
+            tools.UI.listWindows = () => invoke('window.list', {});
+            tools.UI.focusWindow = (window_id,close_windows=false) => invoke('window.focus',{window_id,close_windows});
             if (v201) {
                 tools.UI.scroll = async (direction,x,y) => {
                     if ((x === undefined) !== (y === undefined)) throw new TypeError('Expected both coordinates');

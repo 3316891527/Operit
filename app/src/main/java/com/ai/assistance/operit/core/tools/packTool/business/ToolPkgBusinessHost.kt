@@ -89,6 +89,8 @@ internal class ToolPkgBusinessHost(
     }
 
     suspend fun dispatch(op: String, args: JSONObject): Any = when (op) {
+        "approval.list", "approval.respond" -> com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgHostExtensions.approval(
+            paths.owner, op, args, handler.getToolPermissionSystem())
         "config.read", "config.write" -> configs.request(op, args)
         "resolvePaths" -> JSONObject().apply {
             for (key in args.keys()) {
@@ -155,6 +157,11 @@ internal class ToolPkgBusinessHost(
             sockets.execute(args)
         }
         "media" -> ToolPkgBusinessMedia.register(args)
+        "window.list", "window.focus" -> {
+            permit(if (op == "window.list") "list_windows" else "focus_window")
+            com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost.current.windows(paths.owner, op, args)
+        }
+        "page.save" -> com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost.current.saveFile(args)
         "display" -> context.resources.displayMetrics.let { JSONObject().put("width", it.widthPixels).put("height", it.heightPixels) }
         "frame" -> {
             permit("capture_screenshot")

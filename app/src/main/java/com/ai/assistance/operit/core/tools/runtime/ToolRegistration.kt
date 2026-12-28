@@ -410,6 +410,9 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 } },
                 schema = { target -> schemas[target] },
                 isVisible = { target -> target in registeredNames && isProxyTargetAllowedForRoleCard(target, emptyList(), access) },
+                pluginCommands = com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgHostExtensions.commands(
+                    ToolExecutionManager.currentToolRuntimeContext()?.callerChatId, isEnglishLanguage(),
+                ) { owner -> access.isExternalSourceAllowed(owner) },
                 skillDirectory = SkillManager.getInstance(context).getSkillsDirectoryPath(),
             ).execute(tool)
         },

@@ -1090,7 +1090,6 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
-    // 添加单条消息，并返回最终持久化的消息
     /** 直接从指定版本读取，不切换会话当前选中的答案。 */
     internal suspend fun readMessageRevision(chatId: String, timestamp: Long, index: Int): ChatMessage? =
         database.withTransaction {
@@ -1132,16 +1131,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
     internal suspend fun reorderConversations(ids: List<String>) = globalMutex.withLock {
         require(ids.size in 1..500 && ids.distinct().size == ids.size)
         database.withTransaction {
-            val selected = ids.toSet()
-            val all = chatDao.getAllChatsDirectly().filter { it.chatKind == ChatKind.NORMAL }
-            require(all.count { it.id in selected } == ids.size)
-            val order = ids.iterator()
-            val sorted = all.sortedBy { it.displayOrder }
-            val byId = all.associateBy { it.id }
-            val first = sorted.first().displayOrder.coerceAtMost(Long.MAX_VALUE - sorted.size)
-            sorted.forEachIndexed { index, current ->
-                val target = if (current.id in selected) byId.getValue(order.next()) else current
-                if (target.displayOrder != first + index) chatDao.updateDisplayOrder(target.id, first + index)
+            val selected = ids.map { id -> requireNotNull(chatDao.getChatById(id)) }
+            require(selected.all { it.chatKind == ChatKind.NORMAL && !it.locked })
+            val positions = selected.map { it.displayOrder }.sorted()
+            require(positions.distinct().size == positions.size) { "Duplicate chat order" }
+            selected.forEachIndexed { index, chat ->
+                if (chat.displayOrder != positions[index]) chatDao.updateDisplayOrder(chat.id, positions[index])
             }
         }
     }
@@ -1150,6 +1145,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
         chats.associate { it.id to it.parentChatId }
     }
 
+    // 添加单条消息，并返回最终持久化的消息
     suspend fun addMessage(chatId: String, message: ChatMessage): ChatMessage {
         requireNormalConversation(chatId)
         chatMutex(chatId).withLock {

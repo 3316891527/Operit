@@ -41,7 +41,14 @@ function fixture(reply = () => ({})) {
       context.__operitExecuteScriptFunction(id,params,`exports.check = async (event) => { ${body} };`,'check',null,null,api);
     });
   }
-  return {calls,context,execute};
+  function incoming(source,id,params) {
+    return new Promise((resolve,reject)=>{
+      pending.set(id,{resolve,reject});
+      context.__operitExecuteScriptFunction(id,params,source,'__operit_toolpkg_runtime_dispatch__',null,null,
+        {apiVersion:'2.0.1',businessOwner:params.__operit_ui_package_name});
+    });
+  }
+  return {calls,context,execute,incoming};
 }
 
 test('二代版本分别装配工具，不污染同引擎一代或从脚本参数提权', async () => {
@@ -252,7 +259,7 @@ test('二代悬浮窗绑定原会话，应用内窗口不被误开为系统覆�
 test('资源和 WASM 按所属包读取，二代可选设备能力拒绝时其余入口仍可调用',async()=>{
   const {calls,execute}=fixture(c=>c.name==='wasm.read'?[0,255,128]:c.params.packageName);
   const result=await execute(`const codes=[];
-    for(const fn of [()=>ToolPkg.toolPermissions.respond('a','b','allow'),()=>ToolPkg.ui.floatingWindows.record('a'),()=>ToolPkg.wasm.open('a')]) {
+    for(const fn of [()=>ToolPkg.wasm.open('a'),()=>Tools.UI.captureFrame(true,'other'),()=>ToolPkg.ui.floatingWindows.open({applicationOnly:true})]) {
       try {await fn()} catch(e){codes.push(e.code)}
     }
     return [codes,await ToolPkg.readResource('asset'),await ToolPkg.readResourceFromPackage('target','file'),
@@ -396,4 +403,67 @@ test('单机聊天桥：版本、顺序、投递和定时保留原始请求，�
   assert.equal(calls[3].params.notify,false);
   assert.equal(calls[9].params.handle,'chat.observe.open');
   assert.equal(calls[12].params.handle,'chat.stream.open');
+});
+
+test('审批请求、设备窗口和浮窗媒体按发起页面转交，拒绝无效决定',async()=>{
+  const {context,execute,calls}=fixture(({name})=> name==='approval.list' ? [{requestId:'x',chatId:'c'}] : true);
+  const ops=[];
+  context.NativeInterface.invokeToolPkgFloatingWindowCommand=(cb,id,op,raw)=>{
+    ops.push([op,id,JSON.parse(raw)]);
+    const value=({recordingLevel:0.75,recordingHasSpeech:true,record:{audio:[1,2]},captureCameraFrame:null})[op];
+    context[cb](JSON.stringify({success:true,value}),false);
+  };
+  const reply=await execute(`const p=ToolPkg.toolPermissions; const [item]=await p.list();
+    await p.respond(item.chatId,item.requestId,'deny');
+    await Tools.UI.listWindows();await Tools.UI.focusWindow('task:1',false);
+    const f=ToolPkg.ui.floatingWindows;
+    await f.setFullscreen('win',false);
+    const output=[await f.recordingLevel('win'),await f.recordingHasSpeech('win'),await f.captureCameraFrame('win'),await f.record('win',{silenceMs:900})];
+    await f.finishRecording('win');await f.cancelRecording('win');return output;`,'owned');
+  assert.deepEqual(reply,[0.75,true,null,{audio:[1,2]}]);
+  assert.deepEqual(calls.map(c=>c.name),['approval.list','approval.respond','window.list','window.focus']);
+  assert.deepEqual(calls[1].params,{chatId:'c',requestId:'x',result:'deny'});
+  assert.deepEqual(calls[3].params,{window_id:'task:1',close_windows:false});
+  assert.equal(ops.length,7);assert.ok(ops.every(([,id,p])=>id==='owned'&&p.id==='win'));
+  await assert.rejects(execute(`await ToolPkg.toolPermissions.respond('c','x','forever')`),/approval decision/);
+  assert.equal(calls.length,4);
+});
+test('运行时工具目录、二进制和详细日志使用当前调用', async()=>{
+  const {context,execute}=fixture();const log=[];
+  Object.assign(context.NativeInterface,{
+    toolPkgCatalogForCall:id=>JSON.stringify({tools:[{name:id}]}),
+    logInfoForCall:(id,text)=>log.push([id,text]),
+    toolPkgBinaryForCall:(id,op,value,key)=>[id,op,value,key].join(':')
+  });
+  const data=await execute(`console.verbose(2,'check');const b=CryptoJS.binary;
+    return [getToolCatalog().tools[0].name,b.randomHex(16),b.md5('AA=='),b.encryptAesEcb('AP8=','k'),b.decryptAesEcb('AA==','k')];`,'api');
+  assert.deepEqual(data,['api','api:randomHex:16:','api:md5:AA==:','api:encryptAesEcb:AP8=:k','api:decryptAesEcb:AA==:k']);
+  assert.deepEqual(log,[['api','[V2] check']]);
+});
+
+test('页面与独立主引擎双向 IPC：冷启动注册与既有页面上下文，不读已销毁的调用栈',async()=>{
+  const ui=fixture(), main=fixture();
+  const key='toolpkg_compose_dsl:lab:page:1';
+  let n=0;
+  function connect(from,to,target,source) {
+    from.context.NativeInterface.invokeToolPkgIpcAsync=(cb,owner,caller,contextKey,kind,channel,payload)=>{
+      assert.equal(owner,'lab');assert.equal(kind,target);
+      const params={__operit_ui_package_name:owner,__operit_toolpkg_runtime_kind:target,
+        __operit_execution_context_key:contextKey||'toolpkg_main:lab',__operit_toolpkg_ipc_channel:channel,
+        __operit_toolpkg_ipc_caller_context_key:caller,__operit_toolpkg_ipc_payload_json:payload,
+        __operit_script_screen:target==='main'?'main.js':'',__operit_inline_function_name:'__operit_toolpkg_runtime_dispatch__',
+        __operit_inline_function_source:'async function(){throw new Error("wrong dispatch")}'};
+      to.incoming(source,'ipc'+(++n),params).then(value=>from.context[cb](JSON.stringify({success:true,value}),false),
+        err=>from.context[cb](err.message,true));
+    };
+  }
+  connect(ui,main,'main',`RuntimeContext.register({twice:x=>x*2});
+    ToolPkg.ipc.on('read',async (p,meta)=>withContext('ui',{x:p.x},()=>({text:label(x)}),{targetContextKey:meta.callerContextKey}));`);
+  connect(main,ui,'ui','');
+  await ui.execute(`RuntimeContext.register({label:x=>'ui:'+x});
+    globalThis.testIpc=async()=>[await withContext('main',{x:21},()=>({n:twice(x)})),
+      await ToolPkg.ipc.call('read',{x:7},{targetRuntime:'main'})];return true;`,
+    'start','2.0.1','lab',{__operit_toolpkg_runtime_kind:'ui',__operit_compose_execution_context_key:key});
+  assert.deepEqual(JSON.parse(JSON.stringify(await ui.context.testIpc())),[{n:42},{text:'ui:7'}]);
+  assert.equal(n,3);
 });

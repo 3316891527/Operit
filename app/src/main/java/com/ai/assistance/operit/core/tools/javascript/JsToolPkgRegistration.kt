@@ -828,12 +828,12 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                         const caps=await command('capabilities',{});
                         if (options.applicationOnly) return {...caps,supported:false,scope:'unsupported',systemOverlay:false,
                             permissionGranted:false,cameraSupported:false,cameraRequiresApplicationWindow:false};
-                        return {...caps,cameraSupported:false,cameraRequiresApplicationWindow:false};
+                        return caps;
                     },
                     set:(id,content)=>command('set',{id,content}),
                     requestPermission:()=>command('requestPermission',{}),
                     async open(options) {
-                        if (options.applicationOnly || options.fill || options.options?.screenBounds) unsupported('floatingWindows.open.scope');
+                        if (options.applicationOnly || options.options?.screenBounds) unsupported('floatingWindows.open.scope');
                         return command('open',options);
                     },
                     async update(id,options,state) {
@@ -844,9 +844,14 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                     async close(id) { await command('close',{id}); },
                     list:()=>command('list',{})
                 };
-                for (const key of ['record','recordingLevel','recordingHasSpeech','finishRecording','cancelRecording','setFullscreen','captureCameraFrame']) {
-                    windows[key]=async()=>unsupported('floatingWindows.'+key);
+                windows.record=(id,options={})=>command('record',{id,options});
+                for (const key of ['recordingLevel','recordingHasSpeech','captureCameraFrame']) {
+                    windows[key]=id=>command(key,{id});
                 }
+                for (const key of ['finishRecording','cancelRecording']) {
+                    windows[key]=async id=>{ await command(key,{id}); };
+                }
+                windows.setFullscreen=async(id,fullscreen)=>{await command('setFullscreen',{id,fullscreen});};
                 pkg.ui={floatingWindows:windows};
                 pkg.registerNavigationEntry = function(definition) {
                     if (definition && Object.prototype.hasOwnProperty.call(definition, 'params')) {

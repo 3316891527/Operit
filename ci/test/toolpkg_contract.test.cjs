@@ -495,3 +495,18 @@ test('不能用页面 state 冒充宿主主题，旧契约保持原状', () => {
   kong().page(context, `module.exports.default = ctx => ctx.UI.Text({text:typeof ctx.Theme});`);
   assert.equal(context.__operit_render_compose_dsl({__operit_ui_theme:{brightness:'dark'}}).tree.props.text, 'undefined');
 });
+
+test('页面保存尊重系统取消与销毁，媒体舞台保留内容与活动参与者',async()=>{
+  const state={}, requests=[];
+  const page=effectRuntime(`state.save=ctx.saveFile;
+    return ctx.UI.MediaStage({activeParticipantId:'one',camera:false},[ctx.UI.Text({text:'body'})]);`,{state});
+  page.context.__operit_call_runtime_ref={business:{invoke:async(name,req)=>{requests.push([name,req]);return {cancelled:true,path:null};}}};
+  const frame=page.render();
+  assert.equal(frame.tree.type,'MediaStage');assert.equal(frame.tree.props.activeParticipantId,'one');
+  assert.equal(frame.tree.children[0].props.text,'body');
+  const options={suggestedName:'a.txt',content:'',mimeType:'text/plain',extensions:['txt']};
+  assert.equal((await state.save(options)).cancelled,true);
+  assert.deepEqual(requests,[['page.save',options]]);
+  page.close();await assert.rejects(state.save(options),/disposed/);
+  assert.equal(requests.length,1);
+});

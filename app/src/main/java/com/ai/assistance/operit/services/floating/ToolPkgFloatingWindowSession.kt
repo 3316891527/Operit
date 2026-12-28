@@ -56,6 +56,10 @@ class ToolPkgFloatingWindowSession private constructor(
     private var renderResult by mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
     private var errorMessage by mutableStateOf<String?>(null)
     private var hasDispatchedInitialOnLoad by mutableStateOf(false)
+    internal val media = ToolPkgWindowMedia(context, owner)
+    internal fun fullscreen(value: Boolean) = host.fullscreen(value)
+    internal fun snapshot() = host.snapshot()
+    internal fun focus(value: Boolean) = host.focus(value)
     private val host: ToolPkgFloatingWindowHost
 
     init {
@@ -77,7 +81,11 @@ class ToolPkgFloatingWindowSession private constructor(
                 context = context,
                 id = id,
                 initialOptions = initialOptions,
-                content = { Content() },
+                content = {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgMedia provides media.camera
+                    ) { Content() }
+                },
                 onGeometryChanged = onGeometryChanged,
             )
         } catch (error: Throwable) {
@@ -167,12 +175,13 @@ class ToolPkgFloatingWindowSession private constructor(
 
     override fun applyOptions(options: ToolPkgFloatingWindowOptions) = host.applyOptions(options)
 
-    override fun show() = host.show()
+    override fun show() { host.show(); media.show() }
 
-    override fun hide() = host.hide()
+    override fun hide() { media.hide(); host.hide() }
 
     override fun close() {
         try {
+            media.hide()
             host.close()
         } finally {
             releaseEngine()

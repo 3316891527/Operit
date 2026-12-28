@@ -446,7 +446,8 @@ object ToolExecutionManager {
         androidContext: Context,
         toolHandler: AIToolHandler,
         invocation: ToolInvocation,
-        toolExposureMode: ToolExposureMode = ToolExposureMode.FULL
+        toolExposureMode: ToolExposureMode = ToolExposureMode.FULL,
+        approvalChatId: String? = null
     ): Pair<Boolean, ToolResult?> {
         val resolvedTarget = resolveToolTarget(invocation.tool)
         val permissionTool =
@@ -472,7 +473,7 @@ object ToolExecutionManager {
 
         // 所有模型生成的工具调用都必须经过统一权限检查，参数文本不能改变权限路径。
         val toolPermissionSystem = toolHandler.getToolPermissionSystem()
-        val permissionResult = toolPermissionSystem.checkToolPermission(permissionTool)
+        val permissionResult = toolPermissionSystem.checkChatToolPermission(permissionTool, approvalChatId)
 
         if (!permissionResult.isGranted) {
             val errorMessage =
@@ -634,7 +635,7 @@ object ToolExecutionManager {
             when (val interception = toolHandler.checkToolInterception(interceptionTool)) {
                 AIToolHookDecision.Allow -> {
                     val (hasPermission, errorResult) =
-                        checkToolPermission(context, toolHandler, invocation, toolExposureMode)
+                        checkToolPermission(context, toolHandler, invocation, toolExposureMode, callerChatId?.takeUnless { delegatedTask })
                     if (hasPermission) {
                         permittedInvocations.add(IndexedValue(index, invocation))
                     } else {

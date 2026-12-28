@@ -312,6 +312,18 @@ class ToolPkgFloatingWindowControllerTest {
         assertEquals("replaced", merged.get("b"))
     }
 
+    @Test fun captureSurfaceRequiresOwnerAndVisibleWindow() {
+        val h = Harness("demo")
+        val request = JSONObject().put("id", "win")
+        h.open("demo", "win")
+        assertTrue(h.controller.surface("demo", request, true) === h.surfaces.single())
+        assertTrue(runCatching { h.controller.surface("other", request, true) }.isFailure)
+        h.controller.command("demo", "hide", request)
+        assertNull(h.controller.surface("demo", request, true))
+        h.controller.command("demo", "close", request)
+        assertTrue(runCatching { h.controller.surface("demo", request, false) }.isFailure)
+    }
+
     @Test fun setSerializesUpdatesWithoutRequestingOrEscalatingPermissions() {
         val h = Harness("demo")
         val content = JSONObject().put("route", "panel")

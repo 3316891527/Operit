@@ -229,7 +229,8 @@ internal data class ToolPkgContainerRuntime(
     val marketOrigin: ToolPkgMarketOrigin? = null,
     val fileSizeBytes: Long = 0L,
     val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
-    val optionalRequires: List<ToolPkgManifestRequirement> = emptyList()
+    val optionalRequires: List<ToolPkgManifestRequirement> = emptyList(),
+    val manifestFields: String = "{}"
 )
 
 internal data class ToolPkgLoadResult(
@@ -263,7 +264,8 @@ internal data class ToolPkgManifest(
     // 旧契约可携带同名扩展字段，仅在二代预检时解释这些声明。
     @SerialName("themes") val themeDeclarations: JsonElement? = null,
     @SerialName("optional_requires") val optionalRequirementDeclarations: JsonElement? = null,
-    @SerialName("public_api") val publicApiDeclaration: JsonElement? = null
+    @SerialName("public_api") val publicApiDeclaration: JsonElement? = null,
+    @kotlinx.serialization.Transient val manifestFields: String = "{}"
 ) {
     val logo: String?
         get() = (logoElement as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -1464,6 +1466,7 @@ internal object ToolPkgArchiveParser {
                 description = containerDescription,
                 version = manifest.version,
                 apiVersion = apiVersion.toString(),
+                manifestFields = manifest.manifestFields,
                 requires = requires,
                 author = manifest.author,
                 mainEntry = normalizedMainEntry,

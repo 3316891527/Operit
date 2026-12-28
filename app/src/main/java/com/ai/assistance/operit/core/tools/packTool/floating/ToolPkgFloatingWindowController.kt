@@ -211,6 +211,11 @@ class ToolPkgFloatingWindowController(
         windows.remove(key(owner, id))
     }
 
+    /** 长时录音不能持有控制器锁，否则停止、隐藏或关窗会永远排在它后面。 */
+    internal fun surface(owner: String, args: JSONObject, visibleOnly: Boolean): ToolPkgFloatingWindowSurface? = synchronized(lock) {
+        val window = requireOwnedWindow(owner, requireValidId(args))
+        if (visibleOnly && !window.visible) null else window.surface
+    }
     private fun requireOwnedWindow(owner: String, id: String): OwnedWindow {
         return windows[key(owner, id)]
             ?: throw IllegalStateException("Unknown window owned by this plugin: $id")

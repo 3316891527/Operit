@@ -35,16 +35,20 @@ internal fun decodeArchiveManifest(text: String): ToolPkgManifest {
     val document = manifestJson.parseToJsonElement(text).jsonObject
     val api = (document["api_version"] as? JsonPrimitive)?.content
     val requirements = document["requires"] as? JsonArray
-    if (api != null && requirements != null &&
-        ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(api))?.isV2 == true
-    ) {
+    val v2 = api != null && ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(api))?.isV2 == true
+    if (!v2) return manifestJson.decodeFromJsonElement(document)
+    val normalized = if (requirements == null) document else {
         val declared = requirements.map { entry ->
             val item = entry.jsonObject
             if ("description" in item) item else JsonObject(item + ("description" to JsonPrimitive("")))
         }
-        return manifestJson.decodeFromJsonElement(JsonObject(document + ("requires" to JsonArray(declared))))
+        JsonObject(document + ("requires" to JsonArray(declared)))
     }
-    return manifestJson.decodeFromJsonElement(document)
+    val reserved = setOf("schema_version", "toolpkg_id", "version", "api_version", "public_api", "requires", "suspends",
+        "optional_requires", "main", "display_name", "description", "author", "logo", "license", "enabled_by_default",
+        "market_only", "subpackages", "themes", "resources", "wasm_modules", "wasmModules", "workspace_templates", "network")
+    val fields = JsonObject(document.filterKeys { it !in reserved })
+    return manifestJson.decodeFromJsonElement<ToolPkgManifest>(normalized).copy(manifestFields = fields.toString())
 }
 
 internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryIndex): ToolPkgArchivePlan {

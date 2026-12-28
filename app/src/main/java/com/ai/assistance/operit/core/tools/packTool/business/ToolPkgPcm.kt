@@ -27,3 +27,15 @@ internal fun toolPkgPcm16(bytes: ByteArray): FloatArray {
     }
     throw IllegalArgumentException("Missing PCM samples")
 }
+
+/** 与转写端共用单声道、16 kHz、16 位小端格式。 */
+internal fun encodeToolPkgWav(samples: ShortArray, start: Int, end: Int): ByteArray {
+    require(start >= 0 && end in (start + 1)..samples.size && end - start <= 320_000)
+    val length = (end - start) * 2
+    return ByteBuffer.allocate(44 + length).order(ByteOrder.LITTLE_ENDIAN).apply {
+        put("RIFF".toByteArray()); putInt(length + 36); put("WAVEfmt ".toByteArray())
+        putInt(16); putShort(1); putShort(1); putInt(16000); putInt(32000); putShort(2); putShort(16)
+        put("data".toByteArray()); putInt(length)
+        for (i in start until end) putShort(samples[i])
+    }.array()
+}

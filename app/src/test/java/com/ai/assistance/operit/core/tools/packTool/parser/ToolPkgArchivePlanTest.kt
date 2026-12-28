@@ -15,6 +15,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolPkgArchivePlanTest {
+    @Test fun onlyV2CustomFieldsReachManifestHandlers() {
+        val doc = """{"toolpkg_id":"test.pkg","api_version":"2.0.1","requires":[{"id":"handler"}],
+          "custom":{"n":2},"workflow_templates":[],"public_api":"private.json"}"""
+        val fields = org.json.JSONObject(decodeArchiveManifest(doc).manifestFields)
+        assertEquals(2, fields.length())
+        assertEquals(2, fields.getJSONObject("custom").getInt("n"))
+        assertTrue(fields.has("workflow_templates"))
+        assertEquals("{}", decodeArchiveManifest("""{"toolpkg_id":"old","custom":1}""").manifestFields)
+    }
+
     private fun <T> archive(manifest: String, vararg entries: String, block: (ZipFile) -> T): T {
         val zip = File.createTempFile("toolpkg-layout-", ".zip")
         try {

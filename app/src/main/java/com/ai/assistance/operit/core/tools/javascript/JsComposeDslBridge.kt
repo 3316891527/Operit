@@ -1083,6 +1083,12 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                 };
 
                 if (effects) {
+                    if (runtime.callRuntime && runtime.callRuntime.business) {
+                        ctx.saveFile = async function(options) {
+                            requireActive();
+                            return runtime.callRuntime.business.invoke('page.save',options);
+                        };
+                    }
                     ctx.Theme = {
                         getCurrent: function() {
                             requireActive();

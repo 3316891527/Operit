@@ -1416,6 +1416,14 @@ internal fun ToolPkgDslSurface(
         render()
     }
 
+    LaunchedEffect(jsEngine, visible, isCurrentScreen, deliveredFrame != null) {
+        if (visible && isCurrentScreen && embedded == null && deliveredFrame != null) {
+            com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgHostExtensions.onPresenterPage(
+                containerPackageName, com.ai.assistance.operit.core.tools.permissions.ToolPermissionSystem.getInstance(context)
+            )
+        }
+    }
+
     LaunchedEffect(jsEngine, deliveredFrame != null) {
         if (!useHostTheme || deliveredFrame == null) return@LaunchedEffect
         // 正在执行的重绘不能被下一帧打断。连续输入只保留最新的一份待发投影。
@@ -2200,6 +2208,10 @@ internal fun renderComposeDslNode(
             )
     ) {
         val normalizedType = normalizeToken(node.type)
+        if (normalizedType == "mediastage") {
+            renderMediaStage(node, onAction, nodePath, modifierResolver)
+            return@CompositionLocalProvider
+        }
         if (normalizedType == "aichat") {
             renderAiChatNode(node, modifierResolver)
             return@CompositionLocalProvider

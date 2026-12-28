@@ -62,6 +62,11 @@ internal class ToolPkgSchedule(private val context: Context, private val owner: 
     }
     suspend fun list() = lock.withLock {
         val items = prefs.all.values.map { JSONObject(it as String) }.sortedBy { it.getLong("timestamp") }
+        for (item in items) {
+            if (item.getString("status") == "preparing" && item.getString("work") !in preparing) {
+                save(item.put("status", "invalidated").put("error", "Preparation interrupted"))
+            }
+        }
         JSONObject().put("messages", JSONArray(items.map { receipt(it) }))
     }
     suspend fun cancel(id: String) = lock.withLock {
@@ -76,12 +81,13 @@ internal class ToolPkgSchedule(private val context: Context, private val owner: 
     suspend fun schedule(args: JSONObject, generate: suspend (String) -> ChatMessage): JSONObject {
         val id = args.getString("id").also { require(it.isNotBlank() && it.length <= 256) }
         val chat = args.getString("chatId")
-        val due = args.getLong("timestamp")
+        val due = args.getLong("timestamp").also { require(it > 0L) }
         val text = args.getString("text")
         val title = args.getString("title")
         val instruction = if (args.isNull("generation")) null else args.getJSONObject("generation").getString("instruction")
         require(if (instruction == null) text.isNotBlank() else instruction.isNotBlank() && text.isEmpty())
         val signature = JSONArray(listOf(chat, due, title, text, instruction)).toString()
+        require(signature.length <= 65_536)
         val version = checkNotNull(currentVersion())
         val token = UUID.randomUUID()
         val row = lock.withLock {
@@ -93,6 +99,7 @@ internal class ToolPkgSchedule(private val context: Context, private val owner: 
                 }
             }
             require(due - System.currentTimeMillis() in 1_000L..TimeUnit.DAYS.toMillis(30))
+            if (old == null) require(prefs.all.size < 1024) { "Scheduled message quota exceeded" }
             val entry = JSONObject().put("id", id).put("work", token.toString()).put("version", version)
                 .put("chatId", chat).put("timestamp", due).put("signature", signature).put("status", "preparing")
                 .put("text", text).put("error", JSONObject.NULL).put("notificationError", JSONObject.NULL)
@@ -103,7 +110,7 @@ internal class ToolPkgSchedule(private val context: Context, private val owner: 
         }
         try {
             val prepared = if (instruction != null) generate(instruction) else ChatMessage(sender = "ai", content = text)
-            require(prepared.content.isNotBlank())
+            require(prepared.content.isNotBlank() && prepared.content.length <= 65_536)
             return lock.withLock {
                 val current = checkNotNull(get(id))
                 if (current.getString("status") == "cancelled") return@withLock JSONObject().put("message", receipt(current))

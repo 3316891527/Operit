@@ -1443,6 +1443,7 @@ class JsEngine(private val context: Context) {
             normalized.startsWith("toolpkg_main:") -> "main"
             normalized.startsWith("toolpkg_provider:") -> "provider"
             normalized.startsWith("toolpkg_compose_dsl:") -> "ui"
+            normalized.startsWith("toolpkg_floating:") -> "ui"
             normalized.startsWith("toolpkg_xml_render:") -> "ui"
             else -> ""
         }
@@ -1482,6 +1483,10 @@ class JsEngine(private val context: Context) {
         // 上下文任务只能由同包实例发起，不能使用参数中的包名或通道名冒充其他调用方。
         if (toolPkgEngineOwner != null && toolPkgEngineOwner != normalizedTarget) {
             return buildToolPkgIpcFailure("Foreign IPC owner")
+        }
+        if (ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(containerRuntime.apiVersion))?.isV2 == true &&
+            packageManager.getEnabledToolPkgContainerRuntimes().none { it === containerRuntime }) {
+            return buildToolPkgIpcFailure("IPC target is not active")
         }
         if (normalizedChannel == "operit.context.run" && toolPkgEngineOwner != normalizedTarget) {
             return buildToolPkgIpcFailure("Context runner requires an owned runtime")
@@ -1980,13 +1985,28 @@ class JsEngine(private val context: Context) {
             val owner = session?.toolPkgContainerName ?: page?.owner
             val version = session?.toolPkgApiVersion ?: page?.version
             if (owner.isNullOrBlank() || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion ||
-                (operation == "set" && ToolPkgApiContract.find(version)?.isV2 != true)) {
+                (operation in ToolPkgFloatingWindowRuntime.v2Commands && ToolPkgApiContract.find(version)?.isV2 != true)) {
                 sendToolPkgStringResult(
                     normalizedCallback,
                     "ToolPkg.ui.floatingWindows requires an active ToolPkg API ${ToolPkgApiCompatibility.API_VERSION_1_1_0} context",
                     true,
                     apiName = "ToolPkg.ui.floatingWindows"
                 )
+                return
+            }
+            if (operation == "record" || operation == "captureCameraFrame") {
+                val parent = requireNotNull(businessCalls[callId])
+                engineScope.launch(parent + kotlinx.coroutines.Dispatchers.IO) {
+                    try {
+                        val value = ToolPkgFloatingWindowRuntime.capture(context, owner, operation, JSONObject(argsJson))
+                        sendToolPkgStringResult(normalizedCallback, JSONObject().put("success", true)
+                            .put("value", value ?: JSONObject.NULL).toString(), false, apiName = "ToolPkg.ui.floatingWindows")
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        sendToolPkgStringResult(normalizedCallback, "$operation: ${e.javaClass.simpleName}", true,
+                            apiName = "ToolPkg.ui.floatingWindows")
+                    }
+                }
                 return
             }
             ToolPkgFloatingWindowRuntime.enqueue {
@@ -2716,6 +2736,9 @@ class JsEngine(private val context: Context) {
                     if (operation.startsWith("model.")) {
                         val version = resolveExecutionSession(callId)?.toolPkgApiVersion ?: retainedBusinessPage(callId)?.version
                         if (version != ToolPkgApiContract.V201.version) throw UnsupportedOperationException(operation)
+                    }
+                    if (operation == "page.save" && retainedBusinessPage(callId) == null) {
+                        throw SecurityException("Saving requires a live page")
                     }
                     val data = host.dispatch(operation, JSONObject(paramsJson))
                     result.put("success", true).put("data", data)

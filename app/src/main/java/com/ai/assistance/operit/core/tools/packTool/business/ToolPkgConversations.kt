@@ -85,7 +85,7 @@ internal class ToolPkgConversations(
         val parent = if (args.isNull("parentChatId")) null else args.getString("parentChatId").also { require(it.isNotBlank()) }
         val prefs = context.getSharedPreferences("toolpkg-v2-chat-$owner", Context.MODE_PRIVATE)
         return changes.open { emit ->
-            val updates = callbackFlow {
+            val updates = callbackFlow<Unit> {
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
                 trySend(Unit)

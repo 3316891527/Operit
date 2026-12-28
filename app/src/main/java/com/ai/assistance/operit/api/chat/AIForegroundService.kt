@@ -395,8 +395,8 @@ class AIForegroundService : Service() {
                     appContext.getSystemService(Context.NOTIFICATION_SERVICE)
                         as NotificationManager
                 val tag = buildReplyNotificationTag(chatId)
+                if (reportFailure) check(manager.areNotificationsEnabled()) { "Notifications disabled" }
                 activeReplyNotificationTags.add(tag)
-                check(manager.areNotificationsEnabled()) { "Notifications disabled" }
                 manager.notify(tag, REPLY_NOTIFICATION_ID, notificationBuilder.build())
                 AppLogger.d(TAG, "AI回复通知已发送: chatId=$chatId, tag=$tag")
                 return true

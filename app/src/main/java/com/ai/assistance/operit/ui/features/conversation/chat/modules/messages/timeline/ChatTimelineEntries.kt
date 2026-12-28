@@ -149,6 +149,7 @@ internal fun rememberChatTimelineEntries(
     val preferences = remember(context) { DisplayPreferencesManager.getInstance(context) }
     val collapseCompletedProcess by preferences.collapseCompletedProcess.collectAsState(initial = true)
     val xmlRegistryVersion by XmlRenderPluginRegistry.changeVersion.collectAsState()
+    val displayPrograms = rememberDisplayPrograms(chatId, messages)
     val messageKeys = remember(chatId, messages) {
         val occurrences = mutableMapOf<Long, Int>()
         messages.map { message ->
@@ -186,18 +187,20 @@ internal fun rememberChatTimelineEntries(
                     val stream = rememberRevisableTextStream(message.contentStream)
                     val previousStreamingNodes = remember { StreamingNodeSnapshot() }
                     val streamingState: StreamMarkdownRendererState?
-                    val nodes: List<MarkdownNodeStable>
+                    val sourceNodes: List<MarkdownNodeStable>
                     if (stream != null) {
                         streamingState = remember { StreamMarkdownRendererState() }
                         StreamMarkdownChunkRenderer(markdownStream = stream, state = streamingState, renderContent = false)
-                        nodes = streamingState.renderNodes.toList()
-                        SideEffect { previousStreamingNodes.nodes = nodes }
+                        sourceNodes = streamingState.renderNodes.toList()
+                        SideEffect { previousStreamingNodes.nodes = sourceNodes }
                     } else {
                         // 定稿解析完成前延续最后一帧，只传递不可变节点。
                         streamingState = null
-                        nodes = rememberStaticTimelineNodes(message, previousStreamingNodes.nodes)
+                        sourceNodes = rememberStaticTimelineNodes(message, previousStreamingNodes.nodes)
                         SideEffect { previousStreamingNodes.nodes = emptyList() }
                     }
+                    val program = displayPrograms.getOrNull(index)
+                    val nodes = remember(sourceNodes, program) { projectDisplayNodes(sourceNodes, program) }
                     val rendererId = streamingState?.rendererId ?: remember(messageKey, nodes) {
                         "static-renderer-$messageKey-${System.identityHashCode(nodes)}"
                     }
