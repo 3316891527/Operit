@@ -47,6 +47,7 @@ internal class ToolPkgFloatingWindowHost(
     private val id: String,
     initialOptions: ToolPkgFloatingWindowOptions,
     private val content: @Composable () -> Unit,
+    private val onVisibilityChanged: (Boolean) -> Unit,
     private val onGeometryChanged: (x: Int, y: Int) -> Unit,
 ) {
 
@@ -196,17 +197,20 @@ internal class ToolPkgFloatingWindowHost(
     fun show() = onMain {
         if (closed) return@onMain
         composeView?.visibility = View.VISIBLE
+        onVisibilityChanged(true)
     }
 
     fun hide() = onMain {
         if (closed) return@onMain
-        // INVISIBLE 保留组合树与窗口会话（对齐"隐藏不重置 UI 会话"语义）
+        // INVISIBLE 会保留组合树，不能等组件离开组合时才关闭相机。
+        onVisibilityChanged(false)
         composeView?.visibility = View.INVISIBLE
     }
 
     fun close() = onMain {
         if (closed) return@onMain
         closed = true
+        onVisibilityChanged(false)
         val view = composeView
         val owner = lifecycleOwner
         if (view != null && added) {

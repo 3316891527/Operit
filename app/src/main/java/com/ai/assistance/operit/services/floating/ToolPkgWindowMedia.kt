@@ -1,7 +1,5 @@
 package com.ai.assistance.operit.services.floating
 
-import android.Manifest
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioFormat
@@ -9,11 +7,11 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.SystemClock
-import com.ai.assistance.operit.R
+import androidx.annotation.MainThread
 import com.ai.assistance.operit.core.tools.packTool.business.encodeToolPkgWav
-import com.ai.assistance.operit.core.application.ActivityLifecycleManager
-import com.ai.assistance.operit.ui.common.composedsl.ToolPkgCameraPreview
-import com.ai.assistance.operit.ui.common.composedsl.requestPluginMediaPermission
+import com.ai.assistance.operit.core.tools.packTool.media.ToolPkgCameraSession
+import com.ai.assistance.operit.services.floating.media.ToolPkgMediaPermissions
+import com.ai.assistance.operit.services.floating.media.openToolPkgCamera
 import com.ai.assistance.operit.util.files.OperitPaths
 import java.io.File
 import java.util.UUID
@@ -25,7 +23,8 @@ import kotlin.math.abs
 
 /** 录音只属于一个可见窗口。结束返回 WAV，取消或窗口隐藏必须丢弃所有采样。 */
 internal class ToolPkgWindowMedia(private val context: Context, private val owner: String) {
-    val camera = ToolPkgCameraPreview(owner)
+    val camera = ToolPkgCameraSession(owner, ToolPkgMediaPermissions::requestCamera, ::openToolPkgCamera)
+
     private class Capture {
         @Volatile var discarded = false
         @Volatile var finish = false
@@ -39,23 +38,25 @@ internal class ToolPkgWindowMedia(private val context: Context, private val owne
     @Volatile private var generation = 0L
     val level get() = active.get()?.level ?: 0.0
     val speech get() = active.get()?.speech == true
-    fun show() { visible = true; camera.show() }
-    fun hide() { visible = false; generation++; approved = false; stop(true); camera.hide() }
+
+    @MainThread
+    fun setVisible(value: Boolean) {
+        visible = value
+        if (!value) {
+            generation++
+            approved = false
+            stop(discard = true)
+        }
+        camera.setVisible(value)
+    }
+
     fun stop(discard: Boolean) {
         val current = active.get() ?: return
         if (discard) current.discarded = true
         current.finish = true
         current.consent.complete(false)
     }
-    private suspend fun confirm(state: Capture) = withContext(Dispatchers.Main.immediate) {
-        val activity = ActivityLifecycleManager.getCurrentActivity() ?: return@withContext false
-        if (activity.isFinishing || activity.isDestroyed || state.finish) return@withContext false
-        val dialog = AlertDialog.Builder(activity).setMessage(context.getString(R.string.toolpkg_audio_consent, owner))
-            .setPositiveButton(android.R.string.ok) { _, _ -> state.consent.complete(true) }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> state.consent.complete(false) }
-            .setOnDismissListener { state.consent.complete(false) }.show()
-        try { withTimeoutOrNull(30_000) { state.consent.await() } == true } finally { dialog.dismiss() }
-    }
+
     @android.annotation.SuppressLint("MissingPermission")
     suspend fun record(options: JSONObject): JSONObject? {
         val duration = options.optInt("maxDurationMs", 15000).also { require(it in 1000..20000) }
@@ -65,8 +66,9 @@ internal class ToolPkgWindowMedia(private val context: Context, private val owne
         val state = Capture()
         check(active.compareAndSet(null, state)) { "Already recording" }
         try {
-            if (!visible || (!approved && !confirm(state))) return null
-            if (state.finish || !requestPluginMediaPermission(Manifest.permission.RECORD_AUDIO) || !visible || state.finish) return null
+            if (!visible || epoch != generation) return null
+            if (!approved && !ToolPkgMediaPermissions.confirmRecording(owner, state.consent)) return null
+            if (state.finish || !ToolPkgMediaPermissions.requestMicrophone()) return null
             approved = true
             if (epoch != generation || !visible || state.finish) { approved = false; return null }
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -120,7 +122,8 @@ internal class ToolPkgWindowMedia(private val context: Context, private val owne
     suspend fun frame(): JSONObject? {
         if (!visible) return null
         val epoch = generation
-        val image = camera.snapshot() ?: return null
+        val preview = camera.preview.value ?: return null
+        val image = withContext(Dispatchers.Main.immediate) { camera.snapshot(preview) } ?: return null
         try {
             val token = UUID.randomUUID().toString()
             val root = File(OperitPaths.cleanOnExitInternalDir(context), "toolpkg-v2/$owner/$token")
@@ -128,7 +131,11 @@ internal class ToolPkgWindowMedia(private val context: Context, private val owne
             val file = File(root, "frame.jpg")
             try {
                 file.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 88, it)) }
-                if (epoch != generation || !visible || !camera.enabled) { file.delete(); return null }
+                // 编码期间可能已经开启了下一次预览，旧帧不能交给新会话。
+                if (epoch != generation || !visible || camera.preview.value !== preview) {
+                    file.delete()
+                    return null
+                }
                 return JSONObject().put("name", file.name).put("mimeType", "image/jpeg").put("size", file.length())
                     .put("path", "/operitapp/toolpkg_resources/$owner/$token/${file.name}")
             } catch (error: Exception) { file.delete(); throw error }

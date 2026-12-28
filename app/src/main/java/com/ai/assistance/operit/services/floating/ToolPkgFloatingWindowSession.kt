@@ -81,11 +81,8 @@ class ToolPkgFloatingWindowSession private constructor(
                 context = context,
                 id = id,
                 initialOptions = initialOptions,
-                content = {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgMedia provides media.camera
-                    ) { Content() }
-                },
+                content = { Content() },
+                onVisibilityChanged = media::setVisible,
                 onGeometryChanged = onGeometryChanged,
             )
         } catch (error: Throwable) {
@@ -167,6 +164,7 @@ class ToolPkgFloatingWindowSession private constructor(
             else -> RenderToolPkgComposeDslNode(
                 node = rootNode,
                 modifier = Modifier.fillMaxSize(),
+                camera = media.camera,
                 onAction = { actionId, payload -> dispatchAction(actionId, payload) },
                 onTextInputAction = { actionId, text -> dispatchAction(actionId, text) },
             )
@@ -175,13 +173,12 @@ class ToolPkgFloatingWindowSession private constructor(
 
     override fun applyOptions(options: ToolPkgFloatingWindowOptions) = host.applyOptions(options)
 
-    override fun show() { host.show(); media.show() }
+    override fun show() = host.show()
 
-    override fun hide() { media.hide(); host.hide() }
+    override fun hide() = host.hide()
 
     override fun close() {
         try {
-            media.hide()
             host.close()
         } finally {
             releaseEngine()

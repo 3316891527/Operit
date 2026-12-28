@@ -27,6 +27,12 @@
 | `ctx.saveFile`、`ctx.UI.MediaStage` | 2 | 使用系统新建文档选择器返回 URI，取消后不写文件；媒体舞台支持参与者、当前头像、内容区和受控相机预览。 |
 | `ToolPkg.ui.floatingWindows.record`、`recordingLevel`、`recordingHasSpeech`、`finishRecording`、`cancelRecording`、`setFullscreen`、`captureCameraFrame` | 7 | 窗口所属包与可见性检查。录音需前台确认，单声道 16 kHz PCM16 WAV，最长 20 秒，语音判断为音量阈值。隐藏或关闭丢弃录音、停止预览。相机只在用户点选后启用，帧为当前包临时文件。全屏切换保留会话；不支持 `applicationOnly`。 |
 
+## 浮窗媒体分层
+
+- 窗口宿主管理可见性。隐藏或关闭时，在同一次主线程操作内撤销预览和录音；重新显示不会自动开启摄像头。
+- 媒体层负责原生同意、系统权限、预览会话和相机资源。一次授权只对应发起操作的窗口与舞台，失效的请求和旧画面不可复用。
+- Compose 通过已有渲染入口接收窗口的相机会话，负责预览纹理、可见区域取帧与按钮。普通嵌入渲染不获得窗口相机，服务层不引用应用 UI 内部的状态容器。
+
 ## 复验
 
 - 脚本：`node --test ci/test/toolpkg_business.test.cjs ci/test/toolpkg_contract.test.cjs ci/test/toolpkg_sdk_inventory.test.cjs ci/test/workspace_change_context.test.cjs tools/toolpkg/tests/ui-registration.test.mjs`。独立 UI 与主脚本上下文夹具覆盖首帧结束后跨引擎往返、冷启动登记、原页面目标键和包隔离，不加载社区脚本。
