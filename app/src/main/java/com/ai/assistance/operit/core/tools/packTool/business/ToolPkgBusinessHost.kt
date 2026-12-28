@@ -65,6 +65,7 @@ internal class ToolPkgBusinessHost(
         terminal.close()
         requests.close()
     }
+    private val configs by lazy { ToolPkgConfigFiles(paths) }
     private val store by lazy { ToolPkgBusinessStore(paths) }
     private val speech by lazy { ToolPkgBusinessSpeech(context, scope) }
     private val history by lazy { ChatHistoryManager.getInstance(context) }
@@ -86,6 +87,7 @@ internal class ToolPkgBusinessHost(
     }
 
     suspend fun dispatch(op: String, args: JSONObject): Any = when (op) {
+        "config.read", "config.write" -> configs.request(op, args)
         "resolvePaths" -> JSONObject().apply {
             for (key in args.keys()) {
                 val path = args.getString(key)
@@ -172,6 +174,32 @@ internal class ToolPkgBusinessHost(
             speech.execute(op, args)
         }
         else -> throw UnsupportedOperationException(op)
+    }
+
+    /** 目录只含已经注册的可执行项，不把未启用的包或源码当成可用工具。 */
+    fun toolCatalog(): JSONObject {
+        check(!closed)
+        val names = handler.getAllToolNames().toSet()
+        val result = JSONArray()
+        val seen = mutableSetOf<String>()
+        fun parameter(name: String, type: String, description: String, required: Boolean, default: String?) =
+            JSONObject().put("name", name).put("type", type).put("description", description)
+                .put("required", required).put("default", default ?: JSONObject.NULL)
+        fun entry(name: String, category: String, description: String, packageName: String?, schema: List<JSONObject>) {
+            if (name !in names || !seen.add(name)) return
+            result.put(JSONObject().put("name", name).put("description", description).put("category", category)
+                .put("parameters", JSONArray(schema)).put("source", if (packageName == null) "builtin" else "plugin")
+                .apply { if (packageName != null) put("packageName", packageName) })
+        }
+        for (category in com.ai.assistance.operit.core.config.SystemToolPrompts.getAllCategoriesEn()) {
+            for (tool in category.tools) entry(tool.name, category.categoryName, tool.description, null,
+                tool.parametersStructured.orEmpty().map { parameter(it.name, it.type, it.description, it.required, it.default) })
+        }
+        for (pkg in handler.getOrCreatePackageManager().getAvailablePackages().values) {
+            for (tool in pkg.tools) entry("${pkg.name}:${tool.name}", pkg.category, tool.description.resolve(context), pkg.name,
+                tool.parameters.map { parameter(it.name, it.type, it.description.resolve(context), it.required, null) })
+        }
+        return JSONObject().put("tools", result)
     }
 
     private fun catalog(): JSONObject {

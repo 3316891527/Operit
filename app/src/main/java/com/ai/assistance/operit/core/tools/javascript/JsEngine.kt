@@ -75,8 +75,10 @@ class JsEngine(private val context: Context) {
     @Volatile
     private var toolPkgJavaBridgeOomMessage: String? = null
 
+    @Volatile private var toolPkgEngineOwner: String? = null
     internal fun setToolPkgJavaBridgeLogOwner(containerPackageName: String) {
         // 定时任务可能在工具调用结束后触发。使用运行时所属的容器，并在堆充足时构造日志消息。
+        toolPkgEngineOwner = containerPackageName
         val container = containerPackageName.take(120)
         toolPkgJavaBridgeOomMessage = "Java bridge invocation error (container=$container): OutOfMemoryError"
     }
@@ -1477,6 +1479,13 @@ class JsEngine(private val context: Context) {
         val containerRuntime =
             packageManager.toolPkgContainersInternal[normalizedTarget]
                 ?: return buildToolPkgIpcFailure("ToolPkg container not found: $normalizedTarget")
+        // 上下文任务只能由同包实例发起，不能使用参数中的包名或通道名冒充其他调用方。
+        if (toolPkgEngineOwner != null && toolPkgEngineOwner != normalizedTarget) {
+            return buildToolPkgIpcFailure("Foreign IPC owner")
+        }
+        if (normalizedChannel == "operit.context.run" && toolPkgEngineOwner != normalizedTarget) {
+            return buildToolPkgIpcFailure("Context runner requires an owned runtime")
+        }
         val explicitTargetContextKey = targetContextKey.trim()
         val resolvedTargetContextKey =
             if (explicitTargetContextKey.isNotEmpty()) {
@@ -1531,6 +1540,7 @@ class JsEngine(private val context: Context) {
                         "ToolPkg.ipc target runtime is not active: $resolvedTargetContextKey"
                     )
             }
+        if (engine.toolPkgEngineOwner != normalizedTarget) return buildToolPkgIpcFailure("Foreign IPC target")
         var scriptPath = ""
         var script = ""
         if (isMainTarget) {
@@ -1603,6 +1613,7 @@ class JsEngine(private val context: Context) {
                 engine.executeScriptFunction(
                     script = script,
                     functionName = dispatchFunctionName,
+                toolPkgApiVersion = containerRuntime.apiVersion,
                     params =
                         mapOf(
                             "__operit_ui_package_name" to normalizedTarget,
@@ -2661,6 +2672,18 @@ class JsEngine(private val context: Context) {
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error processing call intermediate result: callId=$callId, reason=${e.message}", e)
             }
+        }
+
+        @JavascriptInterface
+        fun toolPkgBinaryForCall(callId: String, op: String, data: String, keyHex: String): String {
+            requireNotNull(businessHost(callId))
+            return com.ai.assistance.operit.core.tools.packTool.business.ToolPkgBinary.execute(op, data, keyHex)
+        }
+
+        @JavascriptInterface
+        fun toolPkgCatalogForCall(callId: String): String {
+            requireToolPkgRegistrationOperationAllowed("getToolCatalog")
+            return requireNotNull(businessHost(callId)).toolCatalog().toString()
         }
 
         private fun businessHost(callId: String): ToolPkgBusinessHost? {

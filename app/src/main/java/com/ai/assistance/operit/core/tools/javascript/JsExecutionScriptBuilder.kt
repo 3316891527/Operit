@@ -71,7 +71,13 @@ private fun buildExecutionPreludeSource(): String {
         });
         // 业务契约来自宿主调用记录，插件参数和一代全局对象均不能改变选择。
         if (__operit_call_runtime.business) {
-            var __operit_business_bindings = globalThis.__operitBindBusinessTools(__operit_call_runtime, ToolPkg);
+            var __operit_business_bindings = __operit_call_runtime.business.bindings ||
+                (__operit_call_runtime.business.bindings = globalThis.__operitBindBusinessTools(__operit_call_runtime, ToolPkg));
+            var __globals = __operit_business_bindings.globals;
+            var PluginConfig=__globals.PluginConfig, RuntimeContext=__globals.RuntimeContext, withContext=__globals.withContext;
+            var AbortController=__globals.AbortController, getCallerParticipantId=__globals.getCallerParticipantId;
+            var getToolCatalog=__globals.getToolCatalog;
+            console.verbose=__globals.verbose;
             Tools = __operit_business_bindings.tools;
             ToolPkg = __operit_business_bindings.pkg;
         }
@@ -83,7 +89,7 @@ private fun buildExecutionPreludeSource(): String {
         var SystemManager = globalThis.SystemManager;
         var DeviceController = globalThis.DeviceController;
         var OperitComposeDslRuntime = globalThis.OperitComposeDslRuntime;
-        var CryptoJS = globalThis.CryptoJS;
+        var CryptoJS = __operit_call_runtime.business ? __globals.CryptoJS : globalThis.CryptoJS;
         var Jimp = globalThis.Jimp;
         var UINode = globalThis.UINode;
         var OkHttpClientBuilder = globalThis.OkHttpClientBuilder;
@@ -596,7 +602,11 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
 
                 function complete(value) {
                     try {
-                        emitSerializedResult(serializeOrThrow(normalizeComposeResult(value)));
+                        var output = serializeOrThrow(normalizeComposeResult(value));
+                    var config = callRuntime.business && callRuntime.business.pendingConfig;
+                    var pending = config && config();
+                    if (pending) pending.then(function() { emitSerializedResult(output); }, function(error) { emitError(text(error.message)); });
+                    else emitSerializedResult(output);
                     } catch (error) {
                         var report = callRuntimeReport(error, 'Result Serialization Failure');
                         var serializationMessage =
@@ -692,6 +702,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         getCallerName: function() { return readCallValue('__operit_package_caller_name', undefined); },
                         getChatId: function() { return readCallValue('__operit_package_chat_id', undefined); },
                         getCallerCardId: function() { return readCallValue('__operit_package_caller_card_id', undefined); },
+                    getCallerParticipantId: function() { return readCallValue('__operit_package_caller_participant_id', undefined); },
                         reportDetailedError: callRuntimeReport,
                         handleAsync: handleAsync,
                         console: {
@@ -743,6 +754,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 }
 
                 function getCurrentToolPkgRuntimeKind() {
+                if (callRuntime.business && callRuntime.business.kind) return callRuntime.business.kind;
                     var explicitRuntime = text(
                         readCallValue('__operit_toolpkg_runtime_kind', '')
                     ).trim().toLowerCase();
@@ -774,6 +786,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 }
 
                 function getCurrentToolPkgExecutionContextKey() {
+                if (callRuntime.business && callRuntime.business.contextKey) return callRuntime.business.contextKey;
                     var composeContextKey = text(
                         readCallValue(
                             '__operit_compose_execution_context_key',
@@ -861,6 +874,16 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 }
 
                 function ensureToolPkgIpcApi() {
+                if (callRuntime.business) {
+                    // 页面回调可能在首帧调用已经释放后运行，不能重新推断为主实例。
+                    const b=callRuntime.business;
+                    b.contextKey=getCurrentToolPkgExecutionContextKey();
+                    b.kind=getCurrentToolPkgRuntimeKind();
+                    const key=JSON.stringify([b.owner,b.kind,b.contextKey]);
+                    const contexts=root.__operitV2ContextModules || (root.__operitV2ContextModules=Object.create(null));
+                    b.contextFunctions=contexts[key] || (contexts[key]=Object.create(null));
+                    b.receivingExistingContext=b.kind!=='main' && !!params.__operit_toolpkg_ipc_channel;
+                }
                     var toolPkgApi = root.ToolPkg && typeof root.ToolPkg === 'object'
                         ? root.ToolPkg
                         : {};
@@ -1077,6 +1100,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     if (callRuntime.business) callRuntime.business.ipc = ipcApi;
                     else toolPkgApi.ipc = ipcApi;
                     root.__operitInvokeToolPkgIpcLocal = invokeToolPkgIpcLocal;
+                if (callRuntime.business) callRuntime.business.dispatchIpc = invokeToolPkgIpcLocal;
                 }
 
                 function ensureToolPkgWasmApi() {
@@ -1461,7 +1485,14 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     root.__operitActiveModuleExports = rootExports;
                     var functionResult;
                     try {
-                        if (callRuntime.business && params.event === '__operit_public_api') {
+                        if (callRuntime.business && targetFunctionName==='__operit_toolpkg_runtime_dispatch__' && params.__operit_toolpkg_ipc_channel) {
+                        const b=callRuntime.business;
+                        const channel=params.__operit_toolpkg_ipc_channel;
+                        functionResult=Promise.resolve(b.dispatchIpc(channel,JSON.parse(params.__operit_toolpkg_ipc_payload_json),{
+                            channel,callerContextKey:params.__operit_toolpkg_ipc_caller_context_key,
+                            currentContextKey:b.contextKey,currentRuntime:b.kind,packageTarget:b.owner
+                        }));
+                    } else if (callRuntime.business && params.event === '__operit_public_api') {
                             if (!Object.prototype.hasOwnProperty.call(rootExports,targetFunctionName)) throw new Error('Public export missing');
                             const request = JSON.parse(params.eventPayload.requestJson);
                             functionResult = Promise.resolve(targetFunction(request)).then(value => ({publicResult:value}));

@@ -7,7 +7,7 @@ const { kong, kotlinScript } = require('./helpers/toolpkg_contract.cjs');
 // 从实际执行器入口进入 JS 桥，只替换原生宿主边界，不执行设备操作或访问模型。
 function fixture(reply = () => ({})) {
   const calls = [], pending = new Map();
-  const context = vm.createContext({ NativeInterface: {
+  const context = vm.createContext({ setTimeout, clearTimeout, NativeInterface: {
     setCallResult(id, raw) { pending.get(id).resolve(JSON.parse(raw)); pending.delete(id); },
     setCallError(id, error) { pending.get(id).reject(new Error(error)); pending.delete(id); },
   }});
@@ -26,6 +26,7 @@ function fixture(reply = () => ({})) {
   const host = kong();
   run(host.api); run(host.registration); run(kotlinScript('JsTools','getJsToolsDefinition'));
   run(kotlinScript('JsToolPkgStorage','buildToolPkgStorageScript'));
+  run(kotlinScript('JsToolPkgGlobals','buildToolPkgGlobalsScript'));
   run(kotlinScript('JsToolPkgBusiness','buildToolPkgBusinessScript'));
   const builder='JsExecutionScriptBuilder';
   run(kotlinScript(builder,'buildExecutionRuntimeBridgeScript')
@@ -327,4 +328,50 @@ test('二代导航保留嵌套参数，拒绝会被 JSON 静默改写的值，�
   assert.deepEqual(entries[2], {id:'meter',surface:'app_bar',action:'check'});
   assert.equal(entries.length,3);
   assert.deepEqual(calls,[]);
+});
+
+test('二代配置同文件合并，具名文件独立，显式和调用结束均等待落盘', async () => {
+  const saved = {};
+  const {execute,calls} = fixture(({name,params}) => {
+    if (name==='config.read') return {value: saved[params.file] ?? null};
+    if (name==='config.write') { saved[params.file]=JSON.parse(params.value);return null; }
+    throw new Error(name);
+  });
+  assert.deepEqual(await execute(`const [a,b]=await Promise.all([PluginConfig.use({n:0,z:1}),PluginConfig.use('config',{})]);
+    a.n=1;b.n=2;delete a.z; await PluginConfig.flush(b);
+    const other=await PluginConfig.use('a/b',{n:5});other.n++;
+    return [a===b,b.n];`),[true,2]);
+  assert.deepEqual(saved,{'config.json':{n:2},'a_b.json':{n:6}});
+  assert.equal(calls.length,4);
+  assert.deepEqual(await execute('return PluginConfig.use({n:0,q:3})','read'),{n:2,q:3});
+  await assert.rejects(execute('await PluginConfig.flush({});'), /PluginConfig value/);
+});
+test('页面首帧结束后仍向主实例发送，目标键不漂移', async () => {
+  const {context,execute}=fixture();
+  const sent=[];
+  context.NativeInterface.invokeToolPkgIpcAsync=(cb,...args)=>{sent.push(args);context[cb](JSON.stringify({success:true,value:42}),false);};
+  await execute(`globalThis.later=()=>ToolPkg.ipc.call('cmd2',{n:1});return true;`,'ui','2.0.0','demo',{
+    __operit_toolpkg_runtime_kind:'ui',__operit_compose_execution_context_key:'toolpkg_compose_dsl:sample'});
+  assert.equal(await context.later(),42);
+  assert.deepEqual(sent[0].slice(0,5),['demo','toolpkg_compose_dsl:sample','','','cmd2']);
+});
+test('上下文注册、别名、包隔离和取消', async () => {
+  const {execute}=fixture();
+  const body=`RuntimeContext.register({plus:x=>x+2,n:1});
+    const c=new AbortController();let total=0;c.signal.addEventListener('abort',()=>total++);
+    c.abort('stop');c.abort('again');
+    return [await withContext('main',{v:40},()=>({result:plus(v)})),c.signal.reason,total,getCallerParticipantId()];`;
+  assert.deepEqual(await execute(body,'a','2.0.1','one',{__operit_package_caller_participant_id:'p'}),[{result:42},'stop',1,'p']);
+  await assert.rejects(execute(`return RuntimeContext.withContext('main',{},()=>({v:plus(2)}));`,'b','2.0.1','two'),/plus/);
+  await assert.rejects(execute(`return withContext('main',{'x.y':1},()=>({}));`), /identifier/);
+  assert.deepEqual(await execute('return [typeof RuntimeContext,typeof PluginConfig,typeof console.verbose];','v1','1.1.0'),['undefined','undefined','undefined']);
+});
+test('本地路由保留接收者，流关闭通知生成器',async()=>{
+  const {execute}=fixture();
+  assert.deepEqual(await execute(`class Local {constructor(){this.n=9;}}
+    const obj=new Local();let aborted=false;
+    const wrap=(name,fn)=>ToolPkg.route({binding:0})(fn,{name,kind:'method',addInitializer:f=>f.call(obj)});
+    const method=wrap('read',async function(k){return k+this.n});
+    const watch=wrap('watch',async function*(k,signal){try{yield this.n}finally{aborted=signal.aborted;}});
+    const it=watch.call(obj,'local');const v=await it.next();await it.return();return [await method.call(obj,'x'),v.value,aborted];`),['x9',9,true]);
 });

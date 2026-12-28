@@ -212,3 +212,7 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 ### 验证入口
 
 `node --test ci/test/toolpkg_business.test.cjs ci/test/toolpkg_contract.test.cjs` 覆盖二代脚本、面板首次状态、释放与 WASM 批次边界。`./gradlew :app:testDebugUnitTest --tests '*ToolPkg*'` 覆盖 `ToolPkgV2ExtensionsTest`、`ToolPkgAccountProtocolTest`、`ToolPkgProviderPayloadTest`、`ToolPkgChatHookProtocolTest`、`ToolPkgEventClockTest`、`ToolPkgWasmContractTest` 等。隔离 JVM 或替身只验证对应边界，不代表完整插件可用。第八阶段仍须冻结包版本、摘要和来源，逐包核验安装、启用、业务结果、重开、覆盖更新和一代回归。
+
+## 第九阶段：单机宿主缺口
+
+[按业务链路拆分的实现与验证](phase9.md)。

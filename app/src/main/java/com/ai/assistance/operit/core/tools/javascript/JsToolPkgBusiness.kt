@@ -72,14 +72,6 @@ internal fun buildToolPkgBusinessScript(): String {
                 unload(moduleId) { wasmRequest({op:'unload',moduleId}); }
             };
             // 注册装饰器时不执行方法。没有 Binding 协议时不能擅自改为本地调用。
-            pkg.route = options => {
-                if (!Number.isInteger(options?.binding) || options.binding < 0) throw new TypeError('Invalid binding index');
-                return (method,context) => {
-                    if (context.kind!=='method' || context.private) throw new TypeError('Expected public method');
-                    const key='ToolPkg.route.'+context.name;
-                    return Object.prototype.toString.call(method)==='[object AsyncGeneratorFunction]' ? unavailableStream(key) : unavailable(key);
-                };
-            };
             pkg.ipc = runtime.business.ipc;
             pkg.readResourceFromPackage = async (packageName,key,outputFileName,internal) => {
                 text(packageName,'packageName'); text(key,'key');
@@ -402,7 +394,8 @@ internal fun buildToolPkgBusinessScript(): String {
                 synthesize: request => invoke('tts.synthesize', request)
             };
             tools.Stt = {transcribe: request => invoke('stt.transcribe', request)};
-            return {tools, pkg};
+            const globals = __operitV2Globals(runtime,pkg,tools);
+            return {tools, pkg, globals};
         }
     """.trimIndent()
 }

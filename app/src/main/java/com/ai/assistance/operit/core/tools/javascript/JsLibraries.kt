@@ -33,7 +33,7 @@ internal fun buildRuntimeBootstrapModules(
         ),
         module(
             fileName = "quickjs/init/toolpkg-business.js",
-            source = buildToolPkgStorageScript() + "\n" + buildToolPkgBusinessScript(),
+            source = buildToolPkgStorageScript() + "\n" + buildToolPkgGlobalsScript() + "\n" + buildToolPkgBusinessScript(),
             globals = listOf("__operitBindBusinessTools")
         ),
         module(

@@ -933,6 +933,9 @@ internal class PackageManagerToolPkgFacade(
             if (!normalizedPluginId.isNullOrBlank()) {
                 params["pluginId"] = normalizedPluginId
             }
+            (eventPayload["participantId"] as? String)?.takeIf { it.isNotBlank() }?.let {
+                params["__operit_package_caller_participant_id"] = it
+            }
             eventPayload["chatId"]
                 ?.toString()
                 ?.trim()
