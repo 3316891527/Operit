@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.common.composedsl
 
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collect
+
+import androidx.compose.runtime.rememberUpdatedState
+
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslDebugSnapshot
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslDebugSnapshotStore
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslLayoutSnapshot
@@ -717,7 +725,9 @@ internal fun ToolPkgDslSurface(
     containerPackageName: String,
     uiModuleId: String,
     fallbackTitle: String,
-    composer: ComposerContribution? = null,
+    embedded: EmbeddedPageSource? = null,
+    hostState: Map<String, Any?> = emptyMap(),
+    onHostResult: ((Map<String, Any?>) -> Unit)? = null,
     chatId: String? = null,
     visible: Boolean = true,
 ) {
@@ -888,6 +898,7 @@ internal fun ToolPkgDslSurface(
         )
     }
 
+    BindWorkspaceNavigation(jsEngine, containerPackageName, chatId, visible && isCurrentScreen)
     var pageSource by remember(routeInstanceId, containerPackageName, uiModuleId) {
         mutableStateOf<PackageManager.ToolPkgComposeSource?>(null)
     }
@@ -918,6 +929,16 @@ internal fun ToolPkgDslSurface(
 
     val pageActive = remember(jsEngine) { AtomicBoolean(true) }
 
+    // 长寿命的渲染、手势和 WebView 回调必须读取本次提交的宿主状态，不能捕获首帧。
+    val useHostTheme = remember(jsEngine) {
+        packageManager.getToolPkgApiVersion(containerPackageName)?.let { version ->
+            ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(version))?.isV2
+        } == true
+    }
+    val theme = if (useHostTheme) rememberToolPkgComposeTheme() else null
+    val currentHostFrame by rememberUpdatedState(ToolPkgHostFrame(hostState, theme))
+    val currentHostResult by rememberUpdatedState(onHostResult)
+    var deliveredFrame by remember(jsEngine) { mutableStateOf<ToolPkgHostFrame?>(null) }
     fun buildActionRuntimeOptions(): Map<String, Any?> {
         val runtimeOptions =
             mutableMapOf<String, Any?>(
@@ -935,12 +956,9 @@ internal fun ToolPkgDslSurface(
                 "__operit_compose_execution_context_key" to executionContextKey,
                 "__operit_package_lang" to currentLanguage
             )
-        if (composer != null) {
-            // 两个登记样本都从首帧状态读取 chatId；派发工具的调用上下文也要指向同一聊天。
-            val current = requireNotNull(chatId)
-            runtimeOptions["state"] = mapOf("chatId" to current)
-            runtimeOptions["__operit_package_chat_id"] = current
-            runtimeOptions["chatId"] = current
+        if (!chatId.isNullOrBlank()) {
+            runtimeOptions["__operit_package_chat_id"] = chatId
+            runtimeOptions["chatId"] = chatId
         }
         pageSource?.let { source ->
             runtimeOptions["__operit_script_screen"] = source.screen
@@ -964,7 +982,8 @@ internal fun ToolPkgDslSurface(
         parsedRenderResult: ToolPkgComposeDslRenderResult? = renderResult,
         error: String? = errorMessage
     ) {
-        if (!pageActive.get()) return
+        // 嵌入页面包含消息或草稿投影，不把这些内容复制到全局调试快照。
+        if (!pageActive.get() || embedded != null) return
         ToolPkgComposeDslDebugSnapshotStore.update(
             ToolPkgComposeDslDebugSnapshot(
                 routeInstanceId = routeInstanceId,
@@ -1022,11 +1041,13 @@ internal fun ToolPkgDslSurface(
             )
         }
 
-    suspend fun rerenderComposeDslTreeInternal(source: String) {
+    suspend fun rerenderComposeDslTreeInternal(source: String, update: Map<String, Any?>? = null) {
         val rawResult =
             withContext(Dispatchers.IO) {
                 jsEngine.rerenderComposeDslTree(
-                    runtimeOptions = buildActionRuntimeOptions()
+                    runtimeOptions = buildActionRuntimeOptions().let { options ->
+                        if (update == null) options else options + update
+                    }
                 )
             }
         val parsed = ToolPkgComposeDslParser.parseRenderResult(rawResult)
@@ -1160,10 +1181,13 @@ internal fun ToolPkgDslSurface(
                     if (!pageActive.get() || settledDispatchTickets.contains(dispatchTicket)) {
                         return@dispatchComposeDslActionAsync
                     }
-                    val parsedFinal =
-                        ToolPkgComposeDslParser.parseRenderResult(finalResult)
+                    var receipt: Map<String, Any?>? = null
+                    val parsedFinal = ToolPkgComposeDslParser.parseFrame(
+                        finalResult, if (currentHostResult == null) null else { value -> receipt = value },
+                    )
                     if (parsedFinal != null && parsedFinal.canReplace(renderResult)) {
                         renderResult = parsedFinal
+                        receipt?.let { currentHostResult?.invoke(it) }
                         errorMessage = null
                         updateDebugSnapshot(
                             phase = "dispatch_final",
@@ -1260,7 +1284,7 @@ internal fun ToolPkgDslSurface(
     }
 
     SideEffect {
-        if (composer != null) return@SideEffect
+        if (embedded != null) return@SideEffect
         if (!isCurrentScreen) {
             setTopBarTitleContent(null)
             return@SideEffect
@@ -1274,6 +1298,8 @@ internal fun ToolPkgDslSurface(
                         LocalComposeDslTextInputActionHandler provides ::dispatchTextInputAction,
                         LocalComposeDslFlushTextInputHandler provides ::flushTextInputSyncsAndRerender,
                         LocalComposeDslSuspendingActionHandler provides ::dispatchActionAwait,
+                        LocalToolPkgComposeTheme provides theme,
+                        LocalComposeLayoutTracing provides (embedded == null),
                         LocalComposeDslRouteInstanceId provides routeInstanceId,
                         LocalComposeDslWebViewHost provides webViewHostContext
                     ) {
@@ -1314,8 +1340,8 @@ internal fun ToolPkgDslSurface(
                 errorMessage = null
 
                 val source = pageSource ?: withContext(Dispatchers.IO) {
-                    if (composer == null) packageManager.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
-                    else composer.source(packageManager)
+                    if (embedded == null) packageManager.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+                    else embedded.source(packageManager)
                 }
                 val scriptText = source?.script
                 if (scriptText.isNullOrBlank()) {
@@ -1328,12 +1354,13 @@ internal fun ToolPkgDslSurface(
                     return
                 }
                 pageSource = source
+                val initialFrame = currentHostFrame
 
                 val rawResult =
                     runInterruptible(Dispatchers.IO) {
                         jsEngine.executeComposeDslScript(
                             script = scriptText,
-                            runtimeOptions = buildActionRuntimeOptions()
+                            runtimeOptions = buildActionRuntimeOptions() + initialFrame.options(null)
                         )
                     }
                 snapshotRawResult = rawResult
@@ -1359,6 +1386,7 @@ internal fun ToolPkgDslSurface(
 
                 renderResult = parsed
                 errorMessage = null
+                deliveredFrame = initialFrame
                 snapshotPhase = "render_success"
                 snapshotParsedResult = parsed
                 snapshotError = null
@@ -1388,6 +1416,28 @@ internal fun ToolPkgDslSurface(
         render()
     }
 
+    LaunchedEffect(jsEngine, deliveredFrame != null) {
+        if (!useHostTheme || deliveredFrame == null) return@LaunchedEffect
+        // 正在执行的重绘不能被下一帧打断。连续输入只保留最新的一份待发投影。
+        snapshotFlow { currentHostFrame }.conflate().collect { frame ->
+            if (deliveredFrame == frame) return@collect
+            withFrameNanos { }
+            renderMutex.withLock {
+                val next = currentHostFrame
+                if (pageActive.get() && deliveredFrame != next && renderResult != null) {
+                    try {
+                        rerenderComposeDslTreeInternal("host_state", next.options(deliveredFrame))
+                        deliveredFrame = next
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        AppLogger.e(TAG, "插件页面宿主状态更新失败: $containerPackageName/$uiModuleId", failure)
+                        errorMessage = failure.message ?: context.getString(R.string.tp_account_slot_error)
+                    }
+                }
+            }
+        }
+    }
     DisposableEffect(executionContextKey, jsEngine) {
         ComposeDslFilePickerHostRegistry.bind(executionContextKey) { request, onComplete ->
             if (pendingFilePickerLaunch != null) {
@@ -1494,7 +1544,7 @@ internal fun ToolPkgDslSurface(
             pendingTreeRerenderJob?.cancel()
             pendingTreeRerenderJob = null
             textInputDispatchQueue.completeAll()
-            if (composer == null) setTopBarTitleContent(null)
+            if (embedded == null) setTopBarTitleContent(null)
             ToolPkgComposeDslDebugSnapshotStore.clear(routeInstanceId)
             ComposeDslWebViewHostRegistry.clearExecutionContext(executionContextKey)
             packageManager.releaseToolPkgExecutionEngine(executionContextKey, jsEngine)
@@ -1511,7 +1561,7 @@ internal fun ToolPkgDslSurface(
                     ToolPkgComposeDslParser.extractActionId(node.props["onLoad"])
                 }
             }
-        val contentModifier = if (composer == null) Modifier.padding(paddingValues).fillMaxSize() else Modifier.fillMaxWidth()
+        val contentModifier = if (embedded == null) Modifier.padding(paddingValues).fillMaxSize() else Modifier.fillMaxWidth()
 
         LaunchedEffect(rootNode, rootOnLoadActionId, hasDispatchedInitialOnLoad) {
             if (rootNode == null || rootOnLoadActionId.isNullOrBlank() || hasDispatchedInitialOnLoad) {
@@ -1528,10 +1578,10 @@ internal fun ToolPkgDslSurface(
             )
         }
 
-        Box(modifier = if (composer == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+        Box(modifier = if (embedded == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
             when {
-                isLoading && composer != null -> Unit
-                errorMessage != null && composer != null -> {
+                isLoading && embedded != null -> Unit
+                errorMessage != null && embedded != null -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.tp_account_slot_error), color = MaterialTheme.colorScheme.error)
                         Button(onClick = { scope.launch { hasDispatchedInitialOnLoad = false; render() } }) {
@@ -1573,6 +1623,8 @@ internal fun ToolPkgDslSurface(
                         LocalComposeDslTextInputActionHandler provides ::dispatchTextInputAction,
                         LocalComposeDslFlushTextInputHandler provides ::flushTextInputSyncsAndRerender,
                         LocalComposeDslSuspendingActionHandler provides ::dispatchActionAwait,
+                        LocalToolPkgComposeTheme provides theme,
+                        LocalComposeLayoutTracing provides (embedded == null),
                         LocalComposeDslRouteInstanceId provides routeInstanceId,
                         LocalComposeDslWebViewHost provides webViewHostContext,
                         LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
@@ -1594,7 +1646,7 @@ internal fun ToolPkgDslSurface(
 
         }
     }
-    if (composer == null) CustomScaffold(content = content) else content(PaddingValues(0.dp))
+    if (embedded == null) CustomScaffold(content = content) else content(PaddingValues(0.dp))
 }
 
 @Composable
@@ -2510,6 +2562,7 @@ private fun createXmlTagBodyCharStream(
 
 @Composable
 internal fun applyComposeDslNodeDebugLayoutModifier(modifier: Modifier): Modifier {
+    if (!LocalComposeLayoutTracing.current) return modifier
     val nodeInfo = LocalComposeDslDebugNodeInfo.current ?: return modifier
     if (nodeInfo.routeInstanceId.isBlank()) {
         return modifier
@@ -4735,6 +4788,7 @@ internal fun Map<String, Any?>.colorOrNull(key: String): Color? {
 
 @Composable
 internal fun resolveColorToken(raw: String): Color? {
+    if (raw.length == 9 && raw.startsWith('#')) LocalToolPkgComposeTheme.current?.resolved?.get(raw)?.let { return it }
     val token =
         normalizeToken(raw)
     val scheme = MaterialTheme.colorScheme

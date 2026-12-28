@@ -57,6 +57,8 @@ import org.json.JSONTokener
  * JavaScript 引擎 - 通过 QuickJS 执行 JavaScript 脚本并提供与 Android 原生代码的交互机制
  */
 class JsEngine(private val context: Context) {
+    // 仅当前页面租约持有，可在 JS 线程调用；界面动作由宿主切回主线程。
+    @Volatile internal var composeNavigation: ((String, Map<String, Any?>) -> Boolean)? = null
     companion object {
         private const val TAG = "JsEngine"
         private const val TOOLPKG_TAG = "ToolPkg"
@@ -2021,9 +2023,11 @@ class JsEngine(private val context: Context) {
             if (normalizedRouteId.isBlank()) {
                 return
             }
+            val args = parseJsonObjectToMap(argsJson)
+            if (composeNavigation?.invoke(normalizedRouteId, args) == true) return
             AppRouterGateway.navigate(
                 routeId = normalizedRouteId,
-                args = parseJsonObjectToMap(argsJson),
+                args = args,
                 source = RouteEntrySource.SCRIPT
             )
         }

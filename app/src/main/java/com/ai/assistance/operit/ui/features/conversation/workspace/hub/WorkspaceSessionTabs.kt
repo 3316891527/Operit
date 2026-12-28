@@ -47,6 +47,10 @@ import com.ai.assistance.operit.ui.features.automation.terminal.EmbeddedTerminal
 @Composable
 internal fun WorkspaceSessionTabs(
     page: WorkspaceHubPage,
+    pluginTabs: List<WorkspacePluginTab>,
+    selectedPlugin: WorkspacePluginTab?,
+    onPlugin: (WorkspacePluginTab) -> Unit,
+    onClosePlugin: (WorkspacePluginTab) -> Unit,
     externalTabs: List<ExternalFile>,
     selectedExternal: ExternalFile?,
     onExternal: (ExternalFile) -> Unit,
@@ -84,6 +88,12 @@ internal fun WorkspaceSessionTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SessionTab(stringResource(R.string.workspace_hub_home), page == WorkspaceHubPage.HOME, onHome)
+            pluginTabs.asReversed().forEach { tab ->
+                key(tab.identity) {
+                    SessionTab(tab.title, page == WorkspaceHubPage.PLUGIN && selectedPlugin == tab,
+                        { onPlugin(tab) }, { onClosePlugin(tab) })
+                }
+            }
             externalTabs.asReversed().forEach { tab ->
                 key(tab.id) {
                     SessionTab(tab.name, page == WorkspaceHubPage.EXTERNAL && selectedExternal == tab,

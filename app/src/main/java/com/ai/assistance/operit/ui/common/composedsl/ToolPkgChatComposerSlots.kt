@@ -14,17 +14,26 @@ import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import java.util.UUID
 
-internal class ComposerContribution(val owner: ToolPkgContainerRuntime, val slot: ToolPkgComposerSlot) {
+internal fun interface EmbeddedPageSource {
+    fun source(manager: PackageManager): PackageManager.ToolPkgComposeSource?
+}
+
+/** 读取前后核对同一安装实例，覆盖更新过程中不能交叉使用元数据和脚本。 */
+internal fun PackageManager.embeddedSource(
+    owner: ToolPkgContainerRuntime, screen: String, export: String?,
+): PackageManager.ToolPkgComposeSource? {
+    if (getEnabledToolPkgContainerRuntimes().none { it === owner }) return null
+    val bytes = readToolPkgResourceBytes(owner, screen) ?: return null
+    if (getEnabledToolPkgContainerRuntimes().none { it === owner }) return null
+    return PackageManager.ToolPkgComposeSource(bytes.toString(Charsets.UTF_8), screen, export)
+}
+
+internal class ComposerContribution(val owner: ToolPkgContainerRuntime, val slot: ToolPkgComposerSlot) : EmbeddedPageSource {
     // 同路径覆盖安装也必须重新取脚本；其它包停用则不应重建未变化的页面。
     override fun equals(other: Any?) = other is ComposerContribution && owner === other.owner && slot == other.slot
     override fun hashCode(): Int = 31 * System.identityHashCode(owner) + slot.hashCode()
 
-    fun source(manager: PackageManager): PackageManager.ToolPkgComposeSource? {
-        if (manager.getEnabledToolPkgContainerRuntimes().none { it === owner }) return null
-        val bytes = manager.readToolPkgResourceBytes(owner, slot.screen) ?: return null
-        if (manager.getEnabledToolPkgContainerRuntimes().none { it === owner }) return null
-        return PackageManager.ToolPkgComposeSource(bytes.toString(Charsets.UTF_8), slot.screen, slot.screenExport)
-    }
+    override fun source(manager: PackageManager) = manager.embeddedSource(owner, slot.screen, slot.screenExport)
 }
 
 /** 附着在输入栏的布局和生命周期上，不单独创建导航入口、顶栏或键盘边距。 */
@@ -57,7 +66,8 @@ internal fun ToolPkgChatComposerSlots(chatId: String?, visible: Boolean) {
                     containerPackageName = entry.owner.packageName,
                     uiModuleId = entry.slot.id,
                     fallbackTitle = entry.slot.id,
-                    composer = entry,
+                    embedded = entry,
+                    hostState = mapOf("chatId" to chatId),
                     chatId = chatId,
                     visible = visible,
                 )

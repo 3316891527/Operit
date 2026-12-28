@@ -432,3 +432,66 @@ test('输入框插槽的具名导出读取首帧聊天状态，跨聊天销毁�
   context.__operit_dispose_compose_dsl();
   assert.deepEqual(events,['+a','-a','+b','-b']);
 });
+
+test('嵌入页宿主更新只替换消息投影，不清除本地状态或重放动作回执', async () => {
+  const page = effectRuntime(`
+    const [message] = ctx.useState('message', null);
+    const [open, setOpen] = ctx.useState('open', false);
+    const [input] = ctx.useState('input', null);
+    return ctx.UI.Button({ text: [message.variantIndex, open, input.flag].join(':'), onClick: async () => {
+      setOpen(true);
+      return {type:'toolpkg.ui.present',routeId:'next',input:{value:7}};
+    }});`);
+  const first = page.context.__operit_render_compose_dsl({ executionContextKey: 'page',
+    state: {message:{variantIndex:1}, input:{flag:false}} });
+  assert.equal(first.tree.props.text, '1:false:false');
+  const clicked = await page.click(first);
+  assert.equal(clicked.actionResult.input.value, 7);
+  const next = page.context.__operit_rerender_compose_dsl({
+    __operit_host_state: { message:{variantIndex:2}, input:{flag:true} },
+  });
+  assert.equal(next.tree.props.text, '2:true:true');
+  assert.equal(next.__composeActions.contextId, first.__composeActions.contextId);
+  assert.equal(Object.hasOwn(next, 'actionResult'), false);
+  assert.equal(page.refresh().tree.props.text, '2:true:true');
+  page.close();
+});
+
+test('二代主题来自当前 UI 宿主，通知可取消且销毁后不能跨页交付', async () => {
+  const state = {};
+  const page = effectRuntime(`
+    state.theme = ctx.Theme;
+    const theme = ctx.Theme.getCurrent();
+    ctx.useEffect('theme', () => {
+      state.unsubscribe = ctx.Theme.subscribe(async snapshot => record(snapshot.brightness));
+      return state.unsubscribe;
+    }, []);
+    return ctx.UI.Text({text:theme.brightness + ':' + theme.colors.onSurface});`, { state });
+  const light = {brightness:'light', colors:{onSurface:'#102030ff'}};
+  const dark = {brightness:'dark', colors:{onSurface:'#efefef80'}};
+  const first = page.context.__operit_render_compose_dsl({executionContextKey:'page', __operit_ui_theme:light});
+  assert.equal(first.tree.props.text, 'light:#102030ff');
+  assert.ok(Object.isFrozen(state.theme.getCurrent().colors));
+  const next = page.context.__operit_rerender_compose_dsl({__operit_ui_theme:dark});
+  assert.equal(next.tree.props.text, 'dark:#efefef80');
+  await tick();
+  assert.deepEqual(page.events, ['dark']);
+  state.unsubscribe();
+  page.context.__operit_rerender_compose_dsl({__operit_ui_theme:light});
+  await tick();
+  assert.deepEqual(page.events, ['dark']);
+  state.theme.subscribe(() => page.events.push('late'));
+  page.context.__operit_rerender_compose_dsl({__operit_ui_theme:dark});
+  page.close();
+  await tick();
+  assert.deepEqual(page.events, ['dark']);
+  assert.throws(() => state.theme.getCurrent(), /disposed/);
+});
+
+test('不能用页面 state 冒充宿主主题，旧契约保持原状', () => {
+  const page = effectRuntime(`return ctx.UI.Text({text:ctx.Theme.getCurrent().brightness});`);
+  assert.throws(() => page.context.__operit_render_compose_dsl({state:{__operit_ui_theme:{brightness:'light'}}}), /UI host/);
+  const context = vm.createContext({module:{exports:{}}});
+  kong().page(context, `module.exports.default = ctx => ctx.UI.Text({text:typeof ctx.Theme});`);
+  assert.equal(context.__operit_render_compose_dsl({__operit_ui_theme:{brightness:'dark'}}).tree.props.text, 'undefined');
+});

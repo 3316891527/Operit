@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.screens
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.LocalPluginAttachmentPicker
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberPluginAttachmentPicker
+
 import com.ai.assistance.operit.ui.main.files.ExternalOpenHost
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -1456,8 +1459,9 @@ private fun ChatInputBottomBar(
         }
     }
 
+    val pluginPicker = rememberPluginAttachmentPicker(currentChatId, actualViewModel)
     if (inputStyle == UserPreferencesManager.INPUT_STYLE_AGENT) {
-        CompositionLocalProvider(LocalVoiceRecordingGesture provides voiceGesture) {
+        CompositionLocalProvider(LocalVoiceRecordingGesture provides voiceGesture, LocalPluginAttachmentPicker provides pluginPicker) {
             AgentChatInputSection(
                 actualViewModel = actualViewModel,
                 userMessage = userMessage,
@@ -1541,7 +1545,7 @@ private fun ChatInputBottomBar(
             )
         }
     } else {
-        CompositionLocalProvider(LocalVoiceRecordingGesture provides voiceGesture) {
+        CompositionLocalProvider(LocalVoiceRecordingGesture provides voiceGesture, LocalPluginAttachmentPicker provides pluginPicker) {
             ClassicChatInputSection(
                 actualViewModel = actualViewModel,
                 userMessage = userMessage,

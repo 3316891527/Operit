@@ -98,7 +98,19 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 | `chat_sidebar_tabs`、`chat_input_menu`、`chat_input_menu_sections`、`chat_message_after` | 必须先登记本包 Compose DSL 路由或生成该路由的页面模块，禁止动作。 |
 | `workspace`、`workspace_home`、`workspace_file` | 与聊天嵌入页的校验相同。文件入口额外校验 `params.extensions` 为非空、不重复的小写扩展名列表，不能带前导点。 |
 
-九种新增位置在导入时保留挂载声明、精确页面导出和 JSON 参数，按容器归属保存，不显示在主侧栏或详情页。导入回执注明未展示的位置；市场是否呈现提示取决于调用方。此阶段没有新建 Android UI 宿主，不等于相应位置已经可见、可点击或可向插件投递事件。
+九种位置各自消费启用容器的已校验声明，不混入插件详情或主侧栏目录。安装不调用页面或动作。Android 从同一目录按 `order`、包名、入口 ID 排序；替换安装以容器实例区分旧版，停用后撤掉贡献。没有声明时不创建嵌入页面。
+
+- `chat_message_after` 在原生统计栏之后挂载，按聊天、时间戳和答案版本区分实例。只取最后一个分片，跳过隐藏、多选、过程占位和预览；消息字段复用聊天分段投影，不计算特定插件的费用。回滚请求仅进入现有确认流程。
+- `app_bar` 追加到普通顶栏和聊天顶栏，单项直接操作，多项收进一个菜单。页面沿用应用路由，动作沿用插件主入口执行器。经典调节、悬浮窗和工作台仍是原生按钮。
+- `chat_sidebar_tabs` 在品牌标题行切换原生内容与插件内容，保留归档筛选和底部操作。只投递列表摘要和当前状态，收到 `toolpkg.chat.activate` 时校验目标属于当前列表。暂不提供脱离窗口或消息查找动作。
+- `chat_input_menu` 位于经典与 Agent 调节菜单主区；`chat_input_menu_sections` 复用工具下方的插件折叠区。仅允许同包已登记页面的 `toolpkg.ui.present`。收起菜单不取消对话框，切换聊天会撤销请求。
+- `chat_attachments` 使用两种布局的加号。`presentation` 提供随机 `requestId` 和原始 `input`，只接受该请求的一次完成或取消。点击时锁定草稿，确认后经附件队列写入 `text/plain`，显示名不能是路径。Kong 没有二代已提交文件的可信凭证，`file` 回执明确提示不支持，不将任意路径当作授权。
+- `workspace` 从所属 Compose 页面通过 `ctx.navigate` 打开标签。`workspaceTabId` 按聊天和入口隔离，`workspaceTabTitle` 作为标题，其他参数放入 `input`。`workspace_home` 位于绑定目录信息与终端、浏览器之间。工作台只投递当前已加载聊天窗口、路径和绑定目录，不伪造二代工作区 ID。
+- `workspace_file` 仅作用于绑定目录的普通文件。点击或打开方式对照后缀和 `maxBytes`，选择时再核对属性，保留内置查看器和原有外部打开操作。页面接收路径、相对路径、文件名、聊天 ID，不扩展存储访问能力。文件标签与声明保活的标签切出时保留实例，关闭、切换聊天或停用时释放。
+
+嵌入页复用 Compose DSL 渲染、动作和引擎租约；宿主只合并发生变化的字段，不覆盖无关的 `useState`。仅最终动作帧通过实例与代数检查后才交回宿主。二代主页面和嵌入页的 `ctx.Theme.getCurrent()`、`subscribe()` 使用 Kong 实际主题的明暗状态和 CSS `#RRGGBBAA` 色值，不安装或切换二代主题。页面关闭清空订阅。嵌入页面不写入全局调试快照。
+
+`ToolPkgHostContractsTest`、`ChatDraftStoreTest` 和 `ci/test/toolpkg_contract.test.cjs` 覆盖输入值、动作代数、展示撤销、文件边界、草稿身份、增量状态和主题订阅。`WorkspaceHubHomeTest` 覆盖工作台绑定和内容移除后的布局。隔离编译与协议测试不代表设备已完成入口、键盘、长列表性能或真实插件业务验收。
 
 二代工具箱和主侧栏暂不接受非空 `params`，工具箱动作仍拒绝。未知位置、重复入口、跨包嵌入、错误运行时、缺失路由或无效参数仍阻止整批提交。`ToolPkgNavigationTest` 校验两个二代契约及一代隔离，`ToolPkgInstallTest` 以本地 ZIP 验证顶栏与消息后置入口共同导入、重开和非法升级保留旧包。脚本桥回归覆盖参数无损传递及拒绝循环、非有限值等无法表达为 JSON 的数据。
 

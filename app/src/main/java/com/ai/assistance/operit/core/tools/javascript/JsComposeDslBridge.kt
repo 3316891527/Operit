@@ -809,6 +809,21 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     };
                 }
 
+                var themeListeners = new Set();
+                var currentTheme = null;
+                function setHostTheme(snapshot) {
+                    if (!effects || !snapshot || disposed) return;
+                    var colors = Object.freeze(Object.assign({}, snapshot.colors));
+                    currentTheme = Object.freeze({ brightness: snapshot.brightness, colors: colors });
+                    contentInvalidated = true;
+                    var published = currentTheme;
+                    themeListeners.forEach(function(listener) {
+                        Promise.resolve().then(function() {
+                            if (!disposed && themeListeners.has(listener)) return listener(published);
+                        }).catch(function(error) { console.error('compose_dsl theme listener failed:', error); });
+                    });
+                }
+                setHostTheme(options.__operit_ui_theme);
                 var MaterialTheme = {
                     colorScheme: new Proxy({}, {
                         get: function(_target, key) {
@@ -1068,6 +1083,20 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                 };
 
                 if (effects) {
+                    ctx.Theme = {
+                        getCurrent: function() {
+                            requireActive();
+                            if (!currentTheme) throw new Error('Compose theme is unavailable without a UI host');
+                            return currentTheme;
+                        },
+                        subscribe: function(listener) {
+                            requireActive();
+                            if (typeof listener !== 'function') throw new TypeError('Theme listener must be a function');
+                            var subscription = function(value) { return listener(value); };
+                            themeListeners.add(subscription);
+                            return function() { themeListeners.delete(subscription); };
+                        }
+                    };
                     ctx.useEffect = effects.effect;
                     ctx.lazyItems = lazyItems;
                     ctx.useMemo = effects.memo;
@@ -1099,12 +1128,27 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         disposed = true;
                         runtime.stateDirty = false;
                         runtime.stateChangeListeners.length = 0;
+                        themeListeners.clear();
+                        currentTheme = null;
                         runtime.actionStore = {};
                         runtime.renderActionIds = {};
                         if (effects) effects.dispose();
                     },
                     state: runtime.stateStore,
                     memo: runtime.memoStore,
+                    // 只有宿主专用的增量帧才更新投影，保留页面自己的 useState、memo 和回调。
+                    updateRuntimeOptions: function(next) {
+                        if (!effects || disposed) return;
+                        if (next && next.__operit_ui_theme) setHostTheme(next.__operit_ui_theme);
+                        var patch = next && next.__operit_host_state;
+                        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
+                        contentInvalidated = true;
+                        Object.keys(patch).forEach(function(key) {
+                            if (key !== '__proto__' && key !== 'constructor' && key !== 'prototype') {
+                                runtime.stateStore[key] = patch[key];
+                            }
+                        });
+                    },
                     setCallRuntime: function(nextCallRuntime) {
                         if (nextCallRuntime && typeof nextCallRuntime === 'object') {
                             runtime.callRuntime = nextCallRuntime;

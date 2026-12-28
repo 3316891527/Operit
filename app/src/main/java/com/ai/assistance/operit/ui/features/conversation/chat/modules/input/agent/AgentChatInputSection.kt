@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
 
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgInputMenu
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+
 import com.ai.assistance.operit.ui.common.rememberLightTap
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatModelHint
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
@@ -2301,6 +2305,7 @@ internal fun AgentExtraSettingsPopup(
                         )
                     }
 
+                    ToolPkgInputMenu(currentChatId, sections = false, dismiss = onDismiss)
                     AgentToolsPermissionGroupItem(
                         enableTools = enableTools,
                         permissionLevel = permissionLevel,
@@ -2327,10 +2332,13 @@ internal fun AgentExtraSettingsPopup(
                         },
                     )
 
-                    if (pluginInputMenuToggles.isNotEmpty()) {
+                    val sections = LocalToolPkgHosts.current[ToolPkgNavigationHost.INPUT_MENU_SECTIONS]
+                    if (pluginInputMenuToggles.isNotEmpty() || sections.isNotEmpty()) {
                         var showPluginDropdown by remember { mutableStateOf(false) }
                         AgentPluginSettingsGroupItem(
                             toggles = pluginInputMenuToggles,
+                            dismiss = onDismiss,
+                            currentChatId = currentChatId,
                             expanded = showPluginDropdown,
                             onExpandedChange = { showPluginDropdown = it },
                             onToggleInfoClick = { title, description -> infoPopupContent = title to description },
@@ -2635,6 +2643,8 @@ private fun AgentToolsPermissionGroupItem(
 
 @Composable
 private fun AgentPluginSettingsGroupItem(
+    dismiss: () -> Unit,
+    currentChatId: String?,
     toggles: List<InputMenuToggleDefinition>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -2642,7 +2652,7 @@ private fun AgentPluginSettingsGroupItem(
     onInfoClick: () -> Unit,
 ) {
     val enabledCount = toggles.count { it.isChecked }
-    val valueText = "${enabledCount}/${toggles.size}"
+    val valueText = if (toggles.isEmpty()) "" else "${enabledCount}/${toggles.size}"
 
     AgentSettingsGroupHeader(
         title = stringResource(R.string.agent_menu_plugins),
@@ -2661,6 +2671,7 @@ private fun AgentPluginSettingsGroupItem(
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                     .padding(horizontal = 12.dp),
         ) {
+            ToolPkgInputMenu(currentChatId, sections = true, dismiss = dismiss)
             toggles.forEach { toggle ->
                 AgentInputMenuToggleSettingItem(
                     toggle = toggle,

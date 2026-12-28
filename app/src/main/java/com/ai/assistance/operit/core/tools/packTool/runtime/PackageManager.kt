@@ -2832,11 +2832,6 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         return buildString {
             append("Successfully imported toolpkg: ${runtime.packageName}")
             append("\nStored at: ${destinationFile.absolutePath}")
-            // 挂载与导入是两个阶段。只提示位置，不记录页面参数、动作正文或任何插件数据。
-            val pending = runtime.navigationEntries.mapNotNull { it.mount?.host?.surface }.distinct()
-            if (pending.isNotEmpty()) {
-                append("\nRegistered but not yet displayed: ${pending.joinToString()}")
-            }
             appendMarketOriginNotice(runtime.marketOrigin, "ToolPkg")
         }
     }

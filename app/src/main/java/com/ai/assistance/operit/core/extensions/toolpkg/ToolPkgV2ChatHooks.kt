@@ -162,9 +162,17 @@ internal object ToolPkgV2ChatHooks {
         fun end(completed: String?) = boxes.forEach { it.end(completed) }
     }
 
+    internal fun messageParts(message: ChatMessage): List<Map<String, Any?>> =
+        if (message.contentStream == null) sectionParts(message.timestamp, message.resolvedSections(), false)
+        else responseParts(message.timestamp, message.content, true)
+
     private fun responseParts(timestamp: Long, text: String, streaming: Boolean): List<Map<String, Any?>> {
         if (text.isEmpty()) return emptyList()
         val sections = if (streaming) MessageSectionCodec.parseForDisplay(text) else MessageSectionCodec.parse(text)
+        return sectionParts(timestamp, sections, streaming)
+    }
+
+    private fun sectionParts(timestamp: Long, sections: List<MessageSection>, streaming: Boolean): List<Map<String, Any?>> {
         return sections.mapIndexedNotNull { index, section ->
             val (kind, value) = when (section) {
                 is MessageSection.Text -> "markdown" to section.content

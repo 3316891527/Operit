@@ -32,9 +32,16 @@ data class ToolPkgComposeDslRenderResult(
 }
 
 object ToolPkgComposeDslParser {
-    fun parseRenderResult(rawResult: Any?): ToolPkgComposeDslRenderResult? {
+    fun parseRenderResult(rawResult: Any?): ToolPkgComposeDslRenderResult? = parseFrame(rawResult, null)
+
+    // 动作值只在最终帧交给调用方，不随渲染树、调试快照或下一次重绘重复派发。
+    internal fun parseFrame(
+        rawResult: Any?,
+        receive: ((Map<String, Any?>) -> Unit)?,
+    ): ToolPkgComposeDslRenderResult? {
         val root = parseRootObject(rawResult) ?: return null
         val treeNode = parseNode(root.opt("tree")) ?: return null
+        if (receive != null) root.optJSONObject("actionResult")?.let { receive(asMap(it)) }
         return ToolPkgComposeDslRenderResult(
             tree = treeNode,
             state = asMap(root.opt("state")),
