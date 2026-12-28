@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.packTool.runtime
 
+import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.ToolPackage
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
@@ -100,12 +101,35 @@ class ToolPkgInstallTest {
     fun failedValidationKeepsTheSameRuntimeAndReopenableArchive() {
         install(archive())
         for (source in listOf(
-            archive(name = "other"), archive(api = "2.0.1"), archive(ids = listOf("new", "missing")),
+            archive(name = "other"), archive(api = "2.0.2"), archive(ids = listOf("new", "missing")),
             archive(requires = """[{"id":"absent","description":"required"}]""")
         )) {
             assertOldSurvives { assertThrows(IllegalArgumentException::class.java) { install(source) } }
         }
         assertOldSurvives { assertThrows(IOException::class.java) { install(temp.newFile("broken.toolpkg")) } }
+    }
+
+    @Test
+    fun onlyDebugCanInstallUpgradeAndReopenTrialPackages() {
+        if (BuildConfig.BUILD_TYPE != "debug") {
+            install(archive())
+            for (api in listOf("2.0.0", "2.0.1")) {
+                assertOldSurvives {
+                    assertThrows(IllegalArgumentException::class.java) { install(archive(api = api)) }
+                }
+            }
+            return
+        }
+
+        for ((index, api) in listOf("2.0.0", "2.0.1").withIndex()) {
+            val source = archive(version = "1.0.$index", api = api)
+            val installed = install(source).containerRuntime
+            assertEquals(api, installed.apiVersion)
+            assertSame(installed, containers["demo"])
+            assertArrayEquals(source.readBytes(), destination.readBytes())
+            assertEquals(api, load(destination).containerRuntime.apiVersion)
+            assertEquals(listOf(destination), directory.listFiles()!!.toList())
+        }
     }
 
     @Test

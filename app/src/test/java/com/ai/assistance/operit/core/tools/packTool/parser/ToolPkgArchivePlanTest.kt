@@ -1,8 +1,8 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
+import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
-import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import java.io.File
 import java.util.zip.ZipEntry
@@ -126,22 +126,44 @@ class ToolPkgArchivePlanTest {
         }
     }
 
-    private fun load(zip: ZipFile, register: () -> ToolPkgMainRegistrationParseResult): ToolPkgLoadResult {
+    private fun load(zip: ZipFile, register: (String) -> ToolPkgMainRegistrationParseResult): ToolPkgLoadResult {
         val index = ToolPkgArchiveParser.buildZipEntryIndex(zip)
         return ToolPkgArchiveParser.parseToolPkgFromIndexedEntries(
             index, { ToolPkgArchiveParser.readZipEntryText(zip, index, it) },
             ToolPkgSourceType.EXTERNAL, "fixture.toolpkg", false,
-            { _, _ -> error("不应执行子包") }, { _, _, _, _ -> register() }, { _, message -> error(message) }
+            { _, _ -> error("不应执行子包") }, { _, _, _, api -> register(api) }, { _, message -> error(message) }
         )
     }
 
     @Test
-    fun recognitionDoesNotGrantExecutionEvenOnNewHost() {
-        assertEquals("1.0.0, 1.0.1, 1.1.0", ToolPkgApiCompatibility.supportedApiVersionText("99.0.0"))
-        for (api in listOf("2.0.0", "2.0.1", "2.0.2")) {
+    fun preflightRecognizesBothTrialContractsButOnlyDebugReachesRegistration() {
+        for (api in listOf("2.0.0", "2.0.1")) {
+            archive("""{"toolpkg_id":"demo","api_version":"$api","main":"main.js"}""", "main.js") { zip ->
+                assertEquals(api, ToolPkgArchiveParser.inspectArchive(zip).contract.version.toString())
+                if (BuildConfig.BUILD_TYPE == "debug") {
+                    val registered = mutableListOf<String>()
+                    val loaded = load(zip) { version ->
+                        registered += version
+                        ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration())
+                    }
+                    assertEquals(listOf(api), registered)
+                    assertEquals(api, loaded.containerRuntime.apiVersion)
+                } else {
+                    val failure = assertThrows(IllegalArgumentException::class.java) {
+                        load(zip) { error("非 Debug 构建不应注册二代脚本") }
+                    }
+                    assertTrue(failure.message.orEmpty().contains("'$api' is not supported"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun unknownContractsNeverReachRegistration() {
+        for (api in listOf("2.0.2", "2.1.0")) {
             archive("""{"toolpkg_id":"demo","api_version":"$api","main":"main.js"}""", "main.js") { zip ->
                 val failure = assertThrows(IllegalArgumentException::class.java) {
-                    load(zip) { error("未发布的契约不应进入注册阶段") }
+                    load(zip) { error("未知契约不应进入注册阶段") }
                 }
                 assertTrue(failure.message.orEmpty().contains("'$api' is not supported"))
             }

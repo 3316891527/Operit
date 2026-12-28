@@ -480,7 +480,7 @@ internal object ToolPkgArchiveParser {
     ): ToolPkgLoadResult {
         val preview = readIndexedManifest(entryIndex, readEntryText)
         val manifest = preview.manifest
-        // 真实加载始终走已发布版本表，不能由预检结果开启脚本执行。
+        // 读取脚本前按当前构建校验版本，不能由预检结果开启脚本执行。
         val apiVersion = ToolPkgApiCompatibility.requireSupported(manifest.apiVersion)
         val plan = planArchive(preview, entryIndex)
         val manifestBasePath = preview.entryName.substringBeforeLast('/', missingDelimiterValue = "")

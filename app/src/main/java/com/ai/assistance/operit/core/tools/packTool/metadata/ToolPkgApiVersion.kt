@@ -71,7 +71,7 @@ private data class OperitVersion(
     }
 }
 
-/** 识别某份契约并不授予加载资格。未发布的契约只能参与只读归档分析。 */
+/** 预检只识别契约；市场、安装和脚本执行均按当前构建的支持列表判断资格。 */
 internal enum class ToolPkgApiContract(versionText: String, introducedIn: String?) {
     LEGACY(ToolPkgApiCompatibility.LEGACY_API_VERSION, null),
     CHAT(ToolPkgApiCompatibility.API_VERSION_1_0_1, ToolPkgApiCompatibility.API_VERSION_1_0_1_INTRODUCED_IN_OPERIT),
@@ -90,11 +90,15 @@ internal enum class ToolPkgApiContract(versionText: String, introducedIn: String
             find(version)
                 ?: throw IllegalArgumentException("Unknown ToolPkg API contract: $version")
 
-        fun availableVersions(host: String): List<ToolPkgApiVersion> {
+        fun availableVersions(host: String, buildType: String): List<ToolPkgApiVersion> {
             val current = OperitVersion.parse(host)
             return entries.filter { contract ->
-                val minimum = contract.minimumHost
-                contract == LEGACY || (minimum != null && current >= minimum)
+                when (contract) {
+                    LEGACY -> true
+                    // clone 继承 debug 的可调试配置，但不参与二代插件试用。
+                    V200, V201 -> buildType == "debug"
+                    CHAT, FLOATING -> current >= requireNotNull(contract.minimumHost)
+                }
             }.map { it.version }
         }
     }
@@ -116,7 +120,7 @@ internal object ToolPkgApiCompatibility {
     }
 
     fun supportedApiVersions(operitVersion: String = BuildConfig.VERSION_NAME): List<ToolPkgApiVersion> =
-        ToolPkgApiContract.availableVersions(operitVersion)
+        ToolPkgApiContract.availableVersions(operitVersion, BuildConfig.BUILD_TYPE)
 
     fun supportedApiVersionText(operitVersion: String = BuildConfig.VERSION_NAME): String {
         return supportedApiVersions(operitVersion).joinToString(", ")
