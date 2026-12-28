@@ -162,15 +162,32 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 
 复现：`node --test ci/test/toolpkg_business.test.cjs ci/test/workspace_change_context.test.cjs`。JVM 用例见 `ToolPkgBusinessTest` 和 `ToolPkgTerminalTest`，设备端用例见 `ToolPkgBusinessStoreTest`。脚本使用受控宿主、终端测试使用替身驱动、WebSocket 使用本机回环；都不能代替真实 Android 串联。
 
-## 第七阶段：高级扩展（首批，未开放生产安装）
+## 第七阶段：高级扩展（正在联调，生产安装仍关闭）
 
-本批以注册数据和调用归属为边界，不把扩展登记等同于业务已执行。二代新增注册只挂在本次二代调用的 `ToolPkg` 上。一代注册桶和默认权限流程不变。
+内部契约识别与生产执行资格保持分离。不能根据 `register*` 的数量判断整包能否运行。以下是已接入的宿主及边界。
 
-- 提供商：保留多语言名称、分类、端点、认证方法和用量、签到回调的导出身份。显示名称按界面语言选择，记账身份不变。需要专用登录流程的提供商在解析层保留，不进入普通密钥服务；没有实现 OAuth 登录、设备码或签到界面。
+### 插件提供商
+
+- `registerAiProvider` 使用既有「插件」分组。选择、新建、连接详情、模型列表及可唯一识别的历史别名按所属包读取真实图片，不修改内置素材或用量身份。拒绝同名冲突。默认端点、可选端点和认证方法来自登记资料。
+- 无认证声明的一代按原流程调用。二代 `api_key` 使用密钥池，`none` 不展示密钥框也不轮换旧密钥。浏览器账号调用 `start`，仅打开 HTTPS 授权地址，按插件说明接受完整回调或授权码，`complete` 收到 `pending` 后等待再次确认。设备码只支持展示与手动确认，不提供后台轮询或通用自动回跳。
+- 私有状态只存在于当前登录会话。过期、撤销、替换包、切换连接目标和重复完成都要校验。账号按配置、容器、提供商、端点、方式绑定。加密凭据不进普通密钥池或配置备份。按需刷新，注销后旧服务不能取用账号。提供商请求按二代约定填 `config.modelId`、`config.apiKey` 与 `auth`；仅刷新操作传递刷新令牌。有声明时可手动查询用量、签到。尚未验证第三方账号和设备密钥库。
+
+### 聊天、面板与事件
+
+- `above_input` 在两种输入风格共用的底栏内按 `order` 挂载，不创建页面路由。使用原 Compose DSL 的命名导出、事件和回收机制；只向首帧状态和调用上下文写入所属 `chatId`。相同聊天暂时隐藏时按 `keepAlive` 保留。更换聊天或停用插件释放旧页，空列表不占位。面板不修改顶栏和键盘策略。还需设备验证 IME、测量和手势。
+- 二代输入事件补上主界面或浮窗标识、回复通知、真实提交附件和引用时间戳。输入变化不传文件正文，语音手势不伪造文件。输入菜单复用原有 `create` / `toggle`。队列使用条目快照，不从另一个草稿获取内容。
+- 普通新建和历史截断等待生命周期回调，校验唯一的 `extension` 字段。创建结果按容器写入 `Tools.Chat` 现有命名空间；聊天插入失败清理已写结果，跨存储不提供进程崩溃原子性。会话分支与来源扩展尚未接入。
+- `before_persist` 作用于正常回合的用户输入和普通助手定稿的正文、思考片段，按加载顺序串联。未覆盖编辑、替代回答或所有分段路径。`registerChatResponseHook` 已支持只读 `observe`，合并积压快照并在回滚后重新发布；取消不发成功完成。尚不接管插件自定义气泡和延迟播放。
+- `registerHostEventHook` 接入进程内单次、周期任务和按主题、平台过滤的部分广播。应用恢复、失焦、退到后台、终止以及电源、电量、屏幕、用户在场、时间日期、时区、飞行模式按实际事件投递。不承诺进程外保活、精确唤醒或全平台广播。一次性任务不因无关包变化重新启动。
+
+### 实例、跨包与窗口
+
+- WASM 模块按当前容器和脚本引擎隔离。默认实例持续保留，显式 `open` 有独立状态；`unload` 清掉默认实例和字节缓存，不关闭显式实例。`close`、脚本宿主销毁和包替换限制后续访问。仅允许声明的函数，`i64` 保留十进制字符串。`readMemory` / `writeMemory` 按导出名和边界检查，单次最多 8 MiB，分批传输；每个宿主最多 16 个实例。非空 JS imports、`memory()` 实时视图仍明确拒绝，不用副本代替。
+- 解释器使用软件边界检查，避免与 JVM 的信号处理冲突。一代标量参数解析与二代共用。Linux AArch64 隔离 JNI 使用 WAMR `e2666d712d07d3a156f040659eb1751d7f3f0ba6` 及固定参考端 `tools/tests/fixtures/wasm/memory.wasm`：独立计数 `1,1,2`，浮点求和 `7.75`，大整数 `9007199254740993`，验证扩容、越界、错误导出、关闭、卸载和失效。`silk-decoder.wasm` 只验证初始化、分配及 16 KiB 字节往返，未解码音频。非 Android NDK 或完整 QuickJS 测试。
 - 依赖：`registerApi` 需要有效的 `public_api` 声明文件。`optional_requires` 不参与强制加载顺序。调用只解析已启用、符合版本范围且声明的目标和公开方法，调用者由原生宿主写入；资源提取也要求明确的目标和归属。IPC 同名频道按实际运行上下文分开；未做跨进程或多设备路由。
-- 输入框：只登记 `above_input` 的 id、页面路径、具名导出、顺序和保活。解析时检查归档入口，不自动变成侧栏或工具箱页面，不改变聊天布局。正式挂载面和系统软键盘行为另行确认。
 - 悬浮窗：在既有控制器锁内处理 `set` 的同路由更新、显示和重复关闭。应用内专用、填满屏幕、指定边界、替换路由不擅自转换成系统覆盖层。全屏、录音、相机以及 `MediaStage` 仍缺宿主。
-- WASM：可读当前已启用容器的声明模块，沿用已有标量调用；实例内存、导入对象、显式卸载尚未接通。Binding 装饰器可登记但不绕过目标选择执行本地体。权限请求列表和代答未接通，不能把普通工具授权当成代答授权。
-- 仅登记：聊天生命周期、响应、核心命令、主机事件、清单扩展、流式转换、消息转换和权限 Hook。仅保留可审核的函数引用和参数，不产生定时任务，不执行权限决策。已有 Hook 的二代载荷等价性、WebView、桌面及工作区入口仍需逐项复核。
+- 尚未接通核心命令、清单扩展执行、流式显示转换、权限请求列表和代答。Binding 不擅自执行本地体。WebView、桌面、工作区、提示词与 IPC 的真实 Android 串联仍需逐项核验。
 
-回归入口：`ci/test/toolpkg_business.test.cjs`、`ToolPkgV2ExtensionsTest`、`ToolPkgArchivePlanTest`、`ToolPkgFloatingWindowControllerTest`。`subagents`、`goal_mode` 和 `deepseek_account` 的登记片段可用于比对；替换页面和回调实现后的登记重放不是完整插件验收。第八阶段仍须冻结实际包版本与摘要，逐包核验安装、启用、业务结果、重开、覆盖更新和一代回归。
+### 验证入口
+
+`node --test ci/test/toolpkg_business.test.cjs ci/test/toolpkg_contract.test.cjs` 覆盖二代脚本、面板首次状态、释放与 WASM 批次边界。`./gradlew :app:testDebugUnitTest --tests '*ToolPkg*'` 覆盖 `ToolPkgV2ExtensionsTest`、`ToolPkgAccountProtocolTest`、`ToolPkgProviderPayloadTest`、`ToolPkgChatHookProtocolTest`、`ToolPkgEventClockTest`、`ToolPkgWasmContractTest` 等。隔离 JVM 或替身只验证对应边界，不代表完整插件可用。第八阶段仍须冻结包版本、摘要和来源，逐包核验安装、启用、业务结果、重开、覆盖更新和一代回归。

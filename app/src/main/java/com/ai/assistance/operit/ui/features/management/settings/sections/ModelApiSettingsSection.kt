@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ai.method
+import com.ai.assistance.operit.core.extensions.toolpkg.ai.browserLogin
 import com.ai.assistance.operit.data.config.model.getProviderDisplayName
 import com.ai.assistance.operit.data.config.model.capabilityMask
 import com.ai.assistance.operit.data.config.model.modelCapabilityMasks
@@ -169,6 +172,8 @@ fun ModelApiSettingsSection(
     var modelOrderInput by remember(config.id) { mutableStateOf(config.modelOrder) }
     var selectedProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
     val selectedApiProvider = ApiProviderType.fromProviderTypeId(selectedProviderTypeId)
+    val providers by ToolPkgAiProviderRegistry.active.collectAsState()
+    val plugin = providers[selectedProviderTypeId.trim().lowercase()]
     val isCodexProvider = selectedApiProvider == ApiProviderType.OPENAI_CODEX
     val isAntigravityProvider = selectedApiProvider == ApiProviderType.ANTIGRAVITY
     val codexUsage = persistedCodexUsage
@@ -386,7 +391,8 @@ fun ModelApiSettingsSection(
         ApiProviderConfigs.getEndpointOptions(provider)?.map { it.endpoint to it.label }
             ?: listOf(ApiProviderConfigs.getDefaultApiEndpoint(provider))
                 .filter(String::isNotBlank).map { it to it }
-    }.orEmpty()
+    } ?: plugin?.extras?.endpoints?.toList().orEmpty()
+
     fun updateEndpoint(endpoint: String) {
         apiEndpointInput = endpoint
     }
@@ -399,7 +405,8 @@ fun ModelApiSettingsSection(
         switchSource = config
         val provider = ApiProviderType.fromProviderTypeId(providerId)
         selectedProviderTypeId = providerId
-        apiEndpointInput = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
+        apiEndpointInput = if (provider == null) providers[providerId.trim().lowercase()]?.extras?.defaultEndpoint.orEmpty()
+            else ApiProviderConfigs.getDefaultApiEndpoint(provider)
         modelNameInput = ""
         modelOrderInput = emptyList()
         if (provider == ApiProviderType.OPENAI_CODEX || provider == ApiProviderType.ANTIGRAVITY) {
@@ -417,11 +424,21 @@ fun ModelApiSettingsSection(
     // 目录只使用已经确认并写入的目标，避免导入新配置后将凭据带到旧表单地址。
     val targetSaved = providerSaved && apiEndpointInput == config.apiEndpoint
     val modelListKey = if (targetSaved) ApiKeyFormatValidator.usableKeys(config).firstOrNull()?.key else null
-    val providerRequiresApiKey = ApiProviderConfigs.requiresApiKey(selectedProviderTypeId, apiEndpointInput)
+    val authMethod = plugin?.extras?.method(config.toolPkgAuthMethodId)
+    val declared = !plugin?.extras?.authMethods.isNullOrEmpty()
+    val showKeys = if (declared) authMethod?.kind == "api_key" else !isToolPkgProvider ||
+        (plugin != null && config.toolPkgAuthMethodId == null && config.toolPkgGrantId == null)
+    val providerRequiresApiKey = if (declared) showKeys else ApiProviderConfigs.requiresApiKey(selectedProviderTypeId, apiEndpointInput)
     val canRequestModelList = targetSaved && when {
         isCodexProvider -> codexAuthState != null && apiEndpointInput.isNotBlank()
         isAntigravityProvider -> antigravityAuthState != null && apiEndpointInput.isNotBlank()
-        isToolPkgProvider || isEmbeddedLocalProvider -> true
+        isToolPkgProvider -> plugin != null && when {
+            !declared -> showKeys
+            authMethod == null -> false
+            authMethod.browserLogin -> config.toolPkgGrantId != null
+            else -> !showKeys || modelListKey != null
+        }
+        isEmbeddedLocalProvider -> true
         else -> apiEndpointInput.isNotBlank() && (!providerRequiresApiKey || modelListKey != null)
     }
     var showEndpointDialog by remember(config.id) { mutableStateOf(false) }
@@ -472,6 +489,7 @@ fun ModelApiSettingsSection(
     WorkspaceProperty(
         label = stringResource(R.string.model_link_service),
         value = providerShortName(getProviderDisplayName(selectedProviderTypeId, context)),
+        pluginProvider = plugin?.providerId,
         onClick = { showApiProviderDialog = true },
     )
     if (!isEmbeddedLocalProvider) {
@@ -483,8 +501,13 @@ fun ModelApiSettingsSection(
             onClick = { showEndpointDialog = true },
         )
     }
-    if (providerSaved) keyPoolContent()
-    if (targetSaved && !isEmbeddedLocalProvider && providerRequiresApiKey) walletContent()
+    if (targetSaved && plugin != null && (declared || plugin.extras?.usage != null || plugin.extras?.checkin != null)) {
+        key(config.id, plugin, config.apiEndpoint, config.toolPkgAuthMethodId, config.toolPkgGrantId, config.apiKeys, config.customHeaders, config.modelOverrides) {
+            ToolPkgProviderAccountSection(config, configManager, plugin)
+        }
+    }
+    if (providerSaved && showKeys) keyPoolContent()
+    if (targetSaved && !isEmbeddedLocalProvider && showKeys && providerRequiresApiKey) walletContent()
     regionWarningType?.let { warningType ->
         Text(
             text = stringResource(warningType.messageResource()),

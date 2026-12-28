@@ -35,7 +35,7 @@ internal data class ToolPkgProviderExtras(
     val endpoints: Map<String, String>, val authMethods: List<ToolPkgProviderAuth>,
     val usage: ToolPkgExtensionHandler?, val checkin: ToolPkgExtensionHandler?
 ) {
-    // 当前配置页不能完成自定义登录。禁止把这类账号作为普通 API Key 模型发送。
+    // 专用账号不能与普通密钥共用请求上下文。
     val requiresAuthHost: Boolean get() = authMethods.any { it.kind != "api_key" || it.callbacks.isNotEmpty() }
 }
 
@@ -107,11 +107,14 @@ internal fun parseV2Extensions(
                 val handler = item.handler()
                 item.remove("function")
                 item.remove("function_source")
-                deferred += ToolPkgDeferredHook(kind, id, handler, item.toString())
+                val options = item.toString()
+                if (kind == "registerHostEventHook") ToolPkgEventSpec(options)
+                deferred += ToolPkgDeferredHook(kind, id, handler, options)
             }
             else -> throw IllegalArgumentException("Unknown registration: $kind")
         }
     }
+    require(deferred.count { it.kind == "registerChatLifecycleHook" } <= 1) { "Duplicate chat lifecycle owner" }
     return ToolPkgV2Extensions(slots.sortedBy { it.order }, apis, deferred)
 }
 
@@ -125,4 +128,41 @@ internal fun resolveDependencyHandler(
         require(requirement.targetVersionFailure(version) == null) { "Incompatible dependency version" }
     }
     return extensions.publicApis[method] ?: throw UnsupportedOperationException("Unknown public method")
+}
+
+internal class ToolPkgEventSpec(options: String) {
+    private val declaration = JSONObject(options)
+    val source = declaration.getString("source")
+    val trigger = declaration.getJSONObject("trigger")
+    val enabled = declaration.opt("enabled") != false
+    val field = if (source == "timer") "delayMs" else "intervalMs"
+    val duration: Long?
+
+    init {
+        require(!declaration.has("enabled") || declaration.get("enabled") is Boolean)
+        require(source == trigger.get("kind"))
+        duration = when (source) {
+            "timer", "interval" -> {
+                val delay = trigger.get(field)
+                require(delay is Int || delay is Long)
+                (delay as Number).toLong().also { require(it in 1..9_007_199_254_740_991L) }
+            }
+            "broadcast" -> {
+                require(trigger.has("topic") xor trigger.has("topics"))
+                null
+            }
+            else -> error("Unknown host event source")
+        }
+    }
+
+    fun accepts(topic: String): Boolean {
+        if (!enabled || source != "broadcast") return false
+        fun matches(key: String, value: String): Boolean {
+            if (trigger.has(key) && trigger.opt(key) != value) return false
+            if (!trigger.has(key + "s")) return true
+            val multiple = trigger.optJSONArray(key + "s") ?: return false
+            return (0 until multiple.length()).any { multiple.opt(it) == value }
+        }
+        return matches("topic", topic) && matches("platform", "android")
+    }
 }

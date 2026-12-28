@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.data.config.model.ApiProviderType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import java.util.concurrent.atomic.AtomicBoolean
@@ -7,8 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object ToolPkgAiProviderRegistry {
     private val installed = AtomicBoolean(false)
 
-    @Volatile
-    private var providersById: Map<String, ToolPkgAiProviderRegistration> = emptyMap()
+    private val providers = MutableStateFlow<Map<String, ToolPkgAiProviderRegistration>>(emptyMap())
+    val active = providers.asStateFlow()
 
     private val runtimeChangeListener =
         PackageManager.ToolPkgRuntimeChangeListener { activeContainers ->
@@ -25,12 +28,12 @@ internal object ToolPkgAiProviderRegistry {
 
     fun get(providerId: String): ToolPkgAiProviderRegistration? {
         register()
-        return providersById[providerId.trim().lowercase()]
+        return providers.value[providerId.trim().lowercase()]
     }
 
     fun list(): List<ToolPkgAiProviderRegistration> {
         register()
-        return providersById.values.toList()
+        return providers.value.values.toList()
     }
 
     fun releasedTokenProviderAliases(): Map<String, String> =
@@ -45,11 +48,19 @@ internal object ToolPkgAiProviderRegistry {
             }
         }
 
+    private var owners = emptyMap<String, ToolPkgContainerRuntime>()
+
+    @Synchronized
     private fun syncToolPkgRegistrations(activeContainers: List<ToolPkgContainerRuntime>) {
+        val previous = providers.value
         val registrations =
             activeContainers
                 .flatMap { runtime ->
-                    runtime.aiProviders.filterNot { it.extras?.requiresAuthHost == true }.map { provider ->
+                    runtime.aiProviders.filter { ApiProviderType.fromProviderTypeId(it.id) == null }.map { provider ->
+                        val existing = previous[provider.id.trim().lowercase()]
+                        if (owners[runtime.packageName] === runtime && existing?.containerPackageName == runtime.packageName) {
+                            return@map existing
+                        }
                         ToolPkgAiProviderRegistration(
                             containerPackageName = runtime.packageName,
                             providerId = provider.id,
@@ -75,6 +86,9 @@ internal object ToolPkgAiProviderRegistry {
                     containerPackageName = ToolPkgAiProviderRegistration::containerPackageName,
                     registrationId = ToolPkgAiProviderRegistration::providerId
                 )
-        providersById = registrations.associateBy { registration -> registration.providerId.trim().lowercase() }
+        owners = activeContainers.filter { it.aiProviders.isNotEmpty() }.associateBy { it.packageName }
+        // 重名的提供商不能按加载顺序接管另一个插件已保存的配置。
+        providers.value = registrations.groupBy { it.providerId.trim().lowercase() }
+            .filterValues { it.size == 1 }.mapValues { it.value.single() }
     }
 }

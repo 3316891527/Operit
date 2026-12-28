@@ -40,6 +40,18 @@ internal class ToolPkgBusinessHost(
             OperitPaths.workspaceDir(), OperitPaths.exportsDir(),
             File(OperitPaths.cleanOnExitInternalDir(context), "toolpkg-v2"))
     }
+    private val instances = ToolPkgWasmInstances()
+    fun wasm(raw: String): String {
+        check(!closed)
+        return instances.request(raw) { id ->
+            val manager = handler.getOrCreatePackageManager()
+            val runtime = manager.getEnabledToolPkgContainerRuntimes().single { it.packageName == paths.owner }
+            val module = runtime.wasmModules.single { it.id == id }
+            ToolPkgWasmInstances.Source(runtime, module.exports) {
+                checkNotNull(manager.readToolPkgResourceBytes(runtime, module.path))
+            }
+        }
+    }
     val requests = ToolPkgChatRequests()
     private val models = ToolPkgModelStreams(scope)
     private val sockets = ToolPkgBusinessSocket()
@@ -47,6 +59,7 @@ internal class ToolPkgBusinessHost(
     @Volatile private var closed = false
     fun close() {
         closed = true
+        instances.close()
         models.close()
         sockets.close()
         terminal.close()

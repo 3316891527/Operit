@@ -414,3 +414,21 @@ test('样本额外节点区分选项值、菜单原始索引及输入字符串',
     'HoverOnly', 'PopupMenu', 'ActivityDots', 'GradientRule']);
   assert.deepEqual(sample.events, ['draft', 'b', 1]);
 });
+
+test('输入框插槽的具名导出读取首帧聊天状态，跨聊天销毁旧订阅', () => {
+  const events = [];
+  const context = vm.createContext({ module: { exports: {} }, record: value => events.push(value) });
+  effectsHost().page(context, `module.exports.panel = function(ctx) {
+    const [chatId] = ctx.useState('chatId', '');
+    ctx.useEffect('watch', () => { record('+' + chatId); return () => record('-' + chatId); }, [chatId]);
+    return ctx.UI.Text({text:chatId});
+  };`, () => {});
+  for (const chatId of ['a','b']) {
+    const page = context.__operit_render_compose_dsl({ executionContextKey:'panel:'+chatId,
+      __operit_compose_session_id:chatId, state:{chatId}, moduleSpec:{id:'slot',screen:'main.js',screenExport:'panel'} });
+    assert.equal(page.tree.props.text, chatId);
+    assert.equal(context.__operit_rerender_compose_dsl({}).tree.props.text, chatId);
+  }
+  context.__operit_dispose_compose_dsl();
+  assert.deepEqual(events,['+a','-a','+b','-b']);
+});

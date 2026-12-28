@@ -708,6 +708,19 @@ fun ToolPkgComposeDslToolScreen(
     uiModuleId: String,
     fallbackTitle: String
 ) {
+    ToolPkgDslSurface(routeInstanceId, containerPackageName, uiModuleId, fallbackTitle)
+}
+
+@Composable
+internal fun ToolPkgDslSurface(
+    routeInstanceId: String,
+    containerPackageName: String,
+    uiModuleId: String,
+    fallbackTitle: String,
+    composer: ComposerContribution? = null,
+    chatId: String? = null,
+    visible: Boolean = true,
+) {
     val context = LocalContext.current
     val isCurrentScreen = LocalIsCurrentScreen.current
     val setTopBarTitleContent = LocalTopBarTitleContent.current
@@ -922,6 +935,13 @@ fun ToolPkgComposeDslToolScreen(
                 "__operit_compose_execution_context_key" to executionContextKey,
                 "__operit_package_lang" to currentLanguage
             )
+        if (composer != null) {
+            // 两个登记样本都从首帧状态读取 chatId；派发工具的调用上下文也要指向同一聊天。
+            val current = requireNotNull(chatId)
+            runtimeOptions["state"] = mapOf("chatId" to current)
+            runtimeOptions["__operit_package_chat_id"] = current
+            runtimeOptions["chatId"] = current
+        }
         pageSource?.let { source ->
             runtimeOptions["__operit_script_screen"] = source.screen
             source.screenExport?.let { name ->
@@ -1240,6 +1260,7 @@ fun ToolPkgComposeDslToolScreen(
     }
 
     SideEffect {
+        if (composer != null) return@SideEffect
         if (!isCurrentScreen) {
             setTopBarTitleContent(null)
             return@SideEffect
@@ -1293,7 +1314,8 @@ fun ToolPkgComposeDslToolScreen(
                 errorMessage = null
 
                 val source = pageSource ?: withContext(Dispatchers.IO) {
-                    packageManager.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+                    if (composer == null) packageManager.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+                    else composer.source(packageManager)
                 }
                 val scriptText = source?.script
                 if (scriptText.isNullOrBlank()) {
@@ -1472,7 +1494,7 @@ fun ToolPkgComposeDslToolScreen(
             pendingTreeRerenderJob?.cancel()
             pendingTreeRerenderJob = null
             textInputDispatchQueue.completeAll()
-            setTopBarTitleContent(null)
+            if (composer == null) setTopBarTitleContent(null)
             ToolPkgComposeDslDebugSnapshotStore.clear(routeInstanceId)
             ComposeDslWebViewHostRegistry.clearExecutionContext(executionContextKey)
             packageManager.releaseToolPkgExecutionEngine(executionContextKey, jsEngine)
@@ -1480,7 +1502,8 @@ fun ToolPkgComposeDslToolScreen(
     }
 
     RetainToolPkgComposeDslActions(jsEngine, renderResult)
-    CustomScaffold { paddingValues ->
+    if (!visible) return
+    val content: @Composable (PaddingValues) -> Unit = { paddingValues ->
         val rootNode = renderResult?.tree
         val rootOnLoadActionId =
             remember(rootNode) {
@@ -1488,10 +1511,7 @@ fun ToolPkgComposeDslToolScreen(
                     ToolPkgComposeDslParser.extractActionId(node.props["onLoad"])
                 }
             }
-        val contentModifier =
-            Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
+        val contentModifier = if (composer == null) Modifier.padding(paddingValues).fillMaxSize() else Modifier.fillMaxWidth()
 
         LaunchedEffect(rootNode, rootOnLoadActionId, hasDispatchedInitialOnLoad) {
             if (rootNode == null || rootOnLoadActionId.isNullOrBlank() || hasDispatchedInitialOnLoad) {
@@ -1508,8 +1528,17 @@ fun ToolPkgComposeDslToolScreen(
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = if (composer == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
             when {
+                isLoading && composer != null -> Unit
+                errorMessage != null && composer != null -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.tp_account_slot_error), color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { scope.launch { hasDispatchedInitialOnLoad = false; render() } }) {
+                            Text(stringResource(R.string.tp_account_retry))
+                        }
+                    }
+                }
                 isLoading -> {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
@@ -1523,6 +1552,7 @@ fun ToolPkgComposeDslToolScreen(
                     ) {
                         Text(
                             text = errorMessage.orEmpty(),
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Button(
@@ -1533,7 +1563,7 @@ fun ToolPkgComposeDslToolScreen(
                                 }
                             }
                         ) {
-                            Text("Retry")
+                            Text(stringResource(R.string.tp_account_retry))
                         }
                     }
                 }
@@ -1564,6 +1594,7 @@ fun ToolPkgComposeDslToolScreen(
 
         }
     }
+    if (composer == null) CustomScaffold(content = content) else content(PaddingValues(0.dp))
 }
 
 @Composable

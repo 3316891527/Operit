@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.repository
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgV2ChatHooks
 import com.ai.assistance.operit.core.chat.context.TokenUsageBreakdown
 import com.ai.assistance.operit.data.chat.deletion.ChatDeletionPolicy
 import com.ai.assistance.operit.data.chat.deletion.ChatDeletionResult
@@ -1479,6 +1480,8 @@ class ChatHistoryManager private constructor(private val context: Context) {
      */
     suspend fun deleteMessagesFrom(chatId: String, timestamp: Long) {
         requireNormalConversation(chatId)
+        // 插件可能读取历史或取消任务，不在持有会话锁时等待脚本。
+        ToolPkgV2ChatHooks.beforeTruncate(chatId, timestamp)
         chatMutex(chatId).withLock {
             try {
                 AppLogger.d(TAG, "正在从数据库删除消息. ChatId: $chatId, Timestamp >=: $timestamp")
@@ -1514,6 +1517,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
      * ```
      */
     suspend fun clearChatMessages(chatId: String) {
+        if (ToolPkgV2ChatHooks.hasLifecycle) {
+            requireNormalConversation(chatId)
+            chatContentDao.getMessagesForChatAscRange(chatId, 0, 1).firstOrNull()?.let {
+                ToolPkgV2ChatHooks.beforeTruncate(chatId, it.timestamp)
+            }
+        }
         chatMutex(chatId).withLock {
             requireNormalConversation(chatId)
             SubagentCoordinator.getInstance(context).withChildrenRemoved(chatId) {
@@ -1733,7 +1742,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
 
         // 保存新聊天
         val chatEntity = ChatEntity.fromChatHistory(newHistory)
-        chatDao.insertChat(chatEntity)
+        ToolPkgV2ChatHooks.create(context, newHistory) { chatDao.insertChat(chatEntity) }
 
         // 设置为当前聊天
         if (setAsCurrentChat) {

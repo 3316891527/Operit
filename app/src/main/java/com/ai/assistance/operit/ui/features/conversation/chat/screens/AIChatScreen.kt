@@ -681,6 +681,11 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
                 ) {
                     Column {
                         com.ai.assistance.operit.ui.features.conversation.chat.subagent.SubagentTaskPanel(currentChatId)
+                        if (!isThemePreview) {
+                            com.ai.assistance.operit.ui.common.composedsl.ToolPkgChatComposerSlots(
+                                currentChatId, visible = isCurrentScreen || embedded || isFloatingMode,
+                            )
+                        }
                         ChatInputBottomBar(
                             actualViewModel = actualViewModel,
                             inputStyle = inputStyle,
@@ -891,6 +896,8 @@ private fun ChatInputBottomBar(
     val userMessage by actualViewModel.userMessage.collectAsState()
     val chatHistory by actualViewModel.chatHistory.collectAsState()
     val attachments by actualViewModel.attachments.collectAsState()
+    val notifyReply by remember(context) { DisplayPreferencesManager.getInstance(context).enableReplyNotification }
+        .collectAsState(initial = true)
     val attachmentPanelState = actualViewModel.attachmentPanelState
     val replyToMessage by actualViewModel.replyToMessage.collectAsState()
     val permissionLevel by actualViewModel.masterPermissionLevel.collectAsState()
@@ -957,7 +964,9 @@ private fun ChatInputBottomBar(
         source: String = inputStyle,
         submitSource: String = "",
         chatId: String? = currentChatId,
-        attachmentCount: Int = attachments.size,
+        files: List<com.ai.assistance.operit.core.chat.attachment.AttachmentInfo>? = attachments,
+        replyTimestamp: Long? = replyToMessage?.timestamp,
+        attachmentCount: Int = files?.size ?: 0,
     ): ChatInputHookContext {
         val normalizedSelectionStart = selectionStart.coerceIn(0, text.length)
         val normalizedSelectionEnd = selectionEnd.coerceIn(0, text.length)
@@ -973,7 +982,12 @@ private fun ChatInputBottomBar(
             isProcessing = isMessageProcessing,
             inputStyle = inputStyle,
             source = source,
-            submitSource = submitSource
+            submitSource = submitSource,
+            runtime = inputMenuRuntime,
+            notifyReply = notifyReply,
+            // 输入变化不反复传输草稿附件；提交快照必须使用队列条目自己的文件和引用。
+            submittedAttachments = if (eventName == ChatInputEvents.INPUT_CHANGED) null else files?.toList(),
+            replyToMessageTimestamp = replyTimestamp,
         )
     }
 
@@ -1083,7 +1097,7 @@ private fun ChatInputBottomBar(
                 selectionStart = triggerText.length,
                 selectionEnd = triggerText.length,
                 source = "waifu_merge",
-                submitSource = "waifu_merge"
+                submitSource = "waifu_merge", files = emptyList(), replyTimestamp = null,
             )
         )
     }
@@ -1112,7 +1126,7 @@ private fun ChatInputBottomBar(
                                 source = "queue",
                                 submitSource = "queue",
                                 chatId = queueChatId,
-                                attachmentCount = item.attachments.size,
+                                files = item.attachments, replyTimestamp = item.replyToMessage?.timestamp,
                             )
                         )
                     if (!actualViewModel.isPendingQueueItemCurrent(queueChatId, item)) {
@@ -1166,7 +1180,7 @@ private fun ChatInputBottomBar(
                             source = "queue",
                             submitSource = "queue",
                             chatId = queueChatId,
-                            attachmentCount = item.attachments.size,
+                            files = item.attachments, replyTimestamp = item.replyToMessage?.timestamp,
                         )
                     )
                 } finally {
@@ -1191,7 +1205,7 @@ private fun ChatInputBottomBar(
                         eventName = ChatInputEvents.SUBMIT_REQUESTED, text = item.text,
                         selectionStart = item.text.length, selectionEnd = item.text.length,
                         source = "queue", submitSource = "steer", chatId = chatId,
-                        attachmentCount = item.attachments.size,
+                        files = item.attachments, replyTimestamp = item.replyToMessage?.timestamp,
                     )
                 )
                 when (decision.action) {
@@ -1215,7 +1229,7 @@ private fun ChatInputBottomBar(
                             eventName = ChatInputEvents.SUBMITTED, text = finalItem.text,
                             selectionStart = finalItem.text.length, selectionEnd = finalItem.text.length,
                             source = "queue", submitSource = "steer", chatId = chatId,
-                            attachmentCount = finalItem.attachments.size,
+                            files = finalItem.attachments, replyTimestamp = finalItem.replyToMessage?.timestamp,
                         )
                     )
                 }
@@ -1274,13 +1288,11 @@ private fun ChatInputBottomBar(
                 return@launch
             }
 
-            val submitDecision =
-                ChatInputHookRegistry.dispatchSubmitRequested(
-                    buildChatInputHookContext(
-                        eventName = ChatInputEvents.SUBMIT_REQUESTED,
-                        submitSource = "send"
-                    )
-                )
+            val inputSnapshot = buildChatInputHookContext(
+                eventName = ChatInputEvents.SUBMIT_REQUESTED,
+                submitSource = "send",
+            )
+            val submitDecision = ChatInputHookRegistry.dispatchSubmitRequested(inputSnapshot)
             when (submitDecision.action) {
                 ChatInputSubmitActions.BLOCK -> {
                     showChatInputHookMessage(submitDecision.message)
@@ -1327,12 +1339,11 @@ private fun ChatInputBottomBar(
             actualViewModel.resetAttachmentPanelState()
             onRequestAutoScrollToBottom()
             ChatInputHookRegistry.dispatchNotification(
-                buildChatInputHookContext(
+                inputSnapshot.copy(
                     eventName = ChatInputEvents.SUBMITTED,
                     text = finalText,
                     selectionStart = finalText.length,
                     selectionEnd = finalText.length,
-                    submitSource = "send"
                 )
             )
         }
@@ -1413,7 +1424,7 @@ private fun ChatInputBottomBar(
                     buildChatInputHookContext(eventName = ChatInputEvents.SUBMIT_REQUESTED,
                         text = message.transcript, selectionStart = message.transcript.length,
                         selectionEnd = message.transcript.length, submitSource = "voice",
-                        chatId = originChatId, attachmentCount = 1)
+                        chatId = originChatId, files = null, replyTimestamp = null, attachmentCount = 1)
                 )
                 if (decision.action == ChatInputSubmitActions.BLOCK || decision.action == ChatInputSubmitActions.CONSUME) {
                     showChatInputHookMessage(decision.message)
@@ -1428,7 +1439,7 @@ private fun ChatInputBottomBar(
                             buildChatInputHookContext(eventName = ChatInputEvents.SUBMITTED,
                                 text = finalTranscript, selectionStart = finalTranscript.length,
                                 selectionEnd = finalTranscript.length, submitSource = "voice",
-                                chatId = originChatId, attachmentCount = 1)
+                                chatId = originChatId, files = null, replyTimestamp = null, attachmentCount = 1)
                         )
                     } else if (result == VoiceMessageSendResult.REJECTED) {
                         OKToast.warning(context, context.getString(R.string.voice_message_standalone)).show()

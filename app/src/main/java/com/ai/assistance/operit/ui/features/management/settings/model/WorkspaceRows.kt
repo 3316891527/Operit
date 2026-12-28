@@ -58,6 +58,7 @@ internal fun WorkspaceProperty(
     label: String,
     value: String,
     trailingIcon: ImageVector = Icons.Default.ExpandMore,
+    pluginProvider: String? = null,
     onClick: () -> Unit,
 ) {
     val narrow = LocalConfiguration.current.screenWidthDp <= 375
@@ -65,6 +66,9 @@ internal fun WorkspaceProperty(
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 45.dp).padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(if (narrow) 7.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(if (narrow) 69.dp else 82.dp), color = muted, fontSize = 13.5.sp)
+        if (pluginProvider != null) {
+            com.ai.assistance.operit.ui.common.icons.ProviderLogo(pluginProvider, size = 18.dp)
+        }
         Text(value, Modifier.weight(1f), fontWeight = FontWeight.Medium, fontSize = if (narrow) 13.sp else 14.sp)
         Icon(trailingIcon, null, Modifier.size(16.dp), tint = muted)
     }

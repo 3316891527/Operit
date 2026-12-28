@@ -45,7 +45,8 @@ internal data class ToolPkgChatInputHookRegistration(
     val containerPackageName: String,
     val hookId: String,
     val functionName: String,
-    val functionSource: String? = null
+    val functionSource: String? = null,
+    val isV2: Boolean = false,
 )
 
 internal data class ToolPkgChatViewHookRegistration(
@@ -114,7 +115,9 @@ internal data class ToolPkgAiProviderRegistration(
     val testConnectionFunctionSource: String? = null,
     val calculateInputTokensFunctionName: String,
     val calculateInputTokensFunctionSource: String? = null,
-    val extras: com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgProviderExtras? = null
+    val extras: com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgProviderExtras? = null,
+    // 同一版本覆盖安装也不能接收上一份脚本的授权回调。
+    private val registrationIdentity: Any = Any(),
 ) {
     // 语言切换只改变界面显示，不改变已记账的提供商身份。
     fun localizedName(context: android.content.Context): String {

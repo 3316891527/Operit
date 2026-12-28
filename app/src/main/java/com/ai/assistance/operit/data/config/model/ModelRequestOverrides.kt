@@ -121,12 +121,13 @@ internal fun ModelConfigData.normalizeOverrides(): ModelConfigData {
 internal fun ModelConfigData.onTargetEdited(previous: ModelConfigData): ModelConfigData {
     if (apiProviderTypeId != previous.apiProviderTypeId) return copy(
         modelOverrides = emptyMap(), enablePersistentClock = false, walletProtocol = "",
+        toolPkgAuthMethodId = null, toolPkgGrantId = null,
     )
     if (apiEndpoint == previous.apiEndpoint) return this
     val kept = modelOverrides.mapValues { (model, _) ->
         overridesFor(model).copy(clock = false, headers = emptyMap()).encoded()
     }.filterValues { it.isNotEmpty() }
-    return copy(modelOverrides = kept, walletProtocol = "")
+    return copy(modelOverrides = kept, walletProtocol = "", toolPkgGrantId = null)
 }
 
 // 仅生成一次请求的有效视图；存储、轮转和缓存比较仍使用原始配置。

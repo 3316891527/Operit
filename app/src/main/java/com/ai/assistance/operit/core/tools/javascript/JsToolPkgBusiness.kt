@@ -19,11 +19,57 @@ internal fun buildToolPkgBusinessScript(): String {
             const pkg = Object.create(basePackage);
             globalThis.__operitInstallV2Registrations(pkg,runtime.business.callId,unsupported);
             pkg.toolPermissions = {list:unavailable('toolPermissions.list'),respond:unavailable('toolPermissions.respond')};
+            function wasmRequest(request) {
+                if (typeof NativeInterface.toolPkgWasmForCall !== 'function') unsupported('wasm.'+request.op);
+                const reply = JSON.parse(NativeInterface.toolPkgWasmForCall(runtime.business.callId, JSON.stringify(request)));
+                if (reply.success !== true) throw new Error(reply.message);
+                return reply;
+            }
+            function wasmCall(moduleId, handle, name, args) {
+                if (!Array.isArray(args) || typeof name !== 'string') throw new TypeError('Invalid WASM call');
+                const list = args.map(runtime.business.wasm.normalizeWasmArg);
+                const reply = wasmRequest({op:'call',moduleId,handle,name,args:list});
+                if (reply.results.length > 1) throw new Error('Multiple WASM results are not scalar');
+                return reply.results.length ? runtime.business.wasm.decodeWasmResults(reply.results) : null;
+            }
             pkg.wasm = {
-                call:runtime.business.wasm.call,
+                async call(moduleId, name, args=[]) { return wasmCall(moduleId, undefined, name, args); },
                 async read(moduleId) { return new Uint8Array(await invoke('wasm.read',{moduleId})); },
-                open:unavailable('wasm.open'),
-                unload() { unsupported('wasm.unload'); }
+                async open(moduleId, imports) {
+                    if (imports !== undefined && (!imports || typeof imports !== 'object' || Reflect.ownKeys(imports).length)) {
+                        unsupported('wasm.open.imports');
+                    }
+                    const {handle} = wasmRequest({op:'open', moduleId});
+                    let closed = false;
+                    function active() { if (closed) throw new Error('WASM instance closed'); }
+                    function transfer(op, offset, length, memory, input) {
+                        active();
+                        if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 ||
+                            length > 8388608 || offset > 4294967295) throw new RangeError('WASM memory out of bounds');
+                        if (typeof memory !== 'string' || !memory) throw new TypeError('Missing memory name');
+                        // 先验证完整范围，不能在后续批次越界时部分写入。
+                        wasmRequest({op:'validate', moduleId, handle, offset, length, memory});
+                        const out = op === 'read' ? new Uint8Array(length) : undefined;
+                        for (let pos=0; pos<length; pos+=16384) {
+                            const size = Math.min(16384, length-pos);
+                            const bytes = input ? Array.from(input.subarray(pos, pos+size)) : undefined;
+                            const part = wasmRequest({op,moduleId,handle,offset:offset+pos,length:size,memory,bytes});
+                            if (out) out.set(part.bytes, pos);
+                        }
+                        return out;
+                    }
+                    return {
+                        call(name,args=[]) { active(); return wasmCall(moduleId,handle,name,args); },
+                        memory() { active(); unsupported('wasm.memory.liveView'); },
+                        readMemory(offset,length,memory='memory') { return transfer('read',offset,length,memory); },
+                        writeMemory(offset,bytes,memory='memory') {
+                            if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected Uint8Array');
+                            transfer('write',offset,bytes.byteLength,memory,bytes);
+                        },
+                        close() { if (!closed) { wasmRequest({op:'close',moduleId,handle}); closed=true; } }
+                    };
+                },
+                unload(moduleId) { wasmRequest({op:'unload',moduleId}); }
             };
             // 注册装饰器时不执行方法。没有 Binding 协议时不能擅自改为本地调用。
             pkg.route = options => {

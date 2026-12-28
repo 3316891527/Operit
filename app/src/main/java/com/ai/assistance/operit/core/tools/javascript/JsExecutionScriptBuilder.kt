@@ -1274,7 +1274,9 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         });
                     };
 
-                    if (callRuntime.business) callRuntime.business.wasm = wasmApi;
+                    if (callRuntime.business) {
+                        callRuntime.business.wasm = { normalizeWasmArg, decodeWasmResults };
+                    }
                     else toolPkgApi.wasm = wasmApi;
                 }
 

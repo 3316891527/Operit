@@ -31,6 +31,7 @@ private object ToolPkgAppLifecycleHookPlugin : AppLifecycleHookPlugin {
         event: AppLifecycleEvent,
         params: AppLifecycleHookParams
     ) {
+        ToolPkgHostEvents.onLifecycle(event)
         val hooks = hooksByEvent[event.wireName.trim().lowercase()].orEmpty()
         dispatchHooks(
             hooks = hooks,
@@ -140,6 +141,7 @@ object ToolPkgLifecyclePlugin : OperitPlugin {
     private val runtimeChangeListener =
         PackageManager.ToolPkgRuntimeChangeListener { activeContainers ->
             syncAndReplayToolPkgLifecycleHooks(activeContainers)
+            ToolPkgHostEvents.sync(activeContainers)
         }
 
     override fun register() {

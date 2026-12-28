@@ -35,7 +35,11 @@ data class ChatInputHookContext(
     val isProcessing: Boolean = false,
     val inputStyle: String = "",
     val source: String = "",
-    val submitSource: String = ""
+    val submitSource: String = "",
+    internal val runtime: String? = null,
+    internal val notifyReply: Boolean = true,
+    internal val submittedAttachments: List<com.ai.assistance.operit.core.chat.attachment.AttachmentInfo>? = null,
+    internal val replyToMessageTimestamp: Long? = null,
 )
 
 data class ChatInputHookResult(

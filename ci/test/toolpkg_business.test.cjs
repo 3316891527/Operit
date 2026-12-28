@@ -259,3 +259,41 @@ test('资源和 WASM 按所属包读取，二代可选设备能力拒绝时其�
   assert.deepEqual(result,[Array(3).fill('UNSUPPORTED_CAPABILITY'),'lab.test','target',[0,255,128]]);
   assert.deepEqual(calls.map(c=>c.name),['resource','resource','wasm.read']);
 });
+
+test('两版 WASM 同步实例按调用归属传输字节，卸载不关闭显式实例，关闭后不可调用', async () => {
+  for (const version of ['2.0.0','2.0.1']) {
+    const {context,execute} = fixture();
+    const buffer = new Uint8Array(33000), actions = [];
+    context.NativeInterface.toolPkgWasmForCall = (id, raw) => {
+      assert.equal(id,'owner');
+      const {op,moduleId,handle,args,offset,length,bytes} = JSON.parse(raw);
+      assert.equal(moduleId,'m');
+      actions.push(op);
+      const result = {success:true};
+      if (op === 'open') result.handle='instance';
+      else if (op !== 'unload') {
+        assert.equal(handle,'instance');
+        if (op === 'validate' && offset+length > buffer.length) return JSON.stringify({success:false,message:'out of bounds'});
+        if (op === 'call') result.results=args;
+        if (op === 'write') buffer.set(bytes,offset);
+        if (op === 'read') result.bytes=Array.from(buffer.slice(offset,offset+length));
+      }
+      return JSON.stringify(result);
+    };
+    const actual = await execute(`const w=await ToolPkg.wasm.open('m');
+      const data=new Uint8Array(33000);data[0]=1;data[32999]=255;w.writeMemory(0,data);
+      const copy=w.readMemory(0,33000);copy[0]=88;
+      let bounds=false, closed=false, live, imports;
+      try{w.writeMemory(1,data)}catch(e){bounds=e.message.includes('bounds')}
+      try{w.memory()}catch(e){live=e.code}
+      try{await ToolPkg.wasm.open('m',{env:{}})}catch(e){imports=e.code}
+      ToolPkg.wasm.unload('m');
+      const value=w.call('echo',[{type:'i64',value:'9007199254740993'}]);
+      const first=w.readMemory(0,1)[0]; w.close();w.close();
+      try{w.call('next')}catch(e){closed=e.message.includes('closed')}
+      return [first,copy[32999],value,bounds,closed,live,imports];`,'owner',version);
+    assert.deepEqual(actual,[1,255,'9007199254740993',true,true,'UNSUPPORTED_CAPABILITY','UNSUPPORTED_CAPABILITY']);
+    assert.equal(actions.filter(x=>x==='write').length,3);
+    assert.equal(actions.filter(x=>x==='close').length,1);
+  }
+});

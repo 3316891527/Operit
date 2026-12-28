@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.sections
 
+import androidx.compose.runtime.collectAsState
 import com.ai.assistance.operit.data.config.model.getBuiltInProviderDisplayName
 import com.ai.assistance.operit.data.config.model.getProviderDisplayName
 
@@ -121,10 +122,11 @@ internal fun ApiProviderDialog(
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val groups = remember(context, configuration) {
+    val installed by ToolPkgAiProviderRegistry.active.collectAsState()
+    val groups = remember(context, configuration, installed) {
         providerSelectionGroups(
             context,
-            ToolPkgAiProviderRegistry.list().map { ProviderSelectionOption(it.providerId, it.localizedName(context)) },
+            installed.values.map { ProviderSelectionOption(it.providerId, it.localizedName(context)) },
         )
     }
 

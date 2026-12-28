@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tp_account_free">此提供商无需 API 密钥。</string>
+    <string name="tp_account_login">在浏览器中登录</string>
+    <string name="tp_account_signed_in">已登录</string>
+    <string name="tp_account_callback">回调地址或授权码</string>
+    <string name="tp_account_usage">查询用量</string>
+    <string name="tp_account_checkin">签到</string>
+    <string name="tp_account_checked_in">签到成功</string>
+    <string name="tp_account_already_done">今日已签到</string>
+    <string name="tp_account_unavailable">当前不可用</string>
+    <string name="tp_account_error">操作未完成，请检查提供商和登录状态后重试。</string>
+    <string name="tp_account_pending">仍在等待授权，请完成后再确认。</string>
+    <string name="tp_account_slot_error">插件面板加载失败</string>
+    <string name="tp_account_retry">重试</string>
+</resources>

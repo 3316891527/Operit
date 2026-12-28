@@ -131,6 +131,7 @@ class JsEngine(private val context: Context) {
         val packageName: String?,
         val toolPkgApiVersion: ToolPkgApiVersion?,
         val toolPkgContainerName: String?,
+        val privateProviderCall: Boolean,
         val toolPkgLogSnapshot: JsToolPkgExecutionContext.LogSnapshot,
         val runtimeMonitorCall: ToolPkgRuntimeMonitor.CallHandle?,
         val runtimeFailureMessage: AtomicReference<String?>,
@@ -402,6 +403,8 @@ class JsEngine(private val context: Context) {
             packageName = params["__operit_package_name"]?.toString(),
             toolPkgApiVersion = toolPkgApiVersion,
             toolPkgContainerName = (params["__operit_ui_package_name"] as? String)?.trim(),
+            privateProviderCall = params["__operit_toolpkg_runtime_kind"] == "provider" &&
+                toolPkgApiVersion != null && ToolPkgApiContract.find(toolPkgApiVersion)?.isV2 == true,
             toolPkgLogSnapshot = toolPkgExecutionContext.capture(script, functionName, params),
             runtimeMonitorCall = runtimeMonitorCall,
             runtimeFailureMessage = AtomicReference(null),
@@ -1847,6 +1850,17 @@ class JsEngine(private val context: Context) {
             )
         }
 
+        // 实例 API 是同步契约，不能借用上一次调用的插件身份，也不能把指针交给脚本。
+        @JavascriptInterface
+        fun toolPkgWasmForCall(callId: String, raw: String): String {
+            requireToolPkgRegistrationOperationAllowed("ToolPkg.wasm")
+            return try {
+                checkNotNull(businessHost(callId)) { "Inactive ToolPkg WASM context" }.wasm(raw)
+            } catch (error: Exception) {
+                JSONObject().put("success", false).put("message", error.message ?: "WASM request failed").toString()
+            }
+        }
+
         @JavascriptInterface
         fun callToolPkgWasm(
             packageNameOrSubpackageId: String,
@@ -2904,8 +2918,9 @@ class JsEngine(private val context: Context) {
                     return
                 }
 
-                val logMessage = extractErrorLogMessage(error)
-                val enrichedLogMessage = withToolPkgCodeContext(session, logMessage)
+                // 提供商可能把授权回调或请求头放进异常信息。运行监视器与日志都不接收这段原文。
+                val logMessage = if (session.privateProviderCall) "ToolPkg provider call failed" else extractErrorLogMessage(error)
+                val enrichedLogMessage = if (session.privateProviderCall) logMessage else withToolPkgCodeContext(session, logMessage)
                 AppLogger.e(TOOLPKG_TAG, withToolPkgPluginTag(session, "JS ERROR: $enrichedLogMessage"))
                 ToolPkgRuntimeMonitor.recordLog(
                     handle = session.runtimeMonitorCall,
@@ -2917,7 +2932,7 @@ class JsEngine(private val context: Context) {
 
                 completeCallFuture(
                     session = session,
-                    value = error,
+                    value = if (session.privateProviderCall) buildJsExecutionErrorPayload(logMessage) else error,
                     failureMessage = "Error completing error callback"
                 )
             } catch (e: Exception) {
@@ -2971,6 +2986,7 @@ class JsEngine(private val context: Context) {
         @JavascriptInterface
         fun logInfoForCall(callId: String, message: String) {
             val session = resolveExecutionSession(callId)
+            if (session?.privateProviderCall == true) return
             session?.executionListener?.onCallLog(callId, "info", message)
             ToolPkgRuntimeMonitor.recordLog(session?.runtimeMonitorCall, "info", message)
             AppLogger.i(TOOLPKG_TAG, withToolPkgPluginTag(session, message))
@@ -2979,6 +2995,7 @@ class JsEngine(private val context: Context) {
         @JavascriptInterface
         fun logWarnForCall(callId: String, message: String) {
             val session = resolveExecutionSession(callId)
+            if (session?.privateProviderCall == true) return
             session?.executionListener?.onCallLog(callId, "warn", message)
             ToolPkgRuntimeMonitor.recordLog(session?.runtimeMonitorCall, "warn", message)
             AppLogger.w(TOOLPKG_TAG, withToolPkgPluginTag(session, message))
@@ -2992,6 +3009,7 @@ class JsEngine(private val context: Context) {
         @JavascriptInterface
         fun logErrorForCall(callId: String, message: String) {
             val session = resolveExecutionSession(callId)
+            if (session?.privateProviderCall == true) return
             session?.executionListener?.onCallLog(callId, "error", message)
             ToolPkgRuntimeMonitor.recordLog(session?.runtimeMonitorCall, "error", message)
             AppLogger.e(TOOLPKG_TAG, withToolPkgPluginTag(session, message))
@@ -3025,6 +3043,7 @@ class JsEngine(private val context: Context) {
                 errorStack: String
         ) {
             val session = resolveExecutionSession(callId)
+            if (session?.privateProviderCall == true) return
             ToolPkgRuntimeMonitor.recordLog(
                 handle = session?.runtimeMonitorCall,
                 level = "error",
