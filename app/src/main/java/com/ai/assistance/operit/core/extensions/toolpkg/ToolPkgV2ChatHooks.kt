@@ -166,7 +166,7 @@ internal object ToolPkgV2ChatHooks {
         if (message.contentStream == null) sectionParts(message.timestamp, message.resolvedSections(), false)
         else responseParts(message.timestamp, message.content, true)
 
-    private fun responseParts(timestamp: Long, text: String, streaming: Boolean): List<Map<String, Any?>> {
+    internal fun responseParts(timestamp: Long, text: String, streaming: Boolean): List<Map<String, Any?>> {
         if (text.isEmpty()) return emptyList()
         val sections = if (streaming) MessageSectionCodec.parseForDisplay(text) else MessageSectionCodec.parse(text)
         return sectionParts(timestamp, sections, streaming)

@@ -375,3 +375,25 @@ test('本地路由保留接收者，流关闭通知生成器',async()=>{
     const watch=wrap('watch',async function*(k,signal){try{yield this.n}finally{aborted=signal.aborted;}});
     const it=watch.call(obj,'local');const v=await it.next();await it.return();return [await method.call(obj,'x'),v.value,aborted];`),['x9',9,true]);
 });
+
+test('单机聊天桥：版本、顺序、投递和定时保留原始请求，流关闭只释放所属句柄', async () => {
+  const {calls,execute}=fixture(({name,params})=>{
+    if(name.endsWith('.open')) return {handle:name};
+    if(name.endsWith('.next')) return {done:false,value:params.handle};
+    return true;
+  });
+  await execute(`const chat=Tools.Chat;
+    await chat.getMessageRevision('cx',{messageTimestamp:123,variantIndex:0});
+    await chat.reorder(['b','a']);await chat.promoteToRoot('b');
+    await chat.deliverPrepared({chatId:'cx',text:'你好',notify:false,timestamp:10});
+    await chat.scheduleMessage({id:'later',title:'n',chatId:'cx',text:'x',timestamp:3000});
+    await chat.listScheduledMessages();await chat.cancelScheduledMessage('later');
+    for await (const item of chat.watchExtensions({parentChatId:'cx'})) break;
+    for await (const item of chat.sendMessageStreaming({kind:'submit',runtime:'main',chatId:'cx',notifyReply:false,turn:{kind:'execute'},input:{text:'Q',replyToMessageTimestamp:null,attachments:[]}})) break;
+    return 1;`,'chat','2.0.0');
+  assert.deepEqual(calls.map(c=>c.name),['chat.revision','chat.reorder','chat.promote','chat.deliver','chat.schedule','chat.scheduled','chat.unschedule','chat.observe.open','chat.observe.next','chat.observe.close','chat.stream.open','chat.stream.next','chat.stream.close']);
+  assert.equal(calls[0].params.params.variantIndex,0);
+  assert.equal(calls[3].params.notify,false);
+  assert.equal(calls[9].params.handle,'chat.observe.open');
+  assert.equal(calls[12].params.handle,'chat.stream.open');
+});

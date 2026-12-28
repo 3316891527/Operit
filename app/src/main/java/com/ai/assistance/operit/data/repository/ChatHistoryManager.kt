@@ -1091,6 +1091,65 @@ class ChatHistoryManager private constructor(private val context: Context) {
     }
 
     // 添加单条消息，并返回最终持久化的消息
+    /** 直接从指定版本读取，不切换会话当前选中的答案。 */
+    internal suspend fun readMessageRevision(chatId: String, timestamp: Long, index: Int): ChatMessage? =
+        database.withTransaction {
+            require(timestamp > 0 && index >= 0)
+            require(chatDao.getChatById(chatId)?.chatKind == ChatKind.NORMAL)
+            val row = chatContentDao.getMessageByTimestamp(chatId, timestamp) ?: return@withTransaction null
+            val variants = chatContentDao.getVariantsForMessages(chatId, listOf(timestamp))
+            require(index == 0 || variants.any { it.variantIndex == index }) { "Unknown message revision" }
+            hydrateMessages(listOf(row.copy(selectedVariantIndex = index)), variants).single()
+        }
+
+    /** 同一时间戳只能幂等重投同一条消息，不能借此覆盖原聊天记录。 */
+    internal suspend fun insertPreparedMessage(chatId: String, message: ChatMessage): Boolean =
+        chatMutex(chatId).withLock {
+            database.withTransaction {
+                val target = requireNotNull(chatDao.getChatById(chatId))
+                require(target.chatKind == ChatKind.NORMAL && !target.locked)
+                require(message.timestamp in 1..System.currentTimeMillis() && message.sender == "ai" && message.content.isNotBlank())
+                val old = chatContentDao.getMessageByTimestamp(chatId, message.timestamp)?.toChatMessage()
+                if (old != null) {
+                    require(old.sender == message.sender && old.content == message.content) { "Message timestamp collision" }
+                    true
+                } else {
+                    persistMessageLocked(chatId, message)
+                    false
+                }
+            }
+        }
+
+    internal suspend fun promoteBranchToRoot(id: String) = globalMutex.withLock {
+        database.withTransaction {
+            val chat = requireNotNull(chatDao.getChatById(id))
+            require(chat.chatKind == ChatKind.NORMAL && !chat.locked)
+            if (chat.parentChatId != null) chatDao.insertChat(chat.copy(parentChatId = null))
+        }
+    }
+
+    /** 只重排传入的普通聊天；复用原来的排序位置，不写分组、置顶或分支关系。 */
+    internal suspend fun reorderConversations(ids: List<String>) = globalMutex.withLock {
+        require(ids.size in 1..500 && ids.distinct().size == ids.size)
+        database.withTransaction {
+            val selected = ids.toSet()
+            val all = chatDao.getAllChatsDirectly().filter { it.chatKind == ChatKind.NORMAL }
+            require(all.count { it.id in selected } == ids.size)
+            val order = ids.iterator()
+            val sorted = all.sortedBy { it.displayOrder }
+            val byId = all.associateBy { it.id }
+            val first = sorted.first().displayOrder.coerceAtMost(Long.MAX_VALUE - sorted.size)
+            sorted.forEachIndexed { index, current ->
+                val target = if (current.id in selected) byId.getValue(order.next()) else current
+                if (target.displayOrder != first + index) chatDao.updateDisplayOrder(target.id, first + index)
+            }
+        }
+    }
+
+    internal fun observeConversationParents() = chatDao.getAllChats().map { chats ->
+        chats.associate { it.id to it.parentChatId }
+    }
+
     suspend fun addMessage(chatId: String, message: ChatMessage): ChatMessage {
         requireNormalConversation(chatId)
         chatMutex(chatId).withLock {

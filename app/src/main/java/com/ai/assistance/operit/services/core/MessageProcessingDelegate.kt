@@ -1273,6 +1273,7 @@ class MessageProcessingDelegate(
                                         false
                                     }
                                 if (shouldNotifyTurnComplete && !sendCancelled && !chatRuntime.cancellationInProgress) {
+                                    toolResponseStart?.completedMessage = aiMessage.copy(contentStream = null)
                                     observation?.end(aiMessage.content)
                                 }
                                 logMessageTiming(
@@ -1622,7 +1623,11 @@ class MessageProcessingDelegate(
                         // AIMessageManager 已返回可重放的共享流，这里直接复用，避免在 viewModelScope 上再包一层。
                         val sharedCharStream = responseStream
                         chatRuntime.responseStream = sharedCharStream
-                        toolResponseStart?.publish(activeChatId, turnId, sharedCharStream)
+                        toolResponseStart?.apply {
+                            messageTimestamp = aiMessageTimestamp
+                            userTimestamp = userMessage.timestamp.takeIf { userMessageAdded }
+                            publish(activeChatId, turnId, sharedCharStream)
+                        }
                         if (effectivePersistTurn && !isWaifuModeEnabled) {
                             steering.steeredTranscript.attachSource(sharedCharStream, coroutineScope)
                         }
@@ -2118,6 +2123,7 @@ class MessageProcessingDelegate(
             }
         chatRuntime.sendJob = sendJob
         sendJob.invokeOnCompletion { failure ->
+            toolResponseStart?.finish()
             toolResponseStart?.fail(failure?.message ?: "Message send ended before the response stream was opened")
             if (failure != null) {
                 toolBoundaryMessageReady.complete(null)

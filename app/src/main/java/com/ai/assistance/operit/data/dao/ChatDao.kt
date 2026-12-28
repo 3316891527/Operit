@@ -16,6 +16,9 @@ interface ChatDao {
     fun getAllChats(): Flow<List<ChatEntity>>
 
     /** 排序与组织调整不修改最近使用时间。 */
+    @Query("UPDATE chats SET displayOrder = :position WHERE id = :chatId AND chatKind = 'NORMAL'")
+    suspend fun updateDisplayOrder(chatId: String, position: Long)
+
     @Query("UPDATE chats SET folderId = :folderId, `group` = :name, displayOrder = :order WHERE id = :chatId")
     suspend fun moveChatFolder(chatId: String, folderId: String?, name: String?, order: Long)
 

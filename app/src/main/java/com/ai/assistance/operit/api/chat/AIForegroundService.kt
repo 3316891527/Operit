@@ -296,12 +296,24 @@ class AIForegroundService : Service() {
             avatarUri: String?,
             notifyReplyOverride: Boolean? = null
         ) {
+            dispatchReplyNotification(context, chatId, characterName, rawReplyContent, avatarUri, notifyReplyOverride)
+        }
+
+        internal fun dispatchReplyNotification(
+            context: Context,
+            chatId: String?,
+            characterName: String?,
+            rawReplyContent: String?,
+            avatarUri: String?,
+            notifyReplyOverride: Boolean?,
+            reportFailure: Boolean = false
+        ): Boolean {
             try {
                 AppLogger.d(TAG, "检查是否需要发送会话完成通知: chatId=$chatId")
 
                 if (ActivityLifecycleManager.getCurrentActivity() != null) {
                     AppLogger.d(TAG, "应用在前台，无需发送会话完成通知")
-                    return
+                    return false
                 }
 
                 val appContext = context.applicationContext
@@ -312,12 +324,12 @@ class AIForegroundService : Service() {
                 val shouldNotify = notifyReplyOverride ?: globalEnableReplyNotification
                 if (!shouldNotify) {
                     AppLogger.d(TAG, "回复通知已禁用，跳过发送")
-                    return
+                    return false
                 }
 
                 if (rawReplyContent.isNullOrBlank()) {
                     AppLogger.d(TAG, "回复内容为空，跳过发送回复通知: chatId=$chatId")
-                    return
+                    return false
                 }
 
                 val enableReplyNotificationSound = runBlocking {
@@ -384,10 +396,14 @@ class AIForegroundService : Service() {
                         as NotificationManager
                 val tag = buildReplyNotificationTag(chatId)
                 activeReplyNotificationTags.add(tag)
+                check(manager.areNotificationsEnabled()) { "Notifications disabled" }
                 manager.notify(tag, REPLY_NOTIFICATION_ID, notificationBuilder.build())
                 AppLogger.d(TAG, "AI回复通知已发送: chatId=$chatId, tag=$tag")
+                return true
             } catch (e: Exception) {
+                if (reportFailure) throw e
                 AppLogger.e(TAG, "发送AI回复通知失败: ${e.message}", e)
+                return false
             }
         }
 

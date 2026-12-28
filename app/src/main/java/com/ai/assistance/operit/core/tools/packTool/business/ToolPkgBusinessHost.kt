@@ -53,6 +53,7 @@ internal class ToolPkgBusinessHost(
         }
     }
     val requests = ToolPkgChatRequests()
+    private val conversations by lazy { ToolPkgConversations(context, paths.owner, requests, scope, ::permit) }
     private val models = ToolPkgModelStreams(scope)
     private val sockets = ToolPkgBusinessSocket()
     private val terminal = ToolPkgTerminal(ToolPkgLocalTerminal(context, ::checkPermission), scope)
@@ -63,6 +64,7 @@ internal class ToolPkgBusinessHost(
         models.close()
         sockets.close()
         terminal.close()
+        conversations.close()
         requests.close()
     }
     private val configs by lazy { ToolPkgConfigFiles(paths) }
@@ -168,6 +170,9 @@ internal class ToolPkgBusinessHost(
         }
         "catalog" -> { permit("read_tool_sources"); catalog() }
         "env.read", "env.write" -> environment(op, args)
+        "chat.revision", "chat.reorder", "chat.promote", "chat.deliver", "chat.schedule", "chat.scheduled",
+        "chat.unschedule", "chat.observe.open", "chat.observe.next", "chat.observe.close",
+        "chat.stream.open", "chat.stream.next", "chat.stream.close" -> conversations.run(op, args)
         "chat.cancel", "chat.pinned", "chat.locked", "chat.group", "chat.read", "chat.write", "chat.delete" -> chat(op, args)
         "tts.list", "tts.current", "tts.select", "tts.speak", "tts.synthesize", "tts.cancel", "stt.transcribe" -> {
             if (op != "tts.cancel") permit(op.replace('.', '_'))

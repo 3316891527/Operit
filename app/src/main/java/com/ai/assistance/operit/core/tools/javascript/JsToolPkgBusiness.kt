@@ -184,27 +184,25 @@ internal fun buildToolPkgBusinessScript(): String {
             }
             tools.Chat.sendMessage = async request => kong.Chat.sendMessage(...submission(request));
             // 一代文本分块没有二代的消息修订号和部件身份，不把文本块伪装成已提交的消息。
-            tools.Chat.sendMessageStreaming = unavailableStream('Chat.sendMessageStreaming.parts');
-            if (v201) tools.Chat.callStreaming = options => {
-                const request=modelRequest(options);
+            function pull(family, request) {
                 let opening, disposal, closed=false, pulling=false;
                 async function dispose() {
                     closed=true;
                     if (!opening) return;
-                    if (!disposal) disposal=opening.then(({handle})=>invoke('model.close',{handle}));
+                    if (!disposal) disposal=opening.then(({handle})=>invoke(family+'.close',{handle}));
                     await disposal;
                 }
                 return {
                     [Symbol.asyncIterator]() { return this; },
                     async next() {
                         if (closed) return {done:true};
-                        if (pulling) throw new Error('Concurrent model stream read');
+                        if (pulling) throw new Error('Concurrent stream read');
                         pulling=true;
                         try {
-                            if (!opening) opening=invoke('model.open',request);
+                            if (!opening) opening=invoke(family+'.open',request);
                             const {handle}=await opening;
                             if (closed) return {done:true};
-                            const item=await invoke('model.next',{handle});
+                            const item=await invoke(family+'.next',{handle});
                             if (closed) return {done:true};
                             if (item.done) await dispose();
                             return item;
@@ -217,6 +215,11 @@ internal fun buildToolPkgBusinessScript(): String {
                     async throw(error) { await dispose(); throw error; }
                 };
             };
+            if (v201) tools.Chat.callStreaming = options => pull('model',modelRequest(options));
+            tools.Chat.sendMessageStreaming = request => {
+                submission(request);
+                return pull('chat.stream',request);
+            };
             tools.Chat.cancel = chatId => invoke('chat.cancel', {chatId});
             tools.Chat.updateGroup = (chatIds, groupName) => invoke('chat.group', {chatIds, groupName});
             tools.Chat.updatePinned = (chatId, pinned) => invoke('chat.pinned', {chatId, pinned});
@@ -224,10 +227,14 @@ internal fun buildToolPkgBusinessScript(): String {
             tools.Chat.readExtension = target => invoke('chat.read', {target});
             tools.Chat.writeExtension = (target,value) => invoke('chat.write', {target,value});
             tools.Chat.deleteExtension = target => invoke('chat.delete', {target});
-            tools.Chat.watchExtensions = unavailableStream('Chat.watchExtensions');
-            for (const key of ['getMessageRevision','reorder','promoteToRoot','deliverPrepared','scheduleMessage','listScheduledMessages','cancelScheduledMessage']) {
-                tools.Chat[key] = unavailable('Chat.' + key);
-            }
+            tools.Chat.watchExtensions = request => pull('chat.observe',object(request,'ExtensionQuery'));
+            tools.Chat.getMessageRevision = (chatId,params) => invoke('chat.revision',{chatId,params});
+            tools.Chat.reorder = chatIds => invoke('chat.reorder',{chatIds});
+            tools.Chat.promoteToRoot = chatId => invoke('chat.promote',{chatId});
+            tools.Chat.deliverPrepared = request => invoke('chat.deliver',request);
+            tools.Chat.scheduleMessage = request => invoke('chat.schedule',request);
+            tools.Chat.listScheduledMessages = () => invoke('chat.scheduled',{});
+            tools.Chat.cancelScheduledMessage = id => invoke('chat.unschedule',{id});
             tools.Models = {async listSummaries() {
                 const {configs, functionMappings} = await call('list_model_configs', {});
                 // 仅投影可公开的字段。不转发自定义请求头、密钥预览或 URL 的查询参数。

@@ -82,6 +82,7 @@ data class MessageSendStreamSession(
     private val currentStateProvider: () -> InputProcessingState,
     private val cancelAction: () -> Unit
 ) {
+    internal var delivery: ToolResponseStart? = null
     fun currentState(): InputProcessingState = currentStateProvider()
 
     internal fun terminalError(): String? {
@@ -1951,7 +1952,7 @@ class StandardChatManagerTool(private val context: Context) {
                         cancelAction = {
                             core.cancelToolMessage(owner)
                         }
-                    )
+                    ).also { it.delivery = responseStart }
                 )
             } catch (cancelled: CancellationException) {
                 responseStart.abandon()?.let(core::cancelToolMessage)

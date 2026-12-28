@@ -30,7 +30,8 @@ internal class ToolPkgPullStreams<T : Any>(private val scope: CoroutineScope, pr
         val stream = Stream()
         stream.producer = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             try {
-                withTimeout(timeout) { produce { stream.chunks.send(it) } }
+                if (timeout == Long.MAX_VALUE) produce { stream.chunks.send(it) }
+                else withTimeout(timeout) { produce { stream.chunks.send(it) } }
                 stream.chunks.close()
             } catch (failure: Exception) {
                 stream.chunks.close(failure)

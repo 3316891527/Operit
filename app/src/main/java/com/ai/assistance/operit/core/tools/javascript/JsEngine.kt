@@ -2708,7 +2708,7 @@ class JsEngine(private val context: Context) {
             require(toolType == "default")
             // 长期监听不能用尽关闭句柄、提交事务所需的普通名额。
             val parent = requireNotNull(businessCalls[callId]) { "Expired ToolPkg call" }
-            val slots = if (operation == "storage.observe") observerSlots else businessSlots
+            val slots = if (operation in setOf("storage.observe", "chat.observe.next", "chat.stream.next")) observerSlots else businessSlots
             require(slots.tryAcquire()) { "Too many ToolPkg requests" }
             engineScope.launch(parent + kotlinx.coroutines.Dispatchers.IO) {
                 val result = JSONObject()
