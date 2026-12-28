@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.packTool.floating
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
+
 import com.ai.assistance.operit.util.logging.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -7,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -29,6 +32,7 @@ class ToolPkgFloatingWindowControllerTest {
 
     private class FakeSurface(override val id: String) : ToolPkgFloatingWindowSurface {
         var alive = true
+        var closeCount = 0
         var closed = false
         val appliedOptions = mutableListOf<ToolPkgFloatingWindowOptions>()
         val updatedStates = mutableListOf<JSONObject>()
@@ -48,6 +52,7 @@ class ToolPkgFloatingWindowControllerTest {
         }
 
         override fun close() {
+            closeCount++
             closed = true
             alive = false
         }
@@ -60,6 +65,8 @@ class ToolPkgFloatingWindowControllerTest {
     }
 
     private class Harness(vararg enabledOwners: String) {
+        private val identities = mutableMapOf<String, ToolPkgRuntimeOwner>()
+        fun owner(name: String) = identities.getOrPut(name) { ToolPkgRuntimeOwner(name) }
         val enabled = enabledOwners.toMutableSet()
         val surfaces = mutableListOf<FakeSurface>()
         var granted = true
@@ -81,7 +88,7 @@ class ToolPkgFloatingWindowControllerTest {
 
         fun open(owner: String = "com.example.plugin", id: String = "w1"): JSONObject {
             return controller.command(
-                owner, "open",
+                this.owner(owner), "open",
                 JSONObject()
                     .put("id", id)
                     .put("route", "demo")
@@ -146,14 +153,14 @@ class ToolPkgFloatingWindowControllerTest {
     fun `update merges options patch and shallow-merges state`() {
         val harness = Harness("com.example.plugin")
         harness.controller.command(
-            "com.example.plugin", "open",
+            harness.owner("com.example.plugin"), "open",
             JSONObject()
                 .put("id", "w1")
                 .put("route", "demo")
                 .put("state", JSONObject().put("count", 1).put("label", "a"))
         )
         val info = harness.controller.command(
-            "com.example.plugin", "update",
+            harness.owner("com.example.plugin"), "update",
             JSONObject()
                 .put("id", "w1")
                 .put("state", JSONObject().put("count", 2))
@@ -167,7 +174,7 @@ class ToolPkgFloatingWindowControllerTest {
         assertTrue(info.getBoolean("visible"))
 
         val geometry = harness.controller.command(
-            "com.example.plugin", "update",
+            harness.owner("com.example.plugin"), "update",
             JSONObject()
                 .put("id", "w1")
                 .put("options", JSONObject().put("x", 120).put("width", 300))
@@ -185,12 +192,12 @@ class ToolPkgFloatingWindowControllerTest {
     fun `state-only update preserves non-default interaction flags`() {
         val harness = Harness("com.example.plugin")
         harness.controller.command(
-            "com.example.plugin", "open",
+            harness.owner("com.example.plugin"), "open",
             JSONObject().put("id", "w1").put("route", "demo")
                 .put("options", JSONObject().put("draggable", true))
         )
         val info = harness.controller.command(
-            "com.example.plugin", "update",
+            harness.owner("com.example.plugin"), "update",
             JSONObject().put("id", "w1").put("state", JSONObject().put("count", 2))
         ) as JSONObject
         assertTrue(info.getJSONObject("options").getBoolean("draggable"))
@@ -201,11 +208,11 @@ class ToolPkgFloatingWindowControllerTest {
         val harness = Harness("com.example.plugin")
         harness.open()
         val hidden = harness.controller.command(
-            "com.example.plugin", "hide", JSONObject().put("id", "w1")
+            harness.owner("com.example.plugin"), "hide", JSONObject().put("id", "w1")
         ) as JSONObject
         assertFalse(hidden.getBoolean("visible"))
         val shown = harness.controller.command(
-            "com.example.plugin", "show", JSONObject().put("id", "w1")
+            harness.owner("com.example.plugin"), "show", JSONObject().put("id", "w1")
         ) as JSONObject
         assertTrue(shown.getBoolean("visible"))
         val surface = harness.surfaces.single()
@@ -219,16 +226,16 @@ class ToolPkgFloatingWindowControllerTest {
         val harness = Harness("com.example.plugin")
         harness.open()
         val result = harness.controller.command(
-            "com.example.plugin", "close", JSONObject().put("id", "w1")
+            harness.owner("com.example.plugin"), "close", JSONObject().put("id", "w1")
         )
         assertNull(result)
         val list = harness.controller.command(
-            "com.example.plugin", "list", JSONObject()
+            harness.owner("com.example.plugin"), "list", JSONObject()
         ) as JSONArray
         assertEquals(0, list.length())
         try {
             harness.controller.command(
-                "com.example.plugin", "show", JSONObject().put("id", "w1")
+                harness.owner("com.example.plugin"), "show", JSONObject().put("id", "w1")
             )
             fail("Expected IllegalStateException")
         } catch (expected: IllegalStateException) {
@@ -242,14 +249,14 @@ class ToolPkgFloatingWindowControllerTest {
         harness.open(owner = "com.example.a", id = "w1")
         harness.open(owner = "com.example.b", id = "w1")
 
-        val listA = harness.controller.command("com.example.a", "list", JSONObject()) as JSONArray
+        val listA = harness.controller.command(harness.owner("com.example.a"), "list", JSONObject()) as JSONArray
         assertEquals(1, listA.length())
 
-        harness.controller.command("com.example.a", "close", JSONObject().put("id", "w1"))
+        harness.controller.command(harness.owner("com.example.a"), "close", JSONObject().put("id", "w1"))
         assertTrue(harness.surfaces[0].closed)
         try {
             harness.controller.command(
-                "com.example.a", "close", JSONObject().put("id", "w1")
+                harness.owner("com.example.a"), "close", JSONObject().put("id", "w1")
             )
             fail("close must not affect another owner's window with the same id")
         } catch (expected: IllegalStateException) {
@@ -272,7 +279,7 @@ class ToolPkgFloatingWindowControllerTest {
         assertEquals(1, closed)
         assertTrue(harness.surfaces[1].closed)
         assertTrue(harness.surfaces[0].closed)
-        val listAll = harness.controller.command("com.example.a", "list", JSONObject()) as JSONArray
+        val listAll = harness.controller.command(harness.owner("com.example.a"), "list", JSONObject()) as JSONArray
         assertEquals(0, listAll.length())
     }
 
@@ -282,7 +289,7 @@ class ToolPkgFloatingWindowControllerTest {
         for (invalid in listOf(15, 4097)) {
             try {
                 harness.controller.command(
-                    "com.example.plugin", "open",
+                    harness.owner("com.example.plugin"), "open",
                     JSONObject()
                         .put("id", "w$invalid")
                         .put("route", "demo")
@@ -294,7 +301,7 @@ class ToolPkgFloatingWindowControllerTest {
             }
         }
         harness.controller.command(
-            "com.example.plugin", "open",
+            harness.owner("com.example.plugin"), "open",
             JSONObject()
                 .put("id", "ok")
                 .put("route", "demo")
@@ -312,23 +319,82 @@ class ToolPkgFloatingWindowControllerTest {
         assertEquals("replaced", merged.get("b"))
     }
 
+    @Test fun revokeClosesHiddenAndVisibleWindowsWithoutWaitingForAudit() {
+        val h = Harness("demo", "other")
+        val old = h.owner("demo")
+        val posts = mutableListOf<ToolPkgRuntimeOwner>()
+        repeat(2) { old.watchWindows { posts.add(it) } }
+        h.open("demo", "pen")
+        h.open("demo", "panel")
+        h.open("other", "pen")
+        val id = JSONObject().put("id", "pen")
+        h.controller.command(old, "hide", id)
+        repeat(2) { old.revoke() }
+        assertEquals(listOf(old), posts)
+        assertThrows(IllegalStateException::class.java) { old.watchWindows { fail() } }
+        assertThrows(IllegalStateException::class.java) { h.controller.command(old, "show", id) }
+        assertThrows(IllegalStateException::class.java) {
+            h.controller.command(old, "set", JSONObject().put("id", "pen").put("content", JSONObject().put("route", "demo")))
+        }
+        // 新容器先打开同名窗口，迟到的旧清理任务也不能关闭它。
+        val fresh = ToolPkgRuntimeOwner("demo")
+        h.controller.command(fresh, "open", JSONObject().put("id", "pen").put("route", "demo"))
+        repeat(2) { h.controller.closeRevoked(posts.single()) }
+        assertEquals(listOf(1, 1, 0, 0), h.surfaces.map { it.closeCount })
+        assertTrue(h.controller.surface(fresh, id, true) === h.surfaces.last())
+        assertTrue(h.controller.surface(h.owner("other"), id, true) === h.surfaces[2])
+    }
+
+    @Test fun staleGeometryAndFocusAreRejectedAfterReopen() {
+        val h = Harness("demo")
+        val owner = h.owner("demo")
+        val request = JSONObject().put("id", "pen")
+        h.open("demo", "pen")
+        val old = h.surfaces.single()
+        h.controller.command(owner, "close", request)
+        h.open("demo", "pen")
+        h.controller.reportGeometry(owner, h.surfaces.last(), 10, 20)
+        h.controller.reportGeometry(owner, old, 80, 90)
+        val info = (h.controller.command(owner, "list", JSONObject()) as JSONArray).getJSONObject(0)
+        assertEquals(10, info.getJSONObject("options").getInt("x"))
+        assertThrows(IllegalStateException::class.java) {
+            h.controller.command(owner, "close", request, expectedSurface = old)
+        }
+        assertFalse(h.surfaces.last().closed)
+    }
+
+    @Test fun revokeWhileOpeningDiscardsTheResult() {
+        val owner = ToolPkgRuntimeOwner("demo")
+        val surface = FakeSurface("pen")
+        val controller = ToolPkgFloatingWindowController(
+            surfaceFactory = ToolPkgFloatingWindowSurfaceFactory { _, _, _, _, _ -> owner.revoke(); surface },
+            capabilitiesProvider = { JSONObject() }, requestPermissionAction = { false },
+            enabledOwnersProvider = { setOf("demo") },
+        )
+        assertThrows(IllegalStateException::class.java) {
+            controller.command(owner, "open", JSONObject().put("id", "pen").put("route", "demo"))
+        }
+        assertEquals(1, surface.closeCount)
+        assertFalse(controller.hasWindows())
+    }
+
     @Test fun captureSurfaceRequiresOwnerAndVisibleWindow() {
         val h = Harness("demo")
         val request = JSONObject().put("id", "win")
         h.open("demo", "win")
-        assertTrue(h.controller.surface("demo", request, true) === h.surfaces.single())
-        assertTrue(runCatching { h.controller.surface("other", request, true) }.isFailure)
-        h.controller.command("demo", "hide", request)
-        assertNull(h.controller.surface("demo", request, true))
-        h.controller.command("demo", "close", request)
-        assertTrue(runCatching { h.controller.surface("demo", request, false) }.isFailure)
+        assertTrue(h.controller.surface(h.owner("demo"), request, true) === h.surfaces.single())
+        assertTrue(runCatching { h.controller.surface(h.owner("other"), request, true) }.isFailure)
+        h.controller.command(h.owner("demo"), "hide", request)
+        assertNull(h.controller.surface(h.owner("demo"), request, true))
+        h.controller.command(h.owner("demo"), "close", request)
+        assertTrue(runCatching { h.controller.surface(h.owner("demo"), request, false) }.isFailure)
     }
 
     @Test fun setSerializesUpdatesWithoutRequestingOrEscalatingPermissions() {
         val h = Harness("demo")
         val content = JSONObject().put("route", "panel")
         val request = JSONObject().put("id", "same").put("content", content)
-        fun set() = h.controller.command("demo", "set", request)
+        fun set() = h.controller.command(h.owner("demo"), "set", request)
         h.granted = false
         assertEquals("permission_required", set())
         assertTrue(h.surfaces.isEmpty())
@@ -338,7 +404,7 @@ class ToolPkgFloatingWindowControllerTest {
         assertTrue(h.surfaces.isEmpty())
         content.remove("applicationOnly")
         assertEquals("shown", set())
-        h.controller.command("demo", "hide", request)
+        h.controller.command(h.owner("demo"), "hide", request)
         content.put("state", JSONObject().put("counter", 1))
         assertEquals("shown", set())
         assertEquals(1, h.surfaces.single().shown)

@@ -559,9 +559,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     internal fun acquireToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
-        return toolPkgManager.acquireToolPkgExecutionEngine(contextKey, containerPackageName)
+        return toolPkgManager.acquireToolPkgExecutionEngine(contextKey, containerPackageName, expectedOwner)
     }
 
     internal fun findToolPkgExecutionEngine(contextKey: String): JsEngine? {

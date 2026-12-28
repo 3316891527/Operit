@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.packTool.floating
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
+
 import org.json.JSONObject
 
 /**
@@ -33,9 +35,9 @@ interface ToolPkgFloatingWindowSurface {
 }
 
 /** 打开新窗口的工厂；route 未注册时抛错且不产生任何窗口。 */
-fun interface ToolPkgFloatingWindowSurfaceFactory {
+internal fun interface ToolPkgFloatingWindowSurfaceFactory {
     fun open(
-        owner: String,
+        owner: ToolPkgRuntimeOwner,
         id: String,
         route: String,
         options: ToolPkgFloatingWindowOptions,

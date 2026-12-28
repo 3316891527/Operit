@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.packTool.business
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -23,7 +24,8 @@ internal class ToolPkgBusinessHost(
     private val context: Context,
     private val handler: AIToolHandler,
     owner: String,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    private val windowOwner: ToolPkgRuntimeOwner?,
 ) {
     private companion object {
         // 现有权限系统同一时刻只能持有一个询问回调，避免并发插件互相覆盖。
@@ -155,7 +157,9 @@ internal class ToolPkgBusinessHost(
         "media" -> ToolPkgBusinessMedia.register(args)
         "window.list", "window.focus" -> {
             permit(if (op == "window.list") "list_windows" else "focus_window")
-            com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost.current.windows(paths.owner, op, args)
+            val caller = checkNotNull(windowOwner)
+            check(caller.active)
+            com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost.current.windows(caller, op, args)
         }
         "page.save" -> com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost.current.saveFile(args)
         "display" -> context.resources.displayMetrics.let { JSONObject().put("width", it.widthPixels).put("height", it.heightPixels) }

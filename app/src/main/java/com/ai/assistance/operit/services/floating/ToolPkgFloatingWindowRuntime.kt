@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.services.floating
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -39,20 +40,20 @@ object ToolPkgFloatingWindowRuntime {
     internal val v2Commands = setOf("set", "record", "captureCameraFrame", "recordingLevel", "recordingHasSpeech",
         "finishRecording", "cancelRecording", "setFullscreen")
 
-    internal suspend fun capture(context: Context, owner: String, op: String, args: JSONObject): JSONObject? {
-        check(owner in enabledOwners())
+    internal suspend fun capture(context: Context, owner: ToolPkgRuntimeOwner, op: String, args: JSONObject): JSONObject? {
+        check(owner.active && owner.packageName in enabledOwners())
         val controller = obtainController(context.applicationContext)
         val session = controller.surface(owner, args, true) as? ToolPkgFloatingWindowSession ?: return null
         val value = if (op == "record") session.media.record(args.optJSONObject("options") ?: JSONObject())
             else session.media.frame()
-        if (owner !in enabledOwners() || controller.surface(owner, args, true) !== session) return null
+        if (!owner.active || owner.packageName !in enabledOwners() || controller.surface(owner, args, true) !== session) return null
         return value
     }
 
     /** 只枚举应用自身任务及调用包的活浮窗；不通过 shell 获取其他应用窗口。 */
-    internal suspend fun nativeWindows(owner: String, op: String, args: JSONObject): JSONObject =
+    internal suspend fun nativeWindows(owner: ToolPkgRuntimeOwner, op: String, args: JSONObject): JSONObject =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            check(owner in enabledOwners())
+            check(owner.active && owner.packageName in enabledOwners())
             val context = com.ai.assistance.operit.core.application.OperitApplication.instance.applicationContext
             val activity = com.ai.assistance.operit.core.application.ActivityLifecycleManager.getCurrentActivity()
             @Suppress("DEPRECATION")
@@ -84,17 +85,17 @@ object ToolPkgFloatingWindowRuntime {
                     rows.put(row)
                 }
                 for ((key, session) in surfaces) rows.put(session.snapshot().put("windowId", key)
-                    .put("title", session.id).put("packageName", owner))
+                    .put("title", session.id).put("packageName", owner.packageName))
                 return@withContext JSONObject().put("windows", rows)
             }
             val target = if (args.isNull("window_id")) null else args.getString("window_id")
             require(target == null || tasks.containsKey(target) || surfaces.containsKey(target))
             for ((key, session) in surfaces) {
                 if (key == target) {
-                    controller.command(owner, "show", JSONObject().put("id", session.id))
+                    controller.command(owner, "show", JSONObject().put("id", session.id), expectedSurface = session)
                     session.focus(true)
                 } else if (args.optBoolean("close_windows")) {
-                    controller.command(owner, "close", JSONObject().put("id", session.id))
+                    controller.command(owner, "close", JSONObject().put("id", session.id), expectedSurface = session)
                 } else session.focus(false)
             }
             if (target != null) tasks[target]?.moveToFront()
@@ -108,9 +109,9 @@ object ToolPkgFloatingWindowRuntime {
     /**
      * 执行悬浮窗命令，返回可直接放进 JS 桥接信封的值。
      */
-    internal fun command(engineContext: Context, owner: String, operation: String, argsJson: String): Any? {
+    internal fun command(engineContext: Context, owner: ToolPkgRuntimeOwner, operation: String, argsJson: String): Any? {
         val appContext = engineContext.applicationContext
-        check(owner in enabledOwners()) { "Floating window owner is not enabled" }
+        check(owner.active && owner.packageName in enabledOwners()) { "Floating window owner is not enabled" }
         val controller = obtainController(appContext)
         val args = if (argsJson.isBlank()) JSONObject() else JSONObject(argsJson)
         if (operation in v2Commands && operation != "set") {
@@ -127,12 +128,17 @@ object ToolPkgFloatingWindowRuntime {
         val content = if (operation == "set") args.optJSONObject("content") else args.takeIf { operation == "open" }
         val fill = content?.takeIf { it.has("fill") }?.getBoolean("fill")
         if (fill != null) requireNotNull(content).remove("fill")
+        if (operation == "open" || operation == "set") owner.watchWindows(::postClose)
         val result = controller.command(owner, operation, args)
         if (fill != null && (operation == "open" || result == "shown")) {
             (controller.surface(owner, args, false) as ToolPkgFloatingWindowSession).fullscreen(fill)
         }
         scheduleAudit(controller)
         return result
+    }
+
+    private fun postClose(owner: ToolPkgRuntimeOwner) {
+        enqueue { controllerInstance?.closeRevoked(owner) }
     }
 
     private fun obtainController(appContext: Context): ToolPkgFloatingWindowController {
@@ -148,9 +154,9 @@ object ToolPkgFloatingWindowRuntime {
                     routeId = route,
                     options = options,
                     state = state,
-                    onGeometryChanged = { x, y ->
+                    onGeometryChanged = { surface, x, y ->
                         enqueue {
-                            controllerInstance?.reportGeometry(owner, id, x, y)
+                            controllerInstance?.reportGeometry(owner, surface, x, y)
                         }
                     },
                 )
@@ -209,7 +215,7 @@ object ToolPkgFloatingWindowRuntime {
 
     /**
      * 有窗口存在时启动周期审计（对齐 Operit2 的 5 秒 reconcile），
-     * 最后一个窗口关闭后自然停止。暂不订阅包目录变更事件，最坏延迟一个周期。
+     * 最后一个窗口关闭后自然停止。容器撤销另外入队，不等待审计。
      */
     private fun scheduleAudit(controller: ToolPkgFloatingWindowController) {
         auditHandler.post {

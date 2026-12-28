@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.packTool.floating
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
+
 import com.ai.assistance.operit.util.logging.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,18 +14,18 @@ import org.json.JSONObject
  * - ID 校验：trim 后 1-128 字符；重复 open 抛错；单插件上限 16 个窗口
  * - update：options 补丁合并 + state 浅合并，不重建 UI 会话
  * - show/hide 保留会话；close 释放会话并注销
- * - 审计：插件被禁用后强制关窗；窗口被外部移除后修剪注册表
+ * - 容器撤销时按实例关窗；周期审计同时修剪外部移除的窗口
  *
  * 纯逻辑，不依赖 Android UI；窗口操作经 [ToolPkgFloatingWindowSurface] 抽象。
  */
-class ToolPkgFloatingWindowController(
+internal class ToolPkgFloatingWindowController(
     private val surfaceFactory: ToolPkgFloatingWindowSurfaceFactory,
     private val capabilitiesProvider: () -> JSONObject,
     private val requestPermissionAction: () -> Boolean,
     private val enabledOwnersProvider: () -> Set<String>,
 ) {
     private class OwnedWindow(
-        val owner: String,
+        val owner: ToolPkgRuntimeOwner,
         val id: String,
         val route: String,
         val surface: ToolPkgFloatingWindowSurface,
@@ -33,7 +35,7 @@ class ToolPkgFloatingWindowController(
     )
 
     private val lock = Any()
-    private val windows = LinkedHashMap<String, OwnedWindow>()
+    private val windows = LinkedHashMap<Pair<ToolPkgRuntimeOwner, String>, OwnedWindow>()
 
     /**
      * 命令入口。
@@ -43,11 +45,22 @@ class ToolPkgFloatingWindowController(
      * 参数非法抛 [IllegalArgumentException]，状态非法（重复 ID、未知窗口、
      * 超上限）抛 [IllegalStateException]。
      */
-    fun command(owner: String, operation: String, args: JSONObject): Any? {
-        if (owner.isBlank()) {
+    fun command(
+        owner: ToolPkgRuntimeOwner,
+        operation: String,
+        args: JSONObject,
+        expectedSurface: ToolPkgFloatingWindowSurface? = null,
+    ): Any? {
+        if (owner.packageName.isBlank()) {
             throw IllegalArgumentException("Missing authenticated window owner")
         }
         return synchronized(lock) {
+            check(owner.active) { "Expired floating window owner" }
+            if (expectedSurface != null) {
+                check(requireOwnedWindow(owner, requireValidId(args)).surface === expectedSurface) {
+                    "Floating window session changed"
+                }
+            }
             when (operation) {
                 "capabilities" -> capabilitiesProvider()
                 "requestPermission" -> requestPermissionAction()
@@ -68,6 +81,17 @@ class ToolPkgFloatingWindowController(
         }
     }
 
+    /** 先从索引中摘除这一代实例，再在窗口队列中释放媒体、视图和引擎。 */
+    fun closeRevoked(owner: ToolPkgRuntimeOwner) {
+        check(!owner.active)
+        val removed = synchronized(lock) {
+            val matches = windows.values.filter { it.owner === owner }
+            matches.forEach { windows.remove(key(owner, it.id)) }
+            matches
+        }
+        removed.forEach(::closeSurfaceQuietly)
+    }
+
     /**
      * 审计：关闭属主已禁用插件的窗口，修剪宿主已不持有的窗口。
      * 返回被强制关闭的数量。生产环境由周期任务与包目录变更触发，
@@ -80,7 +104,7 @@ class ToolPkgFloatingWindowController(
         val iterator = windows.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (entry.value.owner !in enabled) {
+            if (!entry.value.owner.active || entry.value.owner.packageName !in enabled) {
                 closeSurfaceQuietly(entry.value)
                 iterator.remove()
                 closed++
@@ -95,14 +119,15 @@ class ToolPkgFloatingWindowController(
     fun hasWindows(): Boolean = synchronized(lock) { windows.isNotEmpty() }
 
     /** 窗口被拖拽后由宿主回报实际坐标，保持 info().options 与真实位置一致。 */
-    fun reportGeometry(owner: String, id: String, x: Int, y: Int) = synchronized(lock) {
-        windows[key(owner, id)]?.let { window ->
+    fun reportGeometry(owner: ToolPkgRuntimeOwner, surface: ToolPkgFloatingWindowSurface, x: Int, y: Int) {
+        synchronized(lock) {
+            val window = windows[key(owner, surface.id)] ?: return
+            if (!owner.active || window.surface !== surface) return
             window.options = window.options.copy(x = x, y = y)
         }
-        Unit
     }
 
-    private fun listWindows(owner: String): JSONArray {
+    private fun listWindows(owner: ToolPkgRuntimeOwner): JSONArray {
         pruneDeadSurfaces()
         val result = JSONArray()
         for (window in windows.values) {
@@ -114,7 +139,7 @@ class ToolPkgFloatingWindowController(
     }
 
     /** 二代 set 在同一把锁内检查、更新并显示，不把应用内专用窗口变成系统覆盖层。 */
-    private fun setWindow(owner: String, args: JSONObject): String {
+    private fun setWindow(owner: ToolPkgRuntimeOwner, args: JSONObject): String {
         val id = requireValidId(args)
         require(args.has("content"))
         pruneDeadSurfaces()
@@ -140,7 +165,7 @@ class ToolPkgFloatingWindowController(
         return "shown"
     }
 
-    private fun openWindow(owner: String, args: JSONObject): JSONObject {
+    private fun openWindow(owner: ToolPkgRuntimeOwner, args: JSONObject): JSONObject {
         val id = requireValidId(args)
         val route = args.opt("route") as? String
         if (route.isNullOrBlank()) {
@@ -172,11 +197,16 @@ class ToolPkgFloatingWindowController(
             state = state,
             visible = true,
         )
+        // 打开可能等待 JS 和主线程；期间停用时不得发布已经过期的首帧。
+        if (!owner.active) {
+            closeSurfaceQuietly(window)
+            throw IllegalStateException("Expired floating window owner")
+        }
         windows[key] = window
         return windowInfo(window)
     }
 
-    private fun updateWindow(owner: String, args: JSONObject): JSONObject {
+    private fun updateWindow(owner: ToolPkgRuntimeOwner, args: JSONObject): JSONObject {
         val id = requireValidId(args)
         val window = requireOwnedWindow(owner, id)
         val options = ToolPkgFloatingWindowOptions.fromJson(args.optJSONObject("options"))
@@ -196,7 +226,7 @@ class ToolPkgFloatingWindowController(
         return windowInfo(window)
     }
 
-    private fun setVisibility(owner: String, args: JSONObject, visible: Boolean): JSONObject {
+    private fun setVisibility(owner: ToolPkgRuntimeOwner, args: JSONObject, visible: Boolean): JSONObject {
         val id = requireValidId(args)
         val window = requireOwnedWindow(owner, id)
         if (visible) window.surface.show() else window.surface.hide()
@@ -204,7 +234,7 @@ class ToolPkgFloatingWindowController(
         return windowInfo(window)
     }
 
-    private fun closeWindow(owner: String, args: JSONObject) {
+    private fun closeWindow(owner: ToolPkgRuntimeOwner, args: JSONObject) {
         val id = requireValidId(args)
         val window = requireOwnedWindow(owner, id)
         closeSurfaceQuietly(window)
@@ -212,11 +242,12 @@ class ToolPkgFloatingWindowController(
     }
 
     /** 长时录音不能持有控制器锁，否则停止、隐藏或关窗会永远排在它后面。 */
-    internal fun surface(owner: String, args: JSONObject, visibleOnly: Boolean): ToolPkgFloatingWindowSurface? = synchronized(lock) {
+    internal fun surface(owner: ToolPkgRuntimeOwner, args: JSONObject, visibleOnly: Boolean): ToolPkgFloatingWindowSurface? = synchronized(lock) {
+        check(owner.active) { "Expired floating window owner" }
         val window = requireOwnedWindow(owner, requireValidId(args))
         if (visibleOnly && !window.visible) null else window.surface
     }
-    private fun requireOwnedWindow(owner: String, id: String): OwnedWindow {
+    private fun requireOwnedWindow(owner: ToolPkgRuntimeOwner, id: String): OwnedWindow {
         return windows[key(owner, id)]
             ?: throw IllegalStateException("Unknown window owned by this plugin: $id")
     }
@@ -273,7 +304,7 @@ class ToolPkgFloatingWindowController(
         }
     }
 
-    private fun key(owner: String, id: String): String = "$owner\u0000$id"
+    private fun key(owner: ToolPkgRuntimeOwner, id: String) = owner to id
 
     companion object {
         private const val TAG = "ToolPkgFloatWin"

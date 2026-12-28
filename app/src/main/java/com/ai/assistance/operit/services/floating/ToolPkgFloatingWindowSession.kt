@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.services.floating
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,14 +36,17 @@ import org.json.JSONObject
  */
 class ToolPkgFloatingWindowSession private constructor(
     private val context: Context,
-    private val owner: String,
+    private val windowOwner: ToolPkgRuntimeOwner,
     override val id: String,
     private val route: PackageManager.ToolPkgUiRoute,
     initialOptions: ToolPkgFloatingWindowOptions,
     private val initialState: JSONObject,
-    onGeometryChanged: (x: Int, y: Int) -> Unit,
+    onGeometryChanged: (ToolPkgFloatingWindowSession, Int, Int) -> Unit,
 ) : ToolPkgFloatingWindowSurface {
 
+    private val owner = windowOwner.packageName
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val active: Boolean get() = windowOwner.active && !closed.get()
     private val packageManager =
         PackageManager.getInstance(
             context,
@@ -69,10 +73,13 @@ class ToolPkgFloatingWindowSession private constructor(
         }
         jsEngine = packageManager.acquireToolPkgExecutionEngine(
             contextKey = executionContextKey,
-            containerPackageName = route.containerPackageName
+            containerPackageName = route.containerPackageName,
+            expectedOwner = windowOwner,
         )
         try {
+            check(active) { "Expired floating window owner" }
             val raw = jsEngine.executeComposeDslScript(script, buildRuntimeOptions(initialState))
+            check(active) { "Expired floating window owner" }
             val parsed = checkNotNull(ToolPkgComposeDslParser.parseRenderResult(raw)) {
                 "Floating window route failed to render: ${route.routeId}"
             }
@@ -84,7 +91,7 @@ class ToolPkgFloatingWindowSession private constructor(
                 initialOptions = initialOptions,
                 content = { Content() },
                 onVisibilityChanged = media::setVisible,
-                onGeometryChanged = onGeometryChanged,
+                onGeometryChanged = { x, y -> onGeometryChanged(this, x, y) },
             )
         } catch (error: Throwable) {
             releaseEngine()
@@ -99,14 +106,14 @@ class ToolPkgFloatingWindowSession private constructor(
          * 打开一个渲染会话：route 必须是 owner 已注册的 UiRoute（routeId 大小写不敏感，
          * 对齐桌面小组件匹配规则）；任何一步失败都会释放引擎租约并抛错。
          */
-        fun open(
+        internal fun open(
             context: Context,
-            owner: String,
+            owner: ToolPkgRuntimeOwner,
             id: String,
             routeId: String,
             options: ToolPkgFloatingWindowOptions,
             state: JSONObject,
-            onGeometryChanged: (x: Int, y: Int) -> Unit,
+            onGeometryChanged: (ToolPkgFloatingWindowSession, Int, Int) -> Unit,
         ): ToolPkgFloatingWindowSession {
             val packageManager = PackageManager.getInstance(
                 context,
@@ -115,7 +122,7 @@ class ToolPkgFloatingWindowSession private constructor(
             val route = packageManager
                 .getToolPkgUiRoutes(resolveContext = context)
                 .firstOrNull { candidate ->
-                    candidate.containerPackageName == owner &&
+                    candidate.containerPackageName == owner.packageName &&
                         candidate.routeId.equals(routeId, ignoreCase = true)
                 }
                 ?: throw IllegalArgumentException(
@@ -123,7 +130,7 @@ class ToolPkgFloatingWindowSession private constructor(
                 )
             return ToolPkgFloatingWindowSession(
                 context = context,
-                owner = owner,
+                windowOwner = owner,
                 id = id,
                 route = route,
                 initialOptions = options,
@@ -180,6 +187,7 @@ class ToolPkgFloatingWindowSession private constructor(
     override fun hide() = host.hide()
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         try {
             host.close()
         } finally {
@@ -211,6 +219,7 @@ class ToolPkgFloatingWindowSession private constructor(
     }
 
     private fun publishRenderResult(result: ToolPkgComposeDslRenderResult) {
+        if (!active) return
         jsEngine.retainComposeDslActions(result)
         errorMessage = null
         renderResult = result
@@ -220,7 +229,7 @@ class ToolPkgFloatingWindowSession private constructor(
 
     private fun dispatchAction(actionId: String, payload: Any?) {
         val normalizedActionId = actionId.trim()
-        if (normalizedActionId.isBlank()) {
+        if (!active || normalizedActionId.isBlank()) {
             return
         }
         jsEngine.dispatchComposeDslActionAsync(
@@ -228,6 +237,7 @@ class ToolPkgFloatingWindowSession private constructor(
             payload = payload,
             runtimeOptions = buildRuntimeOptions(currentState()),
             onIntermediateResult = { intermediate ->
+                if (!active) return@dispatchComposeDslActionAsync
                 ToolPkgComposeDslParser.parseRenderResult(intermediate)?.let { parsed ->
                     renderResult = parsed
                     errorMessage = null
@@ -238,6 +248,7 @@ class ToolPkgFloatingWindowSession private constructor(
             },
             onComplete = {},
             onError = { error ->
+                if (!active) return@dispatchComposeDslActionAsync
                 errorMessage = "compose_dsl runtime error: $error"
                 AppLogger.e(TAG, "Floating window $id action failed: $error")
             },

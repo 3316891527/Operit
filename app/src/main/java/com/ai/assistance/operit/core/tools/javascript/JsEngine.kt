@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.javascript
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ScriptUiHost
 
 import kotlinx.serialization.json.booleanOrNull
@@ -75,10 +76,13 @@ class JsEngine(private val context: Context) {
     @Volatile
     private var toolPkgJavaBridgeOomMessage: String? = null
 
-    @Volatile private var toolPkgEngineOwner: String? = null
-    internal fun setToolPkgJavaBridgeLogOwner(containerPackageName: String) {
+    @Volatile private var toolPkgRuntimeOwner: ToolPkgRuntimeOwner? = null
+    private val toolPkgEngineOwner: String? get() = toolPkgRuntimeOwner?.packageName
+    internal fun bindToolPkgOwner(owner: ToolPkgRuntimeOwner) {
+        check(toolPkgRuntimeOwner == null)
+        toolPkgRuntimeOwner = owner
+        val containerPackageName = owner.packageName
         // 定时任务可能在工具调用结束后触发。使用运行时所属的容器，并在堆充足时构造日志消息。
-        toolPkgEngineOwner = containerPackageName
         val container = containerPackageName.take(120)
         toolPkgJavaBridgeOomMessage = "Java bridge invocation error (container=$container): OutOfMemoryError"
     }
@@ -1982,9 +1986,10 @@ class JsEngine(private val context: Context) {
             // 通过宿主保存的调用会话确定版本和容器身份。
             val session = resolveExecutionSession(callId)
             val page = if (session == null) retainedBusinessPage(callId) else null
-            val owner = session?.toolPkgContainerName ?: page?.owner
+            val container = session?.toolPkgContainerName ?: page?.owner
+            val owner = toolPkgRuntimeOwner
             val version = session?.toolPkgApiVersion ?: page?.version
-            if (owner.isNullOrBlank() || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion ||
+            if (owner == null || !owner.active || owner.packageName != container || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion ||
                 (operation in ToolPkgFloatingWindowRuntime.v2Commands && ToolPkgApiContract.find(version)?.isV2 != true)) {
                 sendToolPkgStringResult(
                     normalizedCallback,
@@ -2010,6 +2015,8 @@ class JsEngine(private val context: Context) {
                 return
             }
             ToolPkgFloatingWindowRuntime.enqueue {
+                // 命令可能排在停用或页面关闭之后，不能改用同名新容器的身份执行。
+                if (destroyed.get() || composePage.closing || !owner.active) return@enqueue
                 try {
                     val value = ToolPkgFloatingWindowRuntime.command(
                         engineContext = context,
@@ -2715,7 +2722,10 @@ class JsEngine(private val context: Context) {
             if (owner.isNullOrBlank() || destroyed.get()) return null
             return synchronized(businessHosts) {
                 if (destroyed.get()) null else businessHosts.getOrPut(owner) {
-                    ToolPkgBusinessHost(context.applicationContext, toolHandler, owner, engineScope)
+                    ToolPkgBusinessHost(
+                        context.applicationContext, toolHandler, owner, engineScope,
+                        windowOwner = toolPkgRuntimeOwner?.takeIf { it.packageName == owner }
+                    )
                 }
             }
         }

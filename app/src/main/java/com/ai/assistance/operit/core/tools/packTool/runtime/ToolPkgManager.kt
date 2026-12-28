@@ -40,6 +40,8 @@ internal class ToolPkgManager(
         val activeLeases: Int = 0
     )
 
+    // 只在 executionEngineLock 内签发、撤销；不同上下文的正常释放不等于停用包。
+    private val runtimeOwners = mutableMapOf<String, ToolPkgRuntimeOwner>()
     private val executionEngineLock = Any()
     private val executionEngines = ConcurrentHashMap<String, ExecutionEngineEntry>()
     private val destroyed = AtomicBoolean(false)
@@ -99,7 +101,9 @@ internal class ToolPkgManager(
     }
 
     private fun createToolPkgExecutionEngine(containerPackageName: String): JsEngine =
-        createExecutionEngine().also { it.setToolPkgJavaBridgeLogOwner(containerPackageName) }
+        createExecutionEngine().also { engine ->
+            engine.bindToolPkgOwner(runtimeOwners.getOrPut(containerPackageName) { ToolPkgRuntimeOwner(containerPackageName) })
+        }
 
     fun getToolPkgExecutionEngine(
         contextKey: String,
@@ -128,7 +132,8 @@ internal class ToolPkgManager(
 
     fun acquireToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
         val normalizedKey = contextKey.trim()
         val normalizedContainer = containerPackageName.trim()
@@ -137,6 +142,12 @@ internal class ToolPkgManager(
 
         return synchronized(executionEngineLock) {
             check(!destroyed.get()) { "ToolPkg manager already destroyed" }
+            // 浮窗路由解析与申请租约之间可能发生停用或替换，旧命令不能创建新引擎。
+            if (expectedOwner != null) {
+                check(expectedOwner.active && runtimeOwners[normalizedContainer] === expectedOwner) {
+                    "Expired ToolPkg runtime owner"
+                }
+            }
             val entry = executionEngines[normalizedKey]
             if (entry == null) {
                 val createdEntry =
@@ -278,6 +289,9 @@ internal class ToolPkgManager(
                         } else {
                             null
                         }
+                    }.also {
+                        // 先摘除旧租约，避免关窗归还租约时把强制销毁变成普通页面释放。
+                        runtimeOwners.remove(normalizedContainer)?.revoke()
                     }
             }
         removedEntries.forEach { entry ->
@@ -298,6 +312,8 @@ internal class ToolPkgManager(
             synchronized(executionEngineLock) {
                 executionEngines.values.toList().also {
                     executionEngines.clear()
+                    runtimeOwners.values.forEach { owner -> owner.revoke() }
+                    runtimeOwners.clear()
                 }
             }
         entries.forEach { entry -> entry.engine.destroy() }
