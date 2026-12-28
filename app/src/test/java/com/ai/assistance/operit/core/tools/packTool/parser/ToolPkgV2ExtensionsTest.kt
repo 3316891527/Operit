@@ -3,6 +3,7 @@ package com.ai.assistance.operit.core.tools.packTool.parser
 import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
+import com.ai.assistance.operit.util.logging.AppLogger
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -30,10 +31,17 @@ class ToolPkgV2ExtensionsTest {
     }
 
     @Test fun invalidDuplicateAndLegacySlotsFailBeforeDispatch() {
-        val slot = panel("goal", 0)
-        assertTrue(capture(ToolPkgApiContract.FLOATING) { appendV2Extension(slot) } is ToolPkgMainRegistrationParseResult.Failure)
-        assertTrue(capture(ToolPkgApiContract.V201) { repeat(2) { appendV2Extension(slot) } } is ToolPkgMainRegistrationParseResult.Failure)
-        assertTrue(capture(ToolPkgApiContract.V201) { appendV2Extension(slot.replace("above_input", "unknown")) } is ToolPkgMainRegistrationParseResult.Failure)
+        // 负例会记录解析失败；纯 JVM 没有 Android 系统日志，保留真实解析与错误断言。
+        val original = AppLogger.enableSystemLog
+        AppLogger.enableSystemLog = false
+        try {
+            val slot = panel("goal", 0)
+            assertTrue(capture(ToolPkgApiContract.FLOATING) { appendV2Extension(slot) } is ToolPkgMainRegistrationParseResult.Failure)
+            assertTrue(capture(ToolPkgApiContract.V201) { repeat(2) { appendV2Extension(slot) } } is ToolPkgMainRegistrationParseResult.Failure)
+            assertTrue(capture(ToolPkgApiContract.V201) { appendV2Extension(slot.replace("above_input", "unknown")) } is ToolPkgMainRegistrationParseResult.Failure)
+        } finally {
+            AppLogger.enableSystemLog = original
+        }
     }
 
     @Test fun dependencyRequiresAnExactDeclarationAndCompatibleVersion() {
