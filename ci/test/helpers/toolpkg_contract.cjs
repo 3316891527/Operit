@@ -198,4 +198,112 @@ async function replayEffects(host) {
   return { events, values };
 }
 
-module.exports = { effectsHost, replayEffects, kong, namedRoutes, routes, navigation, openPage, replay, replayNamed, kotlinScript, register };
+// 使用双端实际生成的事件标识。输入事件的原生包裹只存在于 Kong 的宿主边界。
+async function replayControls(host, nativeText = false) {
+  const events = [];
+  const context = vm.createContext({ module: { exports: {} }, capture: (key, value) => events.push([key, typeof value, value]) });
+  host.page(context, `
+    module.exports.default = function Screen(ctx) {
+      const { UI } = ctx;
+      const [text, setText] = ctx.useState('text', '');
+      const [checked, toggle] = ctx.useState('checked', false);
+      const [amount, setAmount] = ctx.useState('amount', 0);
+      return UI.ScrollArea({ content: UI.Column({ spacing: 8 }, [
+        [UI.TextField({ value: text, onValueChange: v => { capture('input', v); setText(v); },
+          onSubmitted: v => capture('submit', v), label: UI.Text({ text: 'Name' }),
+          trailingIcon: [null, [UI.Icon({ name: 'Search' })]] }), null],
+        UI.Switch({ checked, onCheckedChange: v => { capture('toggle', v); toggle(v); } }),
+        UI.Slider({ min: 0, max: 1, value: amount, divisions: 4,
+          onValueChange: v => { capture('slide', v); setAmount(v); },
+          onValueChangeFinished: v => capture('finish', v) }),
+        UI.FlowRow({ spacing: 6, content: [UI.Button({ onClick: () => capture('click', text) },
+          UI.Text({ text: text + ':' + checked + ':' + amount }))] }),
+      ]) });
+    };`);
+  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'controls' });
+  const nodes = () => frame.tree.children[0].children;
+  const field = nodes()[0];
+  const tree = [frame.tree.type, frame.tree.children[0].type, ...Array.from(nodes(), n => n.type)];
+  const slots = [field.slots.label[0].props.text, field.slots.trailingIcon[0].props.name];
+  const text = '汉字🙂';
+  async function dispatch(node, name, payload) {
+    const actionId = node.props[name].__actionId;
+    assert.equal(typeof actionId, 'string');
+    frame = await context.__operit_dispatch_compose_dsl_action({ actionId, payload });
+  }
+  if (nativeText) {
+    // Android 输入队列只提交值，按下 IME 确认时仍使用上次实际显示的动作。
+    const response = await context.__operit_dispatch_compose_dsl_action({
+      actionId: field.props.onValueChange.__actionId,
+      payload: { __composeTextFieldPayload: true, __no_render: true, value: text },
+    });
+    assert.equal(response.tree, undefined);
+  } else {
+    await dispatch(field, 'onValueChange', text);
+  }
+  await dispatch(nodes()[0], 'onSubmitted', text);
+  await dispatch(nodes()[1], 'onCheckedChange', true);
+  await dispatch(nodes()[2], 'onValueChange', 0.75);
+  await dispatch(nodes()[2], 'onValueChangeFinished', 0.75);
+  await dispatch(nodes()[3].children[0], 'onClick', null);
+  return { tree, slots, events, result: nodes()[3].children[0].children[0].props.text };
+}
+
+async function replayWindow(host) {
+  const built = [], removed = [];
+  const context = vm.createContext({ module: { exports: {} }, built, removed });
+  host.page(context, `
+    module.exports.default = function List(ctx) {
+      const items = ctx.lazyItems({ key: 'items', itemCount: 10000, itemExtent: 32, initialItemCount: 3 }, i => {
+        built.push(i);
+        ctx.useEffect('row', () => () => { removed.push(i); }, []);
+        return ctx.UI.Text({ text: String(i), key: 'row:' + i });
+      });
+      return ctx.UI.LazyColumn({ ...items });
+    };`);
+  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'list' });
+  const visible = () => Array.from(frame.tree.children, n => n.props.text);
+  const windows = [visible()];
+  for (const [firstIndex, lastIndex] of [[1, 4], [9998, 10000]]) {
+    const actionId = frame.tree.props.viewport.onRangeChanged.__actionId;
+    frame = await context.__operit_dispatch_compose_dsl_action({ actionId, payload: { firstIndex, lastIndex } });
+    windows.push(visible());
+  }
+  return { windows, built, removed };
+}
+
+
+// 这些工厂出现在样本与参考渲染器中，不是公开声明计数的一部分。
+async function replaySampleNodes(host) {
+  const events = [];
+  const context = vm.createContext({ module: { exports: {} }, events });
+  host.page(context, `
+    module.exports.default = function Panel(ctx) {
+      const { UI } = ctx;
+      return UI.Column({}, [
+        UI.OutlinedTextField({ value: '', onValueChange: text => events.push(text) }),
+        UI.SegmentedControl({ value: 'a', options: ['a', { value: 'b', label: 'B' }],
+          onValueChange: value => events.push(value) }),
+        UI.HoverRegion({}, UI.HoverOnly({}, UI.PopupMenu({
+          items: [{ label: 'first' }, { label: 'second', dividerBefore: true }],
+          onSelected: index => events.push(index) }, UI.ActivityDots({ selected: true })))),
+        UI.GradientRule({ startColor: 'outline', endColor: 'surface' }),
+      ]);
+    };`);
+  let frame = await context.__operit_render_compose_dsl({ executionContextKey: 'samples' });
+  const names = [];
+  function visit(node) {
+    names.push(node.type);
+    node.children.forEach(visit);
+  }
+  visit(frame.tree);
+  for (const [indices, key, payload] of [[[0], 'onValueChange', 'draft'], [[1], 'onValueChange', 'b'],
+    [[2, 0, 0], 'onSelected', 1]]) {
+    const node = indices.reduce((parent, index) => parent.children[index], frame.tree);
+    const actionId = node.props[key].__actionId;
+    frame = await context.__operit_dispatch_compose_dsl_action({ actionId, payload });
+  }
+  return { names, events };
+}
+
+module.exports = { replaySampleNodes, replayControls, replayWindow, effectsHost, replayEffects, kong, namedRoutes, routes, navigation, openPage, replay, replayNamed, kotlinScript, register };

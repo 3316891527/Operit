@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const vm = require('node:vm');
-const { effectsHost, replayEffects, kong, namedRoutes, navigation, openPage, replay, replayNamed, routes, kotlinScript } = require('./helpers/toolpkg_contract.cjs');
+const { replaySampleNodes, replayControls, replayWindow, effectsHost, replayEffects, kong, namedRoutes, navigation, openPage, replay, replayNamed, routes, kotlinScript } = require('./helpers/toolpkg_contract.cjs');
 
 const sidebar = `
   module.exports.openPanel = async function openPanel(event) {
@@ -340,4 +340,77 @@ test('异步页面逆序完成时，较早开始的页面树不会得到更新�
   assert.equal(second.tree.props.text, '1');
   assert.ok(first.__composeActions.generation < second.__composeActions.generation);
   page.close();
+});
+
+
+test('节点的默认内容、嵌套数组、具名插槽及三类输入保持其身份', async () => {
+  const result = await replayControls(effectsHost(), true);
+  assert.deepEqual(result.slots, ['Name', 'Search']);
+  assert.deepEqual(result.events.map(event => event[1]), ['string', 'string', 'boolean', 'number', 'number', 'string']);
+  assert.equal(result.result, '汉字🙂:true:0.75');
+});
+
+test('大列表跨区间仅构造新进入的行并释放离开的行', async () => {
+  const list = await replayWindow(effectsHost());
+  assert.deepEqual(list.built, [0, 1, 2, 3, 9997, 9998, 9999]);
+  assert.deepEqual(list.removed, [0, 1, 2, 3]);
+  assert.deepEqual(list.windows[2], ['9997', '9998', '9999']);
+});
+
+test('列表从短变长再收缩、空列表与非法区间均有明确边界', () => {
+  const data = { size: 1 };
+  const page = effectRuntime(`
+    const items = ctx.lazyItems({ key: 'rows', itemCount: data.size, itemExtent: 40, initialItemCount: 3 },
+      i => ctx.UI.Text({ text: String(i) }));
+    return ctx.UI.LazyColumn({ ...items });`, { data });
+  assert.equal(page.render().tree.children.length, 1);
+  data.size = 30;
+  const list = page.refresh().tree;
+  assert.equal(list.children.length, 3);
+  const range = list.props.viewport.onRangeChanged.__actionId;
+  const bundle = page.context.__operit_compose_bundle;
+  assert.throws(() => bundle.invokeAction(range, { firstIndex: 2, lastIndex: 1 }), /Invalid Compose lazy/);
+  bundle.invokeAction(range, { firstIndex: 25, lastIndex: 40 });
+  assert.equal(page.refresh().tree.children.length, 5);
+  data.size = 2;
+  assert.equal(page.refresh().tree.props.viewport.firstIndex, 0);
+  data.size = 0;
+  assert.equal(page.refresh().tree.children.length, 0);
+  page.close();
+});
+
+test('一代保留 content 插槽，二代只在没有显式子项时将 content 作为默认内容', () => {
+  const source = `module.exports.default = ctx => ctx.UI.Box({ content: ctx.UI.Text({ text: 'x' }) });`;
+  const legacy = vm.createContext({ module: { exports: {} } });
+  kong().page(legacy, source);
+  const raw = legacy.__operit_render_compose_dsl({}).tree;
+  assert.equal(raw.children.length, 0);
+  assert.equal(raw.slots.content[0].props.text, 'x');
+  const page = effectRuntime(`return ctx.UI.Box({ content: ctx.UI.Text({text: 'x'}) }, [[ctx.UI.Text({text: 'y'})]]);`);
+  const tree = page.render().tree;
+  assert.equal(tree.children[0].props.text, 'y');
+  assert.equal(tree.slots.content[0].props.text, 'x');
+});
+
+test('输入队列暂不重画时，下一次窗口滚动不能复用编辑前的重叠行', async () => {
+  const page = effectRuntime(`
+    const [value, edit] = ctx.useState('input', 'old');
+    const rows = ctx.lazyItems({ key: 'draft', itemCount: 10, initialItemCount: 2, itemExtent: 40 },
+      i => ctx.UI.Text({ text: value + ':' + i }));
+    return ctx.UI.Column({}, [ctx.UI.TextField({ value, onValueChange: edit }), ctx.UI.LazyColumn(rows)]);`);
+  const [field, list] = page.render().tree.children;
+  const dispatch = page.context.__operit_dispatch_compose_dsl_action;
+  await dispatch({ actionId: field.props.onValueChange.__actionId,
+    payload: { __composeTextFieldPayload: true, __no_render: true, value: '汉字🙂' } });
+  const next = await dispatch({ actionId: list.props.viewport.onRangeChanged.__actionId,
+    payload: { firstIndex: 1, lastIndex: 3 } });
+  assert.deepEqual(Array.from(next.tree.children[1].children, row => row.props.text), ['汉字🙂:1', '汉字🙂:2']);
+  page.close();
+});
+
+test('样本额外节点区分选项值、菜单原始索引及输入字符串', async () => {
+  const sample = await replaySampleNodes(effectsHost());
+  assert.deepEqual(sample.names, ['Column', 'OutlinedTextField', 'SegmentedControl', 'HoverRegion',
+    'HoverOnly', 'PopupMenu', 'ActivityDots', 'GradientRule']);
+  assert.deepEqual(sample.events, ['draft', 'b', 1]);
 });

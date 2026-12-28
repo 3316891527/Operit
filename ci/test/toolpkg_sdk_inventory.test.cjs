@@ -1,11 +1,11 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { inspect, compare, directCalls, samplePackages } = require('../script/toolpkg_sdk_inventory.cjs');
+const { inspect, compare, directCalls, samplePackages, rendererIndex } = require('../script/toolpkg_sdk_inventory.cjs');
 
 function folder(t) {
   const root = mkdtempSync(path.join(tmpdir(), 'toolpkg-fixture-'));
@@ -65,4 +65,39 @@ test('一个包内跨文件去重；无主脚本的主题包仍保留在清单�
   assert.deepEqual([b.main, b.themes, b.files], [null, 1, 0]);
   put('c/manifest.json', JSON.stringify({ toolpkg_id: 'a' }));
   assert.throws(() => samplePackages(root, paths), /重复/);
+});
+
+test('按声明身份识别 ctx 的 UI 解构、重命名和常量，排除同名参数及不可靠绑定', () => {
+  const source = `
+    const { UI, UI: View } = ctx;
+    const Local = ctx.UI;
+    UI.FlowRow({}); View?.ScrollArea({}); Local['Slider']({});
+    function other(UI) { UI.NotAComponent(); }
+    { const View = factory(); View.Hidden(); }
+    { const { UI: Foreign } = object; Foreign.Unknown(); }
+    let mutable = ctx.UI; mutable.Other();
+    UI[key](); const { UI: Maybe = factory() } = ctx; Maybe.X();
+  `;
+  for (const file of ['src/ui.ts', 'nested/main.js']) {
+    assert.deepEqual(directCalls(source, file), ['ctx.UI.FlowRow', 'ctx.UI.ScrollArea', 'ctx.UI.Slider']);
+  }
+});
+
+test('分派索引分别定位生成表、内部适配器和宿主分支；不把脚本可以构造的节点当作已渲染', () => {
+  const dir = path.resolve(__dirname, '../../app/src/main/java/com/ai/assistance/operit/ui/common/composedsl');
+  const kt = name => readFileSync(path.join(dir, name + '.kt'), 'utf8');
+  const flutter = `const _composeNodeTypes = <String, String>{
+    'text': 'Text',
+    'scrollarea': 'ScrollArea',
+    'webview': 'WebView',
+    'popupmenu': 'PopupMenu',
+    'unknownhost': 'UnknownHost',
+  };`;
+  const table = rendererIndex(kt('ToolPkgComposeDslGeneratedRegistry'), kt('ComposeDslAdditionalRenderers'),
+    kt('ToolPkgComposeDslScreen'), flutter);
+  assert.match(table.Text, /^ToolPkgComposeDslGeneratedRegistry\.kt:\d+$/);
+  assert.match(table.ScrollArea, /^ComposeDslAdditionalRenderers\.kt:\d+$/);
+  assert.match(table.PopupMenu, /^ComposeDslAdditionalRenderers\.kt:\d+$/);
+  assert.match(table.WebView, /^ToolPkgComposeDslScreen\.kt:\d+$/);
+  assert.equal(table.UnknownHost, null);
 });

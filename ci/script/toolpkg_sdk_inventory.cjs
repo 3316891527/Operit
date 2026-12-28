@@ -119,6 +119,33 @@ function directCalls(code, filename) {
   const file = ts.createSourceFile(filename, code, ts.ScriptTarget.Latest);
   if (file.parseDiagnostics.length) throw new Error(`${filename}: ${file.parseDiagnostics[0].messageText}`);
   const found = new Set();
+  // 单文件绑定只用于识别局部 const 的声明身份，不解析导入，也不读取其它文件。
+  let checker;
+  function uiAlias(identifier) {
+    if (!checker) {
+      const host = {
+        getSourceFile: name => name === filename ? file : undefined,
+        getDefaultLibFileName: () => '', getCurrentDirectory: () => '', getCanonicalFileName: name => name,
+        useCaseSensitiveFileNames: () => true, getNewLine: () => '\n', fileExists: name => name === filename,
+        readFile: name => name === filename ? code : undefined, writeFile() {},
+      };
+      checker = ts.createProgram([filename], { noLib: true, noResolve: true, allowJs: true, types: [] }, host).getTypeChecker();
+    }
+    const declaration = checker.getSymbolAtLocation(identifier)?.valueDeclaration;
+    if (!declaration) return false;
+    let variable = declaration;
+    if (ts.isBindingElement(declaration)) {
+      if (!ts.isObjectBindingPattern(declaration.parent) || declaration.dotDotDotToken || declaration.initializer ||
+          (declaration.propertyName ?? declaration.name).text !== 'UI') return false;
+      variable = declaration.parent.parent;
+    }
+    if (!ts.isVariableDeclaration(variable) || !ts.isVariableDeclarationList(variable.parent) ||
+        !(variable.parent.flags & ts.NodeFlags.Const) || !variable.initializer) return false;
+    const value = variable.initializer;
+    if (variable !== declaration) return ts.isIdentifier(value) && value.text === 'ctx';
+    return ts.isPropertyAccessExpression(value) && value.name.text === 'UI' &&
+      ts.isIdentifier(value.expression) && value.expression.text === 'ctx';
+  }
   function callee(expr) {
     const names = [];
     while (ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) {
@@ -127,8 +154,13 @@ function directCalls(code, filename) {
       else return;
       expr = expr.expression;
     }
-    if (!ts.isIdentifier(expr) || !names.length || !['Tools', 'tools', 'ToolPkg', 'ctx'].includes(expr.text)) return;
-    found.add([expr.text === 'tools' ? 'Tools' : expr.text, ...names.reverse()].join('.'));
+    if (!ts.isIdentifier(expr) || !names.length) return;
+    const root = expr.text;
+    if (['Tools', 'tools', 'ToolPkg', 'ctx'].includes(root)) {
+      found.add([root === 'tools' ? 'Tools' : root, ...names.reverse()].join('.'));
+    } else if (uiAlias(expr)) {
+      found.add(['ctx.UI', ...names.reverse()].join('.'));
+    }
   }
   function scan(node) {
     if (ts.isCallExpression(node)) callee(node.expression);
@@ -156,6 +188,40 @@ function samplePackages(root, paths) {
   return packages;
 }
 
+// 只登记源码中的分派入口。这里不解析 Kotlin/Dart 表达式，更不能据此断言属性和手势等价。
+function rendererIndex(generated, additional, screen, flutter) {
+  const tokens = new Map();
+  const token = name => name.trim().toLowerCase().replace(/[-_]/g, '');
+  function record(name, source, index) {
+    const key = token(name);
+    assert.ok(!tokens.has(key), `重复的渲染入口：${name}`);
+    tokens.set(key, `${source}:${index + 1}`);
+  }
+  for (const [file, source] of [['ToolPkgComposeDslGeneratedRegistry.kt', generated], ['ComposeDslAdditionalRenderers.kt', additional]]) {
+    source.split('\n').forEach((line, index) => {
+      const entry = /^\s*normalizeToken\("(\w+)"\) to \{/.exec(line);
+      if (entry) record(entry[1], file, index);
+    });
+  }
+  const split = screen.split('\n');
+  const start = split.findIndex(line => line.startsWith('internal fun renderComposeDslNode('));
+  const end = split.findIndex((line, index) => index > start && line.includes('val renderer = composeDslGeneratedNodeRendererRegistry['));
+  assert.ok(start >= 0 && end > start && split.slice(start, end).some(line => line.includes('composeDslAdditionalRenderers[')),
+    '无法确认 Compose 主分派路径');
+  for (let i = start; i < end; i++) {
+    const entry = /^\s*if \(normalizedType == "(\w+)"\) \{/.exec(split[i]);
+    if (entry) record(entry[1], 'ToolPkgComposeDslScreen.kt', i);
+  }
+  const table = flutter.split('const _composeNodeTypes =')[1]?.split('};')[0];
+  assert.ok(table, '未找到参考渲染器的节点表');
+  const result = new Map();
+  for (const [, key, name] of table.matchAll(/^\s*'(\w+)': '(\w+)',?\s*$/gm)) {
+    assert.equal(token(name), key, `请核对参考节点名 ${name}`);
+    result.set(name, tokens.get(key) ?? null);
+  }
+  for (const name of ['Text', 'ScrollArea', 'WebView']) assert.ok(result.get(name), `缺少渲染索引 ${name}`);
+  return sorted(result);
+}
 function inventory(repository) {
   assert.equal(ts.version, '5.9.3', '需要安装仓库锁定的 TypeScript');
   const git = (...args) => execFileSync('git', ['--no-replace-objects', '-C', repository, ...args],
@@ -170,6 +236,12 @@ function inventory(repository) {
     execFileSync('tar', ['-xf', archive, '-C', root]);
     const kongGit = (...args) => execFileSync('git', ['-C', path.resolve(__dirname, '../..'), ...args], { encoding: 'utf8' }).trim();
     const kongTypesTree = kongGit('rev-parse', 'HEAD:plugins/examples/types');
+    const uiRoot = 'app/src/main/java/com/ai/assistance/operit/ui/common/composedsl';
+    const kongUiTree = kongGit('rev-parse', `HEAD:${uiRoot}`);
+    const ui = name => kongGit('show', `${kongUiTree}:${name}.kt`);
+    const flutter = git('show', `${revision}:apps/flutter/app/lib/ui/features/packages/screens/compose_dsl/render_models.dart`);
+    const renderers = rendererIndex(ui('ToolPkgComposeDslGeneratedRegistry'), ui('ComposeDslAdditionalRenderers'),
+      ui('ToolPkgComposeDslScreen'), flutter);
     kongGit('archive', '--format=tar', '--output=' + archive, '--prefix=kong/', kongTypesTree);
     execFileSync('tar', ['-xf', archive, '-C', root]);
     const kong = inspect(path.join(root, 'kong'));
@@ -186,7 +258,7 @@ function inventory(repository) {
       }
     }
     return {
-      revision, kongTypesTree, typescript: ts.version, kong, v200, v201, samples, usage: sorted(usage),
+      revision, kongTypesTree, kongUiTree, renderers, typescript: ts.version, kong, v200, v201, samples, usage: sorted(usage),
       comparisons: { kongTo200: compare(kong, v200), kongTo201: compare(kong, v201), v200To201: compare(v200, v201) },
     };
   } finally {
@@ -198,4 +270,4 @@ if (require.main === module) {
   if (process.argv.length !== 3) throw new Error('请提供本地 Operit2 仓库路径');
   console.log(JSON.stringify(inventory(path.resolve(process.argv[2]))));
 }
-module.exports = { inspect, compare, directCalls, samplePackages };
+module.exports = { inspect, compare, directCalls, samplePackages, rendererIndex };

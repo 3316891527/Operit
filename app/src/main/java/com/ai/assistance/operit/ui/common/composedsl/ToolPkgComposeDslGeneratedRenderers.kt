@@ -633,6 +633,9 @@ internal fun renderTextFieldNode(
                     )
                 }
             } else null,
+        enabled = props.bool("enabled", true),
+        keyboardOptions = composeDslKeyboardOptions(props),
+        keyboardActions = composeDslKeyboardActions(props) { id -> onAction(id, textFieldValue.text) },
         singleLine = props.bool("singleLine", false),
         minLines = props.int("minLines", 1),
         maxLines = props.int("maxLines", if (props.bool("singleLine", false)) 1 else Int.MAX_VALUE),

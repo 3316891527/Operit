@@ -298,6 +298,10 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                 var effects = supportsPageEffects() ? createPageEffects() : null;
                 var disposed = false;
                 var commands = 0;
+                var viewportActions = effects ? new WeakSet() : null;
+                var viewportPass = false;
+                // 输入队列可以只同步状态而不重画；下次滚动前仍须刷新重叠的行。
+                var contentInvalidated = false;
                 var pendingFrame = false;
                 function requestIdleFrame() {
                     if (!pendingFrame || commands !== 0 || disposed) return;
@@ -332,6 +336,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     actionContextId: 'compose_' + Date.now() + '_' + Math.random().toString(36).slice(2),
                     renderActionIds: {},
                     renderSequence: 0,
+                    contentRevision: 0,
                     acknowledgedRenderSequence: 0,
                     stateChangeListeners: [],
                     stateChangeScheduled: false,
@@ -352,6 +357,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
 
                 function notifyStateChanged() {
                     runtime.stateDirty = true;
+                    contentInvalidated = true;
                     if (runtime.stateChangeScheduled) {
                         return;
                     }
@@ -445,6 +451,11 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     for (var key in rawProps) {
                         if (Object.prototype.hasOwnProperty.call(rawProps, key)) {
                             var rawValue = rawProps[key];
+                            // 二代未显式给出第二参数时，content 属于默认子树而非命名插槽。
+                            if (effects && key === 'content' && children === undefined) {
+                                children = rawValue;
+                                continue;
+                            }
                             var slotChildren = normalizeSlotChildren(rawValue);
                             if (slotChildren.length > 0) {
                                 normalizedSlots[key] = slotChildren;
@@ -453,7 +464,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                             normalizedProps[key] = normalizePropValue(rawValue, true);
                         }
                     }
-                    var normalizedChildren = normalizeChildren(children);
+                    var normalizedChildren = effects ? normalizeSlotChildren(children) : normalizeChildren(children);
                     return {
                         __composeNode: true,
                         type: String(type || ''),
@@ -468,6 +479,41 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                     return name;
                 }
 
+                // 仅创建宿主请求的区间。每一行持有独立的效果与动作，离开窗口时由组合清理。
+                function lazyItems(spec, build) {
+                    var count = spec.itemCount, extent = spec.itemExtent, size = spec.initialItemCount;
+                    if (typeof spec.key !== 'string' || !spec.key || typeof build !== 'function' ||
+                        !Number.isInteger(count) || count < 0 || !Number.isInteger(size) || size < 1 ||
+                        !Number.isFinite(extent) || extent <= 0) {
+                        throw new TypeError('Invalid Compose lazy item options');
+                    }
+                    var slot = 'compose:lazy:' + spec.key;
+                    var ref = useRef(slot, { start: 0, end: size });
+                    var start = Math.min(ref.current.start, Math.max(0, count - size));
+                    var end = Math.min(count, Math.max(start, ref.current.end,
+                        ref.current.count === count ? start : start + size));
+                    ref.current = { start: start, end: end, count: count };
+                    var rows = [];
+                    for (let i = start; i < end; i++) {
+                        rows.push(effects.memo('compose:lazy-item:' + spec.key + ':' + i,
+                            function() { return build(i); }, [runtime.contentRevision, count, extent, spec.variableExtent === true]));
+                    }
+                    function onRangeChanged(range) {
+                        if (!range || !Number.isInteger(range.firstIndex) || !Number.isInteger(range.lastIndex) ||
+                            range.firstIndex < 0 || range.firstIndex > range.lastIndex) {
+                            throw new TypeError('Invalid Compose lazy item range');
+                        }
+                        var total = ref.current.count;
+                        ref.current = { start: Math.min(total, range.firstIndex), end: Math.min(total, range.lastIndex), count: total };
+                    }
+                    viewportActions.add(onRangeChanged);
+                    return {
+                        content: rows,
+                        viewport: { firstIndex: start, itemCount: count, itemExtent: extent,
+                            variableExtent: spec.variableExtent === true, contentRevision: runtime.contentRevision,
+                            onRangeChanged: onRangeChanged }
+                    };
+                }
                 function useState(key, initialValue) {
                     var stateKey = String(key || '').trim();
                     if (!stateKey) {
@@ -1020,6 +1066,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
 
                 if (effects) {
                     ctx.useEffect = effects.effect;
+                    ctx.lazyItems = lazyItems;
                     ctx.useMemo = effects.memo;
                 }
                 return {
@@ -1039,6 +1086,9 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         if (!effects) return entry(ctx);
                         pendingFrame = false;
                         runtime.stateDirty = false;
+                        if (!viewportPass || contentInvalidated) runtime.contentRevision += 1;
+                        contentInvalidated = false;
+                        viewportPass = false;
                         return effects.render(function() { return entry(ctx); });
                     },
                     dispose: function() {
@@ -1104,6 +1154,7 @@ internal fun buildComposeDslContextBridgeDefinition(): String {
                         ) {
                             normalizedPayload = normalizedPayload.value;
                         }
+                        if (effects) viewportPass = viewportActions.has(handler);
                         return handler(normalizedPayload);
                     },
                     subscribeStateChange: subscribeStateChange,

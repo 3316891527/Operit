@@ -10,7 +10,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isDeepStrictEqual } = require('node:util');
 const vm = require('node:vm');
-const { effectsHost, replayEffects, kong, namedRoutes, routes, navigation, replay, replayNamed, register, openPage } = require('../test/helpers/toolpkg_contract.cjs');
+const { replaySampleNodes, replayControls, replayWindow, effectsHost, replayEffects, kong, namedRoutes, routes, navigation, replay, replayNamed, register, openPage } = require('../test/helpers/toolpkg_contract.cjs');
 
 const { revision } = require('./toolpkg_reference.cjs');
 const quickSample = 'plugins/packages/buildin/automatic_ui_base';
@@ -209,7 +209,25 @@ async function compare(repository) {
     assert.deepEqual(loaded, { titles: [['正在检查'], ['快速流式', '自动选择', 'fixture-model']], calls: ['mode', 'windows'] });
     assert.deepEqual(failed, { titles: [['正在检查'], ['暂不可用', 'fixture-error']], calls: ['mode', 'windows'] });
     const candidate = effectsHost();
+    const controls = await replayControls(v2);
+    const windowed = await replayWindow(v2);
+    assert.deepEqual(controls, {
+      tree: ['ScrollArea', 'Column', 'TextField', 'Switch', 'Slider', 'FlowRow'], slots: ['Name', 'Search'],
+      events: [['input', 'string', '汉字🙂'], ['submit', 'string', '汉字🙂'], ['toggle', 'boolean', true],
+        ['slide', 'number', 0.75], ['finish', 'number', 0.75], ['click', 'string', '汉字🙂']],
+      result: '汉字🙂:true:0.75',
+    });
+    assert.deepEqual(windowed, { windows: [['0', '1', '2'], ['1', '2', '3'], ['9997', '9998', '9999']],
+      built: [0, 1, 2, 3, 9997, 9998, 9999], removed: [0, 1, 2, 3] });
+    const samples = await replaySampleNodes(v2);
+    assert.deepEqual(samples, {
+      names: ['Column', 'OutlinedTextField', 'SegmentedControl', 'HoverRegion', 'HoverOnly', 'PopupMenu', 'ActivityDots', 'GradientRule'],
+      events: ['draft', 'b', 1],
+    });
     const checks = [
+      ['sample-components', samples, await replaySampleNodes(candidate)],
+      ['slots-and-controls', controls, await replayControls(candidate, true)],
+      ['lazy-window', windowed, await replayWindow(candidate)],
       ['effect-lifecycle', lifecycle, await replayEffects(candidate)],
       ['official-quick-success', loaded, await quickPage(candidate, quick, false)],
       ['official-quick-failure', failed, await quickPage(candidate, quick, true)],

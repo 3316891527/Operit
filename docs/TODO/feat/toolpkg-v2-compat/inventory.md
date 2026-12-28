@@ -12,14 +12,22 @@ node --test ci/test/toolpkg_sdk_inventory.test.cjs
 node ci/script/toolpkg_sdk_inventory.cjs "$OPERIT2_REPO" > "$REPORT_DIR/sdk.json"
 ```
 
-`OPERIT2_REPO` 是本地 Operit2 仓库，`REPORT_DIR` 为已存在的仓库外目录。Kong 使用 `HEAD:plugins/examples/types` 的 Git 树而非未提交的工作区。报告写明两端输入和编译器版本，CI 的声明回归不依赖外部仓库。生成报告不提交。
+`OPERIT2_REPO` 是本地 Operit2 仓库，`REPORT_DIR` 为已存在的仓库外目录。Kong 的声明和渲染入口分别取自 `HEAD:plugins/examples/types` 和 `HEAD` 的 `ui/common/composedsl` 目录树，不读取未提交的实现。报告写明两端输入和编译器版本，CI 的声明回归不依赖外部仓库。生成报告不提交。
 
 ## 读报告
 
 - `kong`、`v200`、`v201` 各含 `calls` 和 `definitions`。前者按具名可调用路径聚合全部重载，记录声明位置；合成签名标记为 `synthetic`。后者按文件和限定名记录类型别名、接口、类及枚举的无注释声明，供追查同名入参和结果的内容变化。
 - 取全局声明中的可调用值和具名成员，并单列 `ctx`、`ComposeWebViewController`。不把 `tools` 别名、对象原型、动态键、全局对象和任意返回实例展开为独立入口。未枚举的实例方法需要查看对应类型定义。该步骤不是完整的类型检查。
 - `comparisons` 按 Kong → 2.0.0、Kong → 2.0.1、2.0.0 → 2.0.1 生成。`onlyLeft`、`onlyRight` 表示只在一侧声明；`changed` 和 `same` 比较文本，忽略行号，保留重载顺序。参数名变化也可能产生差异；反之，同一签名引用的类型可能已经变化。没有同名声明不等于没有底层实现。
-- `samples` 记录 `plugins/packages` 下两层目录中的每个清单、版本、主入口、主题数、已扫描文件数和直接调用。范围为 `src` 下非声明 TS/TSX 和根目录的 JS 主脚本。`usage` 按路径列出包 ID，每个包只计一次。支持泛型、可选链、字面量下标和 `tools` 别名；未跟踪局部别名、同名遮蔽、动态属性、间接调用或条件分支，不证明运行必然依赖。无脚本包不能当作已兼容。
+- `samples` 记录 `plugins/packages` 下两层目录中的每个清单、版本、主入口、主题数、已扫描文件数和直接调用。范围为 `src` 下非声明 TS/TSX 和根目录的 JS 主脚本。`usage` 按路径列出包 ID，每个包只计一次。支持泛型、可选链、字面量下标和 `tools` 别名；另外按单文件声明身份跟踪 `const { UI } = ctx`、`const { UI: View } = ctx` 和 `const ui = ctx.UI`，不跨文件传播。直接根名仍按拼写识别，其他别名、动态属性、间接调用或条件分支未解析，不证明运行必然依赖。无脚本包不能当作已兼容。
+
+- `kongUiTree` 和 `renderers` 单列源码入口。以固定 Flutter `render_models.dart` 中的 `_composeNodeTypes` 为索引，在 Kong 生成表、额外渲染表与主分派的直接类型分支查找对应名称。值为 Kotlin 文件和行号，`null` 表示未定位到入口。这是针对现有源码格式的静态提取，不是编译分析；格式调整后应复核提取规则。
+
+## 组件复核
+
+固定参考的 2.0.0 / 2.0.1 具名 `ctx.UI` 路径分别为 109 / 110，Kong 对应渲染入口为 108 / 109。共同缺口是 `MediaStage`，本地 `voice_call` 有调用。参考宿主的 121 个登记名中另有 11 个不在 2.0.1 具名路径里：7 个有样本调用并已新增渲染入口，`AsyncImage`、`NavigationBarItem`、`Select`、`Table` 本轮未适配。不能把前 7 个加入声明分母，也不能忽略未声明但实际使用的入口。
+
+修正 UI 常量识别后，`ScrollArea` 和 `FlowRow` 从各 2 个本地包变为各 9 个，`OutlinedTextField` 有 6 个，`Slider` 有 4 个。新增 26 个入口在样本中合计涉及 17 个不同包。`ctx.lazyItems` 见于 `change_review` 和 `character_cards`。这些是源码引用，不是市场频率或通过的插件数。脚本、Android 和整包验证分别见[第五阶段](index.md)。
 
 ## 第一次采样与决策
 

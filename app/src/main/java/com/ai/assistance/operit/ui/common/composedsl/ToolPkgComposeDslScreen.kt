@@ -157,6 +157,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit.Companion.Unspecified
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1544,6 +1545,7 @@ fun ToolPkgComposeDslToolScreen(
                         LocalComposeDslSuspendingActionHandler provides ::dispatchActionAwait,
                         LocalComposeDslRouteInstanceId provides routeInstanceId,
                         LocalComposeDslWebViewHost provides webViewHostContext,
+                        LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
                         LocalComposeDslScrollStateStore provides scrollStateStore
                     ) {
                         // Let compose_dsl content own its own scrolling behavior.
@@ -2017,6 +2019,7 @@ fun ToolPkgComposeDslDialogHost(
                 LocalComposeDslDialogDismissHandler provides onDismiss,
                 LocalComposeDslRouteInstanceId provides routeInstanceId,
                 LocalComposeDslWebViewHost provides webViewHostContext,
+                LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
                 LocalComposeDslScrollStateStore provides scrollStateStore
             ) {
                 renderComposeDslNode(
@@ -2047,6 +2050,7 @@ fun RenderToolPkgComposeDslNode(
         },
         LocalComposeDslRouteInstanceId provides "",
         LocalComposeDslWebViewHost provides null,
+        LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
         LocalComposeDslScrollStateStore provides scrollStateStore
     ) {
         Box(modifier = modifier) {
@@ -2139,6 +2143,15 @@ internal fun renderComposeDslNode(
         }
         if (normalizedType == "dialog") {
             renderComposeDslDialogNode(node, onAction, nodePath, modifierResolver)
+            return@CompositionLocalProvider
+        }
+        if ((normalizedType == "lazycolumn" || normalizedType == "lazyrow") && node.props["viewport"] != null) {
+            RenderComposeViewport(node, onAction, nodePath, modifierResolver, horizontal = normalizedType == "lazyrow")
+            return@CompositionLocalProvider
+        }
+        val additional = composeDslAdditionalRenderers[normalizedType]
+        if (additional != null) {
+            additional(node, onAction, nodePath, modifierResolver)
             return@CompositionLocalProvider
         }
         val renderer = composeDslGeneratedNodeRendererRegistry[normalizedType]
@@ -3501,6 +3514,8 @@ private fun applySingleModifierOp(
                 modifier.requiredSize(width.dp)
             }
         }
+        "bordersides" -> modifier.composeBorderSides(op.args.firstOrNull())
+        "cursor" -> modifier.composeCursor(op.args.firstOrNull())
         "padding" -> applyPaddingModifierOp(modifier, op.args)
         "offset" -> applyOffsetModifierOp(modifier, op.args)
         "widthin" -> applyWidthInModifierOp(modifier, op.args)
@@ -4637,7 +4652,9 @@ internal fun Map<String, Any?>.resolvedTextStyle(
     key: String,
     includeColor: Boolean = false
 ): androidx.compose.ui.text.TextStyle {
-    var nextStyle = textStyle(key)
+    var nextStyle = if (bool("inheritStyle", false) && this[key] == null) {
+        androidx.compose.material3.LocalTextStyle.current
+    } else textStyle(key)
     fontWeightOrNull("fontWeight")?.let { fontWeight ->
         nextStyle = nextStyle.copy(fontWeight = fontWeight)
     }
@@ -4646,6 +4663,11 @@ internal fun Map<String, Any?>.resolvedTextStyle(
     }
     fontFamilyOrNull("fontFamily")?.let { fontFamily ->
         nextStyle = nextStyle.copy(fontFamily = fontFamily)
+    }
+    floatOrNull("letterSpacing")?.let { nextStyle = nextStyle.copy(letterSpacing = it.sp) }
+    composeTextAlignment(string("textAlign"))?.let { nextStyle = nextStyle.copy(textAlign = it) }
+    floatOrNull("lineHeight")?.takeIf { it > 0f }?.let { factor ->
+        nextStyle = nextStyle.copy(lineHeight = factor.em)
     }
     if (includeColor) {
         colorOrNull("color")?.let { color ->
