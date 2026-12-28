@@ -61,6 +61,8 @@ import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResol
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoader
 import com.ai.assistance.operit.core.tools.packTool.metadata.BuiltInPackageDefaults
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.parser.decodeScriptPackageMetadata
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgMarketOrigin
@@ -2174,7 +2176,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     file = file,
                     sourceType = sourceType,
                     jsEngine = registrationEngine,
-                    parseJsPackage = { jsContent, onError -> parseJsPackage(jsContent, onError) },
+                    parseJsPackage = ::parseJsPackage,
                     reportPackageLoadError = { key, error ->
                         reportPackageLoadError(
                             key,
@@ -2252,7 +2254,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     context = context,
                     assetPath = assetPath,
                     jsEngine = registrationEngine,
-                    parseJsPackage = { jsContent, onError -> parseJsPackage(jsContent, onError) },
+                    parseJsPackage = ::parseJsPackage,
                     prepareAssetCache = { manifestPreview ->
                         prepareToolPkgAssetCache(
                             assetPath = assetPath,
@@ -2418,6 +2420,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      */
     private fun parseJsPackage(
         jsContent: String,
+        container: ToolPkgApiContract? = null,
         onError: (key: String, error: String) -> Unit = { _, _ -> }
     ): ToolPackage? {
         try {
@@ -2430,40 +2433,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             // 统一历史键名/值格式，避免 enabledByDefault 在 Kotlin 侧被错误解析为默认值
             normalizeJsPackageMetadata(metadataJson)
 
-            // 检查并修复 tools 数组中的元素，确保每个工具都有 script 字段
-            if (metadataJson.has("tools") && metadataJson.get("tools") is org.json.JSONArray) {
-                val toolsArray = metadataJson.getJSONArray("tools")
-                for (i in 0 until toolsArray.length()) {
-                    val tool = toolsArray.getJSONObject(i)
-                    if (!tool.has("script")) {
-                        // 添加一个临时的空 script 字段
-                        tool.put("script", "")
-                    }
-                }
-            }
-
-            // 检查并修复 states.tools 数组中的元素，确保每个工具都有 script 字段
-            if (metadataJson.has("states") && metadataJson.get("states") is org.json.JSONArray) {
-                val statesArray = metadataJson.getJSONArray("states")
-                for (i in 0 until statesArray.length()) {
-                    val state = statesArray.optJSONObject(i) ?: continue
-                    if (state.has("tools") && state.get("tools") is org.json.JSONArray) {
-                        val toolsArray = state.getJSONArray("tools")
-                        for (j in 0 until toolsArray.length()) {
-                            val tool = toolsArray.getJSONObject(j)
-                            if (!tool.has("script")) {
-                                tool.put("script", "")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 使用修改后的 JSON 字符串进行反序列化
-            val jsonString = metadataJson.toString()
-
-            val jsonConfig = Json { ignoreUnknownKeys = true }
-            val packageMetadata = jsonConfig.decodeFromString<ToolPackage>(jsonString)
+            val packageMetadata = decodeScriptPackageMetadata(metadataJson, container)
 
             // 更新所有工具，使用相同的完整脚本内容，但记录每个工具的函数名
             val tools =

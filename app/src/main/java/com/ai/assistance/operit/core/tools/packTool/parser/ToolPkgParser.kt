@@ -37,6 +37,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATIO
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_UI_ROUTE
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_XML_RENDER_PLUGIN
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestWorkflowTemplate
@@ -477,7 +478,7 @@ internal object ToolPkgArchiveParser {
         sourceType: ToolPkgSourceType,
         sourcePath: String,
         isBuiltIn: Boolean,
-        parseJsPackage: (String, (String, String) -> Unit) -> ToolPackage?,
+        parseJsPackage: (String, ToolPkgApiContract, (String, String) -> Unit) -> ToolPackage?,
         parseMainRegistration: (String, String, String, String) -> ToolPkgMainRegistrationParseResult,
         reportPackageLoadError: (String, String) -> Unit
     ): ToolPkgLoadResult {
@@ -539,7 +540,7 @@ internal object ToolPkgArchiveParser {
                         )
 
                 val parsedPackage =
-                    parseJsPackage(jsContent) { _, error ->
+                    parseJsPackage(jsContent, plan.contract) { _, error ->
                         reportPackageLoadError(packageName, "$sourcePath:${subpackage.entry}: $error")
                     }
                         ?: throw IllegalArgumentException(

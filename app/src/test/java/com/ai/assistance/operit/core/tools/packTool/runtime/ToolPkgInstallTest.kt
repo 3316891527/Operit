@@ -75,7 +75,7 @@ class ToolPkgInstallTest {
         ToolPkgArchiveParser.parseToolPkgFromIndexedEntries(
             index, { ToolPkgArchiveParser.readZipEntryText(zip, index, it) },
             ToolPkgSourceType.EXTERNAL, file.absolutePath, false,
-            { script, _ -> ToolPackage(name = script, description = LocalizedText.of(script), tools = emptyList()) },
+            { script, _, _ -> ToolPackage(name = script, description = LocalizedText.of(script), tools = emptyList()) },
             { _, owner, _, api -> register(owner, api) },
             { _, _ -> }
         )

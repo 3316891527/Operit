@@ -141,8 +141,44 @@ class ToolPkgArchivePlanTest {
         return ToolPkgArchiveParser.parseToolPkgFromIndexedEntries(
             index, { ToolPkgArchiveParser.readZipEntryText(zip, index, it) },
             ToolPkgSourceType.EXTERNAL, "fixture.toolpkg", false,
-            { _, _ -> error("不应执行子包") }, { _, _, _, api -> register(api) }, { _, message -> error(message) }
+            { _, _, _ -> error("不应执行子包") }, { _, _, _, api -> register(api) }, { _, message -> error(message) }
         )
+    }
+
+    @Test
+    fun childMetadataInheritsTheValidatedContractBeforeMainRegistration() {
+        for (api in listOf("1.0.0", "1.1.0", "2.0.0", "2.0.1")) {
+            val manifest = """{"toolpkg_id":"parent","api_version":"$api","main":"main.js",
+                "subpackages":[{"id":"child","entry":"tools.js"}]}"""
+            archive(manifest, "main.js", "tools.js") { zip ->
+                val index = ToolPkgArchiveParser.buildZipEntryIndex(zip)
+                var parsed = false
+                var registered = false
+                val attempt = runCatching {
+                    ToolPkgArchiveParser.parseToolPkgFromIndexedEntries(
+                        index, { ToolPkgArchiveParser.readZipEntryText(zip, index, it) },
+                        ToolPkgSourceType.EXTERNAL, "fixture.toolpkg", false,
+                        { _, contract, _ ->
+                            parsed = true
+                            assertEquals(api, contract.version.toString())
+                            decodeScriptPackageMetadata(org.json.JSONObject(
+                                """{"name":"child","description":"tools","tools":[{"name":"shop_tools","parameters":[]}]}"""
+                            ), contract)
+                        },
+                        { _, _, _, _ ->
+                            registered = true
+                            ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration())
+                        },
+                        { _, _ -> }
+                    )
+                }
+                val v2 = api.startsWith("2.")
+                val eligible = !v2 || BuildConfig.BUILD_TYPE == "debug"
+                assertEquals(eligible, parsed)
+                assertEquals(v2 && eligible, registered)
+                assertEquals(v2 && eligible, attempt.isSuccess)
+            }
+        }
     }
 
     @Test

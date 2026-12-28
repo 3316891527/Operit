@@ -216,3 +216,7 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 ## 第九阶段：单机宿主缺口
 
 [按业务链路拆分的实现与验证](phase9.md)。
+
+## 第十阶段：归档与原生界面
+
+[市场样本和宿主回归](phase10.md)。
