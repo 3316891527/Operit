@@ -37,7 +37,8 @@ internal class ToolPkgBusinessHost(
     }
     private val paths by lazy {
         ToolPkgBusinessPaths(owner, File(context.filesDir, "toolpkg-v2"), Environment.getExternalStorageDirectory(),
-            OperitPaths.workspaceDir(), OperitPaths.exportsDir())
+            OperitPaths.workspaceDir(), OperitPaths.exportsDir(),
+            File(OperitPaths.cleanOnExitInternalDir(context), "toolpkg-v2"))
     }
     val requests = ToolPkgChatRequests()
     private val models = ToolPkgModelStreams(scope)
@@ -79,6 +80,45 @@ internal class ToolPkgBusinessHost(
                 put(key, file.absolutePath)
             }
         }
+        "resource" -> {
+            permit("read_toolpkg_resource")
+            val manager = handler.getOrCreatePackageManager()
+            val active = manager.getEnabledToolPkgContainerRuntimes()
+            val requested = args.getString("packageName")
+            val source = active.single { it.packageName == paths.owner }
+            val target = active.singleOrNull { runtime ->
+                runtime.packageName == requested || runtime.subpackages.any { it.subpackageId == requested }
+            } ?: throw UnsupportedOperationException("Unknown or ambiguous package")
+            if (source !== target) {
+                val declaration = (source.requires + source.optionalRequires).singleOrNull { it.id == target.packageName }
+                    ?: throw SecurityException("Undeclared resource dependency")
+                require(declaration.targetVersionFailure(target.version) == null)
+            }
+            val key = args.getString("key")
+            require(target.resources.any { it.key == key })
+            val name = if (args.isNull("outputFileName")) requireNotNull(manager.getToolPkgResourceOutputFileName(target.packageName, key))
+                else args.getString("outputFileName")
+            require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name && name.none { it.isISOControl() })
+            val token = java.util.UUID.randomUUID().toString()
+            val logical = "/operitapp/toolpkg_resources/${paths.owner}/$token/$name"
+            val internal = args.optBoolean("internal", false)
+            val file = if (internal) paths.resolve(logical) else File(OperitPaths.cleanOnExitDir(), "toolpkg-v2/$token/$name")
+            check(requireNotNull(file.parentFile).mkdirs())
+            check(manager.copyToolPkgResourceToFile(target.packageName, key, file))
+            if (internal) logical else file.absolutePath
+        }
+        "wasm.read" -> {
+            val manager = handler.getOrCreatePackageManager()
+            val runtime = manager.getEnabledToolPkgContainerRuntimes().single { it.packageName == paths.owner }
+            val module = runtime.wasmModules.single { it.id == args.getString("moduleId") }
+            val data = checkNotNull(manager.readToolPkgResourceBytes(runtime, module.path))
+            require(data.size in 1..2_000_000)
+            JSONArray(data.map { it.toInt() and 255 })
+        }
+        "dependency" -> {
+            permit("toolpkg_dependency")
+            callToolPkgDependency(handler.getOrCreatePackageManager(), paths.owner, args)
+        }
         "terminal" -> terminal.request(args)
         "model.open" -> {
             permit("call_chat_model")
@@ -87,7 +127,12 @@ internal class ToolPkgBusinessHost(
         "model.next" -> models.next(args.getString("handle"))
         "model.close" -> models.dispose(args.getString("handle"))
         "storage" -> store.request(args)
-        "storage.observe" -> store.observe(args)
+        "storage.observe" -> try {
+            store.observe(args)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            store.releaseObserver(args)
+            throw cancelled
+        }
         "webSocket" -> {
             if (args.getString("op") in setOf("open", "open_binary")) permit("web_socket")
             sockets.execute(args)

@@ -163,6 +163,7 @@ internal object ToolPkgMainRegistrationScriptParser {
             val aiProviders =
                 parseRegisteredAiProviders(
                     registrations = captured.aiProviders,
+                    contract = contract,
                     registryName = TOOLPKG_REGISTRATION_AI_PROVIDER
                 )
             val marketOrigin =
@@ -196,6 +197,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                         promptEstimateFinalizeHooks = promptEstimateFinalizeHooks,
                         summaryGenerateHooks = summaryGenerateHooks,
                         aiProviders = aiProviders,
+                        extensions = parseV2Extensions(contract, captured.v2Extensions) { it.screenExport() },
                         marketOrigin = marketOrigin
                     )
             )
@@ -641,6 +643,7 @@ internal object ToolPkgMainRegistrationScriptParser {
     }
 
     private fun parseRegisteredAiProviders(
+        contract: ToolPkgApiContract,
         registrations: List<String>,
         registryName: String
     ): List<ToolPkgRegisteredAiProvider> {
@@ -699,7 +702,8 @@ internal object ToolPkgMainRegistrationScriptParser {
                     listModelsHandler = parseHandler("listModels"),
                     sendMessageHandler = parseHandler("sendMessage"),
                     testConnectionHandler = parseHandler("testConnection"),
-                    calculateInputTokensHandler = parseHandler("calculateInputTokens")
+                    calculateInputTokensHandler = parseHandler("calculateInputTokens"),
+                    extras = if (contract.isV2) parseProviderExtras(item) else null
                 )
             )
         }

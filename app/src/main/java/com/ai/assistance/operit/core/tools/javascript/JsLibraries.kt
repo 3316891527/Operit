@@ -24,7 +24,7 @@ internal fun buildRuntimeBootstrapModules(
         module(
             fileName = "quickjs/init/toolpkg-bridge.js",
             source = buildToolPkgRegistrationBridgeScript(),
-            globals = listOf("ToolPkg")
+            globals = listOf("ToolPkg", "__operitInstallV2Registrations")
         ),
         module(
             fileName = "quickjs/init/tools.js",

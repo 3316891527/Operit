@@ -163,7 +163,8 @@ internal data class ToolPkgAiProviderRuntime(
     val listModelsHandler: ToolPkgAiProviderHandlerRuntime,
     val sendMessageHandler: ToolPkgAiProviderHandlerRuntime,
     val testConnectionHandler: ToolPkgAiProviderHandlerRuntime,
-    val calculateInputTokensHandler: ToolPkgAiProviderHandlerRuntime
+    val calculateInputTokensHandler: ToolPkgAiProviderHandlerRuntime,
+    val extras: ToolPkgProviderExtras? = null
 )
 
 internal data class ToolPkgTagFunctionHookRuntime(
@@ -225,7 +226,9 @@ internal data class ToolPkgContainerRuntime(
     val aiProviders: List<ToolPkgAiProviderRuntime>,
     val logoResource: ToolPkgResourceRuntime? = null,
     val marketOrigin: ToolPkgMarketOrigin? = null,
-    val fileSizeBytes: Long = 0L
+    val fileSizeBytes: Long = 0L,
+    val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
+    val optionalRequires: List<ToolPkgManifestRequirement> = emptyList()
 )
 
 internal data class ToolPkgLoadResult(
@@ -258,6 +261,7 @@ internal data class ToolPkgManifest(
     val workspaceTemplates: List<ToolPkgManifestWorkspaceTemplate> = emptyList(),
     // 旧契约可携带同名扩展字段，仅在二代预检时解释这些声明。
     @SerialName("themes") val themeDeclarations: JsonElement? = null,
+    @SerialName("optional_requires") val optionalRequirementDeclarations: JsonElement? = null,
     @SerialName("public_api") val publicApiDeclaration: JsonElement? = null
 ) {
     val logo: String?
@@ -371,7 +375,8 @@ internal data class ToolPkgRegisteredAiProvider(
     val listModelsHandler: ToolPkgRegisteredAiProviderHandler,
     val sendMessageHandler: ToolPkgRegisteredAiProviderHandler,
     val testConnectionHandler: ToolPkgRegisteredAiProviderHandler,
-    val calculateInputTokensHandler: ToolPkgRegisteredAiProviderHandler
+    val calculateInputTokensHandler: ToolPkgRegisteredAiProviderHandler,
+    val extras: ToolPkgProviderExtras? = null
 )
 
 internal data class ToolPkgRegisteredTagFunctionHook(
@@ -405,6 +410,7 @@ internal data class ToolPkgMainRegistration(
     val promptEstimateFinalizeHooks: List<ToolPkgRegisteredFunctionHook> = emptyList(),
     val summaryGenerateHooks: List<ToolPkgRegisteredFunctionHook> = emptyList(),
     val aiProviders: List<ToolPkgRegisteredAiProvider> = emptyList(),
+    val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
     val marketOrigin: ToolPkgMarketOrigin? = null
 )
 
@@ -773,6 +779,16 @@ internal object ToolPkgArchiveParser {
                     )
             }
 
+        val extensions = mainRegistration.extensions
+        if (extensions.publicApis.isNotEmpty()) {
+            val declaration = requireNotNull(plan.publicApiEntry) { "registerApi requires manifest.public_api" }
+            require(!readEntryText(declaration).isNullOrBlank()) { "Empty public API declaration" }
+        }
+        val composerSlots = extensions.slots.map { slot ->
+            val path = requireNotNull(normalizeZipEntryPath(slot.screen)) { "Invalid composer screen" }
+            require(entryIndex.containsEntry(path)) { "Missing composer screen: $path" }
+            slot.copy(screen = path)
+        }
         val registeredUiRoutes =
             buildList {
                 mainRegistration.uiModules.forEach { module ->
@@ -1406,6 +1422,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     displayName = provider.displayName.trim().ifBlank { id },
                     description = provider.description.trim(),
+                    extras = provider.extras,
                     listModelsHandler = buildHandler("listModels", provider.listModelsHandler),
                     sendMessageHandler = buildHandler("sendMessage", provider.sendMessageHandler),
                     testConnectionHandler =
@@ -1479,6 +1496,8 @@ internal object ToolPkgArchiveParser {
                 promptEstimateFinalizeHooks = promptEstimateFinalizeHooks,
                 summaryGenerateHooks = summaryGenerateHooks,
                 aiProviders = aiProviders,
+                extensions = extensions.copy(slots = composerSlots),
+                optionalRequires = plan.optionalRequirements,
                 logoResource = logoResource,
                 marketOrigin = mainRegistration.marketOrigin
             )

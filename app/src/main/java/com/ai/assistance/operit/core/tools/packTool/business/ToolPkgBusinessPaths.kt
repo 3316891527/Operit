@@ -8,7 +8,8 @@ internal class ToolPkgBusinessPaths(
     private val data: File,
     private val shared: File,
     private val workspaces: File,
-    private val outputs: File
+    private val outputs: File,
+    private val resources: File? = null
 ) {
     init {
         require(Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,199}").matches(owner)) { "Invalid ToolPkg owner" }
@@ -54,6 +55,10 @@ internal class ToolPkgBusinessPaths(
                     tail.take(3) == listOf("storage", "emulated", "0") -> inside(shared, tail.drop(3))
                     else -> throw UnsupportedOperationException("Android root is not a shared storage mount")
                 }
+            }
+            bits.take(2) == listOf("operitapp", "toolpkg_resources") -> {
+                require(bits.size > 4 && bits[2] == owner)
+                inside(inside(requireNotNull(resources), listOf(owner)), bits.drop(3))
             }
             bits.take(2) == listOf("operitapp", "workspaces") -> inside(workspaces, bits.drop(2))
             bits.take(2) == listOf("operitapp", "outputs") -> inside(outputs, bits.drop(2))

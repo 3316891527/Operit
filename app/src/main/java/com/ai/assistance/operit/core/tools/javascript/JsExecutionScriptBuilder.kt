@@ -645,6 +645,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         business: toolPkgApi && toolPkgApi.businessOwner ? {
                             version: toolPkgApi.apiVersion,
                             owner: toolPkgApi.businessOwner,
+                            callId: callId,
                             invoke: root.toolCall.bind({
                                 __operitCallId: callId,
                                 __operitAsyncToolMethod: 'callToolPkgBusinessForCall'
@@ -792,6 +793,12 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 }
 
                 function ensureToolPkgIpcRegistry() {
+                    if (callRuntime.business) {
+                        // 同名频道只在相同的包、运行时和上下文中共享，不覆盖其他页面。
+                        var scopes = root.__operitV2IpcScopes || (root.__operitV2IpcScopes = Object.create(null));
+                        var key = JSON.stringify([callRuntime.business.owner,getCurrentToolPkgRuntimeKind(),getCurrentToolPkgExecutionContextKey()]);
+                        return scopes[key] || (scopes[key] = Object.create(null));
+                    }
                     var registry = root.__operitToolPkgIpcRegistry;
                     if (!registry || typeof registry !== 'object') {
                         registry = Object.create(null);
@@ -860,7 +867,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     if (root.ToolPkg !== toolPkgApi) {
                         root.ToolPkg = toolPkgApi;
                     }
-                    var ipcApi = toolPkgApi.ipc && typeof toolPkgApi.ipc === 'object'
+                    var ipcApi = !callRuntime.business && toolPkgApi.ipc && typeof toolPkgApi.ipc === 'object'
                         ? toolPkgApi.ipc
                         : {};
 
@@ -868,6 +875,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         return registerToolPkgIpcHandler(channel, handler);
                     };
                     ipcApi.off = function(channel, handler) {
+                        if (callRuntime.business && handler === undefined) return unregisterToolPkgIpcHandler(channel);
                         return unregisterToolPkgIpcHandler(channel, handler);
                     };
                     ipcApi.call = function(channel, payload, options) {
@@ -1066,7 +1074,8 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         });
                     };
 
-                    toolPkgApi.ipc = ipcApi;
+                    if (callRuntime.business) callRuntime.business.ipc = ipcApi;
+                    else toolPkgApi.ipc = ipcApi;
                     root.__operitInvokeToolPkgIpcLocal = invokeToolPkgIpcLocal;
                 }
 
@@ -1077,7 +1086,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     if (root.ToolPkg !== toolPkgApi) {
                         root.ToolPkg = toolPkgApi;
                     }
-                    var wasmApi = toolPkgApi.wasm && typeof toolPkgApi.wasm === 'object'
+                    var wasmApi = !callRuntime.business && toolPkgApi.wasm && typeof toolPkgApi.wasm === 'object'
                         ? toolPkgApi.wasm
                         : {};
 
@@ -1265,7 +1274,8 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         });
                     };
 
-                    toolPkgApi.wasm = wasmApi;
+                    if (callRuntime.business) callRuntime.business.wasm = wasmApi;
+                    else toolPkgApi.wasm = wasmApi;
                 }
 
                 ensureToolPkgIpcApi();
@@ -1449,7 +1459,13 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     root.__operitActiveModuleExports = rootExports;
                     var functionResult;
                     try {
-                        functionResult = targetFunction(params);
+                        if (callRuntime.business && params.event === '__operit_public_api') {
+                            if (!Object.prototype.hasOwnProperty.call(rootExports,targetFunctionName)) throw new Error('Public export missing');
+                            const request = JSON.parse(params.eventPayload.requestJson);
+                            functionResult = Promise.resolve(targetFunction(request)).then(value => ({publicResult:value}));
+                        } else {
+                            functionResult = targetFunction(params);
+                        }
                     } finally {
                         callState.currentModule = previousModule;
                         callState.currentModuleExports = previousExports;

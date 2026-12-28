@@ -99,6 +99,7 @@ class JsEngine(private val context: Context) {
     private val businessHosts = ConcurrentHashMap<String, ToolPkgBusinessHost>()
     private val businessSlots = java.util.concurrent.Semaphore(32)
     private val observerSlots = java.util.concurrent.Semaphore(16)
+    private val businessCalls = ConcurrentHashMap<String, Job>()
     private data class BusinessPage(
         val callId: String, val owner: String, val version: ToolPkgApiVersion, val context: ToolExecutionManager.ToolRuntimeContext?
     )
@@ -449,7 +450,10 @@ class JsEngine(private val context: Context) {
     }
 
     private fun removeExecutionSession(callId: String): ExecutionSession? {
-        return activeExecutionSessions.remove(callId.trim())
+        val id = callId.trim()
+        val removed = activeExecutionSessions.remove(id)
+        if (retainedBusinessPage(id) == null) businessCalls.remove(id)?.cancel()
+        return removed
     }
 
     private fun clearPendingJsBridgeCallbacks(reason: String) {
@@ -541,6 +545,9 @@ class JsEngine(private val context: Context) {
     private fun drainExecutionSessions(reason: String): List<ExecutionSession> {
         val sessions = activeExecutionSessions.values.toList()
         activeExecutionSessions.clear()
+        businessCalls.values.forEach { it.cancel() }
+        businessCalls.clear()
+        businessPage = null
         sessions.forEach { session ->
             ToolPkgRuntimeMonitor.finishCall(
                 handle = session.runtimeMonitorCall,
@@ -974,8 +981,12 @@ class JsEngine(private val context: Context) {
                     executionListener = executionListener
                 )
             activeExecutionSessions[callId] = session
-            if (businessOwner != null && functionName == "__operit_render_compose_dsl") {
-                businessPage = BusinessPage(callId, businessOwner, requireNotNull(executionToolPkgApiVersion), session.toolRuntimeContext)
+            if (businessOwner != null) {
+                businessCalls[callId] = SupervisorJob(engineScope.coroutineContext[Job])
+                if (functionName == "__operit_render_compose_dsl") {
+                    businessPage?.let { businessCalls.remove(it.callId)?.cancel() }
+                    businessPage = BusinessPage(callId, businessOwner, requireNotNull(executionToolPkgApiVersion), session.toolRuntimeContext)
+                }
             }
             launchQuickJsFunctionCall(
                 functionName = TOOLPKG_EXECUTION_ENTRY_FUNCTION,
@@ -1938,9 +1949,11 @@ class JsEngine(private val context: Context) {
             }
             // 通过宿主保存的调用会话确定版本和容器身份。
             val session = resolveExecutionSession(callId)
-            val owner = session?.toolPkgContainerName
-            val version = session?.toolPkgApiVersion
-            if (owner.isNullOrBlank() || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion) {
+            val page = if (session == null) retainedBusinessPage(callId) else null
+            val owner = session?.toolPkgContainerName ?: page?.owner
+            val version = session?.toolPkgApiVersion ?: page?.version
+            if (owner.isNullOrBlank() || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion ||
+                (operation == "set" && ToolPkgApiContract.find(version)?.isV2 != true)) {
                 sendToolPkgStringResult(
                     normalizedCallback,
                     "ToolPkg.ui.floatingWindows requires an active ToolPkg API ${ToolPkgApiCompatibility.API_VERSION_1_1_0} context",
@@ -2104,6 +2117,11 @@ class JsEngine(private val context: Context) {
         @JavascriptInterface
         fun registerToolPkgToolboxUiModule(specJson: String) {
             toolPkgRegistrationSession.appendUiModule(specJson)
+        }
+
+        @JavascriptInterface
+        fun registerToolPkgV2Extension(specJson: String) {
+            toolPkgRegistrationSession.appendV2Extension(specJson)
         }
 
         @JavascriptInterface
@@ -2644,12 +2662,14 @@ class JsEngine(private val context: Context) {
         /** 仅信任原生会话所持契约和包身份。 */
         @JavascriptInterface
         fun callToolPkgBusinessForCall(callId: String, callbackId: String, toolType: String, operation: String, paramsJson: String) {
+            requireToolPkgRegistrationOperationAllowed("ToolPkg business")
             val host = requireNotNull(businessHost(callId)) { "Inactive ToolPkg business context" }
             require(toolType == "default")
             // 长期监听不能用尽关闭句柄、提交事务所需的普通名额。
+            val parent = requireNotNull(businessCalls[callId]) { "Expired ToolPkg call" }
             val slots = if (operation == "storage.observe") observerSlots else businessSlots
             require(slots.tryAcquire()) { "Too many ToolPkg requests" }
-            engineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            engineScope.launch(parent + kotlinx.coroutines.Dispatchers.IO) {
                 val result = JSONObject()
                 try {
                     if (operation.startsWith("model.")) {
@@ -2659,7 +2679,7 @@ class JsEngine(private val context: Context) {
                     val data = host.dispatch(operation, JSONObject(paramsJson))
                     result.put("success", true).put("data", data)
                 } catch (error: Exception) {
-                    if (error is kotlinx.coroutines.CancellationException && destroyed.get()) return@launch
+                    if (!parent.isActive || destroyed.get()) return@launch
                     val code = when (error) {
                         is SecurityException -> "PERMISSION_DENIED"
                         is UnsupportedOperationException -> "UNSUPPORTED_CAPABILITY"
@@ -2670,13 +2690,14 @@ class JsEngine(private val context: Context) {
                     result.put("success", false).put("message", "$code: $operation")
                         .put("data", JSONObject().put("code", code).put("operation", operation))
                 }
-                if (!destroyed.get()) sendToolResult(callbackId, result.toString(), !result.getBoolean("success"))?.join()
+                if (parent.isActive && !destroyed.get()) sendToolResult(callbackId, result.toString(), !result.getBoolean("success"))?.join()
             }.invokeOnCompletion { slots.release() }
         }
 
         /** 发起调用在进入异步线程前解析，不借用当前界面选中的聊天。 */
         @JavascriptInterface
         fun callToolPkgAsync(callId: String, callbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            requireToolPkgRegistrationOperationAllowed("ToolPkg business")
             val host = requireNotNull(businessHost(callId))
             val original = resolveExecutionSession(callId)?.toolRuntimeContext ?: retainedBusinessPage(callId)?.context
             val capture = if (toolName == "send_message_to_ai" && toolType == "default") host.requests else null
@@ -2685,7 +2706,7 @@ class JsEngine(private val context: Context) {
                 capturePluginReply = capture::capture
             }
             JsNativeInterfaceDelegates.callToolAsync(
-                scope = engineScope,
+                scope = CoroutineScope(engineScope.coroutineContext + requireNotNull(businessCalls[callId])),
                 authorize = { tool ->
                     kotlinx.coroutines.runBlocking { host.permit(tool) }
                     check(businessHost(callId) === host) { "Expired ToolPkg call" }
@@ -2700,9 +2721,10 @@ class JsEngine(private val context: Context) {
 
         @JavascriptInterface
         fun callToolPkgStreaming(callId: String, callbackId: String, intermediateCallbackId: String, toolType: String, toolName: String, paramsJson: String) {
+            requireToolPkgRegistrationOperationAllowed("ToolPkg business")
             val host = requireNotNull(businessHost(callId))
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
-                scope = engineScope,
+                scope = CoroutineScope(engineScope.coroutineContext + requireNotNull(businessCalls[callId])),
                 authorize = { tool ->
                     kotlinx.coroutines.runBlocking { host.permit(tool) }
                     check(businessHost(callId) === host) { "Expired ToolPkg call" }

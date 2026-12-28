@@ -124,7 +124,7 @@ internal fun ApiProviderDialog(
     val groups = remember(context, configuration) {
         providerSelectionGroups(
             context,
-            ToolPkgAiProviderRegistry.list().map { ProviderSelectionOption(it.providerId, it.displayName) },
+            ToolPkgAiProviderRegistry.list().map { ProviderSelectionOption(it.providerId, it.localizedName(context)) },
         )
     }
 

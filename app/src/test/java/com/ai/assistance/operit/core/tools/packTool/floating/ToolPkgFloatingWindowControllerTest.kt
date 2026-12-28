@@ -62,6 +62,7 @@ class ToolPkgFloatingWindowControllerTest {
     private class Harness(vararg enabledOwners: String) {
         val enabled = enabledOwners.toMutableSet()
         val surfaces = mutableListOf<FakeSurface>()
+        var granted = true
 
         private val factory = ToolPkgFloatingWindowSurfaceFactory { _, id, _, options, state ->
             FakeSurface(id).also { surface ->
@@ -73,7 +74,7 @@ class ToolPkgFloatingWindowControllerTest {
 
         val controller = ToolPkgFloatingWindowController(
             surfaceFactory = factory,
-            capabilitiesProvider = { JSONObject().put("supported", true) },
+            capabilitiesProvider = { JSONObject().put("supported", true).put("permissionGranted", granted) },
             requestPermissionAction = { true },
             enabledOwnersProvider = { enabled.toSet() },
         )
@@ -309,5 +310,32 @@ class ToolPkgFloatingWindowControllerTest {
 
         assertEquals(1, merged.getInt("a"))
         assertEquals("replaced", merged.get("b"))
+    }
+
+    @Test fun setSerializesUpdatesWithoutRequestingOrEscalatingPermissions() {
+        val h = Harness("demo")
+        val content = JSONObject().put("route", "panel")
+        val request = JSONObject().put("id", "same").put("content", content)
+        fun set() = h.controller.command("demo", "set", request)
+        h.granted = false
+        assertEquals("permission_required", set())
+        assertTrue(h.surfaces.isEmpty())
+        h.granted = true
+        content.put("applicationOnly", true)
+        assertEquals("unsupported", set())
+        assertTrue(h.surfaces.isEmpty())
+        content.remove("applicationOnly")
+        assertEquals("shown", set())
+        h.controller.command("demo", "hide", request)
+        content.put("state", JSONObject().put("counter", 1))
+        assertEquals("shown", set())
+        assertEquals(1, h.surfaces.single().shown)
+        assertEquals(1, h.surfaces.single().updatedStates.last().getInt("counter"))
+        content.put("route", "other")
+        assertEquals("unsupported", set())
+        assertFalse(h.surfaces.single().closed)
+        request.put("content", JSONObject.NULL)
+        repeat(2) { assertEquals("closed", set()) }
+        assertTrue(h.surfaces.single().closed)
     }
 }

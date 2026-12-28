@@ -161,3 +161,16 @@ node ci/script/compare_toolpkg_v2.cjs "$OPERIT2_REPO"
 - 设备：仅支持未指定窗口的截图和屏幕采样；不拿全屏代替指定窗口。语音配置不向插件暴露认证材料，合成字节只接支持的 DeepSeek 配置，识别输入限单声道 16 kHz PCM16 WAV。媒体、设备权限和真实提供商仍需验证。
 
 复现：`node --test ci/test/toolpkg_business.test.cjs ci/test/workspace_change_context.test.cjs`。JVM 用例见 `ToolPkgBusinessTest` 和 `ToolPkgTerminalTest`，设备端用例见 `ToolPkgBusinessStoreTest`。脚本使用受控宿主、终端测试使用替身驱动、WebSocket 使用本机回环；都不能代替真实 Android 串联。
+
+## 第七阶段：高级扩展（首批，未开放生产安装）
+
+本批以注册数据和调用归属为边界，不把扩展登记等同于业务已执行。二代新增注册只挂在本次二代调用的 `ToolPkg` 上。一代注册桶和默认权限流程不变。
+
+- 提供商：保留多语言名称、分类、端点、认证方法和用量、签到回调的导出身份。显示名称按界面语言选择，记账身份不变。需要专用登录流程的提供商在解析层保留，不进入普通密钥服务；没有实现 OAuth 登录、设备码或签到界面。
+- 依赖：`registerApi` 需要有效的 `public_api` 声明文件。`optional_requires` 不参与强制加载顺序。调用只解析已启用、符合版本范围且声明的目标和公开方法，调用者由原生宿主写入；资源提取也要求明确的目标和归属。IPC 同名频道按实际运行上下文分开；未做跨进程或多设备路由。
+- 输入框：只登记 `above_input` 的 id、页面路径、具名导出、顺序和保活。解析时检查归档入口，不自动变成侧栏或工具箱页面，不改变聊天布局。正式挂载面和系统软键盘行为另行确认。
+- 悬浮窗：在既有控制器锁内处理 `set` 的同路由更新、显示和重复关闭。应用内专用、填满屏幕、指定边界、替换路由不擅自转换成系统覆盖层。全屏、录音、相机以及 `MediaStage` 仍缺宿主。
+- WASM：可读当前已启用容器的声明模块，沿用已有标量调用；实例内存、导入对象、显式卸载尚未接通。Binding 装饰器可登记但不绕过目标选择执行本地体。权限请求列表和代答未接通，不能把普通工具授权当成代答授权。
+- 仅登记：聊天生命周期、响应、核心命令、主机事件、清单扩展、流式转换、消息转换和权限 Hook。仅保留可审核的函数引用和参数，不产生定时任务，不执行权限决策。已有 Hook 的二代载荷等价性、WebView、桌面及工作区入口仍需逐项复核。
+
+回归入口：`ci/test/toolpkg_business.test.cjs`、`ToolPkgV2ExtensionsTest`、`ToolPkgArchivePlanTest`、`ToolPkgFloatingWindowControllerTest`。`subagents`、`goal_mode` 和 `deepseek_account` 的登记片段可用于比对；替换页面和回调实现后的登记重放不是完整插件验收。第八阶段仍须冻结实际包版本与摘要，逐包核验安装、启用、业务结果、重开、覆盖更新和一代回归。

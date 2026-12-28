@@ -31,7 +31,8 @@ internal data class ToolPkgMainRegistrationCapture(
     val promptEstimateFinalizeHooks: List<String>,
     val summaryGenerateHooks: List<String>,
     val aiProviders: List<String>,
-    val marketOrigin: ToolPkgMarketOrigin?
+    val marketOrigin: ToolPkgMarketOrigin?,
+    val v2Extensions: List<String> = emptyList()
 )
 
 private enum class RegistrationBucket(
@@ -59,7 +60,8 @@ private enum class RegistrationBucket(
     PROMPT_FINALIZE,
     PROMPT_ESTIMATE_FINALIZE,
     SUMMARY_GENERATE,
-    AI_PROVIDER
+    AI_PROVIDER,
+    V2_EXTENSION
 }
 
 internal class JsToolPkgRegistrationSession {
@@ -80,6 +82,7 @@ internal class JsToolPkgRegistrationSession {
     }
 
     fun appendUiModule(specJson: String) = append(RegistrationBucket.UI_MODULE, specJson)
+    fun appendV2Extension(specJson: String) = append(RegistrationBucket.V2_EXTENSION, specJson)
     fun appendUiRoute(specJson: String) = append(RegistrationBucket.UI_ROUTE, specJson)
     fun appendNavigationEntry(specJson: String) = append(RegistrationBucket.NAVIGATION_ENTRY, specJson)
     fun appendDesktopWidget(specJson: String) = append(RegistrationBucket.DESKTOP_WIDGET, specJson)
@@ -173,6 +176,7 @@ internal class JsToolPkgRegistrationSession {
                 promptEstimateFinalizeHooks = read(RegistrationBucket.PROMPT_ESTIMATE_FINALIZE),
                 summaryGenerateHooks = read(RegistrationBucket.SUMMARY_GENERATE),
                 aiProviders = read(RegistrationBucket.AI_PROVIDER),
+                v2Extensions = read(RegistrationBucket.V2_EXTENSION),
                 marketOrigin = marketOrigin
             )
         }
@@ -599,9 +603,9 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
 
             var toolPkgApi = requireToolPkgApiRuntime();
 
-            function invokeFloatingWindowCommand(operation, args) {
+            function invokeFloatingWindowCommand(operation, args, pageCallId) {
                 return new Promise(function(resolve, reject) {
-                    var callId = toolPkgApi.currentCallId();
+                    var callId = pageCallId === undefined ? toolPkgApi.currentCallId() : pageCallId;
                     if (!callId) {
                         reject(new Error('ToolPkg.ui.floatingWindows requires an active ToolPkg execution context'));
                         return;
@@ -775,6 +779,69 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                 requireNative('registerToolPkgAiProvider')(JSON.stringify(normalized));
             };
 
+            // 二代登记只安装到调用自己的门面，不修改全局一代对象。
+            installGlobal('__operitInstallV2Registrations', function(pkg,callId,unsupported) {
+                const command = (operation,args) => invokeFloatingWindowCommand(operation,args,callId);
+                const windows = {
+                    async capabilities(options={}) {
+                        const caps=await command('capabilities',{});
+                        if (options.applicationOnly) return {...caps,supported:false,scope:'unsupported',systemOverlay:false,
+                            permissionGranted:false,cameraSupported:false,cameraRequiresApplicationWindow:false};
+                        return {...caps,cameraSupported:false,cameraRequiresApplicationWindow:false};
+                    },
+                    set:(id,content)=>command('set',{id,content}),
+                    requestPermission:()=>command('requestPermission',{}),
+                    async open(options) {
+                        if (options.applicationOnly || options.fill || options.options?.screenBounds) unsupported('floatingWindows.open.scope');
+                        return command('open',options);
+                    },
+                    async update(id,options,state) {
+                        if (options.screenBounds) unsupported('floatingWindows.update.screenBounds');
+                        return command('update',{id,options,state});
+                    },
+                    show:id=>command('show',{id}), hide:id=>command('hide',{id}),
+                    async close(id) { await command('close',{id}); },
+                    list:()=>command('list',{})
+                };
+                for (const key of ['record','recordingLevel','recordingHasSpeech','finishRecording','cancelRecording','setFullscreen','captureCameraFrame']) {
+                    windows[key]=async()=>unsupported('floatingWindows.'+key);
+                }
+                pkg.ui={floatingWindows:windows};
+                ['registerApi','registerChatComposerSlot','registerChatLifecycleHook','registerChatResponseHook',
+                 'registerCoreCommand','registerHostEventHook','registerManifestExtension','registerMessageStreamTransform',
+                 'registerMessageTransformHook','registerToolPermissionHook'].forEach(function(kind) {
+                    pkg[kind] = function(definition) {
+                        var normalized = kind === 'registerChatComposerSlot'
+                            ? normalizeScreenField(definition, kind)
+                            : normalizeFunctionField(definition, 'function', kind);
+                        if (Object.prototype.hasOwnProperty.call(definition,'function_source')) {
+                            throw new TypeError('Expected an exported function, not source');
+                        }
+                        requireNative('registerToolPkgV2Extension')(JSON.stringify({kind:kind,definition:normalized}));
+                    };
+                });
+                pkg.registerAiProvider = function(definition) {
+                    function validateProviderCallback(field) {
+                        if (field && Object.prototype.hasOwnProperty.call(field,'function_source')) throw new TypeError('Expected an exported callback');
+                    }
+                    for (const key of ['listModels','sendMessage','testConnection','calculateInputTokens','usage','checkin']) validateProviderCallback(definition[key]);
+                    var normalized = normalizeAiProviderDefinition(definition, 'registerAiProvider');
+                    ['usage','checkin'].forEach(function(key) {
+                        if (definition[key] != null) normalized[key] = normalizeNestedFunctionField(definition,key,'registerAiProvider');
+                    });
+                    if (definition.authMethods != null) {
+                        normalized.authMethods = definition.authMethods.map(function(method) {
+                            var auth = copyObject(method, '');
+                            ['start','complete','refresh'].forEach(function(key) {
+                                validateProviderCallback(method[key]);
+                                if (method[key] != null) auth[key] = normalizeNestedFunctionField(method,key,'registerAiProvider.authMethods');
+                            });
+                            return auth;
+                        });
+                    }
+                    requireNative('registerToolPkgAiProvider')(JSON.stringify(normalized));
+                };
+            });
             installGlobal('ToolPkg', api);
             installGlobal('registerToolPkgUiModule', api.registerUiModule);
             installGlobal('registerToolPkgToolboxUiModule', api.registerToolboxUiModule);

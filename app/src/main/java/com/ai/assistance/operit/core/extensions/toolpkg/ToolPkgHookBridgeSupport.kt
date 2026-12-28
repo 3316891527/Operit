@@ -113,8 +113,16 @@ internal data class ToolPkgAiProviderRegistration(
     val testConnectionFunctionName: String,
     val testConnectionFunctionSource: String? = null,
     val calculateInputTokensFunctionName: String,
-    val calculateInputTokensFunctionSource: String? = null
+    val calculateInputTokensFunctionSource: String? = null,
+    val extras: com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgProviderExtras? = null
 ) {
+    // 语言切换只改变界面显示，不改变已记账的提供商身份。
+    fun localizedName(context: android.content.Context): String {
+        val names = extras?.displayNames ?: return displayName
+        val locale = context.resources.configuration.locales[0]
+        return names[locale.toLanguageTag()] ?: names[locale.language] ?: displayName
+    }
+
     /** Historical counters use the full provider ID while new requests use the display name. */
     val releasedTokenProviderAliases: Map<String, String>
         get() {

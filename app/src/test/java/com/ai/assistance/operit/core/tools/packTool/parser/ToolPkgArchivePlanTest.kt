@@ -195,4 +195,11 @@ class ToolPkgArchivePlanTest {
             }
         }
     }
+
+    @Test fun optionalDependenciesAreNotRequiredForLoading() {
+        val plan = inspect("""{$declared,"main":"main.js","optional_requires":[{"id":"addon","min_version":"2.0.0"}]}""", "main.js")
+        assertTrue(plan.requirements.isEmpty())
+        assertEquals("addon", plan.optionalRequirements.single().id)
+        assertEquals("2.0.0", plan.optionalRequirements.single().minVersion)
+    }
 }

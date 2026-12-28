@@ -21,7 +21,8 @@ internal data class ToolPkgArchivePlan(
     val mainEntry: String?,
     val requirements: List<ToolPkgManifestRequirement>,
     val themeEntries: Map<String, String>,
-    val publicApiEntry: String?
+    val publicApiEntry: String?,
+    val optionalRequirements: List<ToolPkgManifestRequirement> = emptyList()
 )
 
 @Serializable
@@ -53,6 +54,19 @@ internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryInd
     val requirements = ToolPkgArchiveParser.normalizeRequirements(
         "manifest.requires", manifest.requires, descriptionRequired = !contract.isV2
     )
+    // 可选依赖只限定调用目标，不参与必需依赖的加载排序和缺失阻断。
+    val optional = if (contract.isV2 && manifest.optionalRequirementDeclarations != null) {
+        val declarations = manifest.optionalRequirementDeclarations as? JsonArray
+            ?: throw IllegalArgumentException("manifest.optional_requires must be an array")
+        val entries = declarations.map { entry ->
+            val fields = entry.jsonObject
+            manifestJson.decodeFromJsonElement<ToolPkgManifestRequirement>(
+                if ("description" in fields) fields else JsonObject(fields + ("description" to JsonPrimitive("")))
+            )
+        }
+        ToolPkgArchiveParser.normalizeRequirements("manifest.optional_requires", entries, descriptionRequired = false)
+    } else emptyList()
+    require(optional.none { opt -> requirements.any { it.id == opt.id } }) { "Dependency declared twice" }
     val base = preview.entryName.substringBeforeLast('/', "")
     fun resolve(raw: String, field: String, directory: Boolean = false): String {
         val path = if (directory) raw.trimEnd('/') else raw
@@ -111,5 +125,5 @@ internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryInd
         onlyThemes -> ToolPkgArchiveKind.EXCLUDED_THEME_ONLY
         else -> ToolPkgArchiveKind.RESOURCES
     }
-    return ToolPkgArchivePlan(manifest.toolpkgId, contract, kind, main, requirements, themes, publicApi)
+    return ToolPkgArchivePlan(manifest.toolpkgId, contract, kind, main, requirements, themes, publicApi, optional)
 }

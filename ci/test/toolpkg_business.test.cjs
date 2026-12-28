@@ -37,7 +37,7 @@ function fixture(reply = () => ({})) {
     const params = {__operit_ui_package_name:owner,__operit_script_screen:'dist/main.js',...extra};
     return new Promise((resolve,reject)=>{
       pending.set(id,{resolve,reject});
-      context.__operitExecuteScriptFunction(id,params,`exports.check = async () => { ${body} };`,'check',null,null,api);
+      context.__operitExecuteScriptFunction(id,params,`exports.check = async (event) => { ${body} };`,'check',null,null,api);
     });
   }
   return {calls,context,execute};
@@ -187,4 +187,75 @@ test('不支持的工作目录和终端类型不会被悄悄忽略', async()=>{
       try {await fn()} catch (e) {out.push(e.code)}
     } return out;`);
   assert.deepEqual(codes,['UNSUPPORTED_CAPABILITY','UNSUPPORTED_CAPABILITY']);assert.equal(calls.length,0);
+});
+
+test('二代提供商、输入框插槽和公开方法保留导出身份，不触发回调或泄漏至一代',async()=>{
+  const {execute,context}=fixture();
+  const providers=[],extensions=[];
+  context.NativeInterface.registerToolPkgV2Extension=raw=>extensions.push(JSON.parse(raw));
+  context.NativeInterface.registerToolPkgAiProvider=raw=>providers.push(JSON.parse(raw));
+  const result=await execute(`
+    const handle={function:exports.check};
+    ToolPkg.registerAiProvider({id:'account',displayNames:{zh:'账号'},category:'vendor',
+      listModels:handle,sendMessage:handle,testConnection:handle,calculateInputTokens:handle,
+      usage:handle,checkin:handle,authMethods:[{id:'web',kind:'oauth',label:'Login',start:handle,complete:handle}]});
+    ToolPkg.registerChatComposerSlot({id:'panel',slot:'above_input',screen:exports.check,order:-100,keepAlive:true});
+    ToolPkg.registerApi({name:'agents.request',function:exports.check});
+    ToolPkg.registerCoreCommand({id:'goal',name:'goal',function:exports.check});
+    return true;`,'reg','2.0.1','example',{__operit_registration_mode:true});
+  assert.equal(result,true);
+  assert.equal(providers[0].authMethods[0].complete.function,'check');
+  assert.equal(providers[0].usage.function,'check');assert.equal(providers[0].checkin.function,'check');
+  assert.deepEqual(extensions[0].definition,{id:'panel',slot:'above_input',screen:'dist/main.js',order:-100,keepAlive:true,screenExport:'check'});
+  assert.equal(extensions[1].definition.name,'agents.request');assert.equal(extensions[1].definition.function,'check');
+  assert.equal(extensions[2].kind,'registerCoreCommand');
+  assert.deepEqual(await execute(`return [typeof ToolPkg.registerApi,typeof ToolPkg.registerChatComposerSlot];`,'old','1.1.0'),['undefined','undefined']);
+});
+
+test('跨包调用只传公开名和载荷，目标只接收宿主构造的事件，负业务回执仍保留',async()=>{
+  const {execute,calls}=fixture(c=>c.params.payload);
+  const data=await execute(`return ToolPkg.callDependency('agents','agents.request',{ok:false,n:0});`);
+  assert.deepEqual(data,{ok:false,n:0});
+  assert.deepEqual(calls[0].params,{packageName:'agents',methodName:'agents.request',payload:data});
+  const event={callerPackage:'caller',payload:data};
+  const raw=await execute(`return {success:false,value:event};`,'api','2.0.0','agents',
+    {event:'__operit_public_api',eventPayload:{requestJson:JSON.stringify(event)}});
+  assert.notEqual(raw,null);
+  assert.deepEqual(raw.publicResult,{success:false,value:event});
+});
+
+test('IPC 同名频道按包和运行上下文隔离，旧的取消函数不会删除替换后的处理器',async()=>{
+  const {execute}=fixture();
+  const first=`const dispose=ToolPkg.ipc.on('read',()=>0);ToolPkg.ipc.on('read',(_,meta)=>meta.packageTarget);dispose();return true;`;
+  await execute(first,'r1','2.0.0','owner.a');
+  await execute(`ToolPkg.ipc.on('read',()=>42);return true;`,'r2','2.0.1','owner.b');
+  assert.equal(await execute(`return ToolPkg.ipc.call('read');`,'a','2.0.0','owner.a'),'owner.a');
+  assert.equal(await execute(`return ToolPkg.ipc.call('read');`,'b','2.0.1','owner.b'),42);
+  assert.equal(await execute(`return ToolPkg.ipc.off('read');`,'off','2.0.0','owner.a'),true);
+  assert.equal(await execute(`return ToolPkg.ipc.call('read');`,'again','2.0.1','owner.b'),42);
+});
+
+test('二代悬浮窗绑定原会话，应用内窗口不被误开为系统覆盖层',async()=>{
+  const {context,execute}=fixture();const commands=[];
+  context.NativeInterface.invokeToolPkgFloatingWindowCommand=(cb,id,op,json)=>{
+    commands.push([id,op,JSON.parse(json)]);
+    context[cb](JSON.stringify({success:true,value:'shown'}),false);
+  };
+  const result=await execute(`const f=ToolPkg.ui.floatingWindows;let code;
+    try { await f.open({id:'b',route:'panel',applicationOnly:true}); } catch(e) { code=e.code; }
+    return [await f.set('a',{route:'panel'}),code];`,'page');
+  assert.deepEqual(result,['shown','UNSUPPORTED_CAPABILITY']);
+  assert.deepEqual(commands,[['page','set',{id:'a',content:{route:'panel'}}]]);
+});
+
+test('资源和 WASM 按所属包读取，二代可选设备能力拒绝时其余入口仍可调用',async()=>{
+  const {calls,execute}=fixture(c=>c.name==='wasm.read'?[0,255,128]:c.params.packageName);
+  const result=await execute(`const codes=[];
+    for(const fn of [()=>ToolPkg.toolPermissions.respond('a','b','allow'),()=>ToolPkg.ui.floatingWindows.record('a'),()=>ToolPkg.wasm.open('a')]) {
+      try {await fn()} catch(e){codes.push(e.code)}
+    }
+    return [codes,await ToolPkg.readResource('asset'),await ToolPkg.readResourceFromPackage('target','file'),
+      Array.from(await ToolPkg.wasm.read('module'))];`);
+  assert.deepEqual(result,[Array(3).fill('UNSUPPORTED_CAPABILITY'),'lab.test','target',[0,255,128]]);
+  assert.deepEqual(calls.map(c=>c.name),['resource','resource','wasm.read']);
 });

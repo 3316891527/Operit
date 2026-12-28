@@ -82,6 +82,9 @@ internal class ToolPkgBusinessStore(private val paths: ToolPkgBusinessPaths) {
         }
         return result
     }
+    @Synchronized fun releaseObserver(input: JSONObject) {
+        if (handles.remove(input.getString("handle")) != null) changes.update { it + 1 }
+    }
     suspend fun observe(input: JSONObject): Any {
         val after = input.optJSONObject("after")
         val version = if (after == null || after.isNull("version")) null else after.getString("version")

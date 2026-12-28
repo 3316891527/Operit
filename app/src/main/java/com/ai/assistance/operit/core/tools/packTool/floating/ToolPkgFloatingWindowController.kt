@@ -53,6 +53,7 @@ class ToolPkgFloatingWindowController(
                 "requestPermission" -> requestPermissionAction()
                 "list" -> listWindows(owner)
                 "open" -> openWindow(owner, args)
+                "set" -> setWindow(owner, args)
                 "update" -> updateWindow(owner, args)
                 "show" -> setVisibility(owner, args, visible = true)
                 "hide" -> setVisibility(owner, args, visible = false)
@@ -110,6 +111,33 @@ class ToolPkgFloatingWindowController(
             }
         }
         return result
+    }
+
+    /** 二代 set 在同一把锁内检查、更新并显示，不把应用内专用窗口变成系统覆盖层。 */
+    private fun setWindow(owner: String, args: JSONObject): String {
+        val id = requireValidId(args)
+        require(args.has("content"))
+        pruneDeadSurfaces()
+        val current = windows[key(owner, id)]
+        if (args.isNull("content")) {
+            if (current != null) closeWindow(owner, args)
+            return "closed"
+        }
+        val content = args.getJSONObject("content")
+        if (content.optBoolean("applicationOnly") || content.optBoolean("fill") ||
+            content.optJSONObject("options")?.isNull("screenBounds") == false) return "unsupported"
+        val route = content.getString("route")
+        require(route.isNotBlank())
+        if (current != null && current.route != route) return "unsupported"
+        val capabilities = capabilitiesProvider()
+        if (!capabilities.getBoolean("permissionGranted")) return "permission_required"
+        if (!capabilities.getBoolean("supported")) return "unsupported"
+        val patch = JSONObject(content.toString()).put("id", id)
+        if (current == null) openWindow(owner, patch) else {
+            updateWindow(owner, patch)
+            if (!current.visible) setVisibility(owner, patch, visible = true)
+        }
+        return "shown"
     }
 
     private fun openWindow(owner: String, args: JSONObject): JSONObject {

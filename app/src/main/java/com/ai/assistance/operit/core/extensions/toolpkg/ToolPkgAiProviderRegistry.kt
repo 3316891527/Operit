@@ -49,12 +49,13 @@ internal object ToolPkgAiProviderRegistry {
         val registrations =
             activeContainers
                 .flatMap { runtime ->
-                    runtime.aiProviders.map { provider ->
+                    runtime.aiProviders.filterNot { it.extras?.requiresAuthHost == true }.map { provider ->
                         ToolPkgAiProviderRegistration(
                             containerPackageName = runtime.packageName,
                             providerId = provider.id,
                             displayName = provider.displayName,
                             description = provider.description,
+                            extras = provider.extras,
                             listModelsFunctionName = provider.listModelsHandler.function,
                             listModelsFunctionSource = provider.listModelsHandler.functionSource,
                             sendMessageFunctionName = provider.sendMessageHandler.function,
