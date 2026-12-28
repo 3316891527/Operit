@@ -833,7 +833,7 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                 val modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)
                 if (imageSource != null) {
                     androidx.compose.foundation.Image(
-                        painter = rememberToolPkgImagePainter(imageSource, props.stringOrNull("animationKey")),
+                        painter = rememberToolPkgImagePainter(imageSource, props["animationKey"] as? String),
                         contentDescription = props.stringOrNull("contentDescription"),
                         modifier = modifier,
                         alignment = alignment,
