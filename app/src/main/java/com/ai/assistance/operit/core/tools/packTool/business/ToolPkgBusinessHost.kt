@@ -3,7 +3,6 @@ package com.ai.assistance.operit.core.tools.packTool.business
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Environment
 import com.ai.assistance.operit.core.tools.builtin.chat.StandardChatManagerTool
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
@@ -35,11 +34,8 @@ internal class ToolPkgBusinessHost(
             "get_terminal_session_screen", "start_terminal_task", "poll_terminal_task", "cancel_terminal_task"
         )
     }
-    private val paths by lazy {
-        ToolPkgBusinessPaths(owner, File(context.filesDir, "toolpkg-v2"), Environment.getExternalStorageDirectory(),
-            OperitPaths.workspaceDir(), OperitPaths.exportsDir(),
-            File(OperitPaths.cleanOnExitInternalDir(context), "toolpkg-v2"))
-    }
+    private val paths by lazy { toolPkgBusinessPaths(context, owner) }
+
     private val instances = ToolPkgWasmInstances()
     fun wasm(raw: String): String {
         check(!closed)

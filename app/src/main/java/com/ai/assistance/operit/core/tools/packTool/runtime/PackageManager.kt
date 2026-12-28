@@ -1629,6 +1629,11 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
     }
 
+    internal fun isV2ToolPkg(packageName: String): Boolean =
+        getToolPkgApiVersion(packageName)?.let { version ->
+            ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(version))?.isV2
+        } == true
+
     /**
      * Resolves the manifest API version for either a ToolPkg container or one of its subpackages.
      * Execution code should use this package-centric lookup instead of inferring the container

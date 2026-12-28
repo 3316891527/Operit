@@ -1,7 +1,5 @@
 package com.ai.assistance.operit.ui.common.composedsl
 
-import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
-import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.collect
@@ -930,12 +928,9 @@ internal fun ToolPkgDslSurface(
     val pageActive = remember(jsEngine) { AtomicBoolean(true) }
 
     // 长寿命的渲染、手势和 WebView 回调必须读取本次提交的宿主状态，不能捕获首帧。
-    val useHostTheme = remember(jsEngine) {
-        packageManager.getToolPkgApiVersion(containerPackageName)?.let { version ->
-            ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(version))?.isV2
-        } == true
-    }
-    val theme = if (useHostTheme) rememberToolPkgComposeTheme() else null
+    val isV2 = remember(jsEngine, containerPackageName) { packageManager.isV2ToolPkg(containerPackageName) }
+    val imageHost = rememberToolPkgImageHost(containerPackageName.takeIf { isV2 }, jsEngine)
+    val theme = if (isV2) rememberToolPkgComposeTheme() else null
     val currentHostFrame by rememberUpdatedState(ToolPkgHostFrame(hostState, theme))
     val currentHostResult by rememberUpdatedState(onHostResult)
     var deliveredFrame by remember(jsEngine) { mutableStateOf<ToolPkgHostFrame?>(null) }
@@ -1301,6 +1296,7 @@ internal fun ToolPkgDslSurface(
                         LocalToolPkgComposeTheme provides theme,
                         LocalComposeLayoutTracing provides (embedded == null),
                         LocalComposeDslRouteInstanceId provides routeInstanceId,
+                        LocalToolPkgImageHost provides imageHost,
                         LocalComposeDslWebViewHost provides webViewHostContext
                     ) {
                         renderComposeDslNodes(
@@ -1425,7 +1421,7 @@ internal fun ToolPkgDslSurface(
     }
 
     LaunchedEffect(jsEngine, deliveredFrame != null) {
-        if (!useHostTheme || deliveredFrame == null) return@LaunchedEffect
+        if (!isV2 || deliveredFrame == null) return@LaunchedEffect
         // 正在执行的重绘不能被下一帧打断。连续输入只保留最新的一份待发投影。
         snapshotFlow { currentHostFrame }.conflate().collect { frame ->
             if (deliveredFrame == frame) return@collect
@@ -1634,6 +1630,7 @@ internal fun ToolPkgDslSurface(
                         LocalToolPkgComposeTheme provides theme,
                         LocalComposeLayoutTracing provides (embedded == null),
                         LocalComposeDslRouteInstanceId provides routeInstanceId,
+                        LocalToolPkgImageHost provides imageHost,
                         LocalComposeDslWebViewHost provides webViewHostContext,
                         LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
                         LocalComposeDslScrollStateStore provides scrollStateStore
@@ -1700,6 +1697,10 @@ fun ToolPkgComposeDslDialogHost(
             containerPackageName = request.containerPackageName
         )
     }
+    val imageOwner = remember(jsEngine, request.containerPackageName) {
+        request.containerPackageName.takeIf { packageManager.isV2ToolPkg(it) }
+    }
+    val imageHost = rememberToolPkgImageHost(imageOwner, jsEngine)
     var script by remember(request) { mutableStateOf<String?>(null) }
     var renderResult by remember(request) {
         mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
@@ -2109,6 +2110,7 @@ fun ToolPkgComposeDslDialogHost(
                 LocalComposeDslSuspendingActionHandler provides ::dispatchActionAwait,
                 LocalComposeDslDialogDismissHandler provides onDismiss,
                 LocalComposeDslRouteInstanceId provides routeInstanceId,
+                LocalToolPkgImageHost provides imageHost,
                 LocalComposeDslWebViewHost provides webViewHostContext,
                 LocalComposeDragSession provides remember(scrollStateStore) { ComposeDragSession() },
                 LocalComposeDslScrollStateStore provides scrollStateStore
@@ -4641,30 +4643,6 @@ internal fun Map<String, Any?>.contentScale(key: String): ContentScale {
         "inside" -> ContentScale.Inside
         "none" -> ContentScale.None
         else -> ContentScale.Fit
-    }
-}
-
-internal fun Map<String, Any?>.imageModelOrNull(): Any? {
-    val rawValue =
-        stringOrNull("url")
-            ?: stringOrNull("uri")
-            ?: stringOrNull("path")
-            ?: stringOrNull("fileUri")
-            ?: stringOrNull("src")
-            ?: return null
-    val normalized = rawValue.trim()
-    if (normalized.isEmpty()) {
-        return null
-    }
-    return when {
-        normalized.startsWith("http://", ignoreCase = true) ||
-            normalized.startsWith("https://", ignoreCase = true) -> normalized
-        normalized.startsWith("content://", ignoreCase = true) ||
-            normalized.startsWith("file://", ignoreCase = true) ||
-            normalized.startsWith("android.resource://", ignoreCase = true) -> Uri.parse(normalized)
-        normalized.startsWith("/") -> File(normalized)
-        Regex("^[A-Za-z]:[\\\\/]").containsMatchIn(normalized) -> File(normalized)
-        else -> normalized
     }
 }
 

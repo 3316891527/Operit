@@ -27,10 +27,12 @@ internal fun RenderToolPkgComposeDslNode(
     node: ToolPkgComposeDslNode,
     modifier: Modifier,
     camera: ToolPkgCameraSession,
+    imageOwner: String?,
     onAction: (String, Any?) -> Unit,
     onTextInputAction: (String, String) -> Unit,
 ) {
-    CompositionLocalProvider(LocalWindowCamera provides camera) {
+    val imageHost = rememberToolPkgImageHost(imageOwner, camera)
+    CompositionLocalProvider(LocalWindowCamera provides camera, LocalToolPkgImageHost provides imageHost) {
         RenderToolPkgComposeDslNode(
             node = node,
             modifier = modifier,

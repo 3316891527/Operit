@@ -56,6 +56,7 @@ class ToolPkgFloatingWindowSession private constructor(
     private var renderResult by mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
     private var errorMessage by mutableStateOf<String?>(null)
     private var hasDispatchedInitialOnLoad by mutableStateOf(false)
+    private val imageOwner = owner.takeIf { packageManager.isV2ToolPkg(it) }
     internal val media = ToolPkgWindowMedia(context, owner)
     internal fun fullscreen(value: Boolean) = host.fullscreen(value)
     internal fun snapshot() = host.snapshot()
@@ -165,6 +166,7 @@ class ToolPkgFloatingWindowSession private constructor(
                 node = rootNode,
                 modifier = Modifier.fillMaxSize(),
                 camera = media.camera,
+                imageOwner = imageOwner,
                 onAction = { actionId, payload -> dispatchAction(actionId, payload) },
                 onTextInputAction = { actionId, text -> dispatchAction(actionId, text) },
             )

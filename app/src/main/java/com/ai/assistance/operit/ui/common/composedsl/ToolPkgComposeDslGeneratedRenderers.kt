@@ -50,10 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
-import com.ai.assistance.operit.ui.common.image.currentAppImageLoader
 
 /**
  * AUTO-GENERATED from Compose Material3/Foundation component bindings.
@@ -3375,17 +3373,14 @@ internal fun renderImageNode(
     modifierResolver: ComposeDslModifierResolver
 ) {
     val props = node.props
-    val imageModel = props.imageModelOrNull()
+    val imageSource = props.imageSourceOrNull()
     val alignment = props.boxAlignment("contentAlignment")
     val alpha = props.floatOrNull("alpha") ?: 1f
     val contentScale = props.contentScale("contentScale")
     val modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)
-    if (imageModel != null) {
+    if (imageSource != null) {
         androidx.compose.foundation.Image(
-            painter = rememberAsyncImagePainter(
-                model = imageModel,
-                imageLoader = currentAppImageLoader()
-            ),
+            painter = rememberToolPkgImagePainter(imageSource, props.stringOrNull("animationKey")),
             contentDescription = props.stringOrNull("contentDescription"),
             modifier = modifier,
             alignment = alignment,

@@ -826,17 +826,14 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                 modifierResolver: ComposeDslModifierResolver
             ) {
                 val props = node.props
-                val imageModel = props.imageModelOrNull()
+                val imageSource = props.imageSourceOrNull()
                 val alignment = props.boxAlignment("contentAlignment")
                 val alpha = props.floatOrNull("alpha") ?: 1f
                 val contentScale = props.contentScale("contentScale")
                 val modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)
-                if (imageModel != null) {
+                if (imageSource != null) {
                     androidx.compose.foundation.Image(
-                        painter = rememberAsyncImagePainter(
-                            model = imageModel,
-                            imageLoader = currentAppImageLoader()
-                        ),
+                        painter = rememberToolPkgImagePainter(imageSource, props.stringOrNull("animationKey")),
                         contentDescription = props.stringOrNull("contentDescription"),
                         modifier = modifier,
                         alignment = alignment,
