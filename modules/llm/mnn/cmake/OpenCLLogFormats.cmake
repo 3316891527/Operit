@@ -18,6 +18,9 @@ function(operit_fix_opencl_log_formats)
 
     set(patched "${CMAKE_CURRENT_BINARY_DIR}/operit_opencl/OpenCLBackend.cpp")
     file(CONFIGURE OUTPUT "${patched}" CONTENT "${source}" @ONLY)
+    # 副本离开了原始目录，需在 MNN_CL 所在作用域为它恢复相对头文件的搜索路径。
+    set_property(SOURCE "${patched}" TARGET_DIRECTORY MNN_CL
+                 APPEND PROPERTY INCLUDE_DIRECTORIES "${opencl_dir}/core")
     list(REMOVE_AT sources ${index})
     list(INSERT sources ${index} "${patched}")
     set_property(TARGET MNN_CL PROPERTY SOURCES "${sources}")
