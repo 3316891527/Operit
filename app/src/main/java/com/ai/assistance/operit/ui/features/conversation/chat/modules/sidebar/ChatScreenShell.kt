@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
 
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgMenuPresenter
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgMessageChat
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgDialogRequest
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgPresentationDialog
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgHostCatalog
+import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,8 +32,34 @@ internal fun ChatScreenShell(
     onOpenCharacterSettings: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val body: @Composable BoxScope.() -> Unit = {
+        if (LocalIsThemePagePreview.current) {
+            CompositionLocalProvider(LocalToolPkgHosts provides remember { ToolPkgHostCatalog(emptyList()) }) { content() }
+        } else {
+            val chatId = viewModel.currentChatId.collectAsState().value
+            val loadedId = viewModel.loadedChatId.collectAsState().value
+            var dialog by remember(viewModel, chatId) { mutableStateOf<ToolPkgDialogRequest?>(null) }
+            val present: (ToolPkgDialogRequest) -> Unit = { request ->
+                if (dialog == null && request.chatId == chatId && request.item.active()) dialog = request
+            }
+            CompositionLocalProvider(
+                LocalToolPkgMenuPresenter provides present,
+                LocalToolPkgMessageChat provides loadedId.takeIf { it == chatId },
+            ) { content() }
+            dialog?.let { request ->
+                ToolPkgPresentationDialog(request, onDismiss = { dialog = null }) { value ->
+                    val result = value as? Map<*, *>
+                    val target = result?.get("chatId") as? String
+                    if (result?.size == 2 && result["type"] == "toolpkg.chat.activate" && !target.isNullOrBlank() &&
+                        target != chatId && viewModel.currentChatId.value == chatId && viewModel.chatHistories.value.any { it.id == target }) {
+                        viewModel.switchChat(target)
+                    }
+                }
+            }
+        }
+    }
     if (!embedded) {
-        Box(Modifier.fillMaxSize(), content = content)
+        Box(Modifier.fillMaxSize(), content = body)
         return
     }
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -71,7 +105,7 @@ internal fun ChatScreenShell(
             },
         ) {
             Box(Modifier.fillMaxSize()) {
-                content()
+                body()
                 MainChatControls(Modifier.align(Alignment.TopStart).padding(horizontal = 6.dp, vertical = 4.dp))
             }
         }

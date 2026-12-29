@@ -507,3 +507,54 @@ Java_com_ai_assistance_operit_util_ToolPkgWasmNative_close(JNIEnv *, jobject, jl
     auto *handle = reinterpret_cast<ToolPkgWasmModule *>(handle_value);
     destroyModule(handle);
 }
+
+// 只允许按导出名访问线性内存。禁止向脚本交付原生地址；扩容后每次重新取得地址和大小。
+extern "C" JNIEXPORT void JNICALL
+Java_com_ai_assistance_operit_util_ToolPkgWasmNative_transfer(
+        JNIEnv *env, jobject, jlong handle_value, jstring memory_name,
+        jlong offset, jbyteArray bytes, jboolean write) {
+    auto *handle = reinterpret_cast<ToolPkgWasmModule *>(handle_value);
+    if (!handle || !memory_name || !bytes || offset < 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "Invalid WASM memory request");
+        return;
+    }
+    std::lock_guard<std::mutex> lock(handle->mutex);
+    const auto name = jstringToString(env, memory_name);
+    if (env->ExceptionCheck()) return;
+    // 单内存构建下 lookup_memory 忽略名字，必须先核对导出表。
+    bool exported = false;
+    const auto count = wasm_runtime_get_export_count(handle->module);
+    for (int32_t i = 0; i < count; ++i) {
+        wasm_export_t item{};
+        wasm_runtime_get_export_type(handle->module, i, &item);
+        if (item.kind == WASM_IMPORT_EXPORT_KIND_MEMORY && item.name && name == item.name) {
+            exported = true;
+            break;
+        }
+    }
+    if (!exported) {
+        throwJava(env, "java/lang/IllegalArgumentException", "WASM memory not exported");
+        return;
+    }
+    auto memory = wasm_runtime_lookup_memory(handle->instance, name.c_str());
+    if (!memory || wasm_memory_get_shared(memory)) {
+        throwJava(env, "java/lang/IllegalArgumentException", "WASM memory export unavailable");
+        return;
+    }
+    const uint64_t size = static_cast<uint64_t>(wasm_memory_get_cur_page_count(memory))
+                          * wasm_memory_get_bytes_per_page(memory);
+    const auto start = static_cast<uint64_t>(offset);
+    const jsize length = env->GetArrayLength(bytes);
+    if (start > size || static_cast<uint64_t>(length) > size - start) {
+        throwJava(env, "java/lang/IndexOutOfBoundsException", "WASM memory out of bounds");
+        return;
+    }
+    if (length == 0) return;
+    auto *base = static_cast<jbyte *>(wasm_memory_get_base_address(memory));
+    if (!base) {
+        throwJava(env, "java/lang/IllegalStateException", "WASM memory unavailable");
+        return;
+    }
+    if (write) env->GetByteArrayRegion(bytes, 0, length, base + start);
+    else env->SetByteArrayRegion(bytes, 0, length, base + start);
+}

@@ -102,6 +102,8 @@ private fun WorkspaceHubContent(
 ) {
     val requestedPage by actualViewModel.workspaceHubPage.collectAsState()
     val messages by actualViewModel.chatHistory.collectAsState()
+    val loadedChatId by actualViewModel.loadedChatId.collectAsState()
+    val pluginMessages = if (loadedChatId == currentChat?.id) messages else emptyList()
     val userMessages = messages.filter { it.sender == "user" }.map { it.timestamp }
     var lastOpenPage by remember { mutableStateOf(WorkspaceHubPage.HOME) }
     // 关闭时继续绘制离开前的页面，使退出动画保留完整内容。
@@ -226,6 +228,10 @@ private fun WorkspaceHubContent(
         ) {
             WorkspaceSessionTabs(
                 page = page,
+                pluginTabs = actualViewModel.pluginTabs,
+                selectedPlugin = actualViewModel.selectedPlugin,
+                onPlugin = actualViewModel::openPluginTab,
+                onClosePlugin = actualViewModel::closePluginTab,
                 externalTabs = actualViewModel.externalTabs,
                 selectedExternal = actualViewModel.selectedExternal,
                 onExternal = actualViewModel::openExternalTab,
@@ -260,6 +266,7 @@ private fun WorkspaceHubContent(
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (page == WorkspaceHubPage.HOME) {
                     WorkspaceHubHome(
+                        pluginContent = { if (isVisible) WorkspaceHomeContributions(currentChat, pluginMessages) },
                         currentChat = currentChat, sessions = sessions, browserTabs = browserState.tabs, outputPath = outputPath,
                         onOpenWorkspace = { actualViewModel.openWorkspaceFromHub(WorkspaceEntryAction.FILES) },
                         onCreateWorkspace = { actualViewModel.openWorkspaceFromHub(WorkspaceEntryAction.CREATE) },
@@ -272,6 +279,10 @@ private fun WorkspaceHubContent(
                         onNewBrowser = { enterBrowser(newTab = true) }, onBrowser = { enterBrowser(sessionId = it) }, onCloseBrowser = browser::close,
                     )
                 }
+                WorkspacePluginPages(
+                    actualViewModel.pluginTabs, actualViewModel.selectedPlugin, currentChat, pluginMessages,
+                    visible = page == WorkspaceHubPage.PLUGIN && isVisible,
+                )
                 val workspaceVisible = isVisible && page == WorkspaceHubPage.WORKSPACE
                 // 临时浏览目录和文件也属于工作区会话，切到终端后继续保留编辑状态。
                 Layout(

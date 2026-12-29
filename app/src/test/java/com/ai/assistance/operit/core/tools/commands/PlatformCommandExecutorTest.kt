@@ -23,6 +23,17 @@ class PlatformCommandExecutorTest {
     ) = PlatformCommandExecutor(invoke, { entries }, { schemas[it] }, visible, "/actual/skills")
     private fun command(vararg args: String) = AITool("execute_cli_command", listOf(ToolParameter("args", JSONArray(args.toList()).toString())))
 
+    @Test fun pluginCommandKeepsArgsAndJson() {
+        val cli = PlatformCommandExecutor({ _, _ -> error("Not a builtin") }, { emptyList() }, { null }, { false }, "/skills",
+            listOf(PluginCommand("lab", "/lab", "demo") { args, json ->
+                assertEquals(listOf("two words"), args)
+                assertTrue(json)
+                "{}"
+            }))
+        assertTrue(cli.execute(command("help", "lab")).success)
+        assertEquals("{}", (cli.execute(command("--json", "/lab", "two words")).result as StringResultData).value)
+    }
+
     @Test fun allDirectAliasesHaveDocumentedHostParameters() {
         PlatformCommandRegistry.commands.filterNot { it.target.startsWith("@") || it.target == "use_package" }.forEach { spec ->
             assertTrue("Missing host declaration for " + spec.path, schemas.containsKey(spec.target))

@@ -792,10 +792,23 @@ class EnhancedAIService private constructor(context: Context) {
         enableThinking: Boolean = false,
         recordTokenUsage: Boolean = true
     ): String {
+        val output = StringBuilder()
+        collectFunctionModel(functionType, turns, enableThinking, recordTokenUsage, false) { output.append(it) }
+        return output.toString()
+    }
+
+    /** 保留一次普通调用的完整收集，只有明确请求流式时才开启提供商的流。 */
+    internal suspend fun collectFunctionModel(
+        functionType: FunctionType,
+        turns: List<PromptTurn>,
+        enableThinking: Boolean,
+        recordTokenUsage: Boolean,
+        streaming: Boolean,
+        receive: suspend (String) -> Unit
+    ) {
         ensureInitialized()
         val serviceForFunction = getAIServiceForFunction(functionType)
         val modelParameters = getModelParametersForFunction(functionType)
-        val output = StringBuilder()
 
         // 来源仅作用于本次发送，思考、工具和正文共享同一次请求用途。
         withContext(TokenRequestSource(functionType)) {
@@ -805,17 +818,13 @@ class EnhancedAIService private constructor(context: Context) {
                     chatHistory = turns,
                     modelParameters = modelParameters,
                     enableThinking = enableThinking,
-                    stream = false,
+                    stream = streaming,
                     availableTools = emptyList(),
                     preserveThinkInHistory = true,
                     recordTokenUsage = recordTokenUsage
                 )
         }
-            .collect { chunk ->
-                output.append(chunk)
-            }
-
-        return output.toString()
+            .collect(receive)
     }
 
     private fun publishRequestWindowEstimate(windowSize: Long) {

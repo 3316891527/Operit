@@ -553,7 +553,7 @@ internal fun FileBrowser(
         )
     }
 
-    fun openFile(
+    fun openNativeFile(
         location: WorkspaceLocation,
         explicit: WorkspaceBrowserOpen? = null,
         initialLine: Int? = null,
@@ -607,6 +607,16 @@ internal fun FileBrowser(
         }
     }
 
+    val choosePlugin = rememberWorkspaceFilePicker(workspaceRoot, browserActive)
+    fun openFile(location: WorkspaceLocation, explicit: WorkspaceBrowserOpen? = null, initialLine: Int? = null) {
+        if (isLoading) return
+        // 明确的编辑器选择、搜索定位和归档中的临时文件仍交给原生查看器。
+        if (explicit != null || initialLine != null || archivePath != null || choosePlugin == null) {
+            openNativeFile(location, explicit, initialLine)
+        } else {
+            choosePlugin(location, { openNativeFile(location) }, null)
+        }
+    }
     var handledEntry by rememberSaveable(initialPath, environment) { mutableLongStateOf(-1L) }
     LaunchedEffect(initialPath, environment, linuxInstalled, workspaceRoot, entrySequence) {
         // 项目入口回到真实根目录；自由浏览才应用首页，编辑器返回不重置导航。
@@ -987,9 +997,15 @@ internal fun FileBrowser(
                 propertiesTarget = WorkspacePropertiesTarget(joinPath(currentPath, target.name), currentEnvironment)
                 contextMenuExpandedFor = null
             },
-            onOpenWith = { contextMenuExpandedFor = null; runOperation {
-                operations.externalOpen(joinPath(currentPath, target.name), currentEnvironment, false)
-            } },
+            onOpenWith = {
+                contextMenuExpandedFor = null
+                val location = workspaceChild(currentLocation, target.name)
+                val external: () -> Unit = { runOperation {
+                    operations.externalOpen(location.path, location.environment, false)
+                } }
+                if (choosePlugin == null) external()
+                else choosePlugin(location, { openNativeFile(location) }, external)
+            },
             onShare = { contextMenuExpandedFor = null; runOperation {
                 operations.externalOpen(joinPath(currentPath, target.name), currentEnvironment, true)
             } },

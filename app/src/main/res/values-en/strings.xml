@@ -7603,6 +7603,10 @@
     <string name="attachment_menu_direct_input">Direct input</string>
     <string name="attachment_menu_context_capabilities">Context and capabilities</string>
     <string name="attachment_menu_tools">Skills and tool packages</string>
+    <string name="attachment_device_summary">Audio · Screen · Alerts · Location</string>
+    <string name="attachment_record_audio">Record audio</string>
+    <string name="attachment_record_description">Record up to %1$d minutes as an attachment</string>
+    <string name="attachment_record_limit">Recording limit reached. Audio added to draft.</string>
     <string name="attachment_menu_device_perception">Live device context</string>
     <string name="attachment_menu_screen_description">Capture the current screen as an image</string>
     <string name="attachment_menu_notifications_description">Read current device notifications</string>
@@ -9176,6 +9180,7 @@
     <string name="update_source_failed_reason">%1$s failed: %2$s</string>
 
     <string name="extension_interfaces">Interfaces</string>
+    <string name="extension_choose_interface">Choose a screen to open</string>
     <string name="extension_description_title">Description</string>
     <string name="extension_description_expand">Read more</string>
     <string name="extension_description_collapse">Show less</string>
@@ -9207,6 +9212,11 @@
     <string name="extension_detail_entry">Entry point</string>
     <string name="extension_detail_path">Path</string>
     <string name="extension_detail_market_entry">Market entry</string>
+    <string name="extension_detail_suspended">Suspended</string>
+    <string name="extension_suspended_by">Suspended by: %1$s</string>
+    <string name="extension_blocked_by">Suspended required dependencies: %1$s</string>
+    <string name="extension_suspends">Declares suspension of: %1$s</string>
+    <string name="extension_native_version">Native provider · %1$s</string>
     <string name="extension_detail_enabled">Enabled</string>
     <string name="extension_detail_disabled">Disabled</string>
     <string name="extension_detail_other_versions">Other versions</string>

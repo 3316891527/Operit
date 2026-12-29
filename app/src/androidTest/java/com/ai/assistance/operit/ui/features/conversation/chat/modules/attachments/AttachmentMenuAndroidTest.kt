@@ -141,8 +141,10 @@ class AttachmentMenuAndroidTest {
         compose.runOnIdle { assertEquals(listOf(true), requests) }
 
         compose.mainClock.advanceTimeBy(1_000)
-        closeButton.assertIsEnabled().performTouchInput { click() }
-        compose.mainClock.advanceTimeBy(192)
+        closeButton.assertIsEnabled()
+        compose.onNodeWithText(label(R.string.attachment_menu_direct_input)).assertIsDisplayed()
+        compose.onNode(isPopup(), useUnmergedTree = true).performTouchInput { click(Offset(2f, 2f)) }
+        compose.mainClock.advanceTimeBy(64)
         openButton.assertIsNotEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(listOf(true, false), requests) }
         compose.mainClock.advanceTimeBy(1_000)
@@ -150,7 +152,49 @@ class AttachmentMenuAndroidTest {
         compose.runOnIdle { assertEquals(listOf(true, false, true), requests) }
     }
 
-    private fun setAttachmentMenu(requested: MutableStateFlow<Boolean>, popup: Boolean, onRequest: (Boolean) -> Unit) {
+    @Test
+    fun classicRecordsFromDevicePageOnlyAndDismissesOnce() {
+        val requested = MutableStateFlow(true)
+        var recordings = 0
+        var dismissals = 0
+        setAttachmentMenu(requested, popup = false, record = { recordings++ }) {
+            if (!it) dismissals++
+            requested.value = it
+        }
+        compose.onNodeWithText(label(R.string.attachment_record_audio)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.attachment_menu_device_perception)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.attachment_record_audio)).performScrollTo().performClick()
+        compose.onNode(isPopup(), useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, recordings)
+            assertEquals(1, dismissals)
+        }
+    }
+
+    @Test
+    fun recordingRequiresSamplesAndSeparatesFinishFromCancel() {
+        val duration = mutableStateOf(0L)
+        var finished = 0
+        var cancelled = 0
+        compose.setContent {
+            MaterialTheme {
+                AudioAttachmentOverlay(emptyList(), duration.value, false, { cancelled++ }, { finished++ })
+            }
+        }
+        compose.onNodeWithText(label(R.string.done)).assertIsNotEnabled()
+        compose.runOnIdle { duration.value = 65_000L }
+        compose.onNodeWithText("01:05").assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.done)).assertIsEnabled().performClick()
+        compose.onNodeWithText(label(R.string.cancel)).performClick()
+        compose.runOnIdle { assertEquals(1, finished); assertEquals(1, cancelled) }
+    }
+
+    private fun setAttachmentMenu(
+        requested: MutableStateFlow<Boolean>,
+        popup: Boolean,
+        record: () -> Unit = {},
+        onRequest: (Boolean) -> Unit,
+    ) {
         val theme = ThemeScriptState.Ready(
             ThemeScriptAppearance(apiVersion = 1, surfaces = mapOf("composer.attachment" to ThemeScriptSurface(
                 fillColor = "#00FF00",
@@ -166,9 +210,10 @@ class AttachmentMenuAndroidTest {
                         ComposerMenuButton(ComposerMenu.Attachment, motion, onClick = { onRequest(!motion.expanded) }, classic = !popup)
                         AttachmentSelector(
                             menuMotion = motion,
-                            placement = if (popup) AttachmentMenuPlacement.Popup(MaterialTheme.colorScheme.surface) else AttachmentMenuPlacement.Inline,
+                            placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, classic = !popup),
                             onContinueGeneration = {}, continueGenerationEnabled = false,
                             onAttachImage = {}, onAttachFile = {}, onAttachScreenContent = {}, onTakePhoto = {},
+                            onRecordAudio = { record() },
                             onDismiss = { onRequest(false) },
                         )
                     }
@@ -188,7 +233,7 @@ class AttachmentMenuAndroidTest {
                 CompositionLocalProvider(LocalHapticFeedback provides taps) {
                     AttachmentSelector(
                         menuMotion = rememberComposerMenuMotion(visible.value) { visible.value },
-                        placement = AttachmentMenuPlacement.Popup(MaterialTheme.colorScheme.surface),
+                        placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface),
                         onContinueGeneration = { error("禁用时不应继续生成") },
                         continueGenerationEnabled = false,
                         onAttachImage = {},
@@ -207,6 +252,7 @@ class AttachmentMenuAndroidTest {
             .performScrollTo().performTouchInput { click() }
         compose.runOnIdle { taps.assertTicks(0) }
         compose.onNodeWithText(label(R.string.attachment_menu_device_perception)).performClick()
+        compose.onNodeWithText(label(R.string.attachment_record_audio)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.attachment_screen_content)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.attachment_notifications)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.back)).performClick()
@@ -225,7 +271,7 @@ class AttachmentMenuAndroidTest {
     }
 
     @Test
-    fun classicQuickActionsTickOnlyOncePerTile() {
+    fun classicQuickActionsTickOnlyOncePerAction() {
         val taps = ChatTapRecorder()
         var actions = 0
         compose.setContent {
@@ -233,7 +279,7 @@ class AttachmentMenuAndroidTest {
                 CompositionLocalProvider(LocalHapticFeedback provides taps) {
                     AttachmentSelector(
                         menuMotion = rememberComposerMenuMotion(true) { true },
-                        placement = AttachmentMenuPlacement.Inline,
+                        placement = AttachmentMenuPlacement(MaterialTheme.colorScheme.surface, classic = true),
                         onContinueGeneration = { actions++ }, continueGenerationEnabled = true,
                         onVoiceCall = { actions++ }, onAttachImage = {}, onAttachFile = {},
                         onAttachScreenContent = {}, onTakePhoto = {}, onDismiss = {},

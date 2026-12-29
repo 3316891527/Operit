@@ -1,8 +1,6 @@
 package com.ai.assistance.operit.core.tools.permissions
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.util.logging.AppLogger
 import androidx.datastore.core.DataStore
@@ -19,10 +17,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.resume
 
 // Define DataStore
 private val Context.toolPermissionsDataStore: DataStore<Preferences> by preferencesDataStore(name = "tool_permissions")
@@ -57,9 +58,14 @@ class ToolPermissionSystem private constructor(private val context: Context) {
     private fun toolPermissionKey(toolName: String) = stringPreferencesKey("tool_permission_$toolName")
 
     // Permission request management
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var currentPermissionCallback: ((ToolPermissionCheckResult) -> Unit)? = null
-    private var permissionRequestInfo: Pair<AITool, String>? = null
+    private val pendingLock = Mutex()
+    private val approvals = ChatToolApprovals()
+    internal val pendingChatRequests get() = approvals.requests
+    internal fun respondToChat(owner: String, chat: String, id: String, decision: String) =
+        approvals.respond(owner, chat, id, decision)
+    internal fun forgetPresenter(owner: String) = approvals.forget(owner)
+    @Volatile private var currentPermissionCallback: ((ToolPermissionCheckResult) -> Unit)? = null
+    @Volatile private var permissionRequestInfo: Pair<AITool, String>? = null
 
     // Permission request state flow
     private val _permissionRequestState = MutableStateFlow<Pair<AITool, String>?>(null)
@@ -197,10 +203,12 @@ class ToolPermissionSystem private constructor(private val context: Context) {
         }
         if (decision == PermissionLevel.ALLOW) return ToolPermissionCheckResult.GRANTED
         if (hasActivePermissionRequest()) return ToolPermissionCheckResult.DENIED
-        return requestPermission(tool)
+        return requestPermission(tool, null)
     }
 
-    suspend fun checkToolPermission(tool: AITool): ToolPermissionCheckResult {
+    suspend fun checkToolPermission(tool: AITool): ToolPermissionCheckResult = checkChatToolPermission(tool, null)
+
+    internal suspend fun checkChatToolPermission(tool: AITool, chat: String?): ToolPermissionCheckResult {
         AppLogger.d(TAG, "Starting permission check: ${tool.name}")
 
         val preferences = context.toolPermissionsDataStore.data.first()
@@ -212,7 +220,7 @@ class ToolPermissionSystem private constructor(private val context: Context) {
 
         return when (permissionLevel) {
             PermissionLevel.ALLOW -> ToolPermissionCheckResult.GRANTED
-            PermissionLevel.ASK -> requestPermission(tool)
+            PermissionLevel.ASK -> requestPermission(tool, chat)
             PermissionLevel.FORBID -> ToolPermissionCheckResult.DENIED
         }
     }
@@ -220,57 +228,51 @@ class ToolPermissionSystem private constructor(private val context: Context) {
     /**
      * Request permission from the user to execute a tool
      */
-    private suspend fun requestPermission(tool: AITool): ToolPermissionCheckResult {
-        // Get operation description
-        val operationDescription = getOperationDescription(tool)
-
-        AppLogger.d(TAG, "Requesting permission: ${tool.name}")
-
-        // Clear existing request
-        currentPermissionCallback = null
-        permissionRequestInfo = null
-        _permissionRequestState.value = null
-
-        // Set up new request
-        val requestInfo = Pair(tool, operationDescription)
-        permissionRequestInfo = requestInfo
-        _permissionRequestState.value = requestInfo
-
-        AppLogger.d(TAG, "Permission request state updated: ${tool.name}")
-
-        return withTimeoutOrNull(PERMISSION_REQUEST_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                currentPermissionCallback = { result ->
-                    AppLogger.d(TAG, "Permission result received: $result for ${tool.name}")
+    private suspend fun requestPermission(tool: AITool, chat: String?, consent: String? = null): ToolPermissionCheckResult =
+        pendingLock.withLock {
+            if (chat != null && approvals.permitted(chat, tool)) return@withLock ToolPermissionCheckResult.GRANTED
+            val description = consent ?: getOperationDescription(tool)
+            val response = CompletableDeferred<ToolPermissionCheckResult>()
+            val request = if (!chat.isNullOrBlank()) approvals.open(chat, tool, description, response) else null
+            try {
+                withTimeoutOrNull(PERMISSION_REQUEST_TIMEOUT_MS) {
+                    withContext(Dispatchers.Main.immediate) {
+                        val callback: (ToolPermissionCheckResult) -> Unit = { response.complete(it) }
+                        currentPermissionCallback = callback
+                        permissionRequestInfo = tool to description
+                        _permissionRequestState.value = permissionRequestInfo
+                        if (!prompt.hasOverlayPermission()) {
+                            prompt.requestOverlayPermission()
+                            response.complete(ToolPermissionCheckResult.OVERLAY_PERMISSION_REQUIRED)
+                        } else if (response.isActive) {
+                            prompt.show(tool, description) { result ->
+                                if (currentPermissionCallback === callback && response.isActive) {
+                                    if (consent != null) response.complete(if (result == PermissionRequestResult.DENY)
+                                        ToolPermissionCheckResult.DENIED else ToolPermissionCheckResult.GRANTED)
+                                    else handlePermissionResult(result)
+                                }
+                            }
+                        }
+                    }
+                    response.await()
+                } ?: ToolPermissionCheckResult.CONFIRMATION_TIMEOUT
+            } finally {
+                if (request != null) approvals.close(request)
+                response.cancel()
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
                     currentPermissionCallback = null
                     permissionRequestInfo = null
                     _permissionRequestState.value = null
-                    continuation.resume(result)
-                }
-
-                // Start permission request on main thread
-                mainHandler.post {
-                    // Use overlay to show permission request
-                    if (!prompt.hasOverlayPermission()) {
-                        AppLogger.w(TAG, "No overlay permission, requesting...")
-                        prompt.requestOverlayPermission()
-                        currentPermissionCallback?.invoke(
-                            ToolPermissionCheckResult.OVERLAY_PERMISSION_REQUIRED
-                        )
-                    } else {
-                        prompt.show(tool, operationDescription) { result ->
-                            handlePermissionResult(result)
-                        }
-                    }
+                    prompt.dismiss()
                 }
             }
-        } ?: run {
-            AppLogger.d(TAG, "Permission request timed out: ${tool.name}")
-            currentPermissionCallback = null
-            permissionRequestInfo = null
-            _permissionRequestState.value = null
-            ToolPermissionCheckResult.CONFIRMATION_TIMEOUT
         }
+
+    /** 审批呈现者必须单独取得原生确认。不能用全局允许、插件自己的审批 API 或永久工具授权代替。 */
+    internal suspend fun confirmPresenter(owner: String): Boolean {
+        if (masterSwitchFlow.first() == PermissionLevel.FORBID || getToolPermission("toolpkg_approvals:$owner") == PermissionLevel.FORBID) return false
+        return requestPermission(AITool("toolpkg_approvals:$owner"), null,
+            context.getString(R.string.toolpkg_approval_consent, owner)).isGranted
     }
 
     /**

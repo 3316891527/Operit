@@ -1,0 +1,7 @@
+<resources>
+    <string name="toolpkg_approval_consent">允许插件 %1$s 在本次启用期间查看聊天工具的待审批参数，并代为批准或拒绝请求？仅向信任的插件授权，停用后失效。</string>
+    <string name="toolpkg_camera_active">正在与 %1$s 共享相机画面</string>
+    <string name="toolpkg_camera_start">与 %1$s 共享相机画面</string>
+    <string name="toolpkg_camera_stop">停止共享</string>
+    <string name="toolpkg_audio_consent">允许 %1$s 在此浮窗本次显示期间使用麦克风？每段录音最长 20 秒，隐藏或关闭窗口会立即撤销。</string>
+</resources>

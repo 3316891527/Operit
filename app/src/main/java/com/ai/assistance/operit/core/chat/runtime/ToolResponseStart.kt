@@ -10,6 +10,12 @@ internal data class StartedToolResponse(val owner: ToolResponseOwner, val stream
 /** 工具发送的单次交接，短回复在调用方恢复前完成时依然可读。 */
 internal class ToolResponseStart {
     private val ready = CompletableDeferred<StartedToolResponse>()
+    private val finished = CompletableDeferred<Unit>()
+    @Volatile var messageTimestamp: Long = 0L
+    @Volatile var userTimestamp: Long? = null
+    @Volatile var completedMessage: com.ai.assistance.operit.data.model.ChatMessage? = null
+    fun finish() { finished.complete(Unit) }
+    suspend fun awaitFinish() = finished.await()
     private val preparationJobs = mutableSetOf<Job>()
 
     @Volatile var isAbandoned = false

@@ -6471,6 +6471,10 @@
     <string name="attachment_menu_direct_input">Entrada directa</string>
     <string name="attachment_menu_context_capabilities">Contexto y capacidades</string>
     <string name="attachment_menu_tools">Habilidades y paquetes de herramientas</string>
+    <string name="attachment_device_summary">Audio · Pantalla · Avisos · Ubicación</string>
+    <string name="attachment_record_audio">Grabar audio</string>
+    <string name="attachment_record_description">Adjunta hasta %1$d minutos de audio</string>
+    <string name="attachment_record_limit">Límite alcanzado. Audio añadido al borrador.</string>
     <string name="attachment_menu_device_perception">Contexto del dispositivo en tiempo real</string>
     <string name="attachment_menu_screen_description">Capturar la pantalla actual como imagen</string>
     <string name="attachment_menu_notifications_description">Leer las notificaciones actuales</string>
@@ -8480,6 +8484,7 @@
     <string name="pkg_delete_success">Archivos de la extensión eliminados</string>
 
     <string name="extension_interfaces">Interfaces</string>
+    <string name="extension_choose_interface">Elige la pantalla que quieres abrir</string>
     <string name="extension_description_title">Descripción</string>
     <string name="extension_description_expand">Leer más</string>
     <string name="extension_description_collapse">Mostrar menos</string>
@@ -8511,6 +8516,11 @@
     <string name="extension_detail_entry">Punto de entrada</string>
     <string name="extension_detail_path">Ruta</string>
     <string name="extension_detail_market_entry">Entrada del mercado</string>
+    <string name="extension_detail_suspended">Suspendido</string>
+    <string name="extension_suspended_by">Suspendido por: %1$s</string>
+    <string name="extension_blocked_by">Dependencias obligatorias suspendidas: %1$s</string>
+    <string name="extension_suspends">Objetivos de suspensión declarados: %1$s</string>
+    <string name="extension_native_version">Proveedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Activado</string>
     <string name="extension_detail_disabled">Desactivado</string>
     <string name="extension_detail_other_versions">Otras versiones</string>

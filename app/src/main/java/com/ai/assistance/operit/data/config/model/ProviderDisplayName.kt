@@ -55,5 +55,5 @@ internal fun getProviderDisplayName(providerTypeId: String, context: android.con
     if (builtInProvider != null) {
         return getBuiltInProviderDisplayName(builtInProvider, context)
     }
-    return ToolPkgAiProviderRegistry.get(providerTypeId)?.displayName ?: providerTypeId
+    return ToolPkgAiProviderRegistry.get(providerTypeId)?.localizedName(context) ?: providerTypeId
 }

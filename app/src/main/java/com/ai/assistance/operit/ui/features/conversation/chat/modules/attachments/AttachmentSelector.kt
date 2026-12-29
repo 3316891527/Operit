@@ -1,18 +1,15 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments
 
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+
 import com.ai.assistance.operit.ui.common.withLightTap
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +39,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeviceHub
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.path
+import com.ai.assistance.operit.api.speech.audio.AudioAttachmentRecorder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Memory
@@ -52,9 +53,7 @@ import androidx.compose.material.icons.filled.ScreenshotMonitor
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +66,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,21 +84,21 @@ import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.ChatImagePickerDialog
 import com.ai.assistance.operit.ui.theme.script.ComposerMenuMotion
 import com.ai.assistance.operit.ui.theme.script.composerMenuInputGate
-import com.ai.assistance.operit.ui.theme.script.ComposerMenuEntrance
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptPopupHost
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptPopupPanel
 import java.io.File
 import kotlinx.coroutines.launch
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 
-internal sealed interface AttachmentMenuPlacement {
-    data object Inline : AttachmentMenuPlacement
-
-    data class Popup(
-        val containerColor: Color,
-        val embedded: Boolean = false,
-    ) : AttachmentMenuPlacement
+internal fun Modifier.attachmentPopupAnchor(motion: ComposerMenuMotion): Modifier = onGloballyPositioned {
+    motion.composerTopInScreen.value = it.positionOnScreen().y
 }
+
+internal data class AttachmentMenuPlacement(
+    val containerColor: Color,
+    val embedded: Boolean = false,
+    val classic: Boolean = false,
+)
 
 private enum class AttachmentMenuPage { Home, DeviceContext, Packages }
 
@@ -110,6 +111,7 @@ internal fun AttachmentSelector(
     onAttachImage: (String) -> Unit,
     onAttachFile: (String) -> Unit,
     onAttachScreenContent: () -> Unit,
+    onRecordAudio: (ComposerMenuMotion) -> Unit = {},
     onAttachNotifications: () -> Unit = {},
     onAttachLocation: () -> Unit = {},
     onVoiceCall: () -> Unit = {},
@@ -118,7 +120,7 @@ internal fun AttachmentSelector(
     onTakePhoto: (Uri) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (placement is AttachmentMenuPlacement.Popup && !menuMotion.mounted) return
+    if (!menuMotion.mounted) return
 
     var page by remember { mutableStateOf(AttachmentMenuPage.Home) }
     var showImagePicker by remember { mutableStateOf(false) }
@@ -140,7 +142,7 @@ internal fun AttachmentSelector(
     val menuContent: @Composable () -> Unit = {
         when (page) {
             AttachmentMenuPage.Home -> AttachmentMenuHome(
-                classic = placement == AttachmentMenuPlacement.Inline,
+                dismissPicker = onDismiss,
                 onFile = { filePicker.launch(arrayOf("*/*")) },
                 onPhoto = { showImagePicker = true },
                 onCamera = launchCamera,
@@ -162,6 +164,10 @@ internal fun AttachmentSelector(
             )
             AttachmentMenuPage.DeviceContext -> DeviceContextMenu(
                 onBack = onBack,
+                onRecordAudio = {
+                    onDismiss()
+                    onRecordAudio(menuMotion)
+                },
                 onScreenContent = {
                     onAttachScreenContent()
                     onDismiss()
@@ -185,54 +191,32 @@ internal fun AttachmentSelector(
         }
     }
 
-    when (placement) {
-        AttachmentMenuPlacement.Inline -> {
-            BackHandler(enabled = menuMotion.mounted, onBack = onBack)
-            LaunchedEffect(menuMotion.expanded) {
-                if (menuMotion.expanded) page = AttachmentMenuPage.Home
-            }
-            // 经典布局保留输入区占位过渡，弹性缩放作用于绘制层。
-            menuMotion.transition.AnimatedVisibility(
-                visible = { it },
-                enter = expandVertically(tween(200), expandFrom = Alignment.Bottom, clip = false),
-                exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom, clip = false) + fadeOut(),
-            ) {
-                ComposerMenuEntrance(menuMotion) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).composerMenuInputGate(menuMotion),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 1.dp,
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        content = menuContent,
+    ThemeScriptPopupHost(embedded = placement.embedded, onDismiss = onBack) {
+        Box(Modifier.fillMaxSize().imePadding().composerMenuInputGate(menuMotion)) {
+            // 面板在遮罩上方，背景点击关闭菜单，子页返回只改变面板内容。
+            Spacer(
+                Modifier.matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { if (menuMotion.isInteractive) onDismiss() },
                     )
-                }
-            }
-        }
-        is AttachmentMenuPlacement.Popup -> ThemeScriptPopupHost(embedded = placement.embedded, onDismiss = onBack) {
-            Box(Modifier.fillMaxSize().imePadding().composerMenuInputGate(menuMotion)) {
-                // 面板在遮罩上方，背景点击关闭菜单，子页返回只改变面板内容。
-                Spacer(
-                    Modifier.matchParentSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { if (menuMotion.isInteractive) onDismiss() },
-                        )
-                        .clearAndSetSemantics {},
-                )
-                ThemeScriptPopupPanel(
-                    surfaceId = "attachmentMenu",
-                    containerColor = placement.containerColor,
-                    // 保留面板空白区域的命中，触摸事件仍能到达行和搜索框。
-                    modifier = Modifier.width(272.dp).heightIn(max = 320.dp).pointerInput(Unit) {},
-                    menuMotion = menuMotion,
-                    defaultShape = RoundedCornerShape(14.dp),
-                    content = menuContent,
-                )
-            }
+                    .clearAndSetSemantics {},
+            )
+            ThemeScriptPopupPanel(
+                surfaceId = "attachmentMenu",
+                containerColor = placement.containerColor,
+                // 经典菜单避开整条输入栏；Agent 沿用底部操作行的定位和主题偏移。
+                alignStart = placement.classic,
+                aboveComposer = placement.classic && !placement.embedded,
+                // 保留面板空白区域的命中，触摸事件仍能到达行和搜索框。
+                modifier = Modifier.width(272.dp).heightIn(max = 320.dp).pointerInput(Unit) {},
+                menuMotion = menuMotion,
+                defaultShape = RoundedCornerShape(14.dp),
+                content = menuContent,
+            )
         }
     }
-
     if (showImagePicker) {
         ChatImagePickerDialog(
             onDismiss = { showImagePicker = false },
@@ -245,11 +229,11 @@ internal fun AttachmentSelector(
     }
 }
 
-private data class AttachmentInputTile(val icon: ImageVector, val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
+private data class AttachmentInputTile(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
 @Composable
 private fun AttachmentMenuHome(
-    classic: Boolean,
+    dismissPicker: () -> Unit,
     onFile: () -> Unit,
     onPhoto: () -> Unit,
     onCamera: () -> Unit,
@@ -260,29 +244,21 @@ private fun AttachmentMenuHome(
     onContinueGeneration: () -> Unit,
     onVoiceCall: () -> Unit,
 ) {
+    val picker = LocalPluginAttachmentPicker.current
+    val extra = if (picker == null) emptyList() else LocalToolPkgHosts.current[ToolPkgNavigationHost.ATTACHMENTS].map { item ->
+        AttachmentInputTile(item.icon, item.title, { picker(item); dismissPicker() })
+    }
     val file = AttachmentInputTile(Icons.Default.Description, stringResource(R.string.attachment_file), onFile)
     val photo = AttachmentInputTile(Icons.Default.Image, stringResource(R.string.attachment_photo), onPhoto)
     val camera = AttachmentInputTile(Icons.Default.PhotoCamera, stringResource(R.string.attachment_camera), onCamera)
     val memory = AttachmentInputTile(Icons.Default.Memory, stringResource(R.string.attachment_memory), onMemory)
 
-    if (classic) {
-        ClassicAttachmentGrid(
-            listOf(
-                photo, camera, file, memory,
-                AttachmentInputTile(Icons.Default.AutoAwesome, stringResource(R.string.agent_menu_tools), onPackages),
-                AttachmentInputTile(Icons.Default.DeviceHub, stringResource(R.string.classic_device_context), onDeviceContext),
-                AttachmentInputTile(Icons.Default.PlayArrow, stringResource(R.string.chat_continue_generation), onContinueGeneration, continueGenerationEnabled),
-                AttachmentInputTile(Icons.Default.Call, stringResource(R.string.floating_voice_call), onVoiceCall),
-            )
-        )
-        return
-    }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AttachmentSectionLabel(stringResource(R.string.attachment_menu_direct_input))
-        val inputTiles = listOf(file, photo, camera, memory)
+        val inputTiles = listOf(file, photo, camera, memory) + extra
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // 窄窗口分成两行，给每个卡片保留足够的触控宽度。
             val columnCount = if (maxWidth >= 210.dp) 4 else 2
@@ -312,13 +288,19 @@ private fun AttachmentMenuHome(
         AttachmentMenuRow(
             icon = Icons.Default.DeviceHub,
             title = stringResource(R.string.attachment_menu_device_perception),
-            subtitle = listOf(
-                stringResource(R.string.attachment_screen_content),
-                stringResource(R.string.attachment_notifications),
-                stringResource(R.string.attachment_location),
-            ).joinToString(" · "),
+            subtitle = stringResource(R.string.attachment_device_summary),
             onClick = onDeviceContext,
-            trailing = { AttachmentChevron() },
+            trailing = {
+                val colors = MaterialTheme.colorScheme
+                Text(
+                    text = "4",
+                    modifier = Modifier.background(colors.primary.copy(alpha = .12f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = colors.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                AttachmentChevron()
+            },
         )
         HorizontalDivider(Modifier.padding(horizontal = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -336,42 +318,6 @@ private fun AttachmentMenuHome(
                 enabled = true,
                 onClick = onVoiceCall,
             )
-        }
-    }
-}
-
-@Composable
-private fun ClassicAttachmentGrid(tiles: List<AttachmentInputTile>) {
-    val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-        val columns = if (maxWidth < 240.dp) 2 else 4
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tiles.chunked(columns).forEach { group ->
-                Row(Modifier.fillMaxWidth()) {
-                    group.forEach { tile ->
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .clickable(enabled = tile.enabled, role = Role.Button, onClick = withLightTap(tile.onClick))
-                                .padding(horizontal = 2.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            val ink = if (tile.enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f)
-                            Box(
-                                Modifier.size(56.dp).background(colors.surfaceContainer, RoundedCornerShape(18.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(tile.icon, null, Modifier.size(25.dp), tint = if (tile.enabled) colors.primary else ink)
-                            }
-                            Text(tile.label, style = MaterialTheme.typography.bodySmall, color = ink,
-                                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -398,7 +344,7 @@ private fun AttachmentInputCard(tile: AttachmentInputTile, modifier: Modifier = 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
-        Icon(tile.icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+        Icon(tile.icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
         Text(
             text = tile.label,
             style = MaterialTheme.typography.bodySmall,
@@ -434,9 +380,23 @@ private fun AttachmentQuickAction(
     }
 }
 
+// 五根波形线区分录制素材与听写，不引入完整的扩展图标库。
+private val recordAudioIcon by lazy {
+    ImageVector.Builder("RecordAudio", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(3f, 10f); lineTo(3f, 14f)
+            moveTo(7.5f, 6f); lineTo(7.5f, 18f)
+            moveTo(12f, 3f); lineTo(12f, 21f)
+            moveTo(16.5f, 7f); lineTo(16.5f, 17f)
+            moveTo(21f, 10f); lineTo(21f, 14f)
+        }
+    }.build()
+}
+
 @Composable
 private fun DeviceContextMenu(
     onBack: () -> Unit,
+    onRecordAudio: () -> Unit,
     onScreenContent: () -> Unit,
     onNotifications: () -> Unit,
     onLocation: () -> Unit,
@@ -444,6 +404,14 @@ private fun DeviceContextMenu(
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
         AttachmentSubpageHeader(stringResource(R.string.attachment_menu_device_perception), onBack)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            AttachmentMenuRow(
+                icon = recordAudioIcon,
+                title = stringResource(R.string.attachment_record_audio),
+                subtitle = stringResource(R.string.attachment_record_description,
+                    AudioAttachmentRecorder.MAX_DURATION_MS / 60_000L),
+                accented = true,
+                onClick = onRecordAudio,
+            )
             AttachmentMenuRow(
                 icon = Icons.Default.ScreenshotMonitor,
                 title = stringResource(R.string.attachment_screen_content),

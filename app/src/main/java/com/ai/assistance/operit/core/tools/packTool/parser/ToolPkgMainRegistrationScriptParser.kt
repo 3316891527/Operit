@@ -2,7 +2,13 @@ package com.ai.assistance.operit.core.tools.packTool.parser
 
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
+import com.ai.assistance.operit.core.tools.javascript.ToolPkgMainRegistrationCapture
+import com.ai.assistance.operit.core.tools.javascript.ToolPkgNavigationCapture
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import com.ai.assistance.operit.util.logging.AppLogger
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import org.json.JSONArray
 import org.json.JSONObject
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_AI_PROVIDER
@@ -41,25 +47,37 @@ internal object ToolPkgMainRegistrationScriptParser {
         mainScriptPath: String,
         apiVersion: String,
         jsEngine: JsEngine
+    ): ToolPkgMainRegistrationParseResult = parseRegistration(
+        toolPkgId, mainScriptPath, ToolPkgApiContract.identify(ToolPkgApiVersion.parse(apiVersion))
+    ) {
+        jsEngine.executeToolPkgMainRegistrationFunction(
+            script = script,
+            functionName = "registerToolPkg",
+            apiVersion = apiVersion,
+            params =
+                mapOf(
+                    "toolPkgId" to toolPkgId,
+                    "__operit_ui_package_name" to toolPkgId,
+                    "__operit_plugin_id" to "registerToolPkg:$toolPkgId",
+                    "__operit_registration_mode" to true,
+                    "__operit_script_screen" to mainScriptPath
+                )
+        )
+    }
+
+    internal fun parseRegistration(
+        toolPkgId: String,
+        mainScriptPath: String,
+        contract: ToolPkgApiContract,
+        capture: () -> ToolPkgMainRegistrationCapture
     ): ToolPkgMainRegistrationParseResult {
         return try {
-            val captured =
-                jsEngine.executeToolPkgMainRegistrationFunction(
-                    script = script,
-                    functionName = "registerToolPkg",
-                    apiVersion = apiVersion,
-                    params =
-                        mapOf(
-                            "toolPkgId" to toolPkgId,
-                            "__operit_ui_package_name" to toolPkgId,
-                            "__operit_plugin_id" to "registerToolPkg:$toolPkgId",
-                            "__operit_registration_mode" to true,
-                            "__operit_script_screen" to mainScriptPath
-                        )
-                )
+            val captured = capture()
             val uiModules = parseRegisteredUiModules(captured.uiModules)
             val uiRoutes = parseRegisteredUiRoutes(captured.uiRoutes, toolPkgId)
-            val navigationEntries = parseRegisteredNavigationEntries(captured.navigationEntries)
+            val navigationEntries = parseRegisteredNavigationEntries(
+                captured.navigationEntries, contract, toolPkgId, uiModules, uiRoutes
+            )
             val desktopWidgets = parseRegisteredDesktopWidgets(captured.desktopWidgets)
             val appLifecycleHooks = parseRegisteredAppLifecycleHooks(captured.appLifecycleHooks)
             val messageProcessingPlugins =
@@ -150,6 +168,7 @@ internal object ToolPkgMainRegistrationScriptParser {
             val aiProviders =
                 parseRegisteredAiProviders(
                     registrations = captured.aiProviders,
+                    contract = contract,
                     registryName = TOOLPKG_REGISTRATION_AI_PROVIDER
                 )
             val marketOrigin =
@@ -183,6 +202,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                         promptEstimateFinalizeHooks = promptEstimateFinalizeHooks,
                         summaryGenerateHooks = summaryGenerateHooks,
                         aiProviders = aiProviders,
+                        extensions = parseV2Extensions(contract, captured.v2Extensions) { it.screenExport() },
                         marketOrigin = marketOrigin
                     )
             )
@@ -217,6 +237,15 @@ internal object ToolPkgMainRegistrationScriptParser {
         return "main script '$mainScriptPath' failed while loading or running registerToolPkg(): $compactMessage"
     }
 
+    private fun JSONObject.screenExport(): String? {
+        if (!has("screenExport")) return null
+        val name = opt("screenExport")
+        require(name is String && name.isNotBlank() && name == name.trim() && !name.startsWith("__operit_")) {
+            "Invalid compose_dsl screenExport"
+        }
+        return name
+    }
+
     private fun parseRegisteredUiModules(
         registrations: List<String>
     ): List<ToolPkgRegisteredUiModule> {
@@ -249,6 +278,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     id = id,
                     runtime = runtime,
                     screen = screen,
+                    screenExport = item.screenExport(),
                     title = title,
                     keepAlive = keepAlive
                 )
@@ -300,6 +330,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     routeId = routeId,
                     runtime = runtime,
                     screen = screen,
+                    screenExport = item.screenExport(),
                     title = title,
                     keepAlive = keepAlive
                 )
@@ -309,10 +340,15 @@ internal object ToolPkgMainRegistrationScriptParser {
     }
 
     private fun parseRegisteredNavigationEntries(
-        registrations: List<String>
+        registrations: List<ToolPkgNavigationCapture>,
+        contract: ToolPkgApiContract,
+        toolPkgId: String,
+        modules: List<ToolPkgRegisteredUiModule>,
+        routes: List<ToolPkgRegisteredUiRoute>
     ): List<ToolPkgRegisteredNavigationEntry> {
         val entries = mutableListOf<ToolPkgRegisteredNavigationEntry>()
-        registrations.forEachIndexed { index, raw ->
+        registrations.forEachIndexed { index, captured ->
+            val raw = captured.json
             val item =
                 try {
                     JSONObject(raw)
@@ -327,9 +363,16 @@ internal object ToolPkgMainRegistrationScriptParser {
                 item.optString("route").trim().ifBlank {
                     item.optString("routeId").trim()
                 }
-            val surface = item.optString("surface").trim().lowercase()
+            val surface = if (contract.isV2) item.optString("surface") else item.optString("surface").trim().lowercase()
+            if (contract.isV2 && ToolPkgNavigationHost.find(surface)?.embedded == true) {
+                val routeIndex = routes.indexOfFirst { it.routeId == routeId }
+                val moduleIndex = modules.indexOfFirst { buildToolPkgRouteId(toolPkgId, it.id) == routeId }
+                require(routeIndex in 0 until captured.routeCount || moduleIndex in 0 until captured.moduleCount) {
+                    "ToolPkg navigation '$id' requires a previously registered route for $surface: $routeId"
+                }
+            }
             // 旧工具箱导航不生成入口，也不校验已经停用的界面路由。
-            if (surface == "toolbox") {
+            if (!contract.isV2 && surface == "toolbox") {
                 return@forEachIndexed
             }
             val action = parseNavigationEntryAction(item, index)
@@ -351,6 +394,9 @@ internal object ToolPkgMainRegistrationScriptParser {
                     surface = surface,
                     title = parseLocalizedText(item.opt("title"), fallback = id),
                     action = action,
+                    params = if (contract.isV2 && item.has("params")) {
+                        Json.parseToJsonElement(raw).jsonObject["params"]
+                    } else null,
                     icon = item.optString("icon").trim().ifBlank { null },
                     order = item.optInt("order", 0)
                 )
@@ -410,7 +456,13 @@ internal object ToolPkgMainRegistrationScriptParser {
         item: JSONObject,
         index: Int
     ): ToolPkgNavigationActionHookRuntime? {
-        val directFunctionName = item.optString("action").trim()
+        // JSONObject.optString 会把对象转成整段 JSON，不能将其作为导出的函数名。
+        val action = item.opt("action")
+        if (action == null || action === JSONObject.NULL) return null
+        require(action is String || action is JSONObject) {
+            "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].action must be a function reference"
+        }
+        val directFunctionName = (action as? String)?.trim().orEmpty()
         val directFunctionSource = item.optString("function_source").trim().ifBlank { null }
         if (directFunctionName.isNotBlank()) {
             return ToolPkgNavigationActionHookRuntime(
@@ -419,10 +471,8 @@ internal object ToolPkgMainRegistrationScriptParser {
             )
         }
 
-        val actionObj =
-            item.optJSONObject("action")
-                ?: return null
-        val functionName = actionObj.optString("function").trim()
+        val actionObj = action as? JSONObject ?: return null
+        val functionName = (actionObj.opt("function") as? String)?.trim().orEmpty()
         if (functionName.isBlank()) {
             throw IllegalArgumentException(
                 "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].action function is required"
@@ -547,6 +597,7 @@ internal object ToolPkgMainRegistrationScriptParser {
                     }
                     ToolPkgRegisteredChatMessageMenuDialog(
                         screen = screen,
+                        screenExport = dialogObject.screenExport(),
                         title = parseLocalizedText(dialogObject.opt("title"), "")
                     )
                 }
@@ -610,6 +661,7 @@ internal object ToolPkgMainRegistrationScriptParser {
     }
 
     private fun parseRegisteredAiProviders(
+        contract: ToolPkgApiContract,
         registrations: List<String>,
         registryName: String
     ): List<ToolPkgRegisteredAiProvider> {
@@ -668,7 +720,8 @@ internal object ToolPkgMainRegistrationScriptParser {
                     listModelsHandler = parseHandler("listModels"),
                     sendMessageHandler = parseHandler("sendMessage"),
                     testConnectionHandler = parseHandler("testConnection"),
-                    calculateInputTokensHandler = parseHandler("calculateInputTokens")
+                    calculateInputTokensHandler = parseHandler("calculateInputTokens"),
+                    extras = if (contract.isV2) parseProviderExtras(item) else null
                 )
             )
         }

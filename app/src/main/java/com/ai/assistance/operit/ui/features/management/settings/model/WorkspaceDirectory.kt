@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.model
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.ai.method
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -105,8 +107,13 @@ internal fun LazyListScope.workspaceDirectory(
         item(key = "config:${config.id}") {
             if (index > 0) WorkspaceDivider()
             val host = remember(config.apiEndpoint) { android.net.Uri.parse(config.apiEndpoint).host.orEmpty() }
+            val plugins by ToolPkgAiProviderRegistry.active.collectAsState()
+            val extras = plugins[config.apiProviderTypeId.trim().lowercase()]?.extras
+            val requiresKey = if (extras == null || extras.authMethods.isEmpty()) {
+                ApiProviderConfigs.requiresApiKey(config.apiProviderTypeId, config.apiEndpoint)
+            } else extras.method(config.toolPkgAuthMethodId)?.kind == "api_key"
             val label = when {
-                !config.hasSavedKeys && ApiProviderConfigs.requiresApiKey(config.apiProviderTypeId, config.apiEndpoint) -> stringResource(R.string.mw_no_key)
+                !config.hasSavedKeys && requiresKey -> stringResource(R.string.mw_no_key)
                 host.isNotBlank() -> host
                 else -> getProviderDisplayName(config.apiProviderTypeId, LocalContext.current)
             }

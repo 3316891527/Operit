@@ -232,13 +232,12 @@ object XmlRenderPluginRegistry {
                 renderInstanceKey = renderInstanceKey
             )
         }
-        val jsEngine = remember(packageManager, executionContextKey) {
-            packageManager.acquireToolPkgExecutionEngine(
-                contextKey = executionContextKey,
-                containerPackageName = result.containerPackageName
-            )
-        }
-        DisposableEffect(packageManager, executionContextKey) {
+        val activeOwners by packageManager.toolPkgOwners.collectAsState()
+        val runtimeOwner = activeOwners[result.containerPackageName]
+        val jsEngine = remember(packageManager, executionContextKey, runtimeOwner) {
+            runtimeOwner?.let { packageManager.tryAcquireToolPkgPage(executionContextKey, it) }
+        } ?: return
+        DisposableEffect(packageManager, executionContextKey, jsEngine) {
             onDispose {
                 packageManager.releaseToolPkgExecutionEngine(executionContextKey, jsEngine)
             }

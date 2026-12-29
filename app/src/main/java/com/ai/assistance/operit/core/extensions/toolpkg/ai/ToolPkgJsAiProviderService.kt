@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.core.extensions.toolpkg.ai
 
+import com.ai.assistance.operit.core.application.OperitApplication
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgExtensionHandler
+import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_AI_PROVIDER_CALCULATE_INPUT_TOKENS
@@ -70,7 +75,8 @@ internal class ToolPkgJsAiProviderService(
         "toolpkg-ai-provider:${provider.providerId}:${UUID.randomUUID().toString().replace("-", "")}"
 
     private val providerRuntimeContextKey =
-        "toolpkg_provider:${provider.containerPackageName}:${provider.providerId.trim().lowercase()}"
+        "toolpkg_provider:${provider.containerPackageName}:${provider.providerId.trim().lowercase()}" +
+            if (provider.extras?.requiresAuthHost == true) ":${config.id}:${config.toolPkgAuthMethodId}:${config.toolPkgGrantId}" else ""
 
     override val inputTokenCount: Long
         get() = currentInputTokenCount
@@ -276,26 +282,34 @@ internal class ToolPkgJsAiProviderService(
                         )
                     } else {
                         val manager = toolPkgPackageManager()
-                        manager.runToolPkgMainHook(
-                            containerPackageName = provider.containerPackageName,
-                            functionName = functionName,
-                            event = event,
-                            pluginId = "${provider.providerId}:$event",
-                            inlineFunctionSource = functionSource,
-                            eventPayload =
-                                jsonObjectToMap(
-                                    JSONObject(eventPayload.toString()).put("chatId", executionChatId)
-                                ),
-                            executionContextKey = providerRuntimeContextKey,
-                            runtimeKind = "provider",
-                            dispatchIntermediateOnMain = false,
-                            onIntermediateResult =
-                                intermediateChannel?.let { channel ->
-                                    { raw ->
-                                        channel.trySend(raw)
+                        if (provider.extras != null) check(ToolPkgAiProviderRegistry.get(provider.providerId) === provider)
+                        val lease = if (provider.extras?.requiresAuthHost == true) {
+                            manager.acquireToolPkgExecutionEngine(providerRuntimeContextKey, provider.containerPackageName)
+                        } else null
+                        try {
+                            manager.runToolPkgMainHook(
+                                containerPackageName = provider.containerPackageName,
+                                functionName = functionName,
+                                event = event,
+                                pluginId = "${provider.providerId}:$event",
+                                inlineFunctionSource = functionSource,
+                                eventPayload =
+                                    jsonObjectToMap(
+                                        JSONObject(eventPayload.toString()).put("chatId", executionChatId)
+                                    ),
+                                executionContextKey = providerRuntimeContextKey,
+                                runtimeKind = "provider",
+                                dispatchIntermediateOnMain = false,
+                                onIntermediateResult =
+                                    intermediateChannel?.let { channel ->
+                                        { raw ->
+                                            channel.trySend(raw)
+                                        }
                                     }
-                                }
-                        )
+                            )
+                        } finally {
+                            if (lease != null) manager.releaseToolPkgExecutionEngine(providerRuntimeContextKey, lease)
+                        }
                     }
                 }
             decodeProviderHookValue(
@@ -308,18 +322,53 @@ internal class ToolPkgJsAiProviderService(
     }
 
     private suspend fun buildBasePayload(context: Context?): JSONObject {
-        // 非请求的令牌估算与尚未保存的模型目录查询不推进已保存池的轮换。
-        val apiKey = if (context != null && apiKeyProvider != null) {
-            apiKeyProvider.getApiKey()
-        } else {
-            ApiKeyFormatValidator.usableKeys(config).firstOrNull()?.key.orEmpty()
+        val extras = provider.extras
+        val method = extras?.method(config.toolPkgAuthMethodId)
+        check(method != null || (extras?.authMethods.isNullOrEmpty() && config.toolPkgAuthMethodId == null &&
+            config.toolPkgGrantId == null)) { "Provider authentication method is unavailable" }
+        val target = method?.let { AccountTarget(config.id, provider.containerPackageName, provider.providerId,
+            config.apiEndpoint, it.id, it.kind) }
+        val grant = if (method != null && method.browserLogin) {
+            val manager = ModelConfigManager(OperitApplication.instance.applicationContext)
+            ToolPkgAccount(manager, config, provider, method).credentials()
+        } else null
+        // 免密与浏览器账号均不读取或推进普通密钥池。
+        val apiKey = when {
+            grant != null -> grant.getString("accessToken")
+            method?.kind == "none" -> ""
+            method != null && (method.kind != "api_key" || method.callbacks.isNotEmpty()) ->
+                error("Unsupported provider authentication method")
+            context != null && apiKeyProvider != null -> apiKeyProvider.getApiKey()
+            else -> ApiKeyFormatValidator.usableKeys(config).firstOrNull()?.key.orEmpty()
         }
         return jsonObjectOf(
             "providerId" to provider.providerId,
             "providerDisplayName" to provider.displayName,
             "providerDescription" to provider.description,
             "config" to serializeModelConfig(context, apiKey)
-        )
+        ).apply { if (target != null) put("auth", target.auth(grant)) }
+    }
+
+    internal suspend fun runAccountHook(handler: ToolPkgExtensionHandler, action: String, payload: JSONObject): JSONObject {
+        return try {
+            check(ToolPkgAiProviderRegistry.get(provider.providerId) === provider)
+            val value = invokeProviderFunction(handler.function, handler.source, "toolpkg_ai_provider_$action", payload)
+            (value as ProviderHookValue.ObjectValue).value
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 插件错误可能回显一次性回调或账号信息，不能转交普通异常日志。
+            error("Provider account action failed")
+        }
+    }
+
+    internal suspend fun accountAction(checkin: Boolean): JSONObject {
+        val extra = checkNotNull(provider.extras)
+        val handler = checkNotNull(if (checkin) extra.checkin else extra.usage)
+        val method = extra.method(config.toolPkgAuthMethodId)
+        val payload = buildBasePayload(null).put("endpoint", config.apiEndpoint)
+            .put("authMethodId", if (method == null) "api_key" else method.id)
+        return runAccountHook(handler, if (checkin) "checkin" else "usage", payload)
     }
 
     private fun serializeModelConfig(context: Context?, apiKey: String): JSONObject {
@@ -342,7 +391,9 @@ internal class ToolPkgJsAiProviderService(
             "requestLimitPerMinute" to config.requestLimitPerMinute,
             "maxConcurrentRequests" to config.maxConcurrentRequests,
             "locale" to context?.resources?.configuration?.locales?.get(0)?.toLanguageTag()
-        )
+        ).apply {
+            if (provider.extras != null) put("modelId", config.modelName)
+        }
     }
 
     private fun serializePromptTurn(turn: PromptTurn): JSONObject {
@@ -363,7 +414,13 @@ internal class ToolPkgJsAiProviderService(
             "category" to parameter.category.name,
             "enabled" to parameter.isEnabled,
             "custom" to parameter.isCustom
-        )
+        ).apply {
+            if (provider.extras != null) {
+                put("apiName", parameter.apiName)
+                put("currentValue", parameter.currentValue)
+                put("isEnabled", parameter.isEnabled)
+            }
+        }
     }
 
     private fun serializeToolPrompt(tool: ToolPrompt): JSONObject {

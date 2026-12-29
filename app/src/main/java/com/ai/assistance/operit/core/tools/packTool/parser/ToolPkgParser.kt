@@ -12,12 +12,9 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.hjson.JsonValue
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_AI_PROVIDER
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_APP_LIFECYCLE_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_CHAT_INPUT_HOOK
@@ -28,7 +25,6 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATIO
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_DESKTOP_WIDGET
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_INPUT_MENU_TOGGLE_PLUGIN
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_MESSAGE_PROCESSING_PLUGIN
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_NAVIGATION_ENTRY
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_ESTIMATE_FINALIZE_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_ESTIMATE_HISTORY_HOOK
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_PROMPT_FINALIZE_HOOK
@@ -41,6 +37,7 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATIO
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_UI_ROUTE
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_REGISTRATION_XML_RENDER_PLUGIN
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestWorkflowTemplate
@@ -84,7 +81,8 @@ internal data class ToolPkgUiModuleRuntime(
     val runtime: String,
     val screen: String,
     val title: LocalizedText,
-    val keepAlive: Boolean = false
+    val keepAlive: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgUiRouteRuntime(
@@ -94,7 +92,8 @@ internal data class ToolPkgUiRouteRuntime(
     val screen: String,
     val title: LocalizedText,
     val keepAlive: Boolean = false,
-    val registeredAsUiModule: Boolean = false
+    val registeredAsUiModule: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgNavigationEntryRuntime(
@@ -104,7 +103,8 @@ internal data class ToolPkgNavigationEntryRuntime(
     val title: LocalizedText,
     val action: ToolPkgNavigationActionHookRuntime? = null,
     val icon: String? = null,
-    val order: Int = 0
+    val order: Int = 0,
+    val mount: ToolPkgNavigationMount? = null
 )
 
 internal data class ToolPkgNavigationActionHookRuntime(
@@ -138,7 +138,8 @@ internal data class ToolPkgFunctionHookRuntime(
 
 internal data class ToolPkgChatMessageMenuDialogRuntime(
     val screen: String,
-    val title: LocalizedText
+    val title: LocalizedText,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgChatMessageMenuItemRuntime(
@@ -164,7 +165,8 @@ internal data class ToolPkgAiProviderRuntime(
     val listModelsHandler: ToolPkgAiProviderHandlerRuntime,
     val sendMessageHandler: ToolPkgAiProviderHandlerRuntime,
     val testConnectionHandler: ToolPkgAiProviderHandlerRuntime,
-    val calculateInputTokensHandler: ToolPkgAiProviderHandlerRuntime
+    val calculateInputTokensHandler: ToolPkgAiProviderHandlerRuntime,
+    val extras: ToolPkgProviderExtras? = null
 )
 
 internal data class ToolPkgTagFunctionHookRuntime(
@@ -226,7 +228,11 @@ internal data class ToolPkgContainerRuntime(
     val aiProviders: List<ToolPkgAiProviderRuntime>,
     val logoResource: ToolPkgResourceRuntime? = null,
     val marketOrigin: ToolPkgMarketOrigin? = null,
-    val fileSizeBytes: Long = 0L
+    val fileSizeBytes: Long = 0L,
+    val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
+    val optionalRequires: List<ToolPkgManifestRequirement> = emptyList(),
+    val manifestFields: String = "{}",
+    val suspends: List<String> = emptyList(),
 )
 
 internal data class ToolPkgLoadResult(
@@ -256,7 +262,13 @@ internal data class ToolPkgManifest(
     @SerialName("workflow_templates")
     val workflowTemplates: List<ToolPkgManifestWorkflowTemplate> = emptyList(),
     @SerialName("workspace_templates")
-    val workspaceTemplates: List<ToolPkgManifestWorkspaceTemplate> = emptyList()
+    val workspaceTemplates: List<ToolPkgManifestWorkspaceTemplate> = emptyList(),
+    // 旧契约可携带同名扩展字段，仅在二代预检时解释这些声明。
+    @SerialName("themes") val themeDeclarations: JsonElement? = null,
+    @SerialName("optional_requires") val optionalRequirementDeclarations: JsonElement? = null,
+    @SerialName("public_api") val publicApiDeclaration: JsonElement? = null,
+    @kotlinx.serialization.Transient val suspends: List<String> = emptyList(),
+    @kotlinx.serialization.Transient val manifestFields: String = "{}"
 ) {
     val logo: String?
         get() = (logoElement as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -290,7 +302,8 @@ internal data class ToolPkgRegisteredUiModule(
     val runtime: String,
     val screen: String,
     val title: LocalizedText,
-    val keepAlive: Boolean = false
+    val keepAlive: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredUiRoute(
@@ -300,7 +313,8 @@ internal data class ToolPkgRegisteredUiRoute(
     val screen: String,
     val title: LocalizedText,
     val keepAlive: Boolean = false,
-    val registeredAsUiModule: Boolean = false
+    val registeredAsUiModule: Boolean = false,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredNavigationEntry(
@@ -310,7 +324,8 @@ internal data class ToolPkgRegisteredNavigationEntry(
     val title: LocalizedText,
     val action: ToolPkgNavigationActionHookRuntime? = null,
     val icon: String? = null,
-    val order: Int = 0
+    val order: Int = 0,
+    val params: JsonElement? = null
 )
 
 internal data class ToolPkgRegisteredDesktopWidget(
@@ -339,7 +354,8 @@ internal data class ToolPkgRegisteredFunctionHook(
 
 internal data class ToolPkgRegisteredChatMessageMenuDialog(
     val screen: String,
-    val title: LocalizedText
+    val title: LocalizedText,
+    val screenExport: String? = null
 )
 
 internal data class ToolPkgRegisteredChatMessageMenuItem(
@@ -365,7 +381,8 @@ internal data class ToolPkgRegisteredAiProvider(
     val listModelsHandler: ToolPkgRegisteredAiProviderHandler,
     val sendMessageHandler: ToolPkgRegisteredAiProviderHandler,
     val testConnectionHandler: ToolPkgRegisteredAiProviderHandler,
-    val calculateInputTokensHandler: ToolPkgRegisteredAiProviderHandler
+    val calculateInputTokensHandler: ToolPkgRegisteredAiProviderHandler,
+    val extras: ToolPkgProviderExtras? = null
 )
 
 internal data class ToolPkgRegisteredTagFunctionHook(
@@ -399,6 +416,7 @@ internal data class ToolPkgMainRegistration(
     val promptEstimateFinalizeHooks: List<ToolPkgRegisteredFunctionHook> = emptyList(),
     val summaryGenerateHooks: List<ToolPkgRegisteredFunctionHook> = emptyList(),
     val aiProviders: List<ToolPkgRegisteredAiProvider> = emptyList(),
+    val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
     val marketOrigin: ToolPkgMarketOrigin? = null
 )
 
@@ -439,35 +457,41 @@ internal data class ToolPkgManifestPreview(
 )
 
 internal object ToolPkgArchiveParser {
+    private fun readIndexedManifest(
+        entryIndex: ToolPkgEntryIndex,
+        readEntryText: (String) -> String?
+    ): ToolPkgManifestPreview {
+        val entry = findManifestEntry(entryIndex.entryNames)
+            ?: throw IllegalArgumentException("manifest.hjson or manifest.json not found")
+        val text = readEntryText(entry) ?: throw IllegalArgumentException("Failed to read manifest entry")
+        return ToolPkgManifestPreview(entry, parseToolPkgManifest(text, entry))
+    }
+
+    /** 只读清单与条目索引，不加载主脚本、注册回调、解压资源或修改安装状态。 */
+    internal fun inspectArchive(archive: ZipFile): ToolPkgArchivePlan {
+        val index = buildZipEntryIndex(archive)
+        val preview = readIndexedManifest(index) { readZipEntryText(archive, index, it) }
+        return planArchive(preview, index)
+    }
+
     fun parseToolPkgFromIndexedEntries(
         entryIndex: ToolPkgEntryIndex,
         readEntryText: (String) -> String?,
         sourceType: ToolPkgSourceType,
         sourcePath: String,
         isBuiltIn: Boolean,
-        parseJsPackage: (String, (String, String) -> Unit) -> ToolPackage?,
+        parseJsPackage: (String, ToolPkgApiContract, (String, String) -> Unit) -> ToolPackage?,
         parseMainRegistration: (String, String, String, String) -> ToolPkgMainRegistrationParseResult,
         reportPackageLoadError: (String, String) -> Unit
     ): ToolPkgLoadResult {
-        val manifestEntryName = findManifestEntry(entryIndex.entryNames)
-            ?: throw IllegalArgumentException("manifest.hjson or manifest.json not found")
-        val manifestText =
-            readEntryText(manifestEntryName)
-                ?: throw IllegalArgumentException("Failed to read manifest entry")
-        val manifest = parseToolPkgManifest(manifestText, manifestEntryName)
+        val preview = readIndexedManifest(entryIndex, readEntryText)
+        val manifest = preview.manifest
+        // 读取脚本前按当前构建校验版本，不能由预检结果开启脚本执行。
         val apiVersion = ToolPkgApiCompatibility.requireSupported(manifest.apiVersion)
-        val requires = normalizeRequirements("manifest.requires", manifest.requires)
-        val manifestBasePath = manifestEntryName.substringBeforeLast('/', missingDelimiterValue = "")
-
-        if (manifest.toolpkgId.isBlank()) {
-            throw IllegalArgumentException("manifest.toolpkg_id is required")
-        }
-        val normalizedMainEntry =
-            resolveManifestRelativeZipEntryPath(manifestBasePath, manifest.main)
-                ?: throw IllegalArgumentException("manifest.main is required")
-        if (!entryIndex.containsEntry(normalizedMainEntry)) {
-            throw IllegalArgumentException("Cannot find manifest.main entry '${manifest.main}'")
-        }
+        val plan = planArchive(preview, entryIndex)
+        val manifestBasePath = preview.entryName.substringBeforeLast('/', missingDelimiterValue = "")
+        val requires = plan.requirements
+        val normalizedMainEntry = requireNotNull(plan.mainEntry) { "Executable package requires manifest.main" }
         val mainScriptText =
             readEntryText(normalizedMainEntry)
                 ?: throw IllegalArgumentException("Failed to read manifest.main entry '${manifest.main}'")
@@ -475,6 +499,13 @@ internal object ToolPkgArchiveParser {
         val subpackagePackages = mutableListOf<ToolPackage>()
         val subpackageRuntimes = mutableListOf<ToolPkgSubpackageRuntime>()
 
+        // 在解析任何子包之前确认整批身份，不能让后一个同名声明覆盖已登记的包。
+        val declaredNames = mutableSetOf(manifest.toolpkgId.trim().lowercase())
+        manifest.subpackages.forEach { subpackage ->
+            require(declaredNames.add(subpackage.id.trim().lowercase())) {
+                "Duplicate toolpkg package name: ${subpackage.id}"
+            }
+        }
         manifest.subpackages.forEach { subpackage ->
             val rawSubpackageId = subpackage.id.trim()
             val subpackageErrorKey =
@@ -511,7 +542,7 @@ internal object ToolPkgArchiveParser {
                         )
 
                 val parsedPackage =
-                    parseJsPackage(jsContent) { _, error ->
+                    parseJsPackage(jsContent, plan.contract) { _, error ->
                         reportPackageLoadError(packageName, "$sourcePath:${subpackage.entry}: $error")
                     }
                         ?: throw IllegalArgumentException(
@@ -554,9 +585,9 @@ internal object ToolPkgArchiveParser {
             }
         }
 
-        if (manifest.subpackages.isNotEmpty() && subpackagePackages.isEmpty()) {
+        if (subpackagePackages.size != manifest.subpackages.size) {
             throw IllegalArgumentException(
-                "No valid subpackages were loaded from toolpkg '${manifest.toolpkgId}'"
+                "Incomplete subpackage registration for toolpkg '${manifest.toolpkgId}'"
             )
         }
 
@@ -754,6 +785,16 @@ internal object ToolPkgArchiveParser {
                     )
             }
 
+        val extensions = mainRegistration.extensions
+        if (extensions.publicApis.isNotEmpty()) {
+            val declaration = requireNotNull(plan.publicApiEntry) { "registerApi requires manifest.public_api" }
+            require(!readEntryText(declaration).isNullOrBlank()) { "Empty public API declaration" }
+        }
+        val composerSlots = extensions.slots.map { slot ->
+            val path = requireNotNull(normalizeZipEntryPath(slot.screen)) { "Invalid composer screen" }
+            require(entryIndex.containsEntry(path)) { "Missing composer screen: $path" }
+            slot.copy(screen = path)
+        }
         val registeredUiRoutes =
             buildList {
                 mainRegistration.uiModules.forEach { module ->
@@ -763,6 +804,7 @@ internal object ToolPkgArchiveParser {
                             routeId = buildToolPkgRouteId(manifest.toolpkgId, module.id),
                             runtime = module.runtime,
                             screen = module.screen,
+                            screenExport = module.screenExport,
                             title = module.title,
                             keepAlive = module.keepAlive,
                             registeredAsUiModule = true
@@ -772,7 +814,7 @@ internal object ToolPkgArchiveParser {
                 addAll(mainRegistration.uiRoutes)
             }
 
-        // 界面模块生成包内路由；导航声明按插件详情或主侧边栏的挂载面分别校验。
+        // 先解析并验证全部页面，导航只绑定本包的路由和已验证的脚本入口。
         val registeredNavigationEntries = mainRegistration.navigationEntries
 
         val uiModules = mutableListOf<ToolPkgUiModuleRuntime>()
@@ -812,6 +854,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     runtime = runtimeName,
                     screen = normalizedScreenPath,
+                    screenExport = module.screenExport,
                     title = module.title,
                     keepAlive = module.keepAlive
                 )
@@ -822,6 +865,7 @@ internal object ToolPkgArchiveParser {
                     routeId = routeId,
                     runtime = runtimeName,
                     screen = normalizedScreenPath,
+                    screenExport = module.screenExport,
                     title = module.title,
                     keepAlive = module.keepAlive,
                     registeredAsUiModule = module.registeredAsUiModule
@@ -829,50 +873,7 @@ internal object ToolPkgArchiveParser {
             )
         }
 
-        val navigationEntries = mutableListOf<ToolPkgNavigationEntryRuntime>()
-        val navigationEntryIds = linkedSetOf<String>()
-        registeredNavigationEntries.forEachIndexed { index, entry ->
-            val id = entry.id.trim()
-            val routeId = entry.routeId.trim()
-            val surface = entry.surface.trim().lowercase()
-            val action = entry.action
-            if (id.isBlank()) {
-                throw IllegalArgumentException("$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].id is required")
-            }
-            if (!navigationEntryIds.add(id.lowercase())) {
-                throw IllegalArgumentException("Duplicate toolpkg navigation entry id: $id")
-            }
-            if (routeId.isBlank() && action == null) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route or action is required"
-                )
-            }
-            if (routeId.isNotBlank() && uiRoutes.none { it.routeId.equals(routeId, ignoreCase = true) }) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].route not found: $routeId"
-                )
-            }
-            if (
-                surface != TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS &&
-                    surface != TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
-            ) {
-                throw IllegalArgumentException(
-                    "$TOOLPKG_REGISTRATION_NAVIGATION_ENTRY[$index].surface is unsupported: $surface"
-                )
-            }
-            navigationEntries.add(
-                ToolPkgNavigationEntryRuntime(
-                    id = id,
-                    routeId = routeId,
-                    surface = surface,
-                    title = entry.title,
-                    action = action,
-                    icon = entry.icon,
-                    order = entry.order
-                )
-            )
-        }
-
+        val navigationEntries = bindToolPkgNavigation(plan.contract, manifest.toolpkgId, registeredNavigationEntries, uiRoutes)
         val desktopWidgets = mutableListOf<ToolPkgDesktopWidgetRuntime>()
         val desktopWidgetIds = linkedSetOf<String>()
         mainRegistration.desktopWidgets.forEachIndexed { index, widget ->
@@ -1136,6 +1137,7 @@ internal object ToolPkgArchiveParser {
                     }
                     ToolPkgChatMessageMenuDialogRuntime(
                         screen = normalizedScreenPath,
+                        screenExport = dialog.screenExport,
                         title = dialog.title
                     )
                 }
@@ -1426,6 +1428,7 @@ internal object ToolPkgArchiveParser {
                     id = id,
                     displayName = provider.displayName.trim().ifBlank { id },
                     description = provider.description.trim(),
+                    extras = provider.extras,
                     listModelsHandler = buildHandler("listModels", provider.listModelsHandler),
                     sendMessageHandler = buildHandler("sendMessage", provider.sendMessageHandler),
                     testConnectionHandler =
@@ -1466,6 +1469,7 @@ internal object ToolPkgArchiveParser {
                 description = containerDescription,
                 version = manifest.version,
                 apiVersion = apiVersion.toString(),
+                manifestFields = manifest.manifestFields,
                 requires = requires,
                 author = manifest.author,
                 mainEntry = normalizedMainEntry,
@@ -1499,6 +1503,9 @@ internal object ToolPkgArchiveParser {
                 promptEstimateFinalizeHooks = promptEstimateFinalizeHooks,
                 summaryGenerateHooks = summaryGenerateHooks,
                 aiProviders = aiProviders,
+                extensions = extensions.copy(slots = composerSlots),
+                suspends = plan.suspends,
+                optionalRequires = plan.optionalRequirements,
                 logoResource = logoResource,
                 marketOrigin = mainRegistration.marketOrigin
             )
@@ -1812,13 +1819,13 @@ internal object ToolPkgArchiveParser {
                 content
             }
 
-        val jsonConfig = Json { ignoreUnknownKeys = true }
-        return jsonConfig.decodeFromString<ToolPkgManifest>(manifestJson)
+        return decodeArchiveManifest(manifestJson)
     }
 
-    private fun normalizeRequirements(
+    internal fun normalizeRequirements(
         fieldName: String,
-        requirements: List<ToolPkgManifestRequirement>
+        requirements: List<ToolPkgManifestRequirement>,
+        descriptionRequired: Boolean
     ): List<ToolPkgManifestRequirement> {
         val normalized = requirements.mapIndexed { index, requirement ->
             val id = requirement.id.trim()
@@ -1829,7 +1836,7 @@ internal object ToolPkgArchiveParser {
             require(id.isNotBlank()) {
                 "$fieldName[$index].id is required"
             }
-            require(description.isNotBlank()) {
+            require(!descriptionRequired || description.isNotBlank()) {
                 "$fieldName[$index].description is required"
             }
 

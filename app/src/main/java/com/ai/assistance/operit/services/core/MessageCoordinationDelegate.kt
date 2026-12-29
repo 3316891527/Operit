@@ -946,7 +946,7 @@ class MessageCoordinationDelegate internal constructor(
 
         // 获取当前附件列表
         val currentAttachments =
-            attachmentsOverride ?: if (shouldReadComposerState) attachmentDelegate.attachments.value else emptyList()
+            attachmentsOverride ?: if (shouldReadComposerState) attachmentDelegate.snapshotForSend() else emptyList()
         // 手动发送必须与选择器一致；后台和定向消息仍由窗口绑定决定角色卡。
         val roleCardId = withContext(Dispatchers.IO) {
             resolveRoleCardId(
@@ -1233,7 +1233,7 @@ class MessageCoordinationDelegate internal constructor(
         val currentChat = chatHistoryDelegate.chatHistories.value.firstOrNull { it.id == chatId }
         val workspacePath = currentChat?.workspace
         val workspaceEnv = currentChat?.workspaceEnv
-        val attachments = attachmentDelegate.attachments.value
+        val attachments = attachmentDelegate.snapshotForSend()
         val replyToMessage = uiBridge.getReplyToMessage()
 
         val isFirstMessage = !chatHistoryDelegate.hasUserMessage(chatId)

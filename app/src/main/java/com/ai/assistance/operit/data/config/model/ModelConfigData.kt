@@ -293,13 +293,15 @@ data class ModelConfigData(
         // 用原始模型 ID 保留差异，不以列表索引或名称别名作为持久化键。
         internal val modelOverrides: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap(),
         internal val walletProtocol: String = "",
-
+        // 此处不保存插件的访问令牌、刷新令牌或自定义账号信息。
+        internal val toolPkgAuthMethodId: String? = null,
+        internal val toolPkgGrantId: String? = null,
 ) {
     internal val apiKeys: List<ApiKeyInfo>
         get() = storedApiKeys ?: migrateLegacyApiKeys()
 
     internal val hasProviderCredentials: Boolean
-        get() = apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders)) ||
+        get() = toolPkgGrantId != null || apiKeys.isNotEmpty() || (customHeaders.isNotBlank() && !emptyHeaders.matches(customHeaders)) ||
             modelOverrides.values.any { "headers" in it }
 
     internal val usesApiKeyPool: Boolean
@@ -386,6 +388,7 @@ data class ModelConfigSummary(
         @kotlinx.serialization.Transient internal val defaultCapabilities: Int = 0,
         @kotlinx.serialization.Transient internal val modelCapabilities: Map<String, Int> = emptyMap(),
         @kotlinx.serialization.Transient internal val hasSavedKeys: Boolean = false,
+        @kotlinx.serialization.Transient internal val toolPkgAuthMethodId: String? = null,
         @kotlinx.serialization.Transient internal val modelOrder: List<String> = emptyList(),
         @kotlinx.serialization.Transient internal val defaultContextK: Float = ModelConfigDefaults.DEFAULT_CONTEXT_LENGTH,
         @kotlinx.serialization.Transient internal val modelContextsK: Map<String, Float> = emptyMap(),
@@ -416,6 +419,7 @@ internal fun ModelConfigData.toCatalogSummary(groupId: String?, walletReadingId:
         thinkingConfigurations = thinkingConfigurations,
         thinkingOptionId = thinkingOptionId,
         hasSavedKeys = apiKeys.isNotEmpty(),
+        toolPkgAuthMethodId = toolPkgAuthMethodId,
         defaultCapabilities = capabilityMask(),
         modelCapabilities = masks,
         defaultContextK = activeContextK,

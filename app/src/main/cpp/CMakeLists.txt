@@ -114,6 +114,8 @@ if(ANDROID)
     set(WAMR_BUILD_TARGET "${TOOLPKG_WAMR_BUILD_TARGET}")
     set(WAMR_BUILD_INTERP 1)
     set(WAMR_BUILD_FAST_INTERP 1)
+    # 与虚拟机共用进程时由解释器执行软件边界检查，不接管虚拟机的内存异常信号。
+    set(WAMR_DISABLE_HW_BOUND_CHECK 1)
     set(WAMR_BUILD_AOT 0)
     set(WAMR_BUILD_JIT 0)
     set(WAMR_BUILD_FAST_JIT 0)

@@ -9,7 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -24,6 +29,8 @@ internal fun ThemeScriptPopupPanel(
     modifier: Modifier = Modifier,
     menuMotion: ComposerMenuMotion? = null,
     defaultShape: Shape = RoundedCornerShape(8.dp),
+    alignStart: Boolean = false,
+    aboveComposer: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val style = themeSurface(surfaceId)
@@ -48,15 +55,25 @@ internal fun ThemeScriptPopupPanel(
             }
         }
     }
+    val windowTop = remember { mutableStateOf<Float?>(null) }
     Layout(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().onGloballyPositioned {
+            if (aboveComposer) windowTop.value = it.positionOnScreen().y
+        },
         content = {
             if (menuMotion == null) panelContent()
             else ComposerMenuEntrance(menuMotion, content = panelContent)
         },
     ) { measurables, constraints ->
         val window = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val margin = IntOffset(12.dp.roundToPx(), 44.dp.roundToPx())
+        // 弹窗与输入区不属于同一窗口，使用屏幕坐标避开附件、长草稿和键盘。
+        val anchor = menuMotion?.composerTopInScreen?.value
+        val top = windowTop.value
+        val bottom = if (aboveComposer && anchor != null && top != null && anchor.isFinite() && top.isFinite()) {
+            val desired = window.height - (anchor - top).roundToInt() + 5.dp.roundToPx()
+            desired.coerceIn(0, (window.height - 152.dp.roundToPx()).coerceAtLeast(0))
+        } else 44.dp.roundToPx()
+        val margin = IntOffset(12.dp.roundToPx(), bottom)
         val panel = measurables.single().measure(
             constraints.copy(
                 minWidth = 0,
@@ -71,6 +88,7 @@ internal fun ThemeScriptPopupPanel(
             margin,
             IntOffset(-offset.left.dp.roundToPx(), (offset.down - offset.up).dp.roundToPx()),
             layoutDirection,
+            alignStart,
         )
         layout(window.width, window.height) { panel.place(position.x, position.y) }
     }
@@ -83,10 +101,11 @@ internal fun themePopupPosition(
     margin: IntOffset,
     shift: IntOffset,
     direction: LayoutDirection,
+    alignStart: Boolean = false,
 ): IntOffset {
     val maxX = (window.width - panel.width).coerceAtLeast(0)
     val maxY = (window.height - panel.height).coerceAtLeast(0)
-    val baseX = if (direction == LayoutDirection.Ltr) maxX - margin.x else margin.x
+    val baseX = if ((direction == LayoutDirection.Ltr) != alignStart) maxX - margin.x else margin.x
     return IntOffset(
         (baseX + shift.x).coerceIn(0, maxX),
         (maxY - margin.y + shift.y).coerceIn(0, maxY),

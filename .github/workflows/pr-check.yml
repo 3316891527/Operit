@@ -259,6 +259,15 @@ jobs:
         timeout-minutes: 5
         run: node --test ci/test/web_visit_blocking.test.cjs
 
+      - name: Check ToolPkg registration and page actions
+        if: >-
+          steps.plan.outputs.android_jvm == 'true' ||
+          steps.plan.outputs.android_full == 'true' ||
+          steps.plan.outputs.toolpkg == 'true' ||
+          steps.plan.outputs.ci == 'true'
+        timeout-minutes: 5
+        run: node --test ci/test/toolpkg_contract.test.cjs ci/test/toolpkg_business.test.cjs
+
       - name: Check skill installer completeness
         if: >-
           steps.plan.outputs.android_jvm == 'true' ||
@@ -292,6 +301,25 @@ jobs:
           if [[ "$WEB_REQUIRED" == "true" ]]; then
             npm --prefix app/web-chat ci --no-audit --no-fund
           fi
+
+      - name: Check ToolPkg declaration inventory
+        if: steps.plan.outputs.ci == 'true' || steps.plan.outputs.toolpkg == 'true'
+        timeout-minutes: 5
+        env:
+          TOOLPKG_REQUIRED: ${{ steps.plan.outputs.toolpkg }}
+          BASE_SHA: ${{ steps.plan.outputs.base_sha }}
+          CANDIDATE_SHA: ${{ steps.plan.outputs.candidate_sha }}
+        shell: bash
+        run: |
+          if [[ "$TOOLPKG_REQUIRED" != "true" ]]; then
+            # 其他 CI 变更不额外安装项目依赖。
+            if git diff --quiet "$BASE_SHA" "$CANDIDATE_SHA" -- ci/script/toolpkg_sdk_inventory.cjs \
+              ci/script/toolpkg_reference.cjs ci/test/toolpkg_sdk_inventory.test.cjs; then
+              exit 0
+            fi
+            npm ci --ignore-scripts --no-audit --no-fund
+          fi
+          node --test ci/test/toolpkg_sdk_inventory.test.cjs
 
       - name: Check WebChat
         if: steps.plan.outputs.web == 'true'

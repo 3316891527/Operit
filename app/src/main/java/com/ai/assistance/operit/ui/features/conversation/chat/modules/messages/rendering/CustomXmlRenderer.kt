@@ -87,13 +87,6 @@ class CustomXmlRenderer(
     private val builtInTags =
             setOf("think", "thinking", "search", "tool", "status", "tool_result", "html", "font", "details", "detail", "meta")
 
-    private data class ToolResultRenderState(
-        val toolName: String,
-        val isSuccess: Boolean,
-        val status: String,
-        val resultContent: String,
-    )
-
     private data class SearchRenderState(
         val provider: String,
         val action: String,
@@ -1109,26 +1102,11 @@ class CustomXmlRenderer(
     private fun renderToolResult(content: String, modifier: Modifier, _textColor: Color) {
         val clipboard = LocalClipboard.current
 
-        // 已完成卡片在其他块更新时复用解析结果，避免反复扫描长参数或结果。
-        val renderState =
-            remember(content) {
-                val openingTag = content.substringBefore('>')
-                val nameMatch = ChatMarkupRegex.nameAttr.find(openingTag)
-                val toolName = nameMatch?.groupValues?.get(1) ?: ""
-                val statusMatch = ChatMarkupRegex.statusAttr.find(openingTag)
-                val status = statusMatch?.groupValues?.get(1) ?: "success"
-                val resultContent = ToolResultMarkup.contentFromBlock(content).trim()
-
-                ToolResultRenderState(
-                    toolName = toolName,
-                    isSuccess = status.lowercase() == "success",
-                    status = status,
-                    resultContent = resultContent,
-                )
-            }
+        // 无外壳模式先于普通 XML 的闭合检查分派；两个入口都按当前快照解析，不能假设结果已完整。
+        val renderState = remember(content) { parseToolResultForRender(content) }
         val toolName = renderState.toolName.ifBlank { stringResource(R.string.unknown_tool) }
         if (waifuProcessMode) {
-            val isClosed = remember(content) { ToolResultMarkup.isCompleteBlock(content) }
+            val isClosed = renderState.isClosed
             WaifuProcessToolRow(
                 name = toolName,
                 status = if (!isClosed) stringResource(R.string.tool_result_block)
@@ -1140,6 +1118,8 @@ class CustomXmlRenderer(
             )
             return
         }
+        if (!renderState.isClosed) return
+
         // 检查结果是否为 file-diff
         if ((toolName == "apply_file" || toolName == "create_file" || toolName == "edit_file") &&
             renderState.isSuccess &&

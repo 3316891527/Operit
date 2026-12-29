@@ -32,7 +32,9 @@ function runtime() {
   const context = vm.createContext(sandbox);
   vm.runInContext(kotlinString('JsInitRuntimeScriptBuilder.kt', 'buildRuntimeToolCallScript'), context);
   const tools = kotlinString('JsTools.kt', 'getJsToolsDefinition');
-  vm.runInContext(tools.slice(0, tools.indexOf('var Tools = {')), context);
+  // 执行完整工厂，避免用源码截取边界假设工具表的组织方式。
+  vm.runInContext(kotlinString('JsToolPkgApiRuntime.kt', 'buildToolPkgApiRuntimeScript'), context);
+  vm.runInContext(tools, context);
   function forCall(owner) {
     return sandbox.toolCall.bind({
       __operitCallId: owner,

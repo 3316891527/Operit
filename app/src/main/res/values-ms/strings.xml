@@ -6403,6 +6403,10 @@
     <string name="attachment_menu_direct_input">Input langsung</string>
     <string name="attachment_menu_context_capabilities">Konteks dan keupayaan</string>
     <string name="attachment_menu_tools">Kemahiran dan pakej alat</string>
+    <string name="attachment_device_summary">Audio · Skrin · Notis · Lokasi</string>
+    <string name="attachment_record_audio">Rakam audio</string>
+    <string name="attachment_record_description">Rakam sehingga %1$d minit sebagai lampiran</string>
+    <string name="attachment_record_limit">Had dicapai. Audio ditambahkan ke draf.</string>
     <string name="attachment_menu_device_perception">Konteks peranti masa nyata</string>
     <string name="attachment_menu_screen_description">Tangkap skrin semasa sebagai imej</string>
     <string name="attachment_menu_notifications_description">Baca pemberitahuan peranti semasa</string>
@@ -8411,6 +8415,7 @@
     <string name="pkg_delete_success">Fail sambungan telah dipadam</string>
 
     <string name="extension_interfaces">Antara muka</string>
+    <string name="extension_choose_interface">Pilih skrin untuk dibuka</string>
     <string name="extension_description_title">Perihalan</string>
     <string name="extension_description_expand">Baca lagi</string>
     <string name="extension_description_collapse">Ringkaskan</string>
@@ -8442,6 +8447,11 @@
     <string name="extension_detail_entry">Titik masuk</string>
     <string name="extension_detail_path">Laluan</string>
     <string name="extension_detail_market_entry">Entri pasaran</string>
+    <string name="extension_detail_suspended">Digantung</string>
+    <string name="extension_suspended_by">Digantung oleh: %1$s</string>
+    <string name="extension_blocked_by">Kebergantungan wajib digantung: %1$s</string>
+    <string name="extension_suspends">Sasaran penggantungan: %1$s</string>
+    <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Didayakan</string>
     <string name="extension_detail_disabled">Dilumpuhkan</string>
     <string name="extension_detail_other_versions">Versi lain</string>

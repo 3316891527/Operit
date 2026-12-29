@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens.market.viewmodel
 
+import com.ai.assistance.operit.core.tools.packTool.install.packageErrorSummary
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -146,7 +147,7 @@ class UnifiedMarketDetailViewModel(
                     MarketInstallStateStore.update(entryId, stage, transfer)
                 }
             } catch (e: Exception) {
-                _errorMessage.value = context.getString(R.string.mcp_market_install_failed_with_error, e.message ?: "")
+                _errorMessage.value = packageErrorSummary(e.message) ?: context.getString(R.string.package_import_failed)
                 AppLogger.e(TAG, "Failed to install market entry ${entry.id}", e)
             } finally {
                 try {

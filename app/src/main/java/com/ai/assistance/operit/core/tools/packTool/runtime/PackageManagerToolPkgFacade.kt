@@ -15,11 +15,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_MESSAGE_PROCESSING
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_NAVIGATION_ENTRY_ACTION
-import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS
+import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.parser.selectStandaloneRoutes
+import com.ai.assistance.operit.core.tools.packTool.parser.selectPackageDetailsRoutes
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSourceType
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgUiRouteRuntime
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgUiModuleRuntime
 
 internal class PackageManagerToolPkgFacade(
     private val packageManager: PackageManager
@@ -30,27 +36,31 @@ internal class PackageManagerToolPkgFacade(
             classDiscriminator = "__type"
         }
 
+    private fun ToolPkgUiRouteRuntime.moduleSpec(packageName: String, resolvedTitle: String): Map<String, Any?> =
+        buildMap {
+            put("id", id)
+            put("routeId", routeId)
+            put("runtime", runtime)
+            put("screen", screen)
+            screenExport?.let { put("screenExport", it) }
+            put("title", resolvedTitle)
+            put("toolPkgId", packageName)
+            put("keepAlive", keepAlive)
+        }
+
     private fun buildToolPkgUiModules(
         container: ToolPkgContainerRuntime,
         localizationContext: Context,
-        runtime: String
+        routes: List<ToolPkgUiRouteRuntime>,
+        standalone: Boolean,
     ): List<PackageManager.ToolPkgUiModule> {
         val containerDisplayName =
             container.displayName.resolve(localizationContext).ifBlank { container.packageName }
         val containerDescription = container.description.resolve(localizationContext)
-        val packageDetailsRouteIds =
-            container.navigationEntries
-                .filter { it.surface.equals(TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS, ignoreCase = true) }
-                .map { it.routeId.lowercase() }
-                .toSet()
-        return container.uiRoutes
-            .filter { route ->
-                route.runtime.equals(runtime, ignoreCase = true) &&
-                    (route.registeredAsUiModule || packageDetailsRouteIds.contains(route.routeId.lowercase()))
-            }
+        val modules = routes
             .map { route ->
                 val moduleTitle =
-                    route.title.resolve(localizationContext).trim().ifBlank { containerDisplayName }
+                    route.title.resolve(localizationContext).trim().ifBlank { if (standalone) route.id else containerDisplayName }
                 PackageManager.ToolPkgUiModule(
                     containerPackageName = container.packageName,
                     toolPkgId = container.packageName,
@@ -61,25 +71,17 @@ internal class PackageManagerToolPkgFacade(
                     title = moduleTitle,
                     description = containerDescription,
                     keepAlive = route.keepAlive,
-                    moduleSpec =
-                        mapOf(
-                            "id" to route.id,
-                            "routeId" to route.routeId,
-                            "runtime" to route.runtime,
-                            "screen" to route.screen,
-                            "title" to moduleTitle,
-                            "toolPkgId" to container.packageName,
-                            "keepAlive" to route.keepAlive
-                        )
+                    moduleSpec = route.moduleSpec(container.packageName, moduleTitle)
                 )
             }
-            .sortedWith(
-                compareBy(
-                    PackageManager.ToolPkgUiModule::title,
-                    PackageManager.ToolPkgUiModule::containerPackageName,
-                    PackageManager.ToolPkgUiModule::uiModuleId
-                )
+        if (standalone) return modules
+        return modules.sortedWith(
+            compareBy(
+                PackageManager.ToolPkgUiModule::title,
+                PackageManager.ToolPkgUiModule::containerPackageName,
+                PackageManager.ToolPkgUiModule::uiModuleId
             )
+        )
     }
 
     private fun buildToolPkgUiRoutes(
@@ -105,16 +107,7 @@ internal class PackageManagerToolPkgFacade(
                     title = routeTitle,
                     description = containerDescription,
                     keepAlive = route.keepAlive,
-                    moduleSpec =
-                        mapOf(
-                            "id" to route.id,
-                            "routeId" to route.routeId,
-                            "runtime" to route.runtime,
-                            "screen" to route.screen,
-                            "title" to routeTitle,
-                            "toolPkgId" to container.packageName,
-                            "keepAlive" to route.keepAlive
-                        )
+                    moduleSpec = route.moduleSpec(container.packageName, routeTitle)
                 )
             }
             .sortedWith(
@@ -132,8 +125,8 @@ internal class PackageManagerToolPkgFacade(
     ): List<PackageManager.ToolPkgNavigationEntry> {
         val containerDescription = container.description.resolve(localizationContext)
         return container.navigationEntries
-            // 插件详情入口由界面模块列表展示，主导航目录只发布主侧边栏入口。
-            .filterNot { entry -> entry.surface.equals(TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS, ignoreCase = true) }
+            // 宿主挂载声明留在容器中，避免被不带页面参数的主侧栏目录消费。
+            .filter { entry -> entry.surface == TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS }
             .map { entry ->
                 PackageManager.ToolPkgNavigationEntry(
                     containerPackageName = container.packageName,
@@ -286,14 +279,24 @@ internal class PackageManagerToolPkgFacade(
         val enabledSet = packageManager.getEnabledPackageNameSetInternal()
         val localizationContext = resolveContext ?: packageManager.contextInternal
         val containerEnabled = enabledSet.contains(container.packageName)
-        // Declared UI metadata stays readable when disabled; executable UI remains activation-gated.
-        val declaredUiModules = buildToolPkgUiModules(
-            container = container,
-            localizationContext = localizationContext,
-            runtime = TOOLPKG_RUNTIME_COMPOSE_DSL
+        val requested = packageManager.getEnabledPackageNames().toSet()
+        val suspension = packageManager.toolPkgActivation().suspensions[container.packageName]
+        // 禁用时只保留入口是否存在，不向界面提供可执行的目标。
+        val detailsRoutes = selectPackageDetailsRoutes(
+            container.uiRoutes, container.navigationEntries, TOOLPKG_RUNTIME_COMPOSE_DSL
         )
-        val uiModules = if (containerEnabled) declaredUiModules else emptyList()
-
+        val contract = ToolPkgApiContract.identify(ToolPkgApiCompatibility.parseDeclaredApiVersion(container.apiVersion))
+        val launchRoutes = if (contract.isV2) {
+            selectStandaloneRoutes(container.uiRoutes, container.navigationEntries, TOOLPKG_RUNTIME_COMPOSE_DSL)
+        } else detailsRoutes
+        val uiModules = if (containerEnabled) {
+            buildToolPkgUiModules(container, localizationContext, detailsRoutes, standalone = false)
+        } else emptyList()
+        val standaloneUiModules = when {
+            !containerEnabled -> emptyList()
+            !contract.isV2 -> uiModules
+            else -> buildToolPkgUiModules(container, localizationContext, launchRoutes, standalone = true)
+        }
         val subpackages =
             container.subpackages.map { subpackage ->
                 PackageManager.ToolPkgSubpackageInfo(
@@ -303,7 +306,7 @@ internal class PackageManagerToolPkgFacade(
                     description = subpackage.description.resolve(localizationContext),
                     enabledByDefault = subpackage.enabledByDefault,
                     toolCount = subpackage.toolCount,
-                    enabled = containerEnabled && enabledSet.contains(subpackage.packageName)
+                    enabled = container.packageName in requested && subpackage.packageName in requested
                 )
             }
         val workflowTemplates = buildToolPkgWorkflowTemplates(container, localizationContext)
@@ -320,6 +323,12 @@ internal class PackageManagerToolPkgFacade(
             logoMimeType = container.logoResource?.mime,
             apiVersion = container.apiVersion,
             requires = container.requires,
+            suspendedBy = suspension?.suspendedBy.orEmpty(),
+            blockedBy = suspension?.blockedBy.orEmpty(),
+            suspends = container.suspends,
+            nativeRequirements = container.requires.mapNotNull { requirement ->
+                packageManager.nativeDependencies[requirement.id]?.let { it.id to it.version }
+            }.toMap(),
             fileSizeBytes = container.fileSizeBytes,
             isBuiltIn = container.sourceType != ToolPkgSourceType.EXTERNAL,
             mainEntry = container.mainEntry,
@@ -333,7 +342,8 @@ internal class PackageManagerToolPkgFacade(
             uiModuleCount = container.uiModules.size,
             wasmModules = wasmModules,
             uiModules = uiModules,
-            hasConfigurableUi = declaredUiModules.isNotEmpty(),
+            hasConfigurableUi = launchRoutes.isNotEmpty(),
+            standaloneUiModules = standaloneUiModules,
             subpackages = subpackages,
             workflowTemplates = workflowTemplates,
             workspaceTemplates = workspaceTemplates
@@ -836,73 +846,49 @@ internal class PackageManagerToolPkgFacade(
         return null
     }
 
-    fun getToolPkgComposeDslScript(
+    private fun resolveComposeModule(
         containerPackageName: String,
-        uiModuleId: String? = null
-    ): String? {
+        uiModuleId: String?
+    ): Pair<ToolPkgContainerRuntime, ToolPkgUiModuleRuntime>? {
         packageManager.ensureInitialized()
-        val normalizedContainerPackageName = packageManager.normalizePackageName(containerPackageName)
-        val runtime = packageManager.toolPkgContainersInternal[normalizedContainerPackageName] ?: return null
-        val enabledSet = packageManager.getEnabledPackageNameSetInternal()
-        if (!enabledSet.contains(runtime.packageName)) {
-            return null
-        }
+        val name = packageManager.normalizePackageName(containerPackageName)
+        val runtime = packageManager.toolPkgContainersInternal[name] ?: return null
+        if (runtime.packageName !in packageManager.getEnabledPackageNameSetInternal()) return null
+        val module = runtime.uiModules.firstOrNull {
+            (uiModuleId.isNullOrBlank() || it.id.equals(uiModuleId, ignoreCase = true)) &&
+                it.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
+        } ?: return null
+        if (module.screen.isBlank()) return null
+        return runtime to module
+    }
 
-        val uiModule =
-            if (!uiModuleId.isNullOrBlank()) {
-                runtime.uiModules.firstOrNull { module ->
-                    module.id.equals(uiModuleId, ignoreCase = true) &&
-                        module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } else {
-                runtime.uiModules.firstOrNull { module ->
-                    module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } ?: return null
-
-        if (uiModule.screen.isBlank()) {
-            return null
-        }
-
+    fun getToolPkgComposeDslSource(
+        containerPackageName: String,
+        uiModuleId: String?
+    ): PackageManager.ToolPkgComposeSource? {
+        val (runtime, module) = resolveComposeModule(containerPackageName, uiModuleId) ?: return null
         return try {
-            val bytes = packageManager.readToolPkgResourceBytes(runtime, uiModule.screen) ?: return null
-            bytes.toString(StandardCharsets.UTF_8)
+            val bytes = packageManager.readToolPkgResourceBytes(runtime, module.screen) ?: return null
+            PackageManager.ToolPkgComposeSource(bytes.toString(StandardCharsets.UTF_8), module.screen, module.screenExport)
         } catch (e: Exception) {
             AppLogger.e(
                 "PackageManager",
-                "Failed to read toolpkg compose_dsl script: ${runtime.packageName}:${uiModule.id}",
+                "Failed to read toolpkg compose_dsl script: ${runtime.packageName}:${module.id}",
                 e
             )
             null
         }
     }
 
+    fun getToolPkgComposeDslScript(
+        containerPackageName: String,
+        uiModuleId: String? = null
+    ): String? = getToolPkgComposeDslSource(containerPackageName, uiModuleId)?.script
+
     fun getToolPkgComposeDslScreenPath(
         containerPackageName: String,
         uiModuleId: String? = null
-    ): String? {
-        packageManager.ensureInitialized()
-        val normalizedContainerPackageName = packageManager.normalizePackageName(containerPackageName)
-        val runtime = packageManager.toolPkgContainersInternal[normalizedContainerPackageName] ?: return null
-        val enabledSet = packageManager.getEnabledPackageNameSetInternal()
-        if (!enabledSet.contains(runtime.packageName)) {
-            return null
-        }
-
-        val uiModule =
-            if (!uiModuleId.isNullOrBlank()) {
-                runtime.uiModules.firstOrNull { module ->
-                    module.id.equals(uiModuleId, ignoreCase = true) &&
-                        module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } else {
-                runtime.uiModules.firstOrNull { module ->
-                    module.runtime.equals(TOOLPKG_RUNTIME_COMPOSE_DSL, ignoreCase = true)
-                }
-            } ?: return null
-
-        return uiModule.screen.trim().ifBlank { null }
-    }
+    ): String? = resolveComposeModule(containerPackageName, uiModuleId)?.second?.screen?.trim()
 
     fun runToolPkgMainHook(
         containerPackageName: String,
@@ -916,7 +902,8 @@ internal class PackageManagerToolPkgFacade(
         executionContextKey: String? = null,
         runtimeKind: String? = null,
         dispatchIntermediateOnMain: Boolean = true,
-        timeoutMillis: Long? = null
+        timeoutMillis: Long? = null,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): Result<Any?> {
         val normalizedPluginId = pluginId?.trim().orEmpty().ifBlank { null }
         val resolvedEventName = eventName?.trim().orEmpty().ifBlank { event }
@@ -969,6 +956,9 @@ internal class PackageManagerToolPkgFacade(
             if (!normalizedPluginId.isNullOrBlank()) {
                 params["pluginId"] = normalizedPluginId
             }
+            (eventPayload["participantId"] as? String)?.takeIf { it.isNotBlank() }?.let {
+                params["__operit_package_caller_participant_id"] = it
+            }
             eventPayload["chatId"]
                 ?.toString()
                 ?.trim()
@@ -999,7 +989,8 @@ internal class PackageManagerToolPkgFacade(
             val executionEngine =
                 packageManager.getToolPkgExecutionEngine(
                     contextKey = resolvedExecutionContextKey,
-                    containerPackageName = runtime.packageName
+                    containerPackageName = runtime.packageName,
+                    expectedOwner = expectedOwner,
                 )
             if (shouldLogTiming) {
                 logMessageTiming(
@@ -1012,7 +1003,15 @@ internal class PackageManagerToolPkgFacade(
             val executeScriptFunctionStartTime = if (shouldLogTiming) messageTimingNow() else 0L
             check(!PackageUpdateState.contains(runtime.packageName)) { "package is unavailable: ${runtime.packageName}" }
             packageManager.recordPluginUse(runtime.packageName)
+            // 应用生命周期和主入口 IPC 必须落到同一实例；对话、提供商及临时入口仍按调用隔离。
+            val mainLifecycle = resolvedExecutionContextKey == "toolpkg_main:${runtime.packageName}" &&
+                runtimeKind == null && !params.containsKey("__operit_package_chat_id") &&
+                !params.containsKey("__operit_package_caller_participant_id") &&
+                runtime.appLifecycleHooks.any {
+                    it.id == normalizedPluginId && it.event == event && it.function == functionName
+                }
             val executionResult = executionEngine.executeScriptFunction(
+                useMainRuntime = mainLifecycle,
                 script = script,
                 functionName = functionName,
                 params = params,
@@ -1218,6 +1217,7 @@ internal class PackageManagerToolPkgFacade(
 
         candidateContainers.forEach { containerName ->
             val runtime = packageManager.toolPkgContainersInternal[containerName] ?: return@forEach
+            if (containerName !in packageManager.getEnabledPackageNameSetInternal()) return@forEach
             val text =
                 packageManager.readToolPkgResourceBytes(runtime, normalizedPath)
                     ?.toString(StandardCharsets.UTF_8)

@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.screens
 
+import com.ai.assistance.operit.core.tools.packTool.install.packageErrorSummary
 import com.ai.assistance.operit.ui.features.extensions.packages.management.*
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
@@ -131,8 +132,9 @@ fun PackageManagerScreen(
     val updateRevision by com.ai.assistance.operit.core.tools.packTool.runtime.PackageUpdateState.revision.collectAsState()
     LaunchedEffect(updateRevision) { refreshGeneration++ }
 
+    val suspensions by packageManager.toolPkgSuspensions.collectAsState()
     val filteredPluginContainers by remember(
-        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value
+        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value, suspensions
     ) {
         derivedStateOf {
             val searchText = pluginSearchQuery.trim()
@@ -145,6 +147,10 @@ fun PackageManagerScreen(
                     PluginFilter.BUILT_IN -> details.isBuiltIn
                 }
                 matchesFilter && (searchText.isEmpty() || pluginMatchesSearch(packageName, details, searchText))
+            }.mapValues { (name, details) ->
+                // 只更新运行状态，切换开关时不触发重新扫描归档。
+                val status = suspensions[name]
+                details.copy(suspendedBy = status?.suspendedBy.orEmpty(), blockedBy = status?.blockedBy.orEmpty())
             }
         }
     }
@@ -369,21 +375,9 @@ fun PackageManagerScreen(
                                         OKToast.success(context, context.getString(R.string.external_package_imported), OKToast.LENGTH_SHORT).show()
                                     }
                                 } else {
-                                    importErrorMessage =
-                                        buildString {
-                                            append(loadResult.message)
-                                            if (loadResult.newPackageLoadErrors.isNotEmpty()) {
-                                                append("\n\n")
-                                                append(
-                                                    loadResult.newPackageLoadErrors
-                                                        .toSortedMap()
-                                                        .entries
-                                                        .joinToString(separator = "\n\n") { (packageName, errorText) ->
-                                                            "$packageName:\n$errorText"
-                                                        }
-                                                )
-                                            }
-                                        }
+                                    importErrorMessage = packageErrorSummary(loadResult.message)
+                                        ?: loadResult.newPackageLoadErrors.values.firstNotNullOfOrNull(::packageErrorSummary)
+                                        ?: context.getString(R.string.package_import_failed)
                                 }
                             }
                             else -> {
@@ -393,11 +387,8 @@ fun PackageManagerScreen(
                     } catch (e: Exception) {
                         isLoading = false
                         AppLogger.e("PackageManagerScreen", "Failed to import file", e)
-                        importErrorMessage =
-                            context.getString(
-                                R.string.import_failed,
-                                e.message ?: context.getString(R.string.unknown_error)
-                            ) + "\n\n" + e.stackTraceToString()
+                        importErrorMessage = packageErrorSummary(e.message)
+                            ?: context.getString(R.string.package_import_failed)
                     }
                 }
             }
@@ -951,19 +942,9 @@ fun PackageManagerScreen(
                             isLoading = false
 
                             if (loadResult.newPackageLoadErrors.isNotEmpty()) {
-                                importErrorMessage =
-                                    buildString {
-                                        append(context.getString(R.string.package_template_create_failed))
-                                        append("\n\n")
-                                        append(
-                                            loadResult.newPackageLoadErrors
-                                                .toSortedMap()
-                                                .entries
-                                                .joinToString(separator = "\n\n") { (packageName, errorText) ->
-                                                    "$packageName:\n$errorText"
-                                                }
-                                        )
-                                    }
+                                importErrorMessage = loadResult.newPackageLoadErrors.values
+                                    .firstNotNullOfOrNull(::packageErrorSummary)
+                                    ?: context.getString(R.string.package_template_create_failed)
                             } else {
                                 OKToast.success(context, context.getString(R.string.package_template_created), OKToast.LENGTH_SHORT).show()
                             }

@@ -4272,6 +4272,10 @@
     <string name="attachment_menu_direct_input">직접 입력</string>
     <string name="attachment_menu_context_capabilities">컨텍스트 및 기능</string>
     <string name="attachment_menu_tools">스킬 및 도구 패키지</string>
+    <string name="attachment_device_summary">녹음 · 화면 · 알림 · 위치</string>
+    <string name="attachment_record_audio">오디오 녹음</string>
+    <string name="attachment_record_description">최대 %1$d분 녹음 후 첨부</string>
+    <string name="attachment_record_limit">녹음 제한 시간에 도달하여 초안에 추가했습니다</string>
     <string name="attachment_menu_device_perception">실시간 기기 정보</string>
     <string name="attachment_menu_screen_description">현재 화면을 이미지로 캡처</string>
     <string name="attachment_menu_notifications_description">기기의 현재 알림 읽기</string>
@@ -8256,6 +8260,7 @@
     <string name="pkg_delete_success">확장 설치 파일을 삭제했습니다</string>
 
     <string name="extension_interfaces">인터페이스</string>
+    <string name="extension_choose_interface">열 화면 선택</string>
     <string name="extension_description_title">설명</string>
     <string name="extension_description_expand">전체 보기</string>
     <string name="extension_description_collapse">접기</string>
@@ -8287,6 +8292,11 @@
     <string name="extension_detail_entry">진입점</string>
     <string name="extension_detail_path">경로</string>
     <string name="extension_detail_market_entry">마켓 항목</string>
+    <string name="extension_detail_suspended">일시 중지됨</string>
+    <string name="extension_suspended_by">중지한 플러그인: %1$s</string>
+    <string name="extension_blocked_by">중지된 필수 의존성: %1$s</string>
+    <string name="extension_suspends">중지 대상 선언: %1$s</string>
+    <string name="extension_native_version">네이티브 제공 · %1$s</string>
     <string name="extension_detail_enabled">활성화됨</string>
     <string name="extension_detail_disabled">비활성화됨</string>
     <string name="extension_detail_other_versions">다른 버전</string>

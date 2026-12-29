@@ -14,12 +14,18 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** 依赖宿主提供的受控调用，不持有全局执行锁，嵌套包调用仍沿原调用上下文执行。 */
+internal class PluginCommand(
+    val name: String, val usage: String, val description: String,
+    val invoke: (List<String>, Boolean) -> String,
+)
+
 internal class PlatformCommandExecutor(
     private val invoke: (String, Map<String, String>) -> ToolResult,
     private val catalog: () -> List<HiddenToolCatalogEntry>,
     private val schema: (String) -> List<ToolParameterSchema>?,
     private val isVisible: (String) -> Boolean,
     private val skillDirectory: String,
+    private val pluginCommands: List<PluginCommand> = emptyList(),
 ) {
     companion object {
         const val TOOL_NAME = "execute_cli_command"
@@ -35,7 +41,18 @@ internal class PlatformCommandExecutor(
             }
             val args = tool.parameters.filter { it.name == "args" }
             require(args.size == 1) { "Exactly one args string array is required. Use [] for help." }
-            PlatformCommandRegistry.parse(PlatformCommandRegistry.parseArgsJson(args.single().value))
+            val raw = PlatformCommandRegistry.parseArgsJson(args.single().value)
+            val json = raw.firstOrNull() == "--json"
+            val tokens = if (json) raw.drop(1) else raw
+            val name = tokens.firstOrNull()?.removePrefix("/")
+            val plugin = pluginCommands.singleOrNull { it.name == name }
+            if (plugin != null) {
+                return try { text(tool.name, plugin.invoke(tokens.drop(1), json)) }
+                catch (error: Exception) { failure(tool.name, "Plugin command failed: ${plugin.name} (${error.javaClass.simpleName})") }
+            }
+            if (tokens.size == 2 && tokens[0] == "help" && pluginCommands.any { it.name == tokens[1] }) {
+                PlatformCommandRequest.Help(tokens[1], json)
+            } else PlatformCommandRegistry.parse(raw)
         } catch (error: IllegalArgumentException) {
             return failure(tool.name, requireNotNull(error.message))
         } catch (error: JSONException) {
@@ -90,12 +107,15 @@ internal class PlatformCommandExecutor(
     }
 
     private fun commandParameters(spec: PlatformCommandSpec): List<ToolParameterSchema> = when (spec.target) {
+        "@toolpkg" -> emptyList()
         "@context-update" -> schema("update_model_config").orEmpty().filter { it.name in PlatformCommandRegistry.contextFields }
         else -> schema(spec.target).orEmpty()
     }
 
     private fun help(toolName: String, request: PlatformCommandRequest.Help): ToolResult {
-        val commands = visibleCommands(request.prefix)
+        val commands = visibleCommands(request.prefix) + pluginCommands.filter {
+            request.prefix.isEmpty() || request.prefix == it.name
+        }.map { PlatformCommandSpec(it.name, "@toolpkg", it.description + " — " + it.usage) }
         if (commands.isEmpty()) return failure(toolName, "No accessible commands: ${request.prefix}")
         if (request.json) {
             val rows = JSONArray()

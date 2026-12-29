@@ -3,6 +3,8 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.voice
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,6 +16,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 
+@Composable
+internal fun RecordingWaveform(levels: List<Float>, compact: Boolean, color: Color, live: Boolean = true) {
+    VoiceWaveform(
+        levels, Modifier.fillMaxWidth().height(if (compact) 23.dp else 34.dp),
+        live = live, color = color,
+    )
+}
+
 /** 波形仍由真实采样驱动，只放大较轻的人声；零音量不产生虚构的起伏。 */
 @Composable
 internal fun VoiceWaveform(
@@ -23,7 +33,7 @@ internal fun VoiceWaveform(
     live: Boolean = false,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val count = if (live) 32 else 16
+    val count = if (live) LIVE_WAVEFORM_BARS else 16
     val samples = remember(levels, live) {
         val source = if (live) levels.takeLast(count) else levels
         val reduced = if (source.size > count) {

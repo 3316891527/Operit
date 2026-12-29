@@ -10,6 +10,7 @@ enum class WorkspaceHubPage {
     OUTPUTS,
     BROWSER,
     EXTERNAL,
+    PLUGIN,
 }
 
 /** 主页入口指定要打开的现有工作区功能。 */
