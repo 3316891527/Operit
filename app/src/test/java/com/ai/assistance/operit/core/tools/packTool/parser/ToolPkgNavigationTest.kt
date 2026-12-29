@@ -58,6 +58,44 @@ class ToolPkgNavigationTest {
     }
 
     @Test
+    fun headerListsIndependentScreensInRegistrationOrderWithoutExpandingTheConfigCard() {
+        fun page(id: String) = route.copy(id = id, routeId = "toolpkg:demo:ui:$id", screenExport = id)
+        val pages = listOf(route, page("pet"), page("bubble"), page("workshop"))
+        for (contract in listOf(ToolPkgApiContract.V200, ToolPkgApiContract.V201)) {
+            val entries = bind(contract, sidebar, toolbox)
+            assertEquals(listOf(route), selectPackageDetailsRoutes(pages, entries, "compose_dsl"))
+            val available = selectStandaloneRoutes(pages, entries, "compose_dsl")
+            assertEquals(pages, available)
+            assertEquals(listOf("panel", "pet", "bubble", "workshop"), available.map { it.screenExport })
+        }
+    }
+
+    @Test
+    fun workspaceOnlyPagesAreNotLaunchedWithoutTheirRequiredHost() {
+        for (surface in listOf("workspace", "workspace_file", "workspace_home")) {
+            val workspace = ToolPkgNavigationEntryRuntime("work", route.routeId, surface, route.title)
+            val callback = ToolPkgNavigationEntryRuntime(
+                "action", route.routeId, "app_bar", route.title, action = ToolPkgNavigationActionHookRuntime("act")
+            )
+            assertTrue(selectStandaloneRoutes(listOf(route), listOf(workspace, callback), "compose_dsl").isEmpty())
+            for (publicSurface in listOf("package_details", "main_sidebar_plugins", "app_bar")) {
+                val page = callback.copy(id = "open", surface = publicSurface, action = null)
+                val result = selectStandaloneRoutes(listOf(route), listOf(workspace, page, page.copy(id = "again")), "compose_dsl")
+                assertEquals(listOf(route), result)
+            }
+        }
+    }
+
+    @Test
+    fun standaloneRouteDoesNotRequireAToolboxEntryAndKeepsItsOwnIdentity() {
+        val other = route.copy(id = "second", routeId = "toolpkg:demo:ui:second", runtime = "unknown")
+        val page = route.copy(keepAlive = true)
+        assertEquals(page, selectStandaloneRoutes(listOf(other, page), emptyList(), "compose_dsl").single())
+        assertTrue(selectStandaloneRoutes(listOf(other), emptyList(), "compose_dsl").isEmpty())
+        assertTrue(selectPackageDetailsRoutes(listOf(page), emptyList(), "compose_dsl").isEmpty())
+    }
+
+    @Test
     fun sdkObjectAndKongStringCaptureReferToTheSameCallback() {
         val nested = sidebar.replace("\"open\"", """{"function":"open"}""")
         assertEquals(bind(ToolPkgApiContract.V200, sidebar), bind(ToolPkgApiContract.V200, nested))

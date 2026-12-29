@@ -145,3 +145,26 @@ internal fun selectPackageDetailsRoutes(
             (route.registeredAsUiModule || route.routeId.lowercase() in selected)
     }
 }
+
+/** 二代详情顶部的「打开」列出独立路由；下方配置卡片仍只列出明确登记的详情入口。 */
+internal fun selectStandaloneRoutes(
+    routes: List<ToolPkgUiRouteRuntime>,
+    entries: List<ToolPkgNavigationEntryRuntime>,
+    runtime: String,
+): List<ToolPkgUiRouteRuntime> {
+    val workspace = mutableSetOf<String>()
+    val standalone = mutableSetOf<String>()
+    for (entry in entries) {
+        when (entry.surface) {
+            ToolPkgNavigationHost.WORKSPACE.surface,
+            ToolPkgNavigationHost.WORKSPACE_FILE.surface,
+            ToolPkgNavigationHost.WORKSPACE_HOME.surface -> workspace.add(entry.routeId)
+            // 绑定时 toolbox 已转换为 package_details；纯动作不能把工作区专用页变为独立页面。
+            TOOLPKG_NAV_SURFACE_PACKAGE_DETAILS,
+            TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS,
+            ToolPkgNavigationHost.APP_BAR.surface -> if (entry.action == null) standalone.add(entry.routeId)
+        }
+    }
+    // 以已验证的路由列表为准，保留声明顺序，不按标题或脚本文件合并。
+    return routes.filter { it.runtime == runtime && (it.routeId !in workspace || it.routeId in standalone) }
+}

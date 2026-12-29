@@ -270,7 +270,6 @@ internal fun PackageDetailsScreen(
     val enabledLabel = stringResource(if (isContainerEnabled) R.string.extension_detail_enabled else R.string.extension_detail_disabled)
     var origin by remember(packageName) { mutableStateOf<InstalledExtensionOrigin?>(null) }
     var originFailed by remember(packageName) { mutableStateOf(false) }
-    var showInterfacePicker by remember(packageName) { mutableStateOf(false) }
     LaunchedEffect(packageName, isCurrentScreen, updateRevision) {
         if (!isCurrentScreen) return@LaunchedEffect
         try {
@@ -297,19 +296,36 @@ internal fun PackageDetailsScreen(
         else -> stringResource(R.string.extension_detail_imported)
     }
     val modules = details?.uiModules.orEmpty()
+    val launchModules = details?.standaloneUiModules.orEmpty()
     val canRunTools = isContainerEnabled && !isToggling && !isDeleting && !isUpdating
+    var showInterfacePicker by remember(packageName, updateRevision, canRunTools, isCurrentScreen) { mutableStateOf(false) }
     fun openModule(module: PackageManager.ToolPkgUiModule) {
         if (!canRunTools || packageManager.packageAvailabilityError(packageName) != null) return
         onOpenToolPkgPluginConfig(module.containerPackageName, module.uiModuleId, module.title, module.keepAlive)
     }
-    if (showInterfacePicker) {
+    if (showInterfacePicker && canRunTools && launchModules.size > 1) {
         AlertDialog(
             onDismissRequest = { showInterfacePicker = false },
-            title = { Text(stringResource(R.string.extension_interfaces)) },
+            title = {
+                Text(stringResource(R.string.extension_choose_interface), color = MaterialTheme.colorScheme.onSurface)
+            },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    modules.forEach { module ->
-                        TextButton(enabled = canRunTools, onClick = { showInterfacePicker = false; openModule(module) }) { Text(module.title) }
+                    launchModules.forEach { module ->
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                showInterfacePicker = false
+                                openModule(module)
+                            },
+                        ) {
+                            Text(
+                                text = module.title,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Start,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             },
@@ -333,10 +349,14 @@ internal fun PackageDetailsScreen(
                         displayName = packageDisplayName,
                         checked = isContainerEnabled,
                         showOpen = details?.hasConfigurableUi == true,
-                        openEnabled = canRunTools && modules.isNotEmpty(),
+                        openEnabled = canRunTools && launchModules.isNotEmpty(),
                         toggleEnabled = !isToggling && !isDeleting && !isUpdating,
                         onOpen = {
-                            if (modules.size == 1) openModule(modules.single()) else showInterfacePicker = true
+                            when (launchModules.size) {
+                                0 -> Unit
+                                1 -> openModule(launchModules.single())
+                                else -> showInterfacePicker = true
+                            }
                         },
                         onToggle = onToggleEnabled,
                         updateAction = if (packageName in updates || isUpdating) ({

@@ -8480,6 +8480,7 @@
     <string name="pkg_delete_success">Archivos de la extensión eliminados</string>
 
     <string name="extension_interfaces">Interfaces</string>
+    <string name="extension_choose_interface">Elige la pantalla que quieres abrir</string>
     <string name="extension_description_title">Descripción</string>
     <string name="extension_description_expand">Leer más</string>
     <string name="extension_description_collapse">Mostrar menos</string>

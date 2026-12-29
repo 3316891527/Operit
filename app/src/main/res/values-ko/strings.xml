@@ -8256,6 +8256,7 @@
     <string name="pkg_delete_success">확장 설치 파일을 삭제했습니다</string>
 
     <string name="extension_interfaces">인터페이스</string>
+    <string name="extension_choose_interface">열 화면 선택</string>
     <string name="extension_description_title">설명</string>
     <string name="extension_description_expand">전체 보기</string>
     <string name="extension_description_collapse">접기</string>

@@ -18,6 +18,9 @@ import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_NAVIG
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_NAV_SURFACE_MAIN_SIDEBAR_PLUGINS
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.parser.selectStandaloneRoutes
 import com.ai.assistance.operit.core.tools.packTool.parser.selectPackageDetailsRoutes
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSourceType
@@ -48,15 +51,16 @@ internal class PackageManagerToolPkgFacade(
     private fun buildToolPkgUiModules(
         container: ToolPkgContainerRuntime,
         localizationContext: Context,
-        runtime: String
+        routes: List<ToolPkgUiRouteRuntime>,
+        standalone: Boolean,
     ): List<PackageManager.ToolPkgUiModule> {
         val containerDisplayName =
             container.displayName.resolve(localizationContext).ifBlank { container.packageName }
         val containerDescription = container.description.resolve(localizationContext)
-        return selectPackageDetailsRoutes(container.uiRoutes, container.navigationEntries, runtime)
+        val modules = routes
             .map { route ->
                 val moduleTitle =
-                    route.title.resolve(localizationContext).trim().ifBlank { containerDisplayName }
+                    route.title.resolve(localizationContext).trim().ifBlank { if (standalone) route.id else containerDisplayName }
                 PackageManager.ToolPkgUiModule(
                     containerPackageName = container.packageName,
                     toolPkgId = container.packageName,
@@ -70,13 +74,14 @@ internal class PackageManagerToolPkgFacade(
                     moduleSpec = route.moduleSpec(container.packageName, moduleTitle)
                 )
             }
-            .sortedWith(
-                compareBy(
-                    PackageManager.ToolPkgUiModule::title,
-                    PackageManager.ToolPkgUiModule::containerPackageName,
-                    PackageManager.ToolPkgUiModule::uiModuleId
-                )
+        if (standalone) return modules
+        return modules.sortedWith(
+            compareBy(
+                PackageManager.ToolPkgUiModule::title,
+                PackageManager.ToolPkgUiModule::containerPackageName,
+                PackageManager.ToolPkgUiModule::uiModuleId
             )
+        )
     }
 
     private fun buildToolPkgUiRoutes(
@@ -274,14 +279,22 @@ internal class PackageManagerToolPkgFacade(
         val enabledSet = packageManager.getEnabledPackageNameSetInternal()
         val localizationContext = resolveContext ?: packageManager.contextInternal
         val containerEnabled = enabledSet.contains(container.packageName)
-        // Declared UI metadata stays readable when disabled; executable UI remains activation-gated.
-        val declaredUiModules = buildToolPkgUiModules(
-            container = container,
-            localizationContext = localizationContext,
-            runtime = TOOLPKG_RUNTIME_COMPOSE_DSL
+        // 禁用时只保留入口是否存在，不向界面提供可执行的目标。
+        val detailsRoutes = selectPackageDetailsRoutes(
+            container.uiRoutes, container.navigationEntries, TOOLPKG_RUNTIME_COMPOSE_DSL
         )
-        val uiModules = if (containerEnabled) declaredUiModules else emptyList()
-
+        val contract = ToolPkgApiContract.identify(ToolPkgApiCompatibility.parseDeclaredApiVersion(container.apiVersion))
+        val launchRoutes = if (contract.isV2) {
+            selectStandaloneRoutes(container.uiRoutes, container.navigationEntries, TOOLPKG_RUNTIME_COMPOSE_DSL)
+        } else detailsRoutes
+        val uiModules = if (containerEnabled) {
+            buildToolPkgUiModules(container, localizationContext, detailsRoutes, standalone = false)
+        } else emptyList()
+        val standaloneUiModules = when {
+            !containerEnabled -> emptyList()
+            !contract.isV2 -> uiModules
+            else -> buildToolPkgUiModules(container, localizationContext, launchRoutes, standalone = true)
+        }
         val subpackages =
             container.subpackages.map { subpackage ->
                 PackageManager.ToolPkgSubpackageInfo(
@@ -321,7 +334,8 @@ internal class PackageManagerToolPkgFacade(
             uiModuleCount = container.uiModules.size,
             wasmModules = wasmModules,
             uiModules = uiModules,
-            hasConfigurableUi = declaredUiModules.isNotEmpty(),
+            hasConfigurableUi = launchRoutes.isNotEmpty(),
+            standaloneUiModules = standaloneUiModules,
             subpackages = subpackages,
             workflowTemplates = workflowTemplates,
             workspaceTemplates = workspaceTemplates

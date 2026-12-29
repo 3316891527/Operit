@@ -9151,6 +9151,7 @@
     <string name="update_source_failed_reason">%1$s 下载失败：%2$s</string>
 
     <string name="extension_interfaces">界面</string>
+    <string name="extension_choose_interface">选择要打开的界面</string>
     <string name="extension_description_title">介绍</string>
     <string name="extension_description_expand">展开全文</string>
     <string name="extension_description_collapse">收起</string>

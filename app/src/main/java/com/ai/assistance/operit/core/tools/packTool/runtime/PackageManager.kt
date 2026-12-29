@@ -200,6 +200,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val navigationEntryCount: Int = 0,
         val desktopWidgetCount: Int = 0,
         val hasConfigurableUi: Boolean = false,
+        internal val standaloneUiModules: List<ToolPkgUiModule> = uiModules,
     )
 
     data class ToolPkgLogoBytes(

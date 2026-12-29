@@ -8411,6 +8411,7 @@
     <string name="pkg_delete_success">Fail sambungan telah dipadam</string>
 
     <string name="extension_interfaces">Antara muka</string>
+    <string name="extension_choose_interface">Pilih skrin untuk dibuka</string>
     <string name="extension_description_title">Perihalan</string>
     <string name="extension_description_expand">Baca lagi</string>
     <string name="extension_description_collapse">Ringkaskan</string>

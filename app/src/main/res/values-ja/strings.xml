@@ -8249,6 +8249,7 @@
     <string name="pkg_delete_success">拡張機能のファイルを削除しました</string>
 
     <string name="extension_interfaces">インターフェース</string>
+    <string name="extension_choose_interface">開く画面を選択</string>
     <string name="extension_description_title">説明</string>
     <string name="extension_description_expand">全文を表示</string>
     <string name="extension_description_collapse">折りたたむ</string>

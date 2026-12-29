@@ -8409,6 +8409,7 @@
     <string name="pkg_delete_success">File ekstensi telah dihapus</string>
 
     <string name="extension_interfaces">Antarmuka</string>
+    <string name="extension_choose_interface">Pilih layar yang akan dibuka</string>
     <string name="extension_description_title">Deskripsi</string>
     <string name="extension_description_expand">Baca selengkapnya</string>
     <string name="extension_description_collapse">Tutup</string>

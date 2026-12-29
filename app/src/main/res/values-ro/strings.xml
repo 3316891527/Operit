@@ -9004,6 +9004,7 @@
     <string name="pkg_delete_success">Fișierele extensiei au fost șterse</string>
 
     <string name="extension_interfaces">Interfețe</string>
+    <string name="extension_choose_interface">Alege ecranul de deschis</string>
     <string name="extension_description_title">Descriere</string>
     <string name="extension_description_expand">Citește tot</string>
     <string name="extension_description_collapse">Restrânge</string>

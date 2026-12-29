@@ -8249,6 +8249,7 @@
     <string name="pkg_delete_success">Arquivos da extensão excluídos</string>
 
     <string name="extension_interfaces">Interfaces</string>
+    <string name="extension_choose_interface">Escolha a tela que deseja abrir</string>
     <string name="extension_description_title">Descrição</string>
     <string name="extension_description_expand">Ler mais</string>
     <string name="extension_description_collapse">Mostrar menos</string>
