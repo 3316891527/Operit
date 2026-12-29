@@ -15,7 +15,7 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketIns
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketInstallStateStore
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketLocalInstallState
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSortOption
-import com.ai.assistance.operit.ui.features.extensions.packages.market.declaresMarketApi2
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketFilters
 import com.ai.assistance.operit.ui.features.extensions.packages.market.resolveMarketLocalInstallStates
 import com.ai.assistance.operit.ui.features.extensions.packages.market.toRankMetric
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -96,9 +96,7 @@ class UnifiedMarketBrowseViewModel(
     val localInstallStates: StateFlow<Map<String, MarketLocalInstallState>> = _localInstallStates.asStateFlow()
     private val _searchQuery = MutableStateFlow("")
 
-    private val _sortOption = MutableStateFlow(MarketSortOption.UPDATED)
-
-    private val _api2Only = MutableStateFlow(false)
+    private val _filters = MutableStateFlow(MarketFilters())
     private val _featuredOnly = MutableStateFlow(false)
 
     private val _entries = MutableStateFlow<List<MarketV2Entry>>(emptyList())
@@ -115,9 +113,9 @@ class UnifiedMarketBrowseViewModel(
         private set
 
     val entries: StateFlow<List<MarketV2Entry>> =
-        combine(_entries, _searchQuery, _featuredOnly, _api2Only) { entries, query, featuredOnly, api2Only ->
+        combine(_entries, _searchQuery, _featuredOnly, _filters) { entries, query, featuredOnly, filters ->
             val trimmedQuery = query.trim()
-            var filtered = if (api2Only) entries.filter { it.declaresMarketApi2() } else entries
+            var filtered = filters.select(entries)
             if (!trimmedQuery.isBlank()) {
                 filtered = filtered.filter { entry ->
                     entry.title.contains(trimmedQuery, ignoreCase = true) ||
@@ -142,12 +140,12 @@ class UnifiedMarketBrowseViewModel(
     private var totalPages = 1
     private var hasLoadedEntries = false
     /** 筛选条件来自市场页，切换范围只在排序已改变时重新取第一页。 */
-    fun browse(option: MarketSortOption, query: String, featured: Boolean, api2Only: Boolean = false) {
-        _api2Only.value = api2Only
+    internal fun browse(filters: MarketFilters, query: String, featured: Boolean) {
+        val sortChanged = filters.sort != _filters.value.sort
+        _filters.value = filters
         _searchQuery.value = query
         _featuredOnly.value = featured
-        if (option != _sortOption.value) {
-            _sortOption.value = option
+        if (sortChanged) {
             scrollPosition = 0 to 0
             loadEntries()
         } else if (!hasLoadedEntries && !_isLoading.value) {
@@ -296,21 +294,21 @@ class UnifiedMarketBrowseViewModel(
         when (browseScope.kind) {
             UnifiedMarketListScope.ALL ->
                 marketApiService.getAllRankPage(
-                    metric = _sortOption.value.toRankMetric(),
+                    metric = _filters.value.sort.toRankMetric(),
                     page = page
                 )
 
             UnifiedMarketListScope.TYPE ->
                 marketApiService.getTypeRankPage(
                     type = browseScope.type,
-                    metric = _sortOption.value.toRankMetric(),
+                    metric = _filters.value.sort.toRankMetric(),
                     page = page
                 )
 
             UnifiedMarketListScope.CATEGORY ->
                 marketApiService.getCategoryRankPage(
                     categoryId = browseScope.categoryId,
-                    metric = _sortOption.value.toRankMetric(),
+                    metric = _filters.value.sort.toRankMetric(),
                     page = page
                 )
 
@@ -318,7 +316,7 @@ class UnifiedMarketBrowseViewModel(
                 marketApiService.getTypedCategoryRankPage(
                     type = browseScope.type,
                     categoryId = browseScope.categoryId,
-                    metric = _sortOption.value.toRankMetric(),
+                    metric = _filters.value.sort.toRankMetric(),
                     page = page
                 )
         }
@@ -352,7 +350,7 @@ class UnifiedMarketBrowseViewModel(
     }
 
     private fun List<MarketV2Entry>.orderedForCurrentSort(): List<MarketV2Entry> {
-        return when (_sortOption.value) {
+        return when (_filters.value.sort) {
             MarketSortOption.UPDATED -> sortedByDescending { it.updatedTimestamp() }
             MarketSortOption.DOWNLOADS -> sortedByDescending { it.stats?.downloads ?: it.downloadCount.takeIf { count -> count > 0 } ?: it.downloads }
             MarketSortOption.LIKES -> sortedByDescending { it.likeCount() }

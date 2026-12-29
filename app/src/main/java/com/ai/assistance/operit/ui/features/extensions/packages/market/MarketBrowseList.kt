@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -92,13 +91,13 @@ sealed interface MarketBrowseActionState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> MarketBrowseList(
+internal fun <T> MarketBrowseList(
     items: List<T>,
     isLoading: Boolean,
     isLoadingMore: Boolean,
     hasMore: Boolean,
     searchQuery: String,
-    sortOption: MarketSortOption,
+    filters: MarketFilters,
     featuredOnly: Boolean,
     header: @Composable () -> Unit,
     onRefresh: () -> Unit,
@@ -111,28 +110,25 @@ fun <T> MarketBrowseList(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
     onScrollPositionChanged: (Int, Int) -> Unit = { _, _ -> },
-    api2Only: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
     val latestLoadMore by rememberUpdatedState(onLoadMore)
     val latestPosition by rememberUpdatedState(onScrollPositionChanged)
     var previousQuery by rememberSaveable { mutableStateOf(searchQuery) }
-    var previousSort by rememberSaveable { mutableStateOf(sortOption) }
+    var previousFilters by rememberSaveable { mutableStateOf(filters) }
     var previousFeatured by rememberSaveable { mutableStateOf(featuredOnly) }
-    var previousApi2 by rememberSaveable { mutableStateOf(api2Only) }
-    LaunchedEffect(searchQuery, sortOption, featuredOnly, api2Only) {
-        if (previousQuery != searchQuery || previousSort != sortOption || previousFeatured != featuredOnly || previousApi2 != api2Only) {
+    LaunchedEffect(searchQuery, filters, featuredOnly) {
+        if (previousQuery != searchQuery || previousFilters != filters || previousFeatured != featuredOnly) {
             listState.scrollToItem(0)
             previousQuery = searchQuery
-            previousSort = sortOption
+            previousFilters = filters
             previousFeatured = featuredOnly
-            previousApi2 = api2Only
         }
     }
-    // 分页结果尚未耗尽时，API 过滤可能让整页消失。先寻找首个匹配，已有结果后仍按需加载。
-    LaunchedEffect(api2Only, hasMore, isLoading, isLoadingMore, items.isEmpty()) {
-        if (api2Only && hasMore && !isLoading && !isLoadingMore && items.isEmpty()) latestLoadMore()
+    // 时间或 API 条件可能过滤掉整页。找到首个匹配后恢复按需加载。
+    LaunchedEffect(filters, hasMore, isLoading, isLoadingMore, items.isEmpty()) {
+        if (filters.restrictsEntries && hasMore && !isLoading && !isLoadingMore && items.isEmpty()) latestLoadMore()
     }
     LaunchedEffect(listState, items, hasMore, isLoading, isLoadingMore, searchQuery, featuredOnly) {
         if (!hasMore || isLoading || isLoadingMore || searchQuery.isNotBlank() || featuredOnly || items.isEmpty()) return@LaunchedEffect
@@ -144,6 +140,7 @@ fun <T> MarketBrowseList(
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (index, offset) -> latestPosition(index, offset) }
     }
+    val sortOption = filters.sort
     val groups = remember(items, sortOption) {
         if (sortOption == MarketSortOption.UPDATED) items.groupBy { resolveMarketUpdatedDateLabel(updatedAtSelector(it)) }
         else emptyMap()

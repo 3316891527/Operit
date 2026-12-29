@@ -6290,6 +6290,18 @@
     <string name="market_publish_mcp">Publikasi MCP</string>
     <string name="market_login_required_hint">Login GitHub untuk mengelola dan mempublikasikan konten pasar</string>
     <string name="screen_title_market">Pasar</string>
+    <string name="market_filter_title">Filter pasar</string>
+    <string name="market_filter_sort">Urutkan menurut</string>
+    <string name="market_filter_popular">Terpopuler</string>
+    <string name="market_filter_downloads">Paling banyak diunduh</string>
+    <string name="market_filter_time">Rentang waktu</string>
+    <string name="market_filter_week">Seminggu terakhir</string>
+    <string name="market_filter_month">Sebulan terakhir</string>
+    <string name="market_filter_all_time">Semua waktu</string>
+    <string name="market_filter_updated_hint">Filter berdasarkan pembaruan terakhir.</string>
+    <string name="market_filter_published_hint">Filter berdasarkan tanggal rilis pertama. Peringkat memakai total kumulatif.</string>
+    <string name="market_filter_api">Versi API</string>
+    <string name="market_filter_apply">Terapkan filter</string>
     <string name="market_sort_updated">Terbaru diperbarui</string>
     <string name="market_sort_downloads">Unduhan</string>
     <string name="market_sort_likes">Suka</string>
@@ -8447,7 +8459,6 @@
     <string name="extension_suspended_by">Masalah dependensi: ditangguhkan oleh %1$s</string>
     <string name="extension_enable_blocked_by">Tidak dapat diaktifkan: diblokir oleh %1$s</string>
     <string name="extension_blocked_by">Dependensi terblokir: %1$s</string>
-    <string name="extension_suspends">Target penangguhan: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Diaktifkan</string>
     <string name="extension_detail_disabled">Dinonaktifkan</string>

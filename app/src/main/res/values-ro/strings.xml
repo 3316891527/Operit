@@ -4230,6 +4230,18 @@
     <string name="downloading">Se descarcă</string>
     <string name="download_script">Descărcați scriptul</string>
     <string name="download_package">Descărcați pachetul de instrumente</string>
+    <string name="market_filter_title">Filtrează piața</string>
+    <string name="market_filter_sort">Sortare</string>
+    <string name="market_filter_popular">Cele mai populare</string>
+    <string name="market_filter_downloads">Cele mai descărcate</string>
+    <string name="market_filter_time">Perioadă</string>
+    <string name="market_filter_week">Ultima săptămână</string>
+    <string name="market_filter_month">Ultima lună</string>
+    <string name="market_filter_all_time">Oricând</string>
+    <string name="market_filter_updated_hint">Filtrare după data ultimei actualizări.</string>
+    <string name="market_filter_published_hint">Filtrare după prima publicare. Clasamentul folosește totalurile cumulate.</string>
+    <string name="market_filter_api">Versiune API</string>
+    <string name="market_filter_apply">Aplică filtrele</string>
     <string name="market_sort_updated">Ultimele actualizări</string>
     <string name="market_sort_downloads">Numărul de descărcări</string>
     <string name="market_sort_likes">Numărul de aprecieri</string>
@@ -9042,7 +9054,6 @@
     <string name="extension_suspended_by">Problemă de dependență: suspendat de %1$s</string>
     <string name="extension_enable_blocked_by">Activare blocată de %1$s</string>
     <string name="extension_blocked_by">Dependență blocată: %1$s</string>
-    <string name="extension_suspends">Ținte declarate pentru suspendare: %1$s</string>
     <string name="extension_native_version">Furnizor nativ · %1$s</string>
     <string name="extension_detail_enabled">Activat</string>
     <string name="extension_detail_disabled">Dezactivat</string>

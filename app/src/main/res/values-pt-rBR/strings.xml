@@ -5986,6 +5986,18 @@
     <string name="downloading">Baixando</string>
     <string name="download_script">Baixar script</string>
     <string name="download_package">Baixar pacote</string>
+    <string name="market_filter_title">Filtrar mercado</string>
+    <string name="market_filter_sort">Ordenar por</string>
+    <string name="market_filter_popular">Mais populares</string>
+    <string name="market_filter_downloads">Mais baixados</string>
+    <string name="market_filter_time">Período</string>
+    <string name="market_filter_week">Última semana</string>
+    <string name="market_filter_month">Último mês</string>
+    <string name="market_filter_all_time">Todo o período</string>
+    <string name="market_filter_updated_hint">Filtrar pela data da última atualização.</string>
+    <string name="market_filter_published_hint">Filtrar pela primeira publicação. A classificação usa totais acumulados.</string>
+    <string name="market_filter_api">Versão da API</string>
+    <string name="market_filter_apply">Aplicar filtros</string>
     <string name="market_sort_updated">Atualizados recentemente</string>
     <string name="market_sort_downloads">Downloads</string>
     <string name="market_sort_likes">Curtidas</string>
@@ -8287,7 +8299,6 @@
     <string name="extension_suspended_by">Problema de dependência: suspenso por %1$s</string>
     <string name="extension_enable_blocked_by">Não é possível ativar: bloqueado por %1$s</string>
     <string name="extension_blocked_by">Dependência bloqueada: %1$s</string>
-    <string name="extension_suspends">Alvos de suspensão declarados: %1$s</string>
     <string name="extension_native_version">Provedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Ativado</string>
     <string name="extension_detail_disabled">Desativado</string>

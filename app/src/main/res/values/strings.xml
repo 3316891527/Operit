@@ -4626,6 +4626,18 @@
     <string name="downloading">下载中</string>
     <string name="download_script">下载脚本</string>
     <string name="download_package">下载工具包</string>
+    <string name="market_filter_title">筛选市场</string>
+    <string name="market_filter_sort">排序方式</string>
+    <string name="market_filter_popular">最受欢迎</string>
+    <string name="market_filter_downloads">下载最多</string>
+    <string name="market_filter_time">时间范围</string>
+    <string name="market_filter_week">最近一周</string>
+    <string name="market_filter_month">最近一个月</string>
+    <string name="market_filter_all_time">全部时间</string>
+    <string name="market_filter_updated_hint">按最近更新时间筛选内容。</string>
+    <string name="market_filter_published_hint">按首次发布时间筛选，排名使用累计数据。</string>
+    <string name="market_filter_api">API 版本</string>
+    <string name="market_filter_apply">应用筛选</string>
     <string name="market_sort_updated">最近更新</string>
     <string name="market_sort_downloads">下载量</string>
     <string name="market_sort_likes">点赞量</string>
@@ -9189,7 +9201,6 @@
     <string name="extension_suspended_by">依赖异常：被「%1$s」挂起</string>
     <string name="extension_enable_blocked_by">无法启用：受「%1$s」限制</string>
     <string name="extension_blocked_by">依赖异常：强依赖「%1$s」受阻</string>
-    <string name="extension_suspends">声明挂起：%1$s</string>
     <string name="extension_native_version">原生提供 · %1$s</string>
     <string name="extension_detail_enabled">已启用</string>
     <string name="extension_detail_disabled">已停用</string>

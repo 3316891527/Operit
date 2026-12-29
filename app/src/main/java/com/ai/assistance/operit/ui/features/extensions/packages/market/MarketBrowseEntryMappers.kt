@@ -10,8 +10,8 @@ val UnifiedMarketBrowseConfig =
         emptyDefaultTitleRes = R.string.no_artifacts_available,
         sortOptions = listOf(
             MarketSortOption.UPDATED,
-            MarketSortOption.DOWNLOADS,
-            MarketSortOption.LIKES
+            MarketSortOption.LIKES,
+            MarketSortOption.DOWNLOADS
         )
     )
 

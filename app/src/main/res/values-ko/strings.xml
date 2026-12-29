@@ -3656,6 +3656,18 @@
     <string name="downloading">다운로드 중</string>
     <string name="download_script">스크립트 다운로드</string>
     <string name="download_package">패키지 다운로드</string>
+    <string name="market_filter_title">마켓 필터</string>
+    <string name="market_filter_sort">정렬 기준</string>
+    <string name="market_filter_popular">인기순</string>
+    <string name="market_filter_downloads">다운로드순</string>
+    <string name="market_filter_time">기간</string>
+    <string name="market_filter_week">최근 일주일</string>
+    <string name="market_filter_month">최근 한 달</string>
+    <string name="market_filter_all_time">전체 기간</string>
+    <string name="market_filter_updated_hint">최근 업데이트 날짜로 필터링합니다.</string>
+    <string name="market_filter_published_hint">최초 게시 날짜로 필터링하고 누적 수치로 순위를 매깁니다.</string>
+    <string name="market_filter_api">API 버전</string>
+    <string name="market_filter_apply">필터 적용</string>
     <string name="market_sort_updated">최근 업데이트됨</string>
     <string name="market_sort_downloads">다운로드</string>
     <string name="market_sort_likes">좋아요</string>
@@ -8294,7 +8306,6 @@
     <string name="extension_suspended_by">의존성 문제: %1$s에 의해 중단됨</string>
     <string name="extension_enable_blocked_by">%1$s에 의해 활성화가 차단됨</string>
     <string name="extension_blocked_by">차단된 필수 의존성: %1$s</string>
-    <string name="extension_suspends">중지 대상 선언: %1$s</string>
     <string name="extension_native_version">네이티브 제공 · %1$s</string>
     <string name="extension_detail_enabled">활성화됨</string>
     <string name="extension_detail_disabled">비활성화됨</string>

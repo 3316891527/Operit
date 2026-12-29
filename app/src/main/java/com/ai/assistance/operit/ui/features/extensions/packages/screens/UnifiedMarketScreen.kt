@@ -7,7 +7,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalConfiguration
-import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSortOption
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketFilterSheet
+import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketFilters
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSpotlight
 import com.ai.assistance.operit.ui.features.extensions.packages.market.marketSpotlights
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketBrowseControls
@@ -223,11 +224,11 @@ private fun MarketTypedListPane(
     var category by rememberSaveable(fixedCategory) { mutableStateOf(fixedCategory.orEmpty()) }
     var chooseCategory by remember { mutableStateOf(onPickCategory != null) }
     var query by rememberSaveable { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(MarketSortOption.UPDATED) }
+    var filters by rememberSaveable { mutableStateOf(MarketFilters()) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var featured by rememberSaveable { mutableStateOf(false) }
-    var filterApi2 by rememberSaveable { mutableStateOf(false) }
     val supportsApi = tab == MarketHomeTab.ALL || tab == MarketHomeTab.PACKAGE || tab == MarketHomeTab.SCRIPT
-    val api2Only = supportsApi && filterApi2
+    val activeFilters = filters.forScope(supportsApi)
     var builtIn by rememberSaveable { mutableStateOf(false) }
     val tabStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val supportsBuiltIn = onOpenBuiltInDetail != null && tab != MarketHomeTab.MCP
@@ -254,13 +255,25 @@ private fun MarketTypedListPane(
     val visibleCount = remember(entries, complete, chooseCategory) {
         if (chooseCategory && complete) entries.groupingBy { it.categoryId }.eachCount() else emptyMap()
     }
-    val cards = remember(entries, query, sort, category, featured, builtIn, api2Only) {
-        if (!api2Only && query.isBlank() && !featured && !builtIn && category.isEmpty() && sort == MarketSortOption.UPDATED)
+    val cards = remember(entries, query, category, featured, builtIn, activeFilters) {
+        if (activeFilters.isDefault && query.isBlank() && !featured && !builtIn && category.isEmpty())
             marketSpotlights(entries) else emptyList()
     }
     BindMarketSearchToTopBar(true, query, { query = it }, config.searchPlaceholderRes, additionalActions = actions)
-    LaunchedEffect(vm, builtIn, sort, query, featured, api2Only) {
-        if (!builtIn) vm.browse(sort, query, featured, api2Only)
+    if (showFilters && !builtIn) {
+        MarketFilterSheet(
+            filters = activeFilters,
+            sortOptions = config.sortOptions,
+            supportsApi = supportsApi,
+            onDismiss = { showFilters = false },
+            onApply = { selected ->
+                filters = filters.applyForScope(selected, supportsApi)
+                showFilters = false
+            },
+        )
+    }
+    LaunchedEffect(vm, builtIn, activeFilters, query, featured) {
+        if (!builtIn) vm.browse(filters = activeFilters, query = query, featured = featured)
     }
     LaunchedEffect(vm, builtIn, currentScreen, installs.keys.toSet()) {
         if (currentScreen && !builtIn && installs.isEmpty()) vm.refreshInstalled()
@@ -315,15 +328,12 @@ private fun MarketTypedListPane(
         }
         val controls: @Composable () -> Unit = {
             MarketBrowseControls(
-                sortOption = sort,
-                onSortOptionChanged = { sort = it },
-                sortOptions = config.sortOptions,
+                filtersActive = !activeFilters.isDefault,
+                onOpenFilters = { showFilters = true },
                 featuredOnly = featured,
                 onFeaturedOnlyChanged = { featured = it },
                 showBuiltIn = supportsBuiltIn,
                 builtInSelected = builtIn,
-                api2Only = api2Only.takeIf { supportsApi },
-                onApi2Changed = { filterApi2 = it },
                 onBuiltInChanged = { builtIn = it },
                 category = category.takeIf { fixedCategory == null },
                 count = if (complete && !loading) entries.size else null,
@@ -343,7 +353,7 @@ private fun MarketTypedListPane(
             } else {
                 MarketBrowseSection(
                     items = entries, isLoading = loading, isLoadingMore = loadingMore, hasMore = hasMore,
-                    searchQuery = query, sortOption = sort, featuredOnly = featured, api2Only = api2Only,
+                    searchQuery = query, filters = activeFilters, featuredOnly = featured,
                     onRefresh = vm::loadEntries, onLoadMore = vm::loadMoreEntries, config = config,
                     itemKey = { "entry:${it.id}" },
                     initialFirstVisibleItemIndex = initialPosition.first,

@@ -18,13 +18,13 @@ data class MarketBrowseEntry(
 )
 
 @Composable
-fun <T> MarketBrowseSection(
+internal fun <T> MarketBrowseSection(
     items: List<T>,
     isLoading: Boolean,
     isLoadingMore: Boolean,
     hasMore: Boolean,
     searchQuery: String,
-    sortOption: MarketSortOption,
+    filters: MarketFilters,
     featuredOnly: Boolean,
     header: @Composable () -> Unit,
     onRefresh: () -> Unit,
@@ -36,7 +36,6 @@ fun <T> MarketBrowseSection(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
     onScrollPositionChanged: (Int, Int) -> Unit = { _, _ -> },
-    api2Only: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     MarketBrowseList(
@@ -46,9 +45,8 @@ fun <T> MarketBrowseSection(
         isLoadingMore = isLoadingMore,
         hasMore = hasMore,
         searchQuery = searchQuery,
-        sortOption = sortOption,
+        filters = filters,
         featuredOnly = featuredOnly,
-        api2Only = api2Only,
         onRefresh = onRefresh,
         onLoadMore = onLoadMore,
         emptySearchTitleRes = config.emptySearchTitleRes,

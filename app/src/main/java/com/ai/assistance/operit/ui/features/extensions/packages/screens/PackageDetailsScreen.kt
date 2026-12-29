@@ -393,10 +393,6 @@ internal fun PackageDetailsScreen(
                     add(ExtensionDetailStat(stringResource(R.string.extension_detail_tools), resolvedPackage?.tools?.size?.toString() ?: "…"))
                 }
             })
-            if (details != null && details.suspends.isNotEmpty()) {
-                Text(stringResource(R.string.extension_suspends, details.suspends.joinToString(transform = packageManager::pluginLabel)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-            }
             resourceVersion?.let { fullVersion ->
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     Text(stringResource(R.string.builtin_market_version, fullVersion),

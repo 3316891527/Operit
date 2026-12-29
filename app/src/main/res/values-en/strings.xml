@@ -7375,6 +7375,18 @@
     <string name="downloading">Downloading</string>
     <string name="download_script">Download script</string>
     <string name="download_package">Download package</string>
+    <string name="market_filter_title">Filter market</string>
+    <string name="market_filter_sort">Sort by</string>
+    <string name="market_filter_popular">Most popular</string>
+    <string name="market_filter_downloads">Most downloaded</string>
+    <string name="market_filter_time">Time range</string>
+    <string name="market_filter_week">Last week</string>
+    <string name="market_filter_month">Last month</string>
+    <string name="market_filter_all_time">All time</string>
+    <string name="market_filter_updated_hint">Filter by the last update date.</string>
+    <string name="market_filter_published_hint">Filter by first publication date. Rankings use all-time totals.</string>
+    <string name="market_filter_api">API version</string>
+    <string name="market_filter_apply">Apply filters</string>
     <string name="market_sort_updated">Recently updated</string>
     <string name="market_sort_downloads">Downloads</string>
     <string name="market_sort_likes">Likes</string>
@@ -9214,7 +9226,6 @@
     <string name="extension_suspended_by">Dependency issue: suspended by %1$s</string>
     <string name="extension_enable_blocked_by">Cannot enable: blocked by %1$s</string>
     <string name="extension_blocked_by">Dependency issue: %1$s is blocked</string>
-    <string name="extension_suspends">Declares suspension of: %1$s</string>
     <string name="extension_native_version">Native provider · %1$s</string>
     <string name="extension_detail_enabled">Enabled</string>
     <string name="extension_detail_disabled">Disabled</string>

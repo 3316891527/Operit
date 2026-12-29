@@ -6288,6 +6288,18 @@
     <string name="market_publish_mcp">Terbit MCP</string>
     <string name="market_login_required_hint">Log masuk GitHub untuk mengurus dan menerbitkan kandungan pasaran</string>
     <string name="screen_title_market">Pasaran</string>
+    <string name="market_filter_title">Tapis pasaran</string>
+    <string name="market_filter_sort">Isih mengikut</string>
+    <string name="market_filter_popular">Paling popular</string>
+    <string name="market_filter_downloads">Muat turun terbanyak</string>
+    <string name="market_filter_time">Tempoh</string>
+    <string name="market_filter_week">Minggu lepas</string>
+    <string name="market_filter_month">Bulan lepas</string>
+    <string name="market_filter_all_time">Sepanjang masa</string>
+    <string name="market_filter_updated_hint">Tapis mengikut tarikh kemas kini terakhir.</string>
+    <string name="market_filter_published_hint">Tapis mengikut tarikh terbitan pertama. Kedudukan berdasarkan jumlah terkumpul.</string>
+    <string name="market_filter_api">Versi API</string>
+    <string name="market_filter_apply">Gunakan penapis</string>
     <string name="market_sort_updated">Kemas Kini Terkini</string>
     <string name="market_sort_downloads">Muat Turun</string>
     <string name="market_sort_likes">Suka</string>
@@ -8449,7 +8461,6 @@
     <string name="extension_suspended_by">Masalah kebergantungan: digantung oleh %1$s</string>
     <string name="extension_enable_blocked_by">Tidak dapat didayakan: disekat oleh %1$s</string>
     <string name="extension_blocked_by">Kebergantungan disekat: %1$s</string>
-    <string name="extension_suspends">Sasaran penggantungan: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Didayakan</string>
     <string name="extension_detail_disabled">Dilumpuhkan</string>
