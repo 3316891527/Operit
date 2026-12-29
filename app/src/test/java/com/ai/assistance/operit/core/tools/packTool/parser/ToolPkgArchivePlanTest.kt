@@ -15,6 +15,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolPkgArchivePlanTest {
+    @Test fun suspendsIsExactV2MetadataNotACustomFieldOrLegacyFlag() {
+        fun raw(value: String) = """{$declared,"main":"main.js","requires":[{"id":"lib"}],"suspends":$value}"""
+        val good = raw("""["a","b"]""")
+        assertEquals(listOf("a", "b"), inspect(good, "main.js").suspends)
+        assertEquals("{}", decodeArchiveManifest(good).manifestFields)
+        assertTrue(decodeArchiveManifest("""{"toolpkg_id":"old","suspends":false}""").suspends.isEmpty())
+        for (bad in listOf("null", "false", "{}", "[1]", "[null]", "[true]", """[" "]""", """[" a"]""",
+            """["a "]""", """["a","a"]""", """["demo"]""", """["lib"]""")) {
+            assertThrows(IllegalArgumentException::class.java) { decodeArchiveManifest(raw(bad)) }
+        }
+    }
+
     @Test fun onlyV2CustomFieldsReachManifestHandlers() {
         val doc = """{"toolpkg_id":"test.pkg","api_version":"2.0.1","requires":[{"id":"handler"}],
           "custom":{"n":2},"workflow_templates":[],"public_api":"private.json"}"""

@@ -114,7 +114,9 @@ internal fun PackageDetailsScreen(
     var isLoadingSubpackageTools by remember { mutableStateOf(false) }
 
     val isCurrentScreen = LocalIsCurrentScreen.current
-    LaunchedEffect(packageName, toolPackage, isContainerEnabled, isCurrentScreen, updateRevision) {
+    val suspensions by packageManager.toolPkgSuspensions.collectAsState()
+    val suspension = suspensions[packageName]
+    LaunchedEffect(packageName, toolPackage, isContainerEnabled, isCurrentScreen, updateRevision, suspension) {
         if (!isCurrentScreen) return@LaunchedEffect
         // A retained detail route must reread child states after its configuration UI closes.
         toolPkgDetails =
@@ -267,7 +269,11 @@ internal fun PackageDetailsScreen(
     val version = if (isToolPkgContainer) details?.version.orEmpty() else metaPackage?.version.orEmpty()
     val resourceVersion = rememberResourceVersion(packageName, hasBuiltInLogoSource && version.isBlank())
     val typeLabel = stringResource(if (isToolPkgContainer) R.string.nav_group_plugins else R.string.packages)
-    val enabledLabel = stringResource(if (isContainerEnabled) R.string.extension_detail_enabled else R.string.extension_detail_disabled)
+    val enabledLabel = stringResource(when {
+        !isContainerEnabled -> R.string.extension_detail_disabled
+        suspension != null -> R.string.extension_detail_suspended
+        else -> R.string.extension_detail_enabled
+    })
     var origin by remember(packageName) { mutableStateOf<InstalledExtensionOrigin?>(null) }
     var originFailed by remember(packageName) { mutableStateOf(false) }
     LaunchedEffect(packageName, isCurrentScreen, updateRevision) {
@@ -295,9 +301,9 @@ internal fun PackageDetailsScreen(
         origin?.marketEntryId != null -> stringResource(R.string.extension_detail_market_source)
         else -> stringResource(R.string.extension_detail_imported)
     }
-    val modules = details?.uiModules.orEmpty()
+    val modules = if (suspension == null) details?.uiModules.orEmpty() else emptyList()
     val launchModules = details?.standaloneUiModules.orEmpty()
-    val canRunTools = isContainerEnabled && !isToggling && !isDeleting && !isUpdating
+    val canRunTools = isContainerEnabled && suspension == null && !isToggling && !isDeleting && !isUpdating
     var showInterfacePicker by remember(packageName, updateRevision, canRunTools, isCurrentScreen) { mutableStateOf(false) }
     fun openModule(module: PackageManager.ToolPkgUiModule) {
         if (!canRunTools || packageManager.packageAvailabilityError(packageName) != null) return
@@ -380,6 +386,20 @@ internal fun PackageDetailsScreen(
                     add(ExtensionDetailStat(stringResource(R.string.extension_detail_tools), resolvedPackage?.tools?.size?.toString() ?: "…"))
                 }
             })
+            if (suspension != null) {
+                if (suspension.suspendedBy.isNotEmpty()) {
+                    Text(stringResource(R.string.extension_suspended_by, suspension.suspendedBy.joinToString()),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+                if (suspension.blockedBy.isNotEmpty()) {
+                    Text(stringResource(R.string.extension_blocked_by, suspension.blockedBy.joinToString()),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            if (details != null && details.suspends.isNotEmpty()) {
+                Text(stringResource(R.string.extension_suspends, details.suspends.joinToString()),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            }
             resourceVersion?.let { fullVersion ->
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     Text(stringResource(R.string.builtin_market_version, fullVersion),
@@ -528,6 +548,10 @@ internal fun PackageDetailsScreen(
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text(requirement.id, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                                details.nativeRequirements[requirement.id]?.let { version ->
+                                                    Text(stringResource(R.string.extension_native_version, version),
+                                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                                }
                                                 val description = buildString {
                                                     if (requirement.description.isNotBlank()) append(requirement.description)
                                                     requirement.minVersion?.let { append("  ≥ "); append(it) }

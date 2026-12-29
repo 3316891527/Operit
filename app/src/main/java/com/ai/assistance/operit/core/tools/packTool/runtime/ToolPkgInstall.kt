@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.packTool.runtime
 
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
 import com.ai.assistance.operit.core.tools.ToolPackage
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResolver
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
@@ -15,7 +16,8 @@ internal class ToolPkgInstall(
     private val available: MutableMap<String, ToolPackage>,
     private val containers: MutableMap<String, ToolPkgContainerRuntime>,
     private val subpackages: MutableMap<String, ToolPkgSubpackageRuntime>,
-    private val enabledNames: Set<String>
+    private val enabledNames: Set<String>,
+    private val native: ToolPkgNativeDependencies = ToolPkgNativeDependencies(),
 ) {
     fun validate(candidate: ToolPkgLoadResult, expectedName: String?, previous: ToolPkgContainerRuntime?) {
         val runtime = candidate.containerRuntime
@@ -45,16 +47,17 @@ internal class ToolPkgInstall(
         }
         val planned = containers + (name to runtime)
         val validation = ToolPkgLoadOrderResolver.resolve(
-            planned.values, packages, packages.keys, planned.keys.toList()
+            planned.values, packages, packages.keys, planned.keys.toList(), native
         )
         require(validation.failures.isEmpty()) { validation.failures.values.joinToString("\n") }
         if (previous == null || enabledNames.isEmpty()) return
 
         // 更新锁会临时屏蔽执行；按保存的启用选择检查，不擅自开启新增依赖。
-        val active = ToolPkgLoadOrderResolver.resolve(containers.values, available, enabledNames, containers.keys.toList())
-        val updated = ToolPkgLoadOrderResolver.resolve(planned.values, packages, enabledNames, planned.keys.toList())
-        val remaining = updated.orderedContainers.mapTo(hashSetOf()) { it.packageName }
-        active.orderedContainers.forEach { current ->
+        val active = ToolPkgLoadOrderResolver.resolve(containers.values, available, enabledNames, containers.keys.toList(), native)
+        val updated = ToolPkgLoadOrderResolver.resolve(planned.values, packages, enabledNames, planned.keys.toList(), native)
+        // 挂起是可逆的运行决策，不是丢失依赖；不能因此拒绝加入或移除 suspends 的更新。
+        val remaining = updated.qualifiedContainers.mapTo(hashSetOf()) { it.packageName }
+        active.qualifiedContainers.forEach { current ->
             require(current.packageName in remaining) {
                 updated.failures[current.packageName] ?: "ToolPkg update would disable ${current.packageName}"
             }

@@ -102,6 +102,7 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -878,15 +879,22 @@ internal fun ToolPkgDslSurface(
         } else {
             null
         }
-    val jsEngine = remember(packageManager, executionContextKey) {
-        packageManager.acquireToolPkgExecutionEngine(
-            contextKey = executionContextKey,
-            containerPackageName = containerPackageName
-        )
+    val activeOwners by packageManager.toolPkgOwners.collectAsState()
+    val runtimeOwner = activeOwners[containerPackageName]
+    val jsEngine = remember(packageManager, executionContextKey, runtimeOwner) {
+        runtimeOwner?.let { packageManager.tryAcquireToolPkgPage(executionContextKey, it) }
+    }
+    if (jsEngine == null) {
+        if (embedded == null) {
+            val blocked by packageManager.toolPkgSuspensions.collectAsState()
+            val label = if (containerPackageName in blocked) R.string.extension_detail_suspended else R.string.extension_detail_disabled
+            Text(stringResource(label), color = MaterialTheme.colorScheme.onSurface)
+        }
+        return
     }
 
     BindWorkspaceNavigation(jsEngine, containerPackageName, chatId, visible && isCurrentScreen)
-    var pageSource by remember(routeInstanceId, containerPackageName, uiModuleId) {
+    var pageSource by remember(jsEngine, routeInstanceId, containerPackageName, uiModuleId) {
         mutableStateOf<PackageManager.ToolPkgComposeSource?>(null)
     }
     var renderResult by remember(jsEngine) {
@@ -1680,11 +1688,14 @@ fun ToolPkgComposeDslDialogHost(
             routeInstanceId = routeInstanceId
         )
     }
-    val jsEngine = remember(packageManager, executionContextKey) {
-        packageManager.acquireToolPkgExecutionEngine(
-            contextKey = executionContextKey,
-            containerPackageName = request.containerPackageName
-        )
+    val activeOwners by packageManager.toolPkgOwners.collectAsState()
+    val runtimeOwner = activeOwners[request.containerPackageName]
+    val jsEngine = remember(packageManager, executionContextKey, runtimeOwner) {
+        runtimeOwner?.let { packageManager.tryAcquireToolPkgPage(executionContextKey, it) }
+    }
+    if (jsEngine == null) {
+        LaunchedEffect(request) { onDismiss() }
+        return
     }
     val imageOwner = remember(jsEngine, request.containerPackageName) {
         request.containerPackageName.takeIf { packageManager.isV2ToolPkg(it) }

@@ -30,7 +30,7 @@ internal class PlatformPackageInstaller(
         val sourcePath = values["source_path"].orEmpty()
         fun snapshot() = SandboxPackageInstallResultData(
             installed, packageName, sourcePath, targetPath,
-            packageName.isNotEmpty() && packages.isPackageEnabled(packageName),
+            packageName.isNotEmpty() && packageName in packages.getEnabledPackageNames(),
             activated.toList(), removedDuplicates.toList(), logs.toList(),
         )
         return try {

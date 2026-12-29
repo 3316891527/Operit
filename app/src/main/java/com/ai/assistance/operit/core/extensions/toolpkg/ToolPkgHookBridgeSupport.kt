@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import com.ai.assistance.operit.core.application.OperitApplication
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.LocalizedText
@@ -12,6 +13,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 internal data class ToolPkgAppLifecycleHookRegistration(
+    val owner: ToolPkgRuntimeOwner,
     val containerPackageName: String,
     val hookId: String,
     val event: String,

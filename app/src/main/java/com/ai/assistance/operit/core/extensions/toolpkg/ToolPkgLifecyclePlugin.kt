@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import com.ai.assistance.operit.core.application.OperitApplication
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
@@ -40,17 +41,20 @@ private object ToolPkgAppLifecycleHookPlugin : AppLifecycleHookPlugin {
     }
 
     fun syncToolPkgRegistrations(
-        activeContainers: List<ToolPkgContainerRuntime>
+        activeContainers: List<ToolPkgContainerRuntime>,
+        owners: Map<String, ToolPkgRuntimeOwner>,
     ): Map<String, List<ToolPkgAppLifecycleHookRegistration>> {
         val previousHooksByEvent = hooksByEvent
         val nextHooksByEvent =
             activeContainers.flatMap { runtime ->
+                    val owner = owners[runtime.packageName] ?: return@flatMap emptyList<ToolPkgAppLifecycleHookRegistration>()
                     runtime.appLifecycleHooks.mapNotNull { hook ->
                         val normalizedEvent = hook.event.trim().lowercase()
                         if (normalizedEvent.isBlank()) {
                             null
                         } else {
                             ToolPkgAppLifecycleHookRegistration(
+                                owner = owner,
                                 containerPackageName = runtime.packageName,
                                 hookId = hook.id,
                                 event = hook.event,
@@ -109,9 +113,11 @@ private object ToolPkgAppLifecycleHookPlugin : AppLifecycleHookPlugin {
             )
 
         for (hook in hooks) {
+            if (!hook.owner.active) continue
             val result =
                 withContext(Dispatchers.IO) {
-                    packageManager.runToolPkgMainHook(
+                    packageManager.toolPkgFacade.runToolPkgMainHook(
+                        expectedOwner = hook.owner,
                         containerPackageName = hook.containerPackageName,
                         functionName = hook.functionName,
                         event = hook.event,
@@ -140,8 +146,9 @@ object ToolPkgLifecyclePlugin : OperitPlugin {
     private val replayScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val runtimeChangeListener =
         PackageManager.ToolPkgRuntimeChangeListener { activeContainers ->
-            syncAndReplayToolPkgLifecycleHooks(activeContainers)
-            ToolPkgHostEvents.sync(activeContainers)
+            val owners = toolPkgPackageManager().toolPkgOwners.value
+            syncAndReplayToolPkgLifecycleHooks(activeContainers, owners)
+            ToolPkgHostEvents.sync(activeContainers, owners)
         }
 
     override fun register() {
@@ -156,10 +163,11 @@ object ToolPkgLifecyclePlugin : OperitPlugin {
     }
 
     private fun syncAndReplayToolPkgLifecycleHooks(
-        activeContainers: List<ToolPkgContainerRuntime>
+        activeContainers: List<ToolPkgContainerRuntime>,
+        owners: Map<String, ToolPkgRuntimeOwner>,
     ) {
         val hooksToReplayByEvent = ToolPkgAppLifecycleHookPlugin.syncToolPkgRegistrations(
-            activeContainers
+            activeContainers, owners
         )
         val replayEvents = AppLifecycleHookPluginRegistry.getReplayableApplicationEvents()
         if (hooksToReplayByEvent.isEmpty() || replayEvents.isEmpty()) {

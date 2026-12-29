@@ -1,14 +1,13 @@
 package com.ai.assistance.operit.core.tools.packTool.runtime
 
 import android.content.Context
-import com.ai.assistance.operit.core.tools.ToolPackage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.javascript.QuickJsMemoryUsage
-import com.ai.assistance.operit.util.logging.AppLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
-import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResolver
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSubpackageRuntime
 
@@ -62,22 +61,38 @@ internal class ToolPkgManager(
         return containersInternal[containerPackageName.trim()]
     }
 
-    fun getEnabledToolPkgContainerRuntimes(
-        enabledPackageNames: List<String>,
-        availablePackages: Map<String, ToolPackage>,
-        preferredOrder: List<String>
-    ): List<ToolPkgContainerRuntime> {
-        val enabledSet = enabledPackageNames.toSet()
-        val result = ToolPkgLoadOrderResolver.resolve(
-            containers = containersInternal.values,
-            availablePackages = availablePackages,
-            enabledPackageNames = enabledSet,
-            preferredOrder = preferredOrder
-        )
-        result.failures.forEach { (packageName, message) ->
-            AppLogger.w("ToolPkg", "Skipped enabled ToolPkg '$packageName': $message")
+    private val scriptOwners = MutableStateFlow<Map<String, ToolPkgRuntimeOwner>>(emptyMap())
+    val activeOwners = scriptOwners.asStateFlow()
+    private val admitted: Set<String> get() = scriptOwners.value.keys
+    private var nativeAdmission: Set<String> = emptySet()
+
+    /** 与引擎租约共用一把锁：先阻止重建，摘除所有失效租约，再由调用方在锁外销毁。 */
+    fun publishAdmission(names: Set<String>, native: Set<String> = emptySet()): List<JsEngine> =
+        synchronized(executionEngineLock) {
+            check(names.none { it in native })
+            check(!destroyed.get())
+            val retiring = runtimeOwners.keys.filter { name ->
+                if (name in admitted) name !in names else name !in native
+            }
+            val retired = retiring.flatMap { detachLocked(it) }
+            nativeAdmission = native.toSet()
+            scriptOwners.value = names.associateWith { name -> runtimeOwners.getOrPut(name) { ToolPkgRuntimeOwner(name) } }
+            retired
         }
-        return result.orderedContainers
+
+    // 原生提供者只有依赖调用身份，不能凭此取得脚本引擎或登记成包。
+    fun dependencyOwner(name: String): ToolPkgRuntimeOwner = synchronized(executionEngineLock) {
+        if (destroyed.get() || (name !in admitted && name !in nativeAdmission)) {
+            throw UnsupportedOperationException("Inactive dependency")
+        }
+        runtimeOwners.getOrPut(name) { ToolPkgRuntimeOwner(name) }
+    }
+
+    private fun checkAdmission(name: String, expected: ToolPkgRuntimeOwner?) {
+        check(name in admitted) { "Inactive ToolPkg container: $name" }
+        if (expected != null) {
+            check(expected.active && runtimeOwners[name] === expected) { "Expired ToolPkg runtime owner" }
+        }
     }
 
     fun addToolPkgRuntimeChangeListener(
@@ -102,12 +117,13 @@ internal class ToolPkgManager(
 
     private fun createToolPkgExecutionEngine(containerPackageName: String): JsEngine =
         createExecutionEngine().also { engine ->
-            engine.bindToolPkgOwner(runtimeOwners.getOrPut(containerPackageName) { ToolPkgRuntimeOwner(containerPackageName) })
+            engine.bindToolPkgOwner(runtimeOwners.getValue(containerPackageName))
         }
 
     fun getToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
         val normalizedKey = contextKey.trim()
         val normalizedContainer = containerPackageName.trim()
@@ -116,6 +132,7 @@ internal class ToolPkgManager(
 
         return synchronized(executionEngineLock) {
             check(!destroyed.get()) { "ToolPkg manager already destroyed" }
+            checkAdmission(normalizedContainer, expectedOwner)
             val entry =
                 executionEngines.computeIfAbsent(normalizedKey) {
                     ExecutionEngineEntry(
@@ -130,6 +147,12 @@ internal class ToolPkgManager(
         }
     }
 
+    // Compose 记住路由到实际申请租约之间可能发生退役。仅过期身份返回空，其他引擎错误照常上报。
+    fun tryAcquirePage(contextKey: String, owner: ToolPkgRuntimeOwner): JsEngine? = synchronized(executionEngineLock) {
+        if (destroyed.get() || !owner.active || scriptOwners.value[owner.packageName] !== owner) return@synchronized null
+        acquireToolPkgExecutionEngine(contextKey, owner.packageName, owner)
+    }
+
     fun acquireToolPkgExecutionEngine(
         contextKey: String,
         containerPackageName: String,
@@ -142,12 +165,8 @@ internal class ToolPkgManager(
 
         return synchronized(executionEngineLock) {
             check(!destroyed.get()) { "ToolPkg manager already destroyed" }
-            // 浮窗路由解析与申请租约之间可能发生停用或替换，旧命令不能创建新引擎。
-            if (expectedOwner != null) {
-                check(expectedOwner.active && runtimeOwners[normalizedContainer] === expectedOwner) {
-                    "Expired ToolPkg runtime owner"
-                }
-            }
+            // 路由解析与申请租约之间可能发生停用或替换，旧命令不能创建新引擎。
+            checkAdmission(normalizedContainer, expectedOwner)
             val entry = executionEngines[normalizedKey]
             if (entry == null) {
                 val createdEntry =
@@ -274,29 +293,26 @@ internal class ToolPkgManager(
         return cancelledAny
     }
 
+    private fun detachLocked(name: String): List<JsEngine> {
+        val retired = executionEngines.entries.mapNotNull { (key, entry) ->
+            if (entry.containerPackageName == name && executionEngines.remove(key, entry)) entry.engine else null
+        }
+        runtimeOwners.remove(name)?.revoke()
+        return retired
+    }
+
     fun destroyToolPkgExecutionEngines(containerPackageName: String) {
-        val normalizedContainer = containerPackageName.trim()
-        if (normalizedContainer.isBlank()) {
-            return
-        }
-        val removedEntries =
-            synchronized(executionEngineLock) {
-                executionEngines.entries
-                    .filter { (_, entry) -> entry.containerPackageName == normalizedContainer }
-                    .mapNotNull { (contextKey, entry) ->
-                        if (executionEngines.remove(contextKey, entry)) {
-                            entry
-                        } else {
-                            null
-                        }
-                    }.also {
-                        // 先摘除旧租约，避免关窗归还租约时把强制销毁变成普通页面释放。
-                        runtimeOwners.remove(normalizedContainer)?.revoke()
-                    }
+        val name = containerPackageName.trim()
+        if (name.isBlank()) return
+        synchronized(executionEngineLock) {
+            val retired = detachLocked(name)
+            if (name in admitted && !destroyed.get()) {
+                val replacement = ToolPkgRuntimeOwner(name)
+                runtimeOwners[name] = replacement
+                scriptOwners.value = scriptOwners.value + (name to replacement)
             }
-        removedEntries.forEach { entry ->
-            entry.engine.destroy()
-        }
+            retired
+        }.forEach { it.destroy() }
     }
 
     fun clear() {
@@ -314,6 +330,8 @@ internal class ToolPkgManager(
                     executionEngines.clear()
                     runtimeOwners.values.forEach { owner -> owner.revoke() }
                     runtimeOwners.clear()
+                    scriptOwners.value = emptyMap()
+                    nativeAdmission = emptySet()
                 }
             }
         entries.forEach { entry -> entry.engine.destroy() }

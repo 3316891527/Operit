@@ -22,7 +22,8 @@ internal data class ToolPkgArchivePlan(
     val requirements: List<ToolPkgManifestRequirement>,
     val themeEntries: Map<String, String>,
     val publicApiEntry: String?,
-    val optionalRequirements: List<ToolPkgManifestRequirement> = emptyList()
+    val optionalRequirements: List<ToolPkgManifestRequirement> = emptyList(),
+    val suspends: List<String> = emptyList(),
 )
 
 @Serializable
@@ -48,7 +49,21 @@ internal fun decodeArchiveManifest(text: String): ToolPkgManifest {
         "optional_requires", "main", "display_name", "description", "author", "logo", "license", "enabled_by_default",
         "market_only", "subpackages", "themes", "resources", "wasm_modules", "wasmModules", "workspace_templates", "network")
     val fields = JsonObject(document.filterKeys { it !in reserved })
-    return manifestJson.decodeFromJsonElement<ToolPkgManifest>(normalized).copy(manifestFields = fields.toString())
+    val manifest = manifestJson.decodeFromJsonElement<ToolPkgManifest>(normalized)
+    // 二代按精确 ID 处理，不能通过 trim、大小写折叠或隐式数字转换改变挂起目标。
+    val targets = linkedSetOf<String>()
+    document["suspends"]?.let { declaration ->
+        require(declaration is JsonArray) { "manifest.suspends must be an array" }
+        val required = manifest.requires.mapTo(hashSetOf()) { it.id.trim() }
+        for (item in declaration) {
+            require(item is JsonPrimitive && item.isString) { "manifest.suspends must contain string IDs" }
+            val id = item.content
+            require(id.isNotBlank() && id == id.trim() && id != manifest.toolpkgId && id !in required && targets.add(id)) {
+                "manifest.suspends must contain unique exact package IDs outside self and required dependencies"
+            }
+        }
+    }
+    return manifest.copy(manifestFields = fields.toString(), suspends = targets.toList())
 }
 
 internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryIndex): ToolPkgArchivePlan {
@@ -129,5 +144,7 @@ internal fun planArchive(preview: ToolPkgManifestPreview, index: ToolPkgEntryInd
         onlyThemes -> ToolPkgArchiveKind.EXCLUDED_THEME_ONLY
         else -> ToolPkgArchiveKind.RESOURCES
     }
-    return ToolPkgArchivePlan(manifest.toolpkgId, contract, kind, main, requirements, themes, publicApi, optional)
+    return ToolPkgArchivePlan(
+        manifest.toolpkgId, contract, kind, main, requirements, themes, publicApi, optional, manifest.suspends
+    )
 }

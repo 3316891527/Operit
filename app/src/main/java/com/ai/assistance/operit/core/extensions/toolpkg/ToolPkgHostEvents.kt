@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgEventSpec
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -17,10 +18,10 @@ import kotlinx.coroutines.channels.Channel
 
 /** 只转发真实的进程事件和受限系统广播，不传递原始 Intent、附加字段或进程外唤醒能力。 */
 internal object ToolPkgHostEvents {
-    private class Target(val owner: ToolPkgContainerRuntime, val hook: ToolPkgDeferredHook) {
+    private class Target(val owner: ToolPkgContainerRuntime, val hook: ToolPkgDeferredHook, val lease: ToolPkgRuntimeOwner) {
         val spec = ToolPkgEventSpec(hook.options)
-        override fun equals(other: Any?) = other is Target && owner === other.owner && hook == other.hook
-        override fun hashCode() = 31 * System.identityHashCode(owner) + hook.hashCode()
+        override fun equals(other: Any?) = other is Target && lease === other.lease && owner === other.owner && hook == other.hook
+        override fun hashCode() = 31 * System.identityHashCode(lease) + hook.hashCode()
     }
     private class Broadcast(val binding: Target, val payload: Map<String, Any?>)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -68,9 +69,12 @@ internal object ToolPkgHostEvents {
     }
 
     @Synchronized
-    fun sync(containers: List<ToolPkgContainerRuntime>) {
-        val next = containers.flatMap { owner -> owner.extensions.deferred.filter { it.kind == "registerHostEventHook" }
-            .map { Target(owner, it) } }.filter { it.spec.enabled }.toSet()
+    fun sync(containers: List<ToolPkgContainerRuntime>, owners: Map<String, ToolPkgRuntimeOwner>) {
+        // 即使恢复时复用了同一个包快照，广播队列中的旧事件也不能进入新引擎。
+        val next = containers.flatMap { owner ->
+            val lease = owners[owner.packageName] ?: return@flatMap emptyList<Target>()
+            owner.extensions.deferred.filter { it.kind == "registerHostEventHook" }.map { Target(owner, it, lease) }
+        }.filter { it.spec.enabled }.toSet()
         active = next
         clock.sync(next.associateWith { it.spec }) { target, due, actual ->
             val spec = target.spec
@@ -114,13 +118,14 @@ internal object ToolPkgHostEvents {
     }
 
     private suspend fun dispatch(target: Target, payload: Map<String, Any?>) {
-        if (target !in active) return
+        if (!target.lease.active || target !in active) return
         try {
             val manager = toolPkgPackageManager()
             if (manager.getEnabledToolPkgContainerRuntimes().none { it === target.owner }) return
             currentCoroutineContext().ensureActive()
             val hook = target.hook
-            val result = manager.runToolPkgMainHook(
+            val result = manager.toolPkgFacade.runToolPkgMainHook(
+                expectedOwner = target.lease,
                 containerPackageName = target.owner.packageName, functionName = hook.handler.function,
                 event = "toolpkg_host_event", eventName = "host_event", pluginId = hook.id,
                 inlineFunctionSource = hook.handler.source, timeoutMillis = 30_000L,

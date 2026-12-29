@@ -57,6 +57,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.hjson.JsonValue
 import com.ai.assistance.operit.core.tools.packTool.install.deleteInstalledPackageSources
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
+import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResult
+import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgSuspension
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResolver
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoader
 import com.ai.assistance.operit.core.tools.packTool.metadata.BuiltInPackageDefaults
@@ -139,6 +144,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     @Volatile
     private var toolPkgPluginOrderCache: List<String> = emptyList()
 
+    // 仅在业务契约完成验收后装配原生提供者。未装配的能力不得满足依赖声明。
+    internal val nativeDependencies = ToolPkgNativeDependencies()
+    @Volatile private var activation: ToolPkgLoadOrderResult? = null
+    private val toolSelections = ToolPkgToolSelections()
+    private val suspensionState = MutableStateFlow<Map<String, ToolPkgSuspension>>(emptyMap())
+    internal val toolPkgSuspensions = suspensionState.asStateFlow()
     private val toolPkgManager = ToolPkgManager(context)
     private val toolPkgContainers: MutableMap<String, ToolPkgContainerRuntime>
         get() = toolPkgManager.containersInternal
@@ -200,6 +211,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val navigationEntryCount: Int = 0,
         val desktopWidgetCount: Int = 0,
         val hasConfigurableUi: Boolean = false,
+        internal val suspendedBy: Set<String> = emptySet(),
+        internal val blockedBy: Set<String> = emptySet(),
+        internal val suspends: List<String> = emptyList(),
+        internal val nativeRequirements: Map<String, String> = emptyMap(),
         internal val standaloneUiModules: List<ToolPkgUiModule> = uiModules,
     )
 
@@ -383,7 +398,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     private val skillVisibilityPreferences by lazy { SkillVisibilityPreferences.getInstance(context) }
 
-    private val toolPkgFacade by lazy { PackageManagerToolPkgFacade(this) }
+    internal val toolPkgFacade by lazy { PackageManagerToolPkgFacade(this) }
 
     // Environment preferences for package-level env variables
     private val envPreferences by lazy { EnvPreferences.getInstance(context) }
@@ -474,13 +489,26 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
     }
 
-    private fun buildEnabledToolPkgContainerRuntimes(
-        enabledPackageNames: List<String>
-    ): List<ToolPkgContainerRuntime> {
-        return toolPkgManager.getEnabledToolPkgContainerRuntimes(
-            enabledPackageNames = enabledPackageNames,
+    private fun resolveActivation(requested: List<String>): ToolPkgLoadOrderResult =
+        ToolPkgLoadOrderResolver.resolve(
+            containers = toolPkgContainers.values,
             availablePackages = availablePackages,
-            preferredOrder = toolPkgPluginOrderCache
+            enabledPackageNames = requested,
+            updating = PackageUpdateState.updating.value,
+            preferredOrder = toolPkgPluginOrderCache,
+            native = nativeDependencies,
+        )
+
+    /** 已激活工具撤下时只记名称。恢复时从当前目录取新状态，不能复用旧脚本或自动激活未用过的工具。 */
+    private fun reconcileSuspendedTools(next: ToolPkgLoadOrderResult) {
+        toolSelections.reconcile(
+            registered = activePackageToolNames.keys.toSet(),
+            children = toolPkgSubpackageByPackageName.keys,
+            requested = enabledPackageNameSetCache,
+            runnable = next.effectiveNames,
+            updating = PackageUpdateState.updating.value,
+            remove = ::unregisterPackageTools,
+            restore = { name -> registerPackageTools(selectToolPackageState(availablePackages.getValue(name))) },
         )
     }
 
@@ -489,9 +517,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             .map(String::trim)
             .filter(String::isNotBlank)
             .distinctBy(String::lowercase)
-        if (runtimeCachesReady) {
-            notifyToolPkgRuntimeChangeListeners()
-        }
+        if (runtimeCachesReady) refreshToolPkgRuntimeState(persistIfChanged = false)
     }
 
     private fun notifyToolPkgRuntimeChangeListeners() {
@@ -511,7 +537,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         enabledPackageNamesOverride: List<String>? = null,
         subpackageStatesOverride: Map<String, Boolean>? = null
     ) {
-        synchronized(initLock) {
+        val retired = synchronized(initLock) {
             val normalizedEnabledPackageNames =
                 normalizeEnabledPackageNames(enabledPackageNamesOverride ?: decodeEnabledPackageNamesFromPrefs())
             val cleanedEnabledPackageNames =
@@ -535,15 +561,26 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             enabledPackageNamesCache = cleanedEnabledPackageNames
             enabledPackageNameSetCache = cleanedEnabledPackageNames.toSet()
             toolPkgSubpackageStatesCache = cleanedStates
-            runtimeCachesReady = true
+            val next = resolveActivation(cleanedEnabledPackageNames)
             val needed = BuiltInExtensionResources.installed(context).filter { (pack, _) ->
-                pack.extension!!.packageNames.any { it in enabledPackageNameSetCache && availablePackages[it]?.isBuiltIn == true } &&
+                pack.extension!!.packageNames.any { it in next.effectiveNames && availablePackages[it]?.isBuiltIn == true } &&
                     requireNotNull(pack.extension).packageNames.none(PackageUpdateState::contains)
             }.map { it.first.id }.toSet()
             (builtInResourceUsage.keys - needed).forEach { builtInResourceUsage.remove(it)?.close() }
             (needed - builtInResourceUsage.keys).forEach { id ->
                 builtInResourceUsage[id] = checkNotNull(LocalModelRuntimeRegistry.acquire(PackResources.directory(context, id))) { "内置扩展正在移除" }
             }
+            val leaving = activation?.active?.keys.orEmpty() - next.active.keys
+            val engines = toolPkgManager.publishAdmission(next.active.keys, nativeDependencies.ids - next.suspensions.keys)
+            activation = next
+            runtimeCachesReady = true
+            suspensionState.value = next.suspensions
+            reconcileSuspendedTools(next)
+            engines to leaving
+        }
+        retired.first.forEach { it.destroy() }
+        retired.second.forEach { name ->
+            if (name !in toolPkgOwners.value) ToolPkgWasmRuntime.closeAllForPackage(name)
         }
         notifyToolPkgRuntimeChangeListeners()
     }
@@ -551,11 +588,19 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     internal val contextInternal: Context
         get() = context
 
+    internal val toolPkgOwners get() = toolPkgManager.activeOwners.also { ensureInitialized() }
+
+    internal fun tryAcquireToolPkgPage(contextKey: String, owner: ToolPkgRuntimeOwner): JsEngine? =
+        toolPkgManager.tryAcquirePage(contextKey, owner)
+
+    internal fun dependencyOwner(name: String): ToolPkgRuntimeOwner = toolPkgManager.dependencyOwner(name)
+
     internal fun getToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
-        return toolPkgManager.getToolPkgExecutionEngine(contextKey, containerPackageName)
+        return toolPkgManager.getToolPkgExecutionEngine(contextKey, containerPackageName, expectedOwner)
     }
 
     internal fun acquireToolPkgExecutionEngine(
@@ -620,21 +665,22 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         toolPkgManager.removeToolPkgRuntimeChangeListener(listener)
     }
 
-    internal fun getEnabledPackageNameSetInternal(): Set<String> {
+    internal fun toolPkgActivation(): ToolPkgLoadOrderResult {
         ensureInitialized()
-        if (runtimeCachesReady) {
-            return enabledPackageNameSetCache - PackageUpdateState.updating.value
-        }
-        return getEnabledPackageNamesInternal().toSet() - PackageUpdateState.updating.value
+        return activation ?: resolveActivation(getEnabledPackageNamesInternal())
     }
 
-    internal fun getEnabledToolPkgContainerRuntimes(): List<ToolPkgContainerRuntime> {
-        ensureInitialized()
-        if (runtimeCachesReady) {
-            return buildEnabledToolPkgContainerRuntimes(enabledPackageNamesCache).filterNot { PackageUpdateState.contains(it.packageName) }
-        }
-        return buildEnabledToolPkgContainerRuntimes(getEnabledPackageNamesInternal()).filterNot { PackageUpdateState.contains(it.packageName) }
+    internal fun getEnabledPackageNameSetInternal(): Set<String> =
+        toolPkgActivation().effectiveNames - PackageUpdateState.updating.value
+
+    // 管理界面继续读取用户选择；提示词、工具目录和脚本只能看到有效集合。
+    internal fun getRunnablePackageNames(): List<String> {
+        val effective = getEnabledPackageNameSetInternal()
+        return getEnabledPackageNames().filter { it in effective }
     }
+
+    internal fun getEnabledToolPkgContainerRuntimes(): List<ToolPkgContainerRuntime> =
+        toolPkgActivation().orderedContainers.filterNot { PackageUpdateState.contains(it.packageName) }
 
     fun cancelToolPkgExecutionsForChat(
         chatId: String,
@@ -1282,6 +1328,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         candidateResults.forEach { result ->
             stagedPackageLoadErrors.putAll(result.packageLoadErrors)
             result.toolPackage?.let { packageMetadata ->
+                if (nativeDependencies.reserves(packageMetadata.name)) {
+                    stagedPackageLoadErrors[packageMetadata.name] = formatPackageLoadError(
+                        message = "Reserved native dependency: ${packageMetadata.name}", sourcePath = result.sourcePath
+                    )
+                    return@let
+                }
                 if (result.phase == "external") {
                     val prepared =
                         prepareExternalStandalonePackageOverride(
@@ -1310,6 +1362,14 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                 }
             }
             result.toolPkgLoadResult?.let { loadResult ->
+                // 必须先于覆盖内置包的准备步骤，否则被拒绝的候选也会移除旧包。
+                if (nativeDependencies.conflictsWith(loadResult.containerRuntime)) {
+                    val name = loadResult.containerRuntime.packageName
+                    stagedPackageLoadErrors[name] = formatPackageLoadError(
+                        message = "ToolPkg '$name' conflicts with a native dependency", sourcePath = result.sourcePath
+                    )
+                    return@let
+                }
                 if (result.phase == "external") {
                     prepareExternalToolPkgOverride(
                         loadResult = loadResult,
@@ -2015,7 +2075,8 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                 containers = currentSnapshot.toolPkgContainers.values,
                 availablePackages = currentSnapshot.availablePackages,
                 enabledPackageNames = availablePackageNames,
-                preferredOrder = currentSnapshot.toolPkgContainers.keys.toList()
+                preferredOrder = currentSnapshot.toolPkgContainers.keys.toList(),
+                native = nativeDependencies,
             )
             if (validation.failures.isEmpty()) {
                 return currentSnapshot
@@ -2704,6 +2765,9 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     )
             }
 
+        if (nativeDependencies.reserves(packageMetadata.name)) {
+            return ExternalPackageImportResult("Reserved native dependency: ${packageMetadata.name}")
+        }
         if (availablePackages.containsKey(packageMetadata.name)) {
             return ExternalPackageImportResult(
                 "A package with name '${packageMetadata.name}' already exists in available packages"
@@ -2774,7 +2838,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     }
 
     private fun toolPkgInstall() = ToolPkgInstall(
-        availablePackages, toolPkgContainers, toolPkgSubpackageByPackageName, enabledPackageNameSetCache
+        availablePackages, toolPkgContainers, toolPkgSubpackageByPackageName, enabledPackageNameSetCache, nativeDependencies
     )
 
     private fun commitToolPkgLocked(
@@ -3148,9 +3212,9 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val enabledSubpackages =
             runtime.subpackages
                 .map(ToolPkgSubpackageRuntime::packageName)
-                .filter(::isPackageEnabled)
+                .filter { it in getEnabledPackageNames() }
 
-        val completed = (!enableContainer || isPackageEnabled(normalizedContainerPackageName)) && reactivationFailures.isEmpty()
+        val completed = (!enableContainer || normalizedContainerPackageName in getEnabledPackageNames()) && reactivationFailures.isEmpty()
         return DebugToolPkgInstallResult(completed, buildString {
             append(if (completed) "Successfully installed debug toolpkg: " else "Debug toolpkg installation incomplete: ")
             append(normalizedContainerPackageName)
@@ -3194,6 +3258,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         getAvailablePackages(forceRefresh = true)
 
         enabledToolPkgContainersBeforeRefresh.forEach(::destroyToolPkgExecutionEngines)
+        notifyToolPkgRuntimeChangeListeners()
         previouslyActivePackages.forEach(::unregisterPackageTools)
 
         val reactivatedPackages = mutableListOf<String>()
@@ -3295,12 +3360,17 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val visitedContainers = mutableSetOf<String>()
         val requiredPackages = mutableListOf<String>()
 
-        fun visitContainer(containerName: String) {
-            if (!visitedContainers.add(containerName.lowercase())) {
-                return
-            }
-            val container = toolPkgContainers[containerName] ?: return
+        val pending = ArrayDeque<String>()
+        pending.add(rootContainerName)
+        while (pending.isNotEmpty()) {
+            val containerName = pending.removeFirst()
+            if (!visitedContainers.add(containerName.lowercase())) continue
+            val container = toolPkgContainers[containerName] ?: continue
             container.requires.forEach { requirement ->
+                if (nativeDependencies.reserves(requirement.id)) {
+                    nativeDependencies.validate(container, requirement)
+                    return@forEach
+                }
                 val resolvedName =
                     resolveToolPkgDependencyPackageName(requirement.id)
                         ?: throw IllegalArgumentException(
@@ -3328,12 +3398,11 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     requiredPackages += resolvedName
                 }
                 if (toolPkgContainers.containsKey(requiredContainerName)) {
-                    visitContainer(requiredContainerName)
+                    pending.addLast(requiredContainerName)
                 }
             }
         }
 
-        visitContainer(rootContainerName)
         return requiredPackages.distinctBy(String::lowercase)
     }
 
@@ -3357,7 +3426,8 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     private fun getEnabledToolPkgDependents(packageName: String): List<String> {
         val normalizedPackageName = normalizePackageName(packageName)
-        val enabledPackageNames = getEnabledPackageNameSetInternal()
+        // 检查禁用冲突必须看用户意愿，否则挂起期间可误删恢复所需的强依赖。
+        val enabledPackageNames = getEnabledPackageNames().toSet()
         return toolPkgContainers.values
             .asSequence()
             .filter { container ->
@@ -3508,7 +3578,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
 
         // First check if packageName is a standard enabled package (priority)
-        val enabledPackageNames = getEnabledPackageNames()
+        val enabledPackageNames = getEnabledPackageNameSetInternal()
         val subpackageRuntime = toolPkgSubpackageByPackageName[normalizedPackageName]
         if (subpackageRuntime != null &&
             !enabledPackageNames.contains(subpackageRuntime.containerPackageName)
@@ -3596,9 +3666,13 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             packageUpdateError(normalizedPackageName)?.let {
                 return failure(PackageActivationErrorCode.PACKAGE_LOAD_FAILED, it)
             }
-            // Register the package tools with AIToolHandler
-            val selectedPackage = selectToolPackageState(toolPackage)
-            registerPackageTools(selectedPackage)
+            // 处理环境变量期间可能已挂起或替换；最后一次核验和登记必须与运行集切换互斥。
+            val selectedPackage = synchronized(initLock) {
+                if (availablePackages[normalizedPackageName] !== toolPackage || !isPackageEnabled(normalizedPackageName)) {
+                    return failure(PackageActivationErrorCode.PACKAGE_DISABLED, "Package is inactive: $normalizedPackageName")
+                }
+                selectToolPackageState(toolPackage).also(::registerPackageTools)
+            }
 
             AppLogger.d(TAG, "Successfully loaded and activated package: $normalizedPackageName")
 
@@ -4012,12 +4086,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     /** Stop this extension's runtimes and release resource leases while keeping activation preferences. */
     fun preparePackageUpdate(names: Set<String>) {
-        names.filter { isToolPkgContainer(it) }.forEach(::destroyToolPkgExecutionEngines)
+        // 由运行集切换统一撤销，不能先销毁再给正在更新的容器签发临时身份。
         synchronized(initLock) {
             BuiltInExtensionResources.specs(context).filter { spec -> spec.extension!!.packageNames.any { it in names } }
                 .forEach { spec -> builtInResourceUsage.remove(spec.id)?.close() }
         }
-        notifyToolPkgRuntimeChangeListeners()
+        refreshToolPkgRuntimeState(persistIfChanged = false)
     }
 
     fun completePackageUpdate(names: Set<String>) {
@@ -4057,7 +4131,14 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     fun packageAvailabilityError(packageName: String): String? {
         packageUpdateError(packageName)?.let { return it }
-        val kind = if (isToolPkgContainer(updateRootName(packageName))) "package" else "script"
+        val root = updateRootName(packageName)
+        val status = toolPkgActivation().suspensions[root]
+        if (status != null) {
+            val reason = if (status.suspendedBy.isNotEmpty()) "suspended by ${status.suspendedBy.joinToString()}"
+                else "blocked by ${status.blockedBy.joinToString()}"
+            return "package $root is $reason"
+        }
+        val kind = if (isToolPkgContainer(root)) "package" else "script"
         return if (!isPackageEnabled(packageName)) "$kind is disabled: $packageName" else null
     }
 
@@ -4378,7 +4459,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      */
     fun getEnabledPackagesPromptCategories(): List<PackageToolPromptCategory> {
         ensureInitialized()
-        val enabledPackageNames = getEnabledPackageNames()
+        val enabledPackageNames = getRunnablePackageNames()
         return enabledPackageNames.mapNotNull { packageName ->
             getPackageTools(packageName)
                 ?.takeIf { it.tools.isNotEmpty() }

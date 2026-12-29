@@ -279,6 +279,8 @@ internal class PackageManagerToolPkgFacade(
         val enabledSet = packageManager.getEnabledPackageNameSetInternal()
         val localizationContext = resolveContext ?: packageManager.contextInternal
         val containerEnabled = enabledSet.contains(container.packageName)
+        val requested = packageManager.getEnabledPackageNames().toSet()
+        val suspension = packageManager.toolPkgActivation().suspensions[container.packageName]
         // 禁用时只保留入口是否存在，不向界面提供可执行的目标。
         val detailsRoutes = selectPackageDetailsRoutes(
             container.uiRoutes, container.navigationEntries, TOOLPKG_RUNTIME_COMPOSE_DSL
@@ -304,7 +306,7 @@ internal class PackageManagerToolPkgFacade(
                     description = subpackage.description.resolve(localizationContext),
                     enabledByDefault = subpackage.enabledByDefault,
                     toolCount = subpackage.toolCount,
-                    enabled = containerEnabled && enabledSet.contains(subpackage.packageName)
+                    enabled = container.packageName in requested && subpackage.packageName in requested
                 )
             }
         val workflowTemplates = buildToolPkgWorkflowTemplates(container, localizationContext)
@@ -321,6 +323,12 @@ internal class PackageManagerToolPkgFacade(
             logoMimeType = container.logoResource?.mime,
             apiVersion = container.apiVersion,
             requires = container.requires,
+            suspendedBy = suspension?.suspendedBy.orEmpty(),
+            blockedBy = suspension?.blockedBy.orEmpty(),
+            suspends = container.suspends,
+            nativeRequirements = container.requires.mapNotNull { requirement ->
+                packageManager.nativeDependencies[requirement.id]?.let { it.id to it.version }
+            }.toMap(),
             fileSizeBytes = container.fileSizeBytes,
             isBuiltIn = container.sourceType != ToolPkgSourceType.EXTERNAL,
             mainEntry = container.mainEntry,
@@ -894,7 +902,8 @@ internal class PackageManagerToolPkgFacade(
         executionContextKey: String? = null,
         runtimeKind: String? = null,
         dispatchIntermediateOnMain: Boolean = true,
-        timeoutMillis: Long? = null
+        timeoutMillis: Long? = null,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): Result<Any?> {
         val normalizedPluginId = pluginId?.trim().orEmpty().ifBlank { null }
         val resolvedEventName = eventName?.trim().orEmpty().ifBlank { event }
@@ -980,7 +989,8 @@ internal class PackageManagerToolPkgFacade(
             val executionEngine =
                 packageManager.getToolPkgExecutionEngine(
                     contextKey = resolvedExecutionContextKey,
-                    containerPackageName = runtime.packageName
+                    containerPackageName = runtime.packageName,
+                    expectedOwner = expectedOwner,
                 )
             if (shouldLogTiming) {
                 logMessageTiming(
@@ -1207,6 +1217,7 @@ internal class PackageManagerToolPkgFacade(
 
         candidateContainers.forEach { containerName ->
             val runtime = packageManager.toolPkgContainersInternal[containerName] ?: return@forEach
+            if (containerName !in packageManager.getEnabledPackageNameSetInternal()) return@forEach
             val text =
                 packageManager.readToolPkgResourceBytes(runtime, normalizedPath)
                     ?.toString(StandardCharsets.UTF_8)

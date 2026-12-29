@@ -61,6 +61,7 @@ internal fun loadToolPkgDesktopWidgetRenderData(
                 errorMessage = "widget render route not found: ${selection.widget.renderRouteId}"
             )
 
+    val runtimeOwner = packageManager.toolPkgOwners.value[renderRoute.containerPackageName]
     val script =
         packageManager.getToolPkgComposeDslScriptForRoute(renderRoute)
             ?: return ToolPkgDesktopWidgetRenderData(
@@ -71,11 +72,8 @@ internal fun loadToolPkgDesktopWidgetRenderData(
 
     val executionContextKey =
         "toolpkg_widget:${appWidgetId}:${renderRoute.containerPackageName}:${renderRoute.uiModuleId}"
-    val jsEngine =
-        packageManager.acquireToolPkgExecutionEngine(
-            contextKey = executionContextKey,
-            containerPackageName = renderRoute.containerPackageName
-        )
+    val jsEngine = runtimeOwner?.let { packageManager.tryAcquireToolPkgPage(executionContextKey, it) }
+        ?: return ToolPkgDesktopWidgetRenderData(renderRoute.routeId, null, "Inactive widget runtime")
     return try {
         val runtimeOptions =
             mapOf(

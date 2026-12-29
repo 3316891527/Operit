@@ -9208,6 +9208,11 @@
     <string name="extension_detail_entry">Entry point</string>
     <string name="extension_detail_path">Path</string>
     <string name="extension_detail_market_entry">Market entry</string>
+    <string name="extension_detail_suspended">Suspended</string>
+    <string name="extension_suspended_by">Suspended by: %1$s</string>
+    <string name="extension_blocked_by">Suspended required dependencies: %1$s</string>
+    <string name="extension_suspends">Declares suspension of: %1$s</string>
+    <string name="extension_native_version">Native provider · %1$s</string>
     <string name="extension_detail_enabled">Enabled</string>
     <string name="extension_detail_disabled">Disabled</string>
     <string name="extension_detail_other_versions">Other versions</string>

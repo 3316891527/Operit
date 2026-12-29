@@ -260,7 +260,7 @@ internal object JsNativeInterfaceDelegates {
         return guard("[]", "Error listing imported packages from JS") {
             Json.encodeToString(
                 ListSerializer(String.serializer()),
-                packageManager.getEnabledPackageNames()
+                packageManager.getRunnablePackageNames()
             )
         }
     }

@@ -8281,6 +8281,11 @@
     <string name="extension_detail_entry">Ponto de entrada</string>
     <string name="extension_detail_path">Caminho</string>
     <string name="extension_detail_market_entry">Item do mercado</string>
+    <string name="extension_detail_suspended">Suspenso</string>
+    <string name="extension_suspended_by">Suspenso por: %1$s</string>
+    <string name="extension_blocked_by">Dependências obrigatórias suspensas: %1$s</string>
+    <string name="extension_suspends">Alvos de suspensão declarados: %1$s</string>
+    <string name="extension_native_version">Provedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Ativado</string>
     <string name="extension_detail_disabled">Desativado</string>
     <string name="extension_detail_other_versions">Outras versões</string>

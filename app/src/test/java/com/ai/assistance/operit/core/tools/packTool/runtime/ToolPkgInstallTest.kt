@@ -1,6 +1,9 @@
 package com.ai.assistance.operit.core.tools.packTool.runtime
 
 import com.ai.assistance.operit.BuildConfig
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeMethod
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeProvider
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.ToolPackage
 import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
@@ -44,11 +47,12 @@ class ToolPkgInstallTest {
         version: String = "1.0.0",
         ids: List<String> = listOf("old"),
         requires: String = "[]",
-        api: String = "1.0.0"
+        api: String = "1.0.0",
+        suspends: String = "[]",
     ): File {
         val source = File.createTempFile("download-", ".toolpkg", temp.root)
         val entries = ids.joinToString { """{"id":"$it","entry":"$it.js"}""" }
-        val manifest = """{"toolpkg_id":"$name","main":"main.js","api_version":"$api","version":"$version","subpackages":[$entries],"requires":$requires}"""
+        val manifest = """{"toolpkg_id":"$name","main":"main.js","api_version":"$api","version":"$version","subpackages":[$entries],"requires":$requires,"suspends":$suspends}"""
         ZipOutputStream(source.outputStream()).use { zip ->
             fun entry(path: String, text: String) {
                 zip.putNextEntry(ZipEntry(path))
@@ -154,6 +158,45 @@ class ToolPkgInstallTest {
             assertOldSurvives { assertThrows(IllegalArgumentException::class.java) { install(source) } }
         }
         assertOldSurvives { assertThrows(IOException::class.java) { install(temp.newFile("broken.toolpkg")) } }
+    }
+
+    @Test
+    fun installedNativeContractChecksVersionAndProtectsContainerAndChildNames() {
+        val directoryApi = ToolPkgNativeProvider("directory", "0.2.1", mapOf(
+            "list" to ToolPkgNativeMethod("directory_read") { _, _ -> error("安装不得执行业务方法") }
+        ))
+        val candidateInstaller = ToolPkgInstall(available, containers, children, enabled,
+            ToolPkgNativeDependencies(listOf(directoryApi)))
+        for (source in listOf(archive(name = "directory"), archive(ids = listOf("directory")))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                candidateInstaller.install(source, destination, null, null, ::load)
+            }
+            assertTrue(containers.isEmpty() && !destination.exists())
+        }
+        if (BuildConfig.BUILD_TYPE != "debug") return
+        fun requiring(min: String) = archive(api = "2.0.1",
+            requires = """[{"id":"directory","min_version":"$min"}]""")
+        assertThrows(IllegalArgumentException::class.java) { install(requiring("0.2.1")) }
+        assertThrows(IllegalArgumentException::class.java) {
+            candidateInstaller.install(requiring("0.2.2"), destination, "demo", null, ::load)
+        }
+        candidateInstaller.install(requiring("0.2.1"), destination, "demo", null, ::load)
+        assertEquals(setOf("demo"), containers.keys)
+        assertFalse("directory" in available)
+    }
+
+    @Test
+    fun updatingSuspensionRulesDoesNotInvalidateInstalledDependents() {
+        if (BuildConfig.BUILD_TYPE != "debug") return
+        install(archive(api = "2.0.1"))
+        installer.install(archive("library", ids = emptyList()), File(directory, "lib.toolpkg"), "library", null, ::load)
+        enabled += listOf("demo", "library", "old")
+        install(archive(api = "2.0.1", suspends = """["library"]"""))
+        assertEquals(listOf("library"), load(destination).containerRuntime.suspends)
+        assertThrows(IllegalArgumentException::class.java) { install(archive(api = "2.0.1", suspends = """["demo"]""")) }
+        assertEquals(listOf("library"), load(destination).containerRuntime.suspends)
+        assertTrue(install(archive(api = "2.0.1")).containerRuntime.suspends.isEmpty())
+        assertEquals(setOf("demo", "library", "old"), enabled)
     }
 
     @Test

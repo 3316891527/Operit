@@ -153,10 +153,49 @@ class ToolPkgManagerTest {
         assertEquals(listOf(old, fresh), posts)
     }
 
+    @Test
+    fun suspensionRevokesLeasesAndNativeAccessWithoutIssuingNativeEngines() {
+        val main = mock<JsEngine>()
+        val page = mock<JsEngine>()
+        val next = mock<JsEngine>()
+        val manager = createManager(main, page, next)
+        manager.publishAdmission(setOf("demo"), setOf("native"))
+        val old = manager.dependencyOwner("demo")
+        val native = manager.dependencyOwner("native")
+        assertSame(old, manager.activeOwners.value["demo"])
+        assertNull(manager.activeOwners.value["native"])
+        assertNull(manager.tryAcquirePage("other", native))
+        val closed = mutableListOf<ToolPkgRuntimeOwner>()
+        old.watchWindows { closed.add(it) }
+        manager.getToolPkgExecutionEngine("main", "demo", old)
+        manager.acquireToolPkgExecutionEngine("page", "demo", old)
+        assertThrows(IllegalStateException::class.java) { manager.getToolPkgExecutionEngine("x", "native") }
+        val retired = manager.publishAdmission(emptySet())
+        assertNull(manager.tryAcquirePage("obsolete", old))
+        assertTrue(manager.activeOwners.value.isEmpty())
+        assertEquals(setOf(main, page), retired.toSet())
+        assertEquals(listOf(old), closed)
+        assertFalse(native.active)
+        assertNull(manager.findToolPkgExecutionEngine("main"))
+        assertThrows(IllegalStateException::class.java) { manager.getToolPkgExecutionEngine("main", "demo") }
+        assertThrows(UnsupportedOperationException::class.java) { manager.dependencyOwner("native") }
+        retired.forEach { it.destroy() }
+        manager.publishAdmission(setOf("demo"), setOf("native"))
+        assertFalse(native === manager.dependencyOwner("native"))
+        assertNull(manager.tryAcquirePage("main", old))
+        assertFalse(old === manager.activeOwners.value["demo"])
+        assertThrows(IllegalStateException::class.java) { manager.getToolPkgExecutionEngine("main", "demo", old) }
+        assertSame(next, manager.getToolPkgExecutionEngine("main", "demo"))
+        manager.releaseToolPkgExecutionEngine("main", main)
+        assertSame(next, manager.findToolPkgExecutionEngine("main"))
+        verify(main).destroy()
+        verify(page).destroy()
+    }
+
     private fun createManager(vararg engines: JsEngine): ToolPkgManager {
         val availableEngines = ArrayDeque(engines.toList())
         return ToolPkgManager(mock<Context>()) {
             availableEngines.removeFirst()
-        }
+        }.also { it.publishAdmission(setOf("package-a", "package-b", "demo", "other")) }
     }
 }

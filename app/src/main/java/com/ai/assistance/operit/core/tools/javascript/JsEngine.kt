@@ -1565,7 +1565,8 @@ class JsEngine(private val context: Context) {
             if (isMainTarget) {
                 packageManager.getToolPkgExecutionEngine(
                     contextKey = resolvedTargetContextKey,
-                    containerPackageName = normalizedTarget
+                    containerPackageName = normalizedTarget,
+                    expectedOwner = toolPkgRuntimeOwner,
                 )
             } else {
                 packageManager.findToolPkgExecutionEngine(resolvedTargetContextKey)
@@ -2746,7 +2747,7 @@ class JsEngine(private val context: Context) {
             val owner = if (session == null) retainedBusinessPage(callId)?.owner ?: retainedMain(callId)?.owner?.packageName
                 else if (version != null && ToolPkgApiContract.find(version)?.isV2 == true) session.toolPkgContainerName
                 else null
-            if (owner.isNullOrBlank() || destroyed.get()) return null
+            if (owner.isNullOrBlank() || destroyed.get() || toolPkgRuntimeOwner?.active == false) return null
             return synchronized(businessHosts) {
                 if (destroyed.get()) null else businessHosts.getOrPut(owner) {
                     ToolPkgBusinessHost(

@@ -231,7 +231,8 @@ internal data class ToolPkgContainerRuntime(
     val fileSizeBytes: Long = 0L,
     val extensions: ToolPkgV2Extensions = ToolPkgV2Extensions(),
     val optionalRequires: List<ToolPkgManifestRequirement> = emptyList(),
-    val manifestFields: String = "{}"
+    val manifestFields: String = "{}",
+    val suspends: List<String> = emptyList(),
 )
 
 internal data class ToolPkgLoadResult(
@@ -266,6 +267,7 @@ internal data class ToolPkgManifest(
     @SerialName("themes") val themeDeclarations: JsonElement? = null,
     @SerialName("optional_requires") val optionalRequirementDeclarations: JsonElement? = null,
     @SerialName("public_api") val publicApiDeclaration: JsonElement? = null,
+    @kotlinx.serialization.Transient val suspends: List<String> = emptyList(),
     @kotlinx.serialization.Transient val manifestFields: String = "{}"
 ) {
     val logo: String?
@@ -1502,6 +1504,7 @@ internal object ToolPkgArchiveParser {
                 summaryGenerateHooks = summaryGenerateHooks,
                 aiProviders = aiProviders,
                 extensions = extensions.copy(slots = composerSlots),
+                suspends = plan.suspends,
                 optionalRequires = plan.optionalRequirements,
                 logoResource = logoResource,
                 marketOrigin = mainRegistration.marketOrigin

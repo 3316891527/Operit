@@ -83,7 +83,7 @@ internal class ToolPkgBusinessHost(
         }
         handler.notifyToolPermissionChecked(tool, verdict.isGranted)
         if (!verdict.isGranted) throw SecurityException("PERMISSION_DENIED: ${tool.name}")
-        check(!closed)
+        check(!closed && windowOwner?.active != false)
     }
 
     suspend fun dispatch(op: String, args: JSONObject): Any = when (op) {
@@ -132,10 +132,12 @@ internal class ToolPkgBusinessHost(
             require(data.size in 1..2_000_000)
             JSONArray(data.map { it.toInt() and 255 })
         }
-        "dependency" -> {
-            permit("toolpkg_dependency")
-            callToolPkgDependency(handler.getOrCreatePackageManager(), paths.owner, args)
-        }
+        "dependency" -> callToolPkgDependency(
+            handler.getOrCreatePackageManager(),
+            windowOwner ?: throw SecurityException("Inactive caller"),
+            args,
+            ::permit,
+        )
         "terminal" -> terminal.request(args)
         "model.open" -> {
             permit("call_chat_model")
