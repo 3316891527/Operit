@@ -1,5 +1,6 @@
 # 缺陷、崩溃与性能修复
 
+- [工具结果分片与无外壳消息渲染](tool-result-render-boundary/index.md)
 - [消息时间分配与外部时间戳隔离](message-time-isolation/index.md)
 - [深色主题正文继承](readable-content-color/index.md)
 - [工作区文本编码与大文件打开](workspace-text-io/index.md)
