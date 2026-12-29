@@ -314,13 +314,24 @@ private fun MarketTypedListPane(
             }
         }
         val controls: @Composable () -> Unit = {
-            MarketBrowseControls(sort, { sort = it }, config.sortOptions, featured, { featured = it },
-                supportsBuiltIn, builtIn, { builtIn = it },
-                api2Only = api2Only.takeIf { supportsApi }, onApi2Changed = { filterApi2 = it },
+            MarketBrowseControls(
+                sortOption = sort,
+                onSortOptionChanged = { sort = it },
+                sortOptions = config.sortOptions,
+                featuredOnly = featured,
+                onFeaturedOnlyChanged = { featured = it },
+                showBuiltIn = supportsBuiltIn,
+                builtInSelected = builtIn,
+                api2Only = api2Only.takeIf { supportsApi },
+                onApi2Changed = { filterApi2 = it },
+                onBuiltInChanged = { builtIn = it },
                 category = category.takeIf { fixedCategory == null },
                 count = if (complete && !loading) entries.size else null,
-                onChooseCategory = { chooseCategory = true }, onClearCategory = { category = "" },
-                onRefresh = vm::loadEntries, loading = loading)
+                onChooseCategory = { chooseCategory = true },
+                onClearCategory = { category = "" },
+                onRefresh = vm::loadEntries,
+                loading = loading,
+            )
         }
         tabStates.SaveableStateProvider(viewKey) {
             var page by rememberSaveable { mutableStateOf(0) }
