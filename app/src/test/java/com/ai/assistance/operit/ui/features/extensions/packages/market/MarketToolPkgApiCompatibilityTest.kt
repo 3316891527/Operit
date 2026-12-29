@@ -29,8 +29,17 @@ class MarketToolPkgApiCompatibilityTest {
     }
 
     @Test
+    fun `market entries and local imports accept both v2 contracts in every build`() {
+        for (api in listOf("2.0.0", "2.0.1")) {
+            val entry = MarketV2Entry(type = "package", latestVersion = MarketV2Version(apiVersion = api))
+            assertNull(entry.resolveToolPkgApiCompatibility())
+            assertNull(resolveToolPkgApiCompatibility("package", api))
+        }
+    }
+
+    @Test
     fun `unsupported versions report the declared API and host support`() {
-        listOf("2.0.0", "1.0.2").forEach { apiVersion ->
+        listOf("2.0.2", "1.0.2").forEach { apiVersion ->
             assertEquals(
                 MarketToolPkgApiCompatibility(apiVersion, supportedApis.joinToString(", ")),
                 resolveToolPkgApiCompatibility("package", apiVersion, supportedApis)
@@ -77,7 +86,7 @@ class MarketToolPkgApiCompatibilityTest {
         val entry = MarketV2Entry(
             type = "package",
             latestVersion = MarketV2Version(
-                apiVersion = "2.0.0",
+                apiVersion = "2.0.2",
                 minAppVer = "0.0.1",
                 maxAppVer = "99.0.0"
             )

@@ -19,8 +19,12 @@ object ToolResultMarkup {
     fun isCompleteBlock(block: String): Boolean = completeBlockBody(block) != null
 
     /** 输入是已经分离的完整工具结果块，禁止从混合消息跨块提取正文。 */
-    fun contentFromBlock(block: String): String {
-        val body = requireNotNull(completeBlockBody(block)) { "Expected one complete tool result block" }
+    fun contentFromBlock(block: String): String =
+        requireNotNull(contentFromBlockOrNull(block)) { "Expected one complete tool result block" }
+
+    /** 流式展示允许分片尚未闭合；空字符串是合法的完整结果，不能与缺少边界混用。 */
+    internal fun contentFromBlockOrNull(block: String): String? {
+        val body = completeBlockBody(block) ?: return null
         return block.substring(contentRange(block, body))
     }
 
@@ -35,8 +39,10 @@ object ToolResultMarkup {
         val range = trimRange(block, 0, block.length)
         if (range.isEmpty()) return null
         val end = range.last + 1
-        if (ChatMarkupRegex.toolResultSelfClosingTag.toPattern().matcher(block).region(range.first, end).matches()) {
-            return range.first until range.first
+        val single = ChatMarkupRegex.toolResultSelfClosingTag.toPattern().matcher(block).region(range.first, end)
+        if (single.lookingAt()) {
+            // 自闭合结果之后若还有内容，不能借下一个同名块的结束标签跨块提取。
+            return if (single.end() == end) range.first until range.first else null
         }
         val result = ChatMarkupRegex.toolResultAnyPattern.toPattern().matcher(block).region(range.first, end)
         if (!result.lookingAt() || result.end() != end) return null

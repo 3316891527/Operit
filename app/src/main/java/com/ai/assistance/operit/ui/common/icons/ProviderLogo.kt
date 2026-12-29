@@ -1,5 +1,10 @@
 package com.ai.assistance.operit.ui.common.icons
 
+import com.ai.assistance.operit.data.config.model.ApiProviderType
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistration
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
+import com.ai.assistance.operit.core.extensions.toolpkg.toolPkgPackageManager
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -26,6 +31,17 @@ import com.ai.assistance.operit.data.stats.normalizeProviderTypeId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// 统计页可能提供历史别名。仅解析唯一且不与内置项重名的归属，不改写已有账本。
+private fun pluginLogoSource(
+    value: String,
+    providers: Map<String, ToolPkgAiProviderRegistration>,
+): ToolPkgAiProviderRegistration? {
+    val id = value.trim()
+    if (providers.isEmpty() || ApiProviderType.fromProviderTypeId(normalizeProviderTypeId(id)) != null) return null
+    providers[id.lowercase()]?.let { return it }
+    return providers.values.singleOrNull { id in it.releasedTokenProviderAliases }
+}
+
 /** 提供商素材位于 model_logos/{providerTypeId}/，每个目录只放一个 SVG 或 PNG。 */
 object ProviderLogoLoader {
 
@@ -51,6 +67,16 @@ object ProviderLogoLoader {
 
     /** 加载提供商素材，图片格式解析与缩放交给通用图片资源加载器。 */
     fun loadLogoBitmap(context: Context, providerTypeId: String, sizePx: Int): Bitmap? {
+        val plugin = pluginLogoSource(providerTypeId, ToolPkgAiProviderRegistry.active.value)
+        if (plugin != null) {
+            return try {
+                val logo = toolPkgPackageManager().readToolPkgLogoBytes(plugin.containerPackageName) ?: return null
+                ImageAssetLoader.load(logo.bytes, logo.mimeType, logo.fileName, sizePx)
+            } catch (_: java.io.IOException) {
+                // 更新或停用可能与图标读取同时发生，不为缺失的素材合成首字母。
+                null
+            }
+        }
         val path = findLogoAssetPath(context, providerTypeId) ?: return null
         return ImageAssetLoader.load(context, path, sizePx)
     }
@@ -93,8 +119,12 @@ fun rememberProviderLogoPainter(providerTypeId: String?, size: Dp = 24.dp): Pain
     val context = LocalContext.current
     val density = LocalDensity.current
     val sizePx = with(density) { size.roundToPx() }
-    val bitmap by
-        produceState<ImageBitmap?>(initialValue = null, context, providerTypeId, sizePx) {
+    val providers by ToolPkgAiProviderRegistry.active.collectAsState()
+    val plugin = remember(providerTypeId, providers) {
+        if (providerTypeId == null) null else pluginLogoSource(providerTypeId, providers)
+    }
+    val bitmap by androidx.compose.runtime.key(context, providerTypeId, plugin, sizePx) {
+        produceState<ImageBitmap?>(initialValue = null) {
             value =
                 if (providerTypeId.isNullOrBlank()) {
                     null
@@ -105,11 +135,12 @@ fun rememberProviderLogoPainter(providerTypeId: String?, size: Dp = 24.dp): Pain
                     }
                 }
         }
+    }
     val foregroundColor = MaterialTheme.colorScheme.onSurface
     val image = bitmap ?: return null
     if (providerTypeId.isNullOrBlank()) return null
-    return remember(image, providerTypeId, foregroundColor) {
-        ProviderLogoLoader.createPainter(image, providerTypeId, foregroundColor)
+    return remember(image, providerTypeId, foregroundColor, plugin) {
+        if (plugin != null) BitmapPainter(image) else ProviderLogoLoader.createPainter(image, providerTypeId, foregroundColor)
     }
 }
 

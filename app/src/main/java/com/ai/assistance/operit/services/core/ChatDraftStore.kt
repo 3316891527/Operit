@@ -50,6 +50,14 @@ internal class ChatDraftStore<T>(private val empty: T) {
     }
 
     @Synchronized
+    fun isCurrent(target: Target, chatId: String?): Boolean =
+        target.valid && activeChatId == chatId && target.chatId == chatId && targets[activeChatId] === target
+
+    @Synchronized
+    fun snapshotForRemoval(chatId: String, current: T): T =
+        if (activeChatId == chatId) current else drafts[chatId] ?: empty
+
+    @Synchronized
     fun remove(chatId: String): Boolean {
         drafts.remove(chatId)
         targets.remove(chatId)?.valid = false

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
@@ -48,10 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
-import com.ai.assistance.operit.ui.common.image.currentAppImageLoader
 
 /**
  * AUTO-GENERATED from Compose Material3/Foundation component bindings.

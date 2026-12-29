@@ -237,7 +237,7 @@ object CliToolModeSupport {
         }
 
         val enabledPackages =
-            packageManager.getEnabledPackageNames()
+            packageManager.getRunnablePackageNames()
                 .asSequence()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }

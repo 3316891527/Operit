@@ -98,7 +98,10 @@ internal fun WorkspaceIdentity(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)); Text(groupName, fontSize = 13.sp)
             }
-            WorkspaceProperty(stringResource(R.string.mw_provider), getProviderDisplayName(provider, LocalContext.current)) { picking = true }
+            WorkspaceProperty(
+                stringResource(R.string.mw_provider), getProviderDisplayName(provider, LocalContext.current),
+                pluginProvider = provider.takeIf { ApiProviderType.fromProviderTypeId(it) == null },
+            ) { picking = true }
             Text(stringResource(R.string.mw_create_note), style = MaterialTheme.typography.bodySmall)
         } else WorkspaceProperty(stringResource(R.string.mw_group), groupName) { picking = true }
         WorkspaceConfirm(!duplicate && name.isNotBlank(), dismiss) { submit(name.trim(), group, provider) }

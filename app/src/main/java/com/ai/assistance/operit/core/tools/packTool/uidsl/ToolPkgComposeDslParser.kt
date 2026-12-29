@@ -22,12 +22,26 @@ data class ToolPkgComposeDslRenderResult(
     val state: Map<String, Any?>,
     val memo: Map<String, Any?>,
     val actionSnapshot: ToolPkgComposeDslActionSnapshot? = null
-)
+) {
+    // 仅用于已挂载页面的增量回执，首次加载由页面宿主建立新的实例身份。
+    internal fun canReplace(current: ToolPkgComposeDslRenderResult?): Boolean {
+        val shown = current?.actionSnapshot ?: return current != null
+        val incoming = actionSnapshot ?: return false
+        return incoming.contextId == shown.contextId && incoming.generation > shown.generation
+    }
+}
 
 object ToolPkgComposeDslParser {
-    fun parseRenderResult(rawResult: Any?): ToolPkgComposeDslRenderResult? {
+    fun parseRenderResult(rawResult: Any?): ToolPkgComposeDslRenderResult? = parseFrame(rawResult, null)
+
+    // 动作值只在最终帧交给调用方，不随渲染树、调试快照或下一次重绘重复派发。
+    internal fun parseFrame(
+        rawResult: Any?,
+        receive: ((Map<String, Any?>) -> Unit)?,
+    ): ToolPkgComposeDslRenderResult? {
         val root = parseRootObject(rawResult) ?: return null
         val treeNode = parseNode(root.opt("tree")) ?: return null
+        if (receive != null) root.optJSONObject("actionResult")?.let { receive(asMap(it)) }
         return ToolPkgComposeDslRenderResult(
             tree = treeNode,
             state = asMap(root.opt("state")),

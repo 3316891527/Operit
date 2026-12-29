@@ -47,6 +47,7 @@ internal class ToolPkgFloatingWindowHost(
     private val id: String,
     initialOptions: ToolPkgFloatingWindowOptions,
     private val content: @Composable () -> Unit,
+    private val onVisibilityChanged: (Boolean) -> Unit,
     private val onGeometryChanged: (x: Int, y: Int) -> Unit,
 ) {
 
@@ -58,6 +59,8 @@ internal class ToolPkgFloatingWindowHost(
 
     private var composeView: ComposeView? = null
     private var lifecycleOwner: ServiceLifecycleOwner? = null
+    private var fullscreen by mutableStateOf(false)
+    private var restored: WindowManager.LayoutParams? = null
     private var added = false
     private var closed = false
 
@@ -110,7 +113,7 @@ internal class ToolPkgFloatingWindowHost(
     @Composable
     private fun WindowContent() {
         val currentOptions = options
-        if (currentOptions.draggable == true) {
+        if (currentOptions.draggable == true && !fullscreen) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -139,30 +142,75 @@ internal class ToolPkgFloatingWindowHost(
     fun applyOptions(newOptions: ToolPkgFloatingWindowOptions) = onMain {
         if (closed) return@onMain
         val view = checkNotNull(composeView)
-        applyToLayoutParams(view) { params ->
+        val update: (WindowManager.LayoutParams) -> Unit = { params ->
             params.x = newOptions.x?.toPx() ?: params.x
             params.y = newOptions.y?.toPx() ?: params.y
             params.width = newOptions.width?.toPx() ?: params.width
             params.height = newOptions.height?.toPx() ?: params.height
             params.flags = flagsFor(newOptions)
         }
+        if (fullscreen) {
+            update(checkNotNull(restored))
+            applyToLayoutParams(view) { it.flags = flagsFor(newOptions) }
+        } else applyToLayoutParams(view, update)
         options = newOptions
+    }
+
+    fun fullscreen(enabled: Boolean) = onMain {
+        check(!closed)
+        if (fullscreen == enabled) return@onMain
+        val view = checkNotNull(composeView)
+        if (enabled) {
+            val original = WindowManager.LayoutParams().apply { copyFrom(view.layoutParams as WindowManager.LayoutParams) }
+            applyToLayoutParams(view) { params ->
+                params.x = 0
+                params.y = 0
+                params.width = WindowManager.LayoutParams.MATCH_PARENT
+                params.height = WindowManager.LayoutParams.MATCH_PARENT
+            }
+            restored = original
+        } else {
+            windowManager.updateViewLayout(view, checkNotNull(restored))
+            restored = null
+        }
+        fullscreen = enabled
+    }
+
+    fun snapshot() = onMain {
+        val view = checkNotNull(composeView)
+        val point = IntArray(2)
+        view.getLocationOnScreen(point)
+        val bounds = android.graphics.Rect(point[0], point[1], point[0] + view.width, point[1] + view.height)
+        org.json.JSONObject().put("bounds", bounds.toShortString()).put("isFocused", view.hasWindowFocus())
+            .put("isActive", view.isShown).put("isMinimized", !view.isShown)
+    }
+
+    fun focus(selected: Boolean) = onMain {
+        val view = checkNotNull(composeView)
+        applyToLayoutParams(view) {
+            it.flags = if (selected) flagsFor(options.copy(focusable = true)) else flagsFor(options)
+        }
+        if (selected) { view.isFocusableInTouchMode = true; view.requestFocus() } else view.clearFocus()
+        Unit
     }
 
     fun show() = onMain {
         if (closed) return@onMain
         composeView?.visibility = View.VISIBLE
+        onVisibilityChanged(true)
     }
 
     fun hide() = onMain {
         if (closed) return@onMain
-        // INVISIBLE 保留组合树与窗口会话（对齐"隐藏不重置 UI 会话"语义）
+        // INVISIBLE 会保留组合树，不能等组件离开组合时才关闭相机。
+        onVisibilityChanged(false)
         composeView?.visibility = View.INVISIBLE
     }
 
     fun close() = onMain {
         if (closed) return@onMain
         closed = true
+        onVisibilityChanged(false)
         val view = composeView
         val owner = lifecycleOwner
         if (view != null && added) {

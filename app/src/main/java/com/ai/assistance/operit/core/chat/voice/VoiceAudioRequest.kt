@@ -5,7 +5,7 @@ import android.content.Context
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.runtime.MultiServiceManager
 import com.ai.assistance.operit.core.chat.media.MediaLinkBuilder
-import com.ai.assistance.operit.api.speech.audio.RecordedVoiceMessage
+import com.ai.assistance.operit.api.speech.audio.CapturedAudio
 import com.ai.assistance.operit.api.speech.stt.transcribeVoiceMessage
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
@@ -163,7 +163,7 @@ internal class VoiceAudioRequest(
                     analysis.transcript
                 },
                 stt = {
-                    transcribeVoiceMessage(context, RecordedVoiceMessage(
+                    transcribeVoiceMessage(context, CapturedAudio(
                         File(voice.attachment.filePath), voice.durationMs, voice.waveform,
                     )).transcript
                 },

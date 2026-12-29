@@ -9,6 +9,7 @@ import com.ai.assistance.operit.data.config.model.supportsModelClock
 import com.ai.assistance.operit.data.config.model.walletIdentity
 import com.ai.assistance.operit.data.config.model.withOverride
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 import android.content.Context
 import com.ai.assistance.operit.core.agent.validateBackup
 import kotlinx.coroutines.CancellationException
@@ -736,6 +737,9 @@ class ModelConfigManager internal constructor(
 
     // 保存配置
     private suspend fun onConnectionSaved(old: ModelConfigData, updated: ModelConfigData) {
+        old.toolPkgGrantId?.takeIf { it != updated.toolPkgGrantId }?.let {
+            ToolPkgAccountStore.remove(context, old.id, it)
+        }
         ApiKeyCooldownRecovery.onConfigSaved(old, updated)
         if (old.apiProviderType == ApiProviderType.OPENAI_RESPONSES || old.apiProviderType == ApiProviderType.OPENAI_RESPONSES_GENERIC) {
             ClockProtocolStore.local(context)?.onSaved(old, updated)
@@ -889,6 +893,7 @@ class ModelConfigManager internal constructor(
     private fun requireCredentialSource(current: ModelConfigData, source: ModelConfigData) {
         require(current.id == source.id && current.apiProviderTypeId == source.apiProviderTypeId &&
             current.apiEndpoint == source.apiEndpoint && current.customHeaders == source.customHeaders &&
+            current.toolPkgAuthMethodId == source.toolPkgAuthMethodId && current.toolPkgGrantId == source.toolPkgGrantId &&
             current.apiKeys == source.apiKeys && current.modelOverrides == source.modelOverrides) { "Model connection changed during editing" }
     }
 
@@ -901,6 +906,13 @@ class ModelConfigManager internal constructor(
 
     internal suspend fun requireKeyEditorSource(source: ModelConfigData): ModelConfigData =
         requireModelConfig(source.id).also { requireCredentialSource(it, source) }
+
+    internal suspend fun updateToolPkgAccount(source: ModelConfigData, methodId: String, grantId: String?): ModelConfigData =
+        updateConfigInternal(source.id, requireExisting = true) { current ->
+            requireCredentialSource(current, source)
+            require(ApiProviderType.fromProviderTypeId(current.apiProviderTypeId) == null)
+            current.copy(toolPkgAuthMethodId = methodId, toolPkgGrantId = grantId)
+        }
 
     internal suspend fun updateApiKeys(source: ModelConfigData, apiKeys: List<ApiKeyInfo>): ModelConfigData =
         updateConfigInternal(source.id, requireExisting = true) {
@@ -1021,7 +1033,8 @@ class ModelConfigManager internal constructor(
     // 新建和复制都只写一次，不能先写入空模板再异步修改提供商或密钥。
     internal suspend fun createWorkspaceConfig(name: String, groupId: String?, providerId: String): String {
         val provider = ApiProviderType.fromProviderTypeId(providerId)
-        val endpoint = provider?.let(ApiProviderConfigs::getDefaultApiEndpoint).orEmpty()
+        val endpoint = if (provider == null) ToolPkgAiProviderRegistry.active.value[providerId.trim().lowercase()]?.extras?.defaultEndpoint.orEmpty()
+            else ApiProviderConfigs.getDefaultApiEndpoint(provider)
         return insertConfig(ModelConfigData(
             id = UUID.randomUUID().toString(), name = name, groupId = groupId,
             apiProviderType = provider ?: ApiProviderType.OTHER, apiProviderTypeId = providerId,
@@ -1036,7 +1049,7 @@ class ModelConfigManager internal constructor(
         val keys = source.apiKeys.map { key ->
             key.copy(id = UUID.randomUUID().toString(), usageCount = 0, lastUsed = 0, errorCount = 0)
         }
-        return insertConfig(source.copy(id = UUID.randomUUID().toString(), name = name, currentKeyIndex = 0).withApiKeys(keys))
+        return insertConfig(source.copy(id = UUID.randomUUID().toString(), name = name, currentKeyIndex = 0, toolPkgGrantId = null).withApiKeys(keys))
     }
 
     private suspend fun insertConfig(newConfig: ModelConfigData): String {
@@ -1302,7 +1315,9 @@ class ModelConfigManager internal constructor(
         }
 
         var retiredWalletId: String? = null
+        var retiredGrant: String? = null
         configDataStore.edit { preferences ->
+            retiredGrant = readConfig(preferences, configId).toolPkgGrantId
             retiredWalletId = preferences.remove(walletReadingKey(configId))
             // 删除配置记录 - 修复null赋值问题
             preferences.remove(stringPreferencesKey("config_${configId}"))
@@ -1310,6 +1325,7 @@ class ModelConfigManager internal constructor(
             preferences[CONFIG_LIST_KEY] = json.encodeToString(readConfigListFromPrefs(preferences).filterNot { it == configId })
         }
         removeRetiredWallet(retiredWalletId)
+        retiredGrant?.let { ToolPkgAccountStore.remove(context, configId, it) }
         ClockProtocolStore.local(context)?.clearProfile(configId)
         // 统计库故障不能回滚模型配置删除；历史用量在下次修复后仍可处理。
         try {
@@ -1902,7 +1918,7 @@ class ModelConfigManager internal constructor(
         val preferences = configDataStore.data.first()
         val backup = ModelConfigExport(
             groups = preferences[CONFIG_GROUPS_KEY]?.let { json.decodeFromString<List<ModelConfigGroup>>(it) }.orEmpty(),
-            configs = readConfigListFromPrefs(preferences).map { decodeStoredConfig(preferences, it) },
+            configs = readConfigListFromPrefs(preferences).map { decodeStoredConfig(preferences, it).copy(toolPkgGrantId = null) },
             subagent = subagents.configuration.first(),
             formatVersion = if (functions == null) 1 else MODEL_BACKUP_VERSION,
             functionalConfigs = functions?.functionConfigMappingWithIndexFlow?.first()?.mapKeys { it.key.name },
@@ -1983,6 +1999,7 @@ class ModelConfigManager internal constructor(
                                 ?.takeIf { it in validGroupIds }
                 val config = normalizeConfig(
                         ThinkingPresetSync.sync(rawConfig).copy(
+                        toolPkgGrantId = null,
                                 id = configId,
                                 name = configName,
                                 groupId = groupId

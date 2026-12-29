@@ -87,12 +87,9 @@ internal fun waifuToolContent(request: String?, result: String?): WaifuToolConte
         }
     }.orEmpty()
     val name = resolveToolDisplayNameForRender(rawName, proxyTarget)
-    val closed = result != null && ToolResultMarkup.isCompleteBlock(result)
-    val body = when {
-        result == null -> ""
-        closed -> ToolResultMarkup.contentFromBlock(result)
-        else -> result.substringAfter('>', "")
-    }
+    val completed = result?.let(ToolResultMarkup::contentFromBlockOrNull)
+    val closed = completed != null
+    val body = completed ?: result?.substringAfter('>', "").orEmpty()
     val status = if (closed) {
         ChatMarkupRegex.statusAttr.find(checkNotNull(result).substringBefore('>'))?.groupValues?.get(1) ?: "success"
     } else null

@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
@@ -50,10 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.sp
-import coil.compose.rememberAsyncImagePainter
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
-import com.ai.assistance.operit.ui.common.image.currentAppImageLoader
 
 /**
  * AUTO-GENERATED from Compose Material3/Foundation component bindings.
@@ -357,8 +353,7 @@ internal fun renderSpacerNode(
     Spacer(
         modifier =
             applyScopedCommonModifier(Modifier, props, modifierResolver)
-                .width(props.dp("width"))
-                .height(props.dp("height"))
+                .dslSize(props.dp("width"), props.dp("height"))
     )
 }
 
@@ -633,6 +628,9 @@ internal fun renderTextFieldNode(
                     )
                 }
             } else null,
+        enabled = props.bool("enabled", true),
+        keyboardOptions = composeDslKeyboardOptions(props),
+        keyboardActions = composeDslKeyboardActions(props) { id -> onAction(id, textFieldValue.text) },
         singleLine = props.bool("singleLine", false),
         minLines = props.int("minLines", 1),
         maxLines = props.int("maxLines", if (props.bool("singleLine", false)) 1 else Int.MAX_VALUE),
@@ -955,7 +953,7 @@ internal fun renderIconNode(
         contentDescription = null,
         tint = tint,
         modifier = if (size != null) {
-            applyScopedCommonModifier(Modifier, props, modifierResolver).width(size.dp).height(size.dp)
+            applyScopedCommonModifier(Modifier, props, modifierResolver).dslSize(size.dp, size.dp)
         } else {
             applyScopedCommonModifier(Modifier, props, modifierResolver)
         }
@@ -3372,17 +3370,14 @@ internal fun renderImageNode(
     modifierResolver: ComposeDslModifierResolver
 ) {
     val props = node.props
-    val imageModel = props.imageModelOrNull()
+    val imageSource = props.imageSourceOrNull()
     val alignment = props.boxAlignment("contentAlignment")
     val alpha = props.floatOrNull("alpha") ?: 1f
     val contentScale = props.contentScale("contentScale")
     val modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)
-    if (imageModel != null) {
+    if (imageSource != null) {
         androidx.compose.foundation.Image(
-            painter = rememberAsyncImagePainter(
-                model = imageModel,
-                imageLoader = currentAppImageLoader()
-            ),
+            painter = rememberToolPkgImagePainter(imageSource, props["animationKey"] as? String),
             contentDescription = props.stringOrNull("contentDescription"),
             modifier = modifier,
             alignment = alignment,

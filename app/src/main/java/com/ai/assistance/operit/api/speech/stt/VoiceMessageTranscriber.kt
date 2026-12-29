@@ -12,17 +12,18 @@ import kotlinx.coroutines.withTimeout
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import com.ai.assistance.operit.api.speech.audio.RecordedVoiceMessage
+import com.ai.assistance.operit.api.speech.audio.CapturedAudio
 import com.ai.assistance.operit.api.speech.audio.VoiceMessageRecorder
+import com.ai.assistance.operit.api.speech.audio.PcmWave
 
-internal suspend fun transcribeVoiceMessage(context: Context, recording: RecordedVoiceMessage): VoiceMessageData =
+internal suspend fun transcribeVoiceMessage(context: Context, recording: CapturedAudio): VoiceMessageData =
     withContext(Dispatchers.IO) {
-        val bytes = recording.file.length() - VoiceMessageRecorder.HEADER_SIZE
-        require(bytes in 2..(VoiceMessageRecorder.SAMPLE_RATE * 2L * 60))
+        val bytes = recording.file.length() - PcmWave.HEADER_SIZE
+        require(bytes in 2..(PcmWave.samplesFor(VoiceMessageRecorder.MAX_DURATION_MS) * PcmWave.BYTES_PER_SAMPLE))
         val pcm = ByteArray(bytes.toInt())
-        RandomAccessFile(recording.file, "r").use { input -> input.seek(44); input.readFully(pcm) }
+        RandomAccessFile(recording.file, "r").use { input -> input.seek(PcmWave.HEADER_SIZE.toLong()); input.readFully(pcm) }
         val input = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN)
-        val samples = FloatArray(pcm.size / 2) { input.short / 32768f }
+        val samples = FloatArray(pcm.size / PcmWave.BYTES_PER_SAMPLE) { input.short / 32768f }
         val service = SttServiceFactory.createSpeechService(context)
         val busyStates = setOf(
             com.ai.assistance.operit.api.speech.stt.SttService.RecognitionState.PREPARING,

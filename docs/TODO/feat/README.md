@@ -5,6 +5,8 @@
 [返回 TODO 总览](../README.md)
 
 ## 计划索引
+- [音频附件与统一输入菜单](audio-attachment/index.md)
+- [ToolPkg 二代兼容层：设计与验证基线](toolpkg-v2-compat/index.md)
 
 - [消息阅读、媒体预览与目录返回](message-media-experience/index.md)
 - [主题工作室命令与原生预览](theme-studio-commands/index.md)

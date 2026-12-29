@@ -6244,6 +6244,10 @@
     <string name="attachment_menu_direct_input">Entrada direta</string>
     <string name="attachment_menu_context_capabilities">Contexto e recursos</string>
     <string name="attachment_menu_tools">Habilidades e pacotes de ferramentas</string>
+    <string name="attachment_device_summary">Áudio · Tela · Avisos · Local</string>
+    <string name="attachment_record_audio">Gravar áudio</string>
+    <string name="attachment_record_description">Anexe até %1$d minutos de áudio</string>
+    <string name="attachment_record_limit">Limite atingido. Áudio adicionado ao rascunho.</string>
     <string name="attachment_menu_device_perception">Contexto do dispositivo em tempo real</string>
     <string name="attachment_menu_screen_description">Capturar a tela atual como imagem</string>
     <string name="attachment_menu_notifications_description">Ler as notificações atuais do dispositivo</string>
@@ -8249,6 +8253,7 @@
     <string name="pkg_delete_success">Arquivos da extensão excluídos</string>
 
     <string name="extension_interfaces">Interfaces</string>
+    <string name="extension_choose_interface">Escolha a tela que deseja abrir</string>
     <string name="extension_description_title">Descrição</string>
     <string name="extension_description_expand">Ler mais</string>
     <string name="extension_description_collapse">Mostrar menos</string>
@@ -8280,6 +8285,11 @@
     <string name="extension_detail_entry">Ponto de entrada</string>
     <string name="extension_detail_path">Caminho</string>
     <string name="extension_detail_market_entry">Item do mercado</string>
+    <string name="extension_detail_suspended">Suspenso</string>
+    <string name="extension_suspended_by">Suspenso por: %1$s</string>
+    <string name="extension_blocked_by">Dependências obrigatórias suspensas: %1$s</string>
+    <string name="extension_suspends">Alvos de suspensão declarados: %1$s</string>
+    <string name="extension_native_version">Provedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Ativado</string>
     <string name="extension_detail_disabled">Desativado</string>
     <string name="extension_detail_other_versions">Outras versões</string>

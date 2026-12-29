@@ -4,19 +4,20 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
     return """
         $script
 
-        (function() {
+        ;(function() {
             function __operit_is_promise(__value) {
                 return !!(__value && typeof __value.then === 'function');
             }
 
-            function __operit_wrap_compose_response(__bundle, __tree, __actionResult) {
+            function __operit_wrap_compose_response(__bundle, __tree, __actionResult, __snapshot) {
+                __bundle.requireActive();
                 var __response = {
                     state: __bundle.state,
                     memo: __bundle.memo
                 };
                 if (typeof __tree !== 'undefined') {
                     __response.tree = __tree;
-                    __response.__composeActions = __bundle.getActionSnapshot();
+                    __response.__composeActions = __snapshot || __bundle.getActionSnapshot();
                 }
                 if (typeof __actionResult !== 'undefined') {
                     __response.actionResult = __actionResult;
@@ -25,20 +26,38 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
             }
 
             function __operit_build_compose_response(__bundle, __entry, __actionResult) {
-                var __tree = __entry(__bundle.ctx);
+                var __tree = __bundle.render(__entry);
                 if (__operit_is_promise(__tree)) {
+                    // 异步页面按开始渲染的顺序编号，晚返回的旧树不能冒充最新一帧。
+                    var __snapshot = __bundle.hasEffects ? __bundle.getActionSnapshot() : null;
                     return __tree.then(function(__resolvedTree) {
                         return __operit_wrap_compose_response(
                             __bundle,
                             __resolvedTree,
-                            __actionResult
+                            __actionResult,
+                            __snapshot
                         );
                     });
                 }
                 return __operit_wrap_compose_response(__bundle, __tree, __actionResult);
             }
 
-            function __operitResolveComposeEntry() {
+            function __operitResolveComposeEntry(options) {
+                // 明确登记的入口只能来自当前模块。页面名不是路由 id，找不到时要报告原始错误。
+                var spec = options.moduleSpec;
+                if (spec && Object.prototype.hasOwnProperty.call(spec, 'screenExport')) {
+                    var name = spec.screenExport;
+                    if (typeof name !== 'string' || !name.trim() || name !== name.trim() || name.startsWith('__operit_')) {
+                        throw new Error('Invalid compose_dsl screen export');
+                    }
+                    var namespace = typeof module !== 'undefined' && module && module.exports;
+                    if (name === 'default' && typeof namespace === 'function') return namespace;
+                    if (namespace && Object.prototype.hasOwnProperty.call(namespace, name) &&
+                        typeof namespace[name] === 'function') {
+                        return namespace[name];
+                    }
+                    throw new Error('compose_dsl entry not found: ' + spec.screen + ' export ' + name);
+                }
                 try {
                     if (typeof module !== 'undefined' && module && module.exports) {
                         if (typeof module.exports.default === 'function') {
@@ -70,6 +89,13 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 return null;
             }
 
+            function __operit_dispose_compose_dsl() {
+                var bundle = globalThis.__operit_compose_bundle;
+                if (!bundle) return;
+                globalThis.__operit_compose_bundle = null;
+                globalThis.__operit_compose_entry = null;
+                bundle.dispose();
+            }
             function __operit_render_compose_dsl(__runtimeOptions) {
                 if (typeof OperitComposeDslRuntime === 'undefined') {
                     throw new Error('OperitComposeDslRuntime bridge is not initialized');
@@ -88,7 +114,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     __options.__operit_call_runtime = __activeCallRuntime;
                 }
                 var __bundle = OperitComposeDslRuntime.createContext(__options);
-                var __entry = __operitResolveComposeEntry();
+                var __entry = __operitResolveComposeEntry(__options);
                 if (typeof __entry !== 'function') {
                     throw new Error(
                         'compose_dsl entry function not found, expected default export or Screen function'
@@ -97,9 +123,31 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 if (__activeCallRuntime && typeof __bundle.setCallRuntime === 'function') {
                     __bundle.setCallRuntime(__activeCallRuntime);
                 }
+                var previous = __root.__operit_compose_bundle;
+                if (previous && previous.hasEffects) {
+                    if (__bundle.hasEffects && __root.__operit_compose_entry === __entry &&
+                        previous.executionContextKey === __bundle.executionContextKey &&
+                        previous.sessionId === String(__options.__operit_compose_session_id || '')) {
+                        return __operit_rerender_compose_dsl(__options);
+                    }
+                    __operit_dispose_compose_dsl();
+                }
+                __bundle.sessionId = String(__options.__operit_compose_session_id || '');
                 __root.__operit_compose_bundle = __bundle;
                 __root.__operit_compose_entry = __entry;
-                return __operit_build_compose_response(__bundle, __entry);
+                function failMount(error) {
+                    if (__bundle.hasEffects && __root.__operit_compose_bundle === __bundle) {
+                        try { __operit_dispose_compose_dsl(); }
+                        catch (cleanupError) { console.error('compose_dsl cleanup failed:', cleanupError); }
+                    }
+                    throw error;
+                }
+                try {
+                    var response = __operit_build_compose_response(__bundle, __entry);
+                    return __operit_is_promise(response) ? response.catch(failMount) : response;
+                } catch (error) {
+                    return failMount(error);
+                }
             }
 
             function __operit_rerender_compose_dsl(__runtimeOptions) {
@@ -187,11 +235,13 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 }
 
                 var __actionSettled = false;
+                var __finalizing = false;
                 var __intermediateRenderQueued = false;
                 var __intermediateRenderInFlight = false;
                 var __unsubscribeStateChange = null;
 
                 function __operit_finalize_action() {
+                    if (__actionSettled) return;
                     __actionSettled = true;
                     if (typeof __unsubscribeStateChange === 'function') {
                         try {
@@ -200,17 +250,18 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                         }
                         __unsubscribeStateChange = null;
                     }
+                    __bundle.endCommand(__noRender);
                 }
 
                 function __operit_render_and_send_intermediate() {
-                    if (__actionSettled) {
+                    if (__actionSettled || __finalizing || __root.__operit_compose_bundle !== __bundle) {
                         return null;
                     }
                     try {
                         var __intermediateResponse = __operit_build_compose_response(__bundle, __entry);
                         if (__operit_is_promise(__intermediateResponse)) {
                             return __intermediateResponse.then(function(__resolvedIntermediate) {
-                                if (!__actionSettled) {
+                                if (!__actionSettled && !__finalizing) {
                                     __operit_send_intermediate_result(__resolvedIntermediate);
                                 }
                             });
@@ -279,6 +330,8 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                 }
 
                 function __operit_build_final_response(__actionResult) {
+                    // 二代动作开始交付终态后不再发送可能乱序的中间树。
+                    __finalizing = __bundle.hasEffects;
                     return __operit_flush_state_changes().then(function() {
                         if (__noRender) {
                             return __operit_wrap_compose_response(
@@ -295,6 +348,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     });
                 }
 
+                __bundle.beginCommand();
                 if (typeof __bundle.subscribeStateChange === 'function') {
                     if (!__noRender) {
                         __unsubscribeStateChange = __bundle.subscribeStateChange(function() {
@@ -310,25 +364,21 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     __operit_finalize_action();
                     throw __actionError;
                 }
-                if (__maybePromise && typeof __maybePromise.then === 'function') {
-                    if (!__noRender) {
-                        // For async actions, schedule a render checkpoint immediately.
-                        // Additional state updates during await phases are pushed by state-change listeners.
-                        __operit_schedule_intermediate_render();
-                    }
-                    return __maybePromise.then(function(__resolvedActionResult) {
-                        return __operit_build_final_response(__resolvedActionResult).then(function(__finalResponse) {
-                            __operit_finalize_action();
-                            return __finalResponse;
-                        });
-                    }, function(__actionError) {
-                        __operit_finalize_action();
-                        throw __actionError;
-                    });
+                if (__operit_is_promise(__maybePromise) && !__noRender) {
+                    // 异步动作等待期间仍交付可见进度。
+                    __operit_schedule_intermediate_render();
                 }
-                return __operit_build_final_response(__maybePromise).then(function(__finalResponse) {
+                // 终态渲染也可能抛错，成功与失败都必须解除动作监听。
+                var result = __operit_is_promise(__maybePromise)
+                    ? Promise.resolve(__maybePromise).then(__operit_build_final_response)
+                    : __operit_build_final_response(__maybePromise);
+                return result.then(function(response) {
                     __operit_finalize_action();
-                    return __finalResponse;
+                    __bundle.requireActive();
+                    return response;
+                }, function(error) {
+                    __operit_finalize_action();
+                    throw error;
                 });
             }
 
@@ -347,6 +397,7 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
             var __root = typeof globalThis !== 'undefined'
                 ? globalThis
                 : (typeof window !== 'undefined' ? window : this);
+            __root.__operit_dispose_compose_dsl = __operit_dispose_compose_dsl;
             __root.__operit_render_compose_dsl = __operit_render_compose_dsl;
             __root.__operit_rerender_compose_dsl = __operit_rerender_compose_dsl;
             __root.__operit_dispatch_compose_dsl_action =

@@ -24,7 +24,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentSelector
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentExtraSettingsPopup
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentModelSelectorPopup
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.agentInputPopupContainerColor
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.inputPopupContainerColor
 import com.ai.assistance.operit.core.tools.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import kotlinx.coroutines.flow.first
@@ -39,7 +39,7 @@ internal fun StudioSamplePopup(id: String) = StudioPopupContent(id, true)
 @Composable
 private fun StudioPopupContent(id: String, isolated: Boolean) {
     val snapshot = LocalThemePreferenceSnapshot.current
-    val color = agentInputPopupContainerColor(
+    val color = inputPopupContainerColor(
         hasBackgroundImage = snapshot.values.requiredBoolean("use_background_image"),
         chatInputTransparent = snapshot.chatInputTransparent,
         chatInputOpacity = snapshot.values.float(ThemeTransparencyPreferences.INPUT),
@@ -47,7 +47,7 @@ private fun StudioPopupContent(id: String, isolated: Boolean) {
     when (id) {
         "attachmentMenu" -> AttachmentSelector(
             menuMotion = rememberComposerMenuMotion(expanded = true, initiallyExpanded = true),
-            placement = AttachmentMenuPlacement.Popup(color, embedded = true),
+            placement = AttachmentMenuPlacement(color, embedded = true),
             onContinueGeneration = {},
             continueGenerationEnabled = false,
             onAttachImage = {},

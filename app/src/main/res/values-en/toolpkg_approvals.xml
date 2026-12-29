@@ -1,0 +1,7 @@
+<resources>
+    <string name="toolpkg_approval_consent">Allow %1$s to view pending chat tool arguments and approve or deny requests while enabled? Only grant this to trusted plugins. Disabling the plugin revokes access.</string>
+    <string name="toolpkg_camera_active">Sharing camera with %1$s</string>
+    <string name="toolpkg_camera_start">Share camera with %1$s</string>
+    <string name="toolpkg_camera_stop">Stop sharing</string>
+    <string name="toolpkg_audio_consent">Allow %1$s to use the microphone while this window stays visible? Each recording lasts at most 20 seconds. Hiding or closing the window revokes access.</string>
+</resources>

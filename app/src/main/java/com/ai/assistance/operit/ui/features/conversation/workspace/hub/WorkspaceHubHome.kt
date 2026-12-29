@@ -36,6 +36,7 @@ import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 /** 上方管理工作区，中间按实际产出显示，终端和浏览器并列展示真实会话。 */
 @Composable
 internal fun WorkspaceHubHome(
+    pluginContent: @Composable () -> Unit = {},
     currentChat: ChatHistory?, sessions: List<TerminalSessionData>, browserTabs: List<WebSessionBrowserTab>, outputPath: String?,
     onOpenWorkspace: () -> Unit, onCreateWorkspace: () -> Unit, onSelectWorkspace: () -> Unit,
     onOpenChanges: () -> Unit, onOpenOutputs: () -> Unit,
@@ -80,6 +81,7 @@ internal fun WorkspaceHubHome(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
             }
         }
+        if (workspace != null) pluginContent()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 WorkbenchGroupHeader(Icons.Default.Terminal, stringResource(R.string.workspace_hub_terminal_work), stringResource(R.string.workspace_terminal_new), onNewTerminal)

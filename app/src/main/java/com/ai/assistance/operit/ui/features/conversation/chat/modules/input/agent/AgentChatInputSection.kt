@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent
 
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgInputMenu
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+
 import com.ai.assistance.operit.ui.common.rememberLightTap
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ChatModelHint
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
@@ -165,6 +169,8 @@ import com.ai.assistance.operit.ui.common.animations.SimpleAnimatedVisibility
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentChip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentMenuPlacement
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentSelector
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.inputPopupContainerColor
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberAttachmentStrip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.FullscreenInputDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
@@ -704,7 +710,7 @@ internal fun AgentChatInputContent(
         else -> 1f
     }
     val inputContainerColor = themeScriptFill("composer", inputBaseColor, inputDecorationOpacity)
-    val popupContainerColor = agentInputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity)
+    val popupContainerColor = inputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity)
     val queueContainerColor =
         when {
             hasTransparentBackground -> MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
@@ -944,6 +950,7 @@ internal fun AgentChatInputContent(
 
             if (attachments.isNotEmpty()) {
                 LazyRow(
+                    state = rememberAttachmentStrip(attachments),
                     modifier =
                         Modifier.fillMaxWidth()
                             .padding(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 6.dp),
@@ -1623,7 +1630,8 @@ internal fun AgentChatInputContent(
 
             AttachmentSelector(
                 menuMotion = attachmentMenu,
-                placement = AttachmentMenuPlacement.Popup(popupContainerColor),
+                onRecordAudio = runtime.onRecordAudio,
+                placement = AttachmentMenuPlacement(popupContainerColor),
                 onContinueGeneration = onContinueGeneration,
                 continueGenerationEnabled = continueGenerationEnabled && !isProcessing,
                 onAttachImage = { filePath -> onAttachmentRequest(filePath) },
@@ -2301,6 +2309,7 @@ internal fun AgentExtraSettingsPopup(
                         )
                     }
 
+                    ToolPkgInputMenu(currentChatId, sections = false, dismiss = onDismiss)
                     AgentToolsPermissionGroupItem(
                         enableTools = enableTools,
                         permissionLevel = permissionLevel,
@@ -2327,10 +2336,13 @@ internal fun AgentExtraSettingsPopup(
                         },
                     )
 
-                    if (pluginInputMenuToggles.isNotEmpty()) {
+                    val sections = LocalToolPkgHosts.current[ToolPkgNavigationHost.INPUT_MENU_SECTIONS]
+                    if (pluginInputMenuToggles.isNotEmpty() || sections.isNotEmpty()) {
                         var showPluginDropdown by remember { mutableStateOf(false) }
                         AgentPluginSettingsGroupItem(
                             toggles = pluginInputMenuToggles,
+                            dismiss = onDismiss,
+                            currentChatId = currentChatId,
                             expanded = showPluginDropdown,
                             onExpandedChange = { showPluginDropdown = it },
                             onToggleInfoClick = { title, description -> infoPopupContent = title to description },
@@ -2635,6 +2647,8 @@ private fun AgentToolsPermissionGroupItem(
 
 @Composable
 private fun AgentPluginSettingsGroupItem(
+    dismiss: () -> Unit,
+    currentChatId: String?,
     toggles: List<InputMenuToggleDefinition>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -2642,7 +2656,7 @@ private fun AgentPluginSettingsGroupItem(
     onInfoClick: () -> Unit,
 ) {
     val enabledCount = toggles.count { it.isChecked }
-    val valueText = "${enabledCount}/${toggles.size}"
+    val valueText = if (toggles.isEmpty()) "" else "${enabledCount}/${toggles.size}"
 
     AgentSettingsGroupHeader(
         title = stringResource(R.string.agent_menu_plugins),
@@ -2661,6 +2675,7 @@ private fun AgentPluginSettingsGroupItem(
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                     .padding(horizontal = 12.dp),
         ) {
+            ToolPkgInputMenu(currentChatId, sections = true, dismiss = dismiss)
             toggles.forEach { toggle ->
                 AgentInputMenuToggleSettingItem(
                     toggle = toggle,

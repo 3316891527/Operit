@@ -1,14 +1,20 @@
 package com.ai.assistance.operit.core.tools.packTool.loader
 
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
 import com.ai.assistance.operit.core.tools.ToolPackage
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgSubpackageRuntime
 
 internal data class ToolPkgLoadOrderResult(
-    val orderedContainers: List<ToolPkgContainerRuntime>,
-    val failures: Map<String, String>
-)
+    val qualifiedContainers: List<ToolPkgContainerRuntime>,
+    val failures: Map<String, String>,
+    val suspensions: Map<String, ToolPkgSuspension>,
+    val effectiveNames: Set<String>,
+) {
+    val orderedContainers = qualifiedContainers.filter { it.packageName in effectiveNames }
+    val active = orderedContainers.associateBy { it.packageName }
+}
 
 internal object ToolPkgLoadOrderResolver {
     private sealed interface PackageReference {
@@ -34,7 +40,9 @@ internal object ToolPkgLoadOrderResolver {
         containers: Collection<ToolPkgContainerRuntime>,
         availablePackages: Map<String, ToolPackage>,
         enabledPackageNames: Collection<String>,
-        preferredOrder: List<String>
+        preferredOrder: List<String>,
+        native: ToolPkgNativeDependencies = ToolPkgNativeDependencies(),
+        updating: Set<String> = emptySet(),
     ): ToolPkgLoadOrderResult {
         val availableByKey = linkedMapOf<String, ToolPackage>()
         availablePackages.forEach { (packageName, packageValue) ->
@@ -55,6 +63,8 @@ internal object ToolPkgLoadOrderResolver {
             .filter(String::isNotBlank)
             .map(String::lowercase)
             .toSet()
+        // 原生 ID 一旦登记就不能再由外部容器或子包占用；冲突不能取决于扫描顺序。
+        val conflicts = containers.filter(native::conflictsWith).associate { it.packageName to "ToolPkg '${it.packageName}' conflicts with a native dependency" }
         val selectedContainers = containers.filter { container ->
             enabledKeys.contains(container.packageName.lowercase()) ||
                 container.subpackages.any { subpackage ->
@@ -62,13 +72,14 @@ internal object ToolPkgLoadOrderResolver {
                 }
         }
         val selectedByKey = selectedContainers.associateBy { it.packageName.lowercase() }
-        val failures = linkedMapOf<String, String>()
+        val failures = LinkedHashMap(conflicts)
 
         fun resolveReference(requirement: ToolPkgManifestRequirement): PackageReference? {
             val normalized = requirement.id.trim()
             if (normalized.isBlank()) {
                 return null
             }
+            if (native.reserves(normalized)) return null
             containerByReference[normalized.lowercase()]?.let { container ->
                 return PackageReference.Container(
                     packageName = container.packageName,
@@ -92,8 +103,10 @@ internal object ToolPkgLoadOrderResolver {
             return null
         }
 
+        val unavailable = updating.toMutableSet()
         val edges = selectedContainers.associate { it.packageName to linkedSetOf<String>() }.toMutableMap()
 
+        val nativeEdges = linkedMapOf<String, MutableSet<String>>()
         fun addEdge(before: String, after: String) {
             edges.getValue(before).add(after)
         }
@@ -118,19 +131,29 @@ internal object ToolPkgLoadOrderResolver {
         }
 
         selectedContainers.forEach { container ->
-            container.requires.forEach { requirement ->
+            container.requires.forEach dependency@{ requirement ->
+                if (native.reserves(requirement.id)) {
+                    try {
+                        val provider = native.validate(container, requirement)
+                        nativeEdges.getOrPut(provider.id) { linkedSetOf() }.add(container.packageName)
+                    } catch (error: IllegalArgumentException) {
+                        failures[container.packageName] = "ToolPkg '${container.packageName}': ${error.message}"
+                    }
+                    return@dependency
+                }
                 val target = resolveReference(requirement)
                 if (target == null) {
                     failures[container.packageName] =
                         "ToolPkg '${container.packageName}' requires ${requirementLabel(requirement)}, but that package is not available."
-                    return@forEach
+                    return@dependency
                 }
 
+                if (target.packageName in updating) unavailable.add(container.packageName)
                 val versionFailure = requirement.targetVersionFailure(target.version)
                 if (versionFailure != null) {
                     failures[container.packageName] =
                         "ToolPkg '${container.packageName}' requires ${requirementLabel(requirement)}, but $versionFailure."
-                    return@forEach
+                    return@dependency
                 }
 
                 if (
@@ -139,7 +162,7 @@ internal object ToolPkgLoadOrderResolver {
                 ) {
                     failures[container.packageName] =
                         "ToolPkg '${container.packageName}' cannot require itself."
-                    return@forEach
+                    return@dependency
                 }
 
                 when (target) {
@@ -165,27 +188,18 @@ internal object ToolPkgLoadOrderResolver {
             }
         }
 
-        var changed: Boolean
-        do {
-            changed = false
-            selectedContainers.forEach { container ->
-                if (failures.containsKey(container.packageName)) {
-                    return@forEach
-                }
-                val invalidRequiredContainer = container.requires.firstOrNull { requirement ->
-                    val target = resolveReference(requirement)
-                    target?.containerPackageName?.let { containerName ->
-                        failures.containsKey(containerName)
-                    } == true
-                }
-                if (invalidRequiredContainer != null) {
-                    failures[container.packageName] =
-                        "ToolPkg '${container.packageName}' requires ${requirementLabel(invalidRequiredContainer)}, which cannot be loaded."
-                    changed = true
-                }
+        // 资格错误与临时挂起分开传播。失效链不随包扫描顺序反复遍历整张图。
+        val invalid = ArrayDeque(failures.keys)
+        while (invalid.isNotEmpty()) {
+            val failed = invalid.removeFirst()
+            for (child in edges[failed].orEmpty()) {
+                if (child in failures) continue
+                val container = selectedByKey.getValue(child.lowercase())
+                val requirement = container.requires.first { resolveReference(it)?.containerPackageName == failed }
+                failures[child] = "ToolPkg '$child' requires ${requirementLabel(requirement)}, which cannot be loaded."
+                invalid.addLast(child)
             }
-        } while (changed)
-
+        }
         val preferredOrderIndex = preferredOrder.map(String::trim)
             .filter(String::isNotBlank)
             .map(String::lowercase)
@@ -211,18 +225,21 @@ internal object ToolPkgLoadOrderResolver {
 
         val pending = validNames.toMutableSet()
         val orderedNames = mutableListOf<String>()
-        while (pending.isNotEmpty()) {
-            val next = pending
-                .filter { indegree.getValue(it) == 0 }
-                .minWithOrNull(comparator)
-                ?: break
+        val ready = java.util.PriorityQueue(comparator)
+        validNames.filterTo(ready) { indegree.getValue(it) == 0 }
+        while (ready.isNotEmpty()) {
+            val next = ready.remove()
             pending.remove(next)
             orderedNames += next
-            edges[next].orEmpty().filter(pending::contains).forEach { after ->
-                indegree[after] = indegree.getValue(after) - 1
+            // 替换期间阻止旧脚本及依赖方运行，不提前撤销旧包声明的挂起规则。
+            for (after in edges[next].orEmpty()) {
+                if (after !in pending) continue
+                if (next in unavailable) unavailable.add(after)
+                val remaining = indegree.getValue(after) - 1
+                indegree[after] = remaining
+                if (remaining == 0) ready.add(after)
             }
         }
-
         if (pending.isNotEmpty()) {
             val cycleDescription = pending.toList().sortedWith(comparator).joinToString(", ")
             pending.forEach { packageName ->
@@ -232,9 +249,21 @@ internal object ToolPkgLoadOrderResolver {
         }
 
         val containersByName = selectedContainers.associateBy { it.packageName }
-        return ToolPkgLoadOrderResult(
-            orderedContainers = orderedNames.mapNotNull(containersByName::get),
-            failures = failures
-        )
+        val qualified = orderedNames.map(containersByName::getValue)
+        val suspensions = resolveToolPkgSuspensions(qualified, edges + nativeEdges, native.ids)
+        val effective = enabledPackageNames.filterNotTo(linkedSetOf()) { it in updating || native.reserves(it) }
+        val excluded = hashSetOf<String>()
+        // 保留普通脚本的启用状态。容器失去资格时，其已选中的子包也必须立即退出运行集。
+        for (container in selectedContainers) {
+            val name = container.packageName
+            if (name in failures || name in suspensions || name in unavailable) {
+                excluded.add(name.lowercase())
+                container.subpackages.forEach { excluded.add(it.packageName.lowercase()) }
+            } else {
+                effective.add(name)
+            }
+        }
+        effective.removeAll { it.trim().lowercase() in excluded }
+        return ToolPkgLoadOrderResult(qualified, failures, suspensions, effective.toSet())
     }
 }

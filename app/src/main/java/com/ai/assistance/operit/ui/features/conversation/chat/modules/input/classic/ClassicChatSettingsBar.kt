@@ -1,4 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.classic
+
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgInputMenu
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
 import com.ai.assistance.operit.ui.common.rememberLightTap
 import com.ai.assistance.operit.ui.theme.script.rememberComposerMenuMotion
 import androidx.compose.ui.layout.onSizeChanged
@@ -408,6 +412,7 @@ internal fun ClassicChatSettingsBar(
                     icon = Icons.Outlined.DataObject, expanded = false, opensPage = true,
                     onExpandedChange = { tick(); panel = ClassicPanel.SettingsModel },
                 ) {}
+                ToolPkgInputMenu(currentChatId, sections = false) { panel = null }
                 ClassicSettingsFoldSection(
                     title = stringResource(R.string.agent_menu_tools),
                     value = toolPermissionText,
@@ -435,15 +440,17 @@ internal fun ClassicChatSettingsBar(
                         )
                     }
                 }
-                if (pluginToggles.isNotEmpty()) {
+                val sections = LocalToolPkgHosts.current[ToolPkgNavigationHost.INPUT_MENU_SECTIONS]
+                if (pluginToggles.isNotEmpty() || sections.isNotEmpty()) {
                     var expanded by remember { mutableStateOf(false) }
                     ClassicSettingsFoldSection(
                         title = stringResource(R.string.agent_menu_plugins),
-                        value = "${pluginToggles.count { it.isChecked }}/${pluginToggles.size}",
+                        value = if (pluginToggles.isEmpty()) "" else "${pluginToggles.count { it.isChecked }}/${pluginToggles.size}",
                         icon = Icons.Outlined.Hub,
                         expanded = expanded,
                         onExpandedChange = { expanded = it },
                     ) {
+                        ToolPkgInputMenu(currentChatId, sections = true) { panel = null }
                         pluginToggles.forEach { toggle ->
                             InputMenuToggleSettingItem(
                                 toggle = toggle,

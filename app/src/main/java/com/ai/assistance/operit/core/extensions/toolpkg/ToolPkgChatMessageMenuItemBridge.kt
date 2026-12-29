@@ -79,6 +79,7 @@ internal object ToolPkgChatMessageMenuItemBridge : ChatMessageMenuItemPlugin {
                             item.dialog?.let { dialog ->
                                 ToolPkgChatMessageMenuDialogRegistration(
                                     screenPath = dialog.screen,
+                                    screenExport = dialog.screenExport,
                                     title = dialog.title
                                 )
                             }
@@ -169,7 +170,8 @@ internal object ToolPkgChatMessageMenuItemBridge : ChatMessageMenuItemPlugin {
                 "toolPkgId" to item.containerPackageName,
                 "menuItemId" to item.itemId
             )
-        moduleSpec.putAll(dialogMap["moduleSpec"].asPlainMap())
+        moduleSpec.putAll(dialogMap["moduleSpec"].asPlainMap() - "screenExport")
+        registeredDialog.screenExport?.let { moduleSpec["screenExport"] = it }
 
         val resultTitle = dialogMap["title"]?.toString()?.trim().orEmpty()
         val registeredTitle = registeredDialog.title.resolve(context).trim()

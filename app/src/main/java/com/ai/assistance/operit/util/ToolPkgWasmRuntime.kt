@@ -105,5 +105,7 @@ internal object ToolPkgWasmNative {
         argBits: LongArray
     ): String
 
+    external fun transfer(handle: Long, memoryName: String, offset: Long, bytes: ByteArray, write: Boolean)
+
     external fun close(handle: Long)
 }

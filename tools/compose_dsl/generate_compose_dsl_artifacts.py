@@ -826,17 +826,14 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                 modifierResolver: ComposeDslModifierResolver
             ) {
                 val props = node.props
-                val imageModel = props.imageModelOrNull()
+                val imageSource = props.imageSourceOrNull()
                 val alignment = props.boxAlignment("contentAlignment")
                 val alpha = props.floatOrNull("alpha") ?: 1f
                 val contentScale = props.contentScale("contentScale")
                 val modifier = applyScopedCommonModifier(Modifier, props, modifierResolver)
-                if (imageModel != null) {
+                if (imageSource != null) {
                     androidx.compose.foundation.Image(
-                        painter = rememberAsyncImagePainter(
-                            model = imageModel,
-                            imageLoader = currentAppImageLoader()
-                        ),
+                        painter = rememberToolPkgImagePainter(imageSource, props["animationKey"] as? String),
                         contentDescription = props.stringOrNull("contentDescription"),
                         modifier = modifier,
                         alignment = alignment,
@@ -908,8 +905,7 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                 Spacer(
                     modifier =
                         applyScopedCommonModifier(Modifier, props, modifierResolver)
-                            .width(props.dp("width"))
-                            .height(props.dp("height"))
+                            .dslSize(props.dp("width"), props.dp("height"))
                 )
             }
             """
@@ -1257,6 +1253,9 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                                 )
                             }
                         } else null,
+                    enabled = props.bool("enabled", true),
+                    keyboardOptions = composeDslKeyboardOptions(props),
+                    keyboardActions = composeDslKeyboardActions(props) { id -> onAction(id, textFieldValue.text) },
                     singleLine = props.bool("singleLine", false),
                     minLines = props.int("minLines", 1),
                     maxLines = props.int("maxLines", if (props.bool("singleLine", false)) 1 else Int.MAX_VALUE),
@@ -1436,7 +1435,7 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                     contentDescription = null,
                     tint = tint,
                     modifier = if (size != null) {
-                        applyScopedCommonModifier(Modifier, props, modifierResolver).width(size.dp).height(size.dp)
+                        applyScopedCommonModifier(Modifier, props, modifierResolver).dslSize(size.dp, size.dp)
                     } else {
                         applyScopedCommonModifier(Modifier, props, modifierResolver)
                     }

@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.services.core
 import com.ai.assistance.operit.data.config.model.atBinding
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgV2ChatHooks
 import com.ai.assistance.operit.core.chat.tools.timing.ToolTimingState
 import com.ai.assistance.operit.core.chat.voice.VoiceAnalysis
 import com.ai.assistance.operit.core.chat.voice.VoiceMessageMarkup
@@ -1063,7 +1064,7 @@ class MessageProcessingDelegate(
                     // 1. 使用 AIMessageManager 构建最终消息
                     val buildUserMessageStartTime = messageTimingNow()
                     // 手动续写不能通过钩子或工作区标签合成用户输入。
-                    val finalMessageContent = sendMode.buildMessageContent(prebuiltMessageContent) {
+                    var finalMessageContent = sendMode.buildMessageContent(prebuiltMessageContent) {
                         AIMessageManager.buildUserMessageContent(
                             context = context,
                             messageText = messageText,
@@ -1114,6 +1115,11 @@ class MessageProcessingDelegate(
                             }
                     )
 
+                    // 在第一次保存前且只转换一次；后续统计更新和实际请求沿用相同内容。
+                    if (shouldAddUserMessageToChat && chatId != null && ToolPkgV2ChatHooks.hasTransforms) {
+                        userMessage = ToolPkgV2ChatHooks.beforePersist(chatId, userMessage)
+                        finalMessageContent = userMessage.content
+                    }
                     // 在消息发送期间临时挂载 workspace hook，结束后卸载
                     if (!workspacePath.isNullOrBlank()) {
                         val attachWorkspaceHookStartTime = messageTimingNow()
@@ -1174,6 +1180,7 @@ class MessageProcessingDelegate(
                     }
 
                     lateinit var aiMessage: ChatMessage
+                    var observation: ToolPkgV2ChatHooks.Observation? = null
                     val activeChatId = chatId
                     var serviceForTurnComplete: EnhancedAIService? = null
                     var shouldNotifyTurnComplete = false
@@ -1265,6 +1272,10 @@ class MessageProcessingDelegate(
                                         AppLogger.d(TAG, "取消回合不执行消息收尾: chatId=$activeChatId")
                                         false
                                     }
+                                if (shouldNotifyTurnComplete && !sendCancelled && !chatRuntime.cancellationInProgress) {
+                                    toolResponseStart?.completedMessage = aiMessage.copy(contentStream = null)
+                                    observation?.end(aiMessage.content)
+                                }
                                 logMessageTiming(
                                     stage = "delegate.finalizeMessage",
                                     startTimeMs = finalizeMessageStartTime,
@@ -1315,6 +1326,7 @@ class MessageProcessingDelegate(
                                 finalInputStateAfterSend = reportTurnFailure(error.message.orEmpty(), error)
                                 throw error
                             } finally {
+                                observation?.end(null)
                                 // 终态保存失败也必须释放运行态；错误只由本轮的统一入口发布一次。
                                 cleanupRuntimeAfterSend(chatId, chatRuntime, turnId)
                                 if (chatRuntime.activeTurnId == turnId) {
@@ -1611,7 +1623,11 @@ class MessageProcessingDelegate(
                         // AIMessageManager 已返回可重放的共享流，这里直接复用，避免在 viewModelScope 上再包一层。
                         val sharedCharStream = responseStream
                         chatRuntime.responseStream = sharedCharStream
-                        toolResponseStart?.publish(activeChatId, turnId, sharedCharStream)
+                        toolResponseStart?.apply {
+                            messageTimestamp = aiMessageTimestamp
+                            userTimestamp = userMessage.timestamp.takeIf { userMessageAdded }
+                            publish(activeChatId, turnId, sharedCharStream)
+                        }
                         if (effectivePersistTurn && !isWaifuModeEnabled) {
                             steering.steeredTranscript.attachSource(sharedCharStream, coroutineScope)
                         }
@@ -1627,6 +1643,7 @@ class MessageProcessingDelegate(
                             toolTimingState = toolTimingState,
                         )
                         if (effectivePersistTurn && chatId != null) {
+                            observation = ToolPkgV2ChatHooks.observe(chatId, aiMessage.timestamp, aiMessage.selectedVariantIndex)
                             chatRuntime.activeStreamingTurn =
                                 ActiveStreamingTurn(
                                     message = aiMessage,
@@ -1908,6 +1925,7 @@ class MessageProcessingDelegate(
                                                                     content.toString(), revisionTracker.rawContentLength, revisionCount,
                                                                 )
                                                                 aiMessage.content = snapshot.content
+                                                                observation?.snapshot(revision = true) { snapshot.content }
                                                                 // 投递与文本及修订持同一把锁，旧版本不能晚到并覆盖新 pending。
                                                                 if (claimStreamingSnapshot()) snapshotWriter.submit(snapshot)
                                                             }
@@ -1945,6 +1963,7 @@ class MessageProcessingDelegate(
                                                 }
                                                 revisionMutex.withLock {
                                                     val liveContent = revisionTracker.append(chunk)
+                                                    observation?.snapshot { liveContent.toString() }
                                                     // 先领取保存间隔再生成全文，文本收集不等待解析或数据库。
                                                     if (claimStreamingSnapshot()) {
                                                         val snapshot = StreamingMessageSnapshot(
@@ -2104,6 +2123,7 @@ class MessageProcessingDelegate(
             }
         chatRuntime.sendJob = sendJob
         sendJob.invokeOnCompletion { failure ->
+            toolResponseStart?.finish()
             toolResponseStart?.fail(failure?.message ?: "Message send ended before the response stream was opened")
             if (failure != null) {
                 toolBoundaryMessageReady.complete(null)
@@ -2445,7 +2465,15 @@ class MessageProcessingDelegate(
                         )
                     withContext(Dispatchers.Main) {
                         if (turnOptions.persistTurn && chatId != null) {
-                            persistAssistantMessage(chatId, finalMessage, steering)
+                            if (!ToolPkgV2ChatHooks.hasTransforms) {
+                                persistAssistantMessage(chatId, finalMessage, steering)
+                            } else {
+                                // 转向边界按源文本计算，先投影再转换，不能因替换前缀丢掉最终消息。
+                                val projected = steering.transcriptMutex.withLock { steering.steeredTranscript.project(finalMessage) }
+                                for (part in projected) {
+                                    addMessageToChat(chatId, ToolPkgV2ChatHooks.beforePersist(chatId, part))
+                                }
+                            }
                         }
                         AppLogger.d(
                             TAG,
