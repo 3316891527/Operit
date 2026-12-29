@@ -63,30 +63,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredHeightIn
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.requiredSizeIn
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -3211,13 +3200,10 @@ internal fun applyCommonModifier(
 ): Modifier {
     var modifier = base
 
-    val explicitWidth = props.floatOrNull("width")
-    if (explicitWidth != null) {
-        modifier = modifier.width(explicitWidth.dp)
-    }
-    val explicitHeight = props.floatOrNull("height")
-    if (explicitHeight != null) {
-        modifier = modifier.height(explicitHeight.dp)
+    val width = props.floatOrNull("width")
+    val height = props.floatOrNull("height")
+    if (width != null || height != null) {
+        modifier = modifier.dslSize(width?.dp ?: Dp.Unspecified, height?.dp ?: Dp.Unspecified)
     }
 
     if (props.bool("fillMaxSize", false)) {
@@ -3580,37 +3566,29 @@ private fun applySingleModifierOp(
         }
         "width" -> {
             val value = op.args.getOrNull(0).floatArg() ?: return modifier
-            modifier.width(value.dp)
+            modifier.dslSize(width = value.dp)
         }
         "height" -> {
             val value = op.args.getOrNull(0).floatArg() ?: return modifier
-            modifier.height(value.dp)
+            modifier.dslSize(height = value.dp)
         }
         "requiredwidth" -> {
             val value = op.args.getOrNull(0).floatArg() ?: return modifier
-            modifier.requiredWidth(value.dp)
+            modifier.dslSize(width = value.dp, mode = DslSizeMode.Required)
         }
         "requiredheight" -> {
             val value = op.args.getOrNull(0).floatArg() ?: return modifier
-            modifier.requiredHeight(value.dp)
+            modifier.dslSize(height = value.dp, mode = DslSizeMode.Required)
         }
         "size" -> {
             val width = op.args.getOrNull(0).floatArg() ?: return modifier
-            val height = op.args.getOrNull(1).floatArg()
-            if (height != null) {
-                modifier.size(width.dp, height.dp)
-            } else {
-                modifier.size(width.dp)
-            }
+            val height = op.args.getOrNull(1).floatArg() ?: width
+            modifier.dslSize(width.dp, height.dp)
         }
         "requiredsize" -> {
             val width = op.args.getOrNull(0).floatArg() ?: return modifier
-            val height = op.args.getOrNull(1).floatArg()
-            if (height != null) {
-                modifier.requiredSize(width.dp, height.dp)
-            } else {
-                modifier.requiredSize(width.dp)
-            }
+            val height = op.args.getOrNull(1).floatArg() ?: width
+            modifier.dslSize(width.dp, height.dp, DslSizeMode.Required)
         }
         "bordersides" -> modifier.composeBorderSides(op.args.firstOrNull())
         "cursor" -> modifier.composeCursor(op.args.firstOrNull())
@@ -3619,9 +3597,9 @@ private fun applySingleModifierOp(
         "widthin" -> applyWidthInModifierOp(modifier, op.args)
         "heightin" -> applyHeightInModifierOp(modifier, op.args)
         "sizein" -> applySizeInModifierOp(modifier, op.args)
-        "requiredwidthin" -> applyRequiredWidthInModifierOp(modifier, op.args)
-        "requiredheightin" -> applyRequiredHeightInModifierOp(modifier, op.args)
-        "requiredsizein" -> applyRequiredSizeInModifierOp(modifier, op.args)
+        "requiredwidthin" -> applyWidthInModifierOp(modifier, op.args, DslSizeMode.Required)
+        "requiredheightin" -> applyHeightInModifierOp(modifier, op.args, DslSizeMode.Required)
+        "requiredsizein" -> applySizeInModifierOp(modifier, op.args, DslSizeMode.Required)
         "defaultminsize" -> applyDefaultMinSizeModifierOp(modifier, op.args)
         "wrapcontentwidth" -> applyWrapContentWidthModifierOp(modifier, op.args)
         "wrapcontentheight" -> applyWrapContentHeightModifierOp(modifier, op.args)
@@ -4153,25 +4131,43 @@ private fun applyOffsetModifierOp(modifier: Modifier, args: List<Any?>): Modifie
     return modifier.offset(x.dp, y.dp)
 }
 
-private fun applyWidthInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
+@Composable
+private fun applyWidthInModifierOp(
+    modifier: Modifier,
+    args: List<Any?>,
+    mode: DslSizeMode = DslSizeMode.Preferred,
+): Modifier {
     val bounds = axisBoundsFromModifierArgs(args, "min", "max", "minWidth", "maxWidth")
-    return modifier.widthIn(
-        min = bounds.min?.dp ?: Dp.Unspecified,
-        max = bounds.max?.dp ?: Dp.Unspecified
+    return modifier.dslSizeIn(
+        mode = mode,
+        minWidth = bounds.min?.dp ?: Dp.Unspecified,
+        maxWidth = bounds.max?.dp ?: Dp.Unspecified
     )
 }
 
-private fun applyHeightInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
+@Composable
+private fun applyHeightInModifierOp(
+    modifier: Modifier,
+    args: List<Any?>,
+    mode: DslSizeMode = DslSizeMode.Preferred,
+): Modifier {
     val bounds = axisBoundsFromModifierArgs(args, "min", "max", "minHeight", "maxHeight")
-    return modifier.heightIn(
-        min = bounds.min?.dp ?: Dp.Unspecified,
-        max = bounds.max?.dp ?: Dp.Unspecified
+    return modifier.dslSizeIn(
+        mode = mode,
+        minHeight = bounds.min?.dp ?: Dp.Unspecified,
+        maxHeight = bounds.max?.dp ?: Dp.Unspecified
     )
 }
 
-private fun applySizeInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
+@Composable
+private fun applySizeInModifierOp(
+    modifier: Modifier,
+    args: List<Any?>,
+    mode: DslSizeMode = DslSizeMode.Preferred,
+): Modifier {
     val bounds = sizeBoundsFromModifierArgs(args)
-    return modifier.sizeIn(
+    return modifier.dslSizeIn(
+        mode = mode,
         minWidth = bounds.minWidth?.dp ?: Dp.Unspecified,
         minHeight = bounds.minHeight?.dp ?: Dp.Unspecified,
         maxWidth = bounds.maxWidth?.dp ?: Dp.Unspecified,
@@ -4179,35 +4175,11 @@ private fun applySizeInModifierOp(modifier: Modifier, args: List<Any?>): Modifie
     )
 }
 
-private fun applyRequiredWidthInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
-    val bounds = axisBoundsFromModifierArgs(args, "min", "max", "minWidth", "maxWidth")
-    return modifier.requiredWidthIn(
-        min = bounds.min?.dp ?: Dp.Unspecified,
-        max = bounds.max?.dp ?: Dp.Unspecified
-    )
-}
-
-private fun applyRequiredHeightInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
-    val bounds = axisBoundsFromModifierArgs(args, "min", "max", "minHeight", "maxHeight")
-    return modifier.requiredHeightIn(
-        min = bounds.min?.dp ?: Dp.Unspecified,
-        max = bounds.max?.dp ?: Dp.Unspecified
-    )
-}
-
-private fun applyRequiredSizeInModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
-    val bounds = sizeBoundsFromModifierArgs(args)
-    return modifier.requiredSizeIn(
-        minWidth = bounds.minWidth?.dp ?: Dp.Unspecified,
-        minHeight = bounds.minHeight?.dp ?: Dp.Unspecified,
-        maxWidth = bounds.maxWidth?.dp ?: Dp.Unspecified,
-        maxHeight = bounds.maxHeight?.dp ?: Dp.Unspecified
-    )
-}
-
+@Composable
 private fun applyDefaultMinSizeModifierOp(modifier: Modifier, args: List<Any?>): Modifier {
     val bounds = defaultMinSizeFromModifierArgs(args)
-    return modifier.defaultMinSize(
+    return modifier.dslSizeIn(
+        mode = DslSizeMode.DefaultMin,
         minWidth = bounds.minWidth?.dp ?: Dp.Unspecified,
         minHeight = bounds.minHeight?.dp ?: Dp.Unspecified
     )

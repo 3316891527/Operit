@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
@@ -355,8 +353,7 @@ internal fun renderSpacerNode(
     Spacer(
         modifier =
             applyScopedCommonModifier(Modifier, props, modifierResolver)
-                .width(props.dp("width"))
-                .height(props.dp("height"))
+                .dslSize(props.dp("width"), props.dp("height"))
     )
 }
 
@@ -956,7 +953,7 @@ internal fun renderIconNode(
         contentDescription = null,
         tint = tint,
         modifier = if (size != null) {
-            applyScopedCommonModifier(Modifier, props, modifierResolver).width(size.dp).height(size.dp)
+            applyScopedCommonModifier(Modifier, props, modifierResolver).dslSize(size.dp, size.dp)
         } else {
             applyScopedCommonModifier(Modifier, props, modifierResolver)
         }

@@ -905,8 +905,7 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                 Spacer(
                     modifier =
                         applyScopedCommonModifier(Modifier, props, modifierResolver)
-                            .width(props.dp("width"))
-                            .height(props.dp("height"))
+                            .dslSize(props.dp("width"), props.dp("height"))
                 )
             }
             """
@@ -1436,7 +1435,7 @@ def build_component_renderer_function(spec: ComponentSpec, params: Sequence[Para
                     contentDescription = null,
                     tint = tint,
                     modifier = if (size != null) {
-                        applyScopedCommonModifier(Modifier, props, modifierResolver).width(size.dp).height(size.dp)
+                        applyScopedCommonModifier(Modifier, props, modifierResolver).dslSize(size.dp, size.dp)
                     } else {
                         applyScopedCommonModifier(Modifier, props, modifierResolver)
                     }

@@ -51,8 +51,9 @@ internal val composeDslAdditionalRenderers: Map<String, ComposeDslNodeRenderer> 
     normalizeToken("InputDecorator") to { n, a, p, m -> DecoratorNode(n, a, p, m) },
     normalizeToken("InkWell") to { n, a, p, m -> InkNode(n, a, p, m) },
     normalizeToken("LoadingIndicator") to { n, _, _, m ->
+        val size = n.props.dp("size", 32.dp)
         CircularProgressIndicator(
-            modifier = applyScopedCommonModifier(Modifier, n.props, m).size(n.props.dp("size", 32.dp)),
+            modifier = applyScopedCommonModifier(Modifier, n.props, m).dslSize(size, size),
             color = n.props.colorOrNull("color") ?: MaterialTheme.colorScheme.primary
         )
     },
@@ -204,12 +205,12 @@ private fun MenuAnchorNode(node: ToolPkgComposeDslNode, action: (String, Any?) -
                 val info = meta?.getOrNull(index) as? Map<*, *>
                 val height = (info?.get("height") as? Number)?.toFloat()?.dp
                 if (info?.get("divider") == true) {
-                    Box(Modifier.height(height ?: 6.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { HorizontalDivider() }
+                    Box(Modifier.dslSize(height = height ?: 6.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { HorizontalDivider() }
                 } else {
                     DropdownMenuItem(
                         text = { renderComposeDslNode(child, action, "$path:menu/$index") },
                         enabled = info?.get("enabled") != false,
-                        modifier = Modifier.heightIn(min = height ?: node.props.dp("itemHeight", 32.dp)),
+                        modifier = Modifier.dslSizeIn(minHeight = height ?: node.props.dp("itemHeight", 32.dp)),
                         onClick = { expanded = false; if (select != null) action(select, index) }
                     )
                 }

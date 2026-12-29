@@ -76,7 +76,7 @@ internal fun PopupNode(node: ToolPkgComposeDslNode, action: (String, Any?) -> Un
         .clickable(enabled = enabled && items.isNotEmpty()) { open = true }
     Box(modifier, contentAlignment = Alignment.Center) {
         renderComposeDslNodes(node.contentNodes, action, path)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min, max)) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.dslSizeIn(minWidth = min, maxWidth = max)) {
             items.forEachIndexed { index, raw ->
                 val item = raw as? Map<*, *> ?: return@forEachIndexed
                 if (item["dividerBefore"] == true) HorizontalDivider()

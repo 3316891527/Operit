@@ -25,3 +25,11 @@
 ## 设备检查入口
 
 `ToolPkgComposeDslVisualAndroidTest` 包含两项 Android 仪器用例：用测试目录的双色 GIF 检查实际换帧、普通重组和播放标识变化；用 52 dp 圆形内容和 22 dp `Edit` 图标检查深色像素边界。截图仅取测试组件本身。编译仪器用例不代表已在设备运行，也不覆盖系统浮窗的定位或外部提示文字。本轮没有按单个插件硬编码偏移量。
+
+## 工具执行台：异步布局尺寸越界
+
+`com.operit.tool_runner` 0.8.2（API 2.0.0）的工具箱界面 `runner` 和侧边栏路由 `runner_panel` 指向同一个 `Screen`。以 1260×2800、360 dpi 为例，Kong 和二代 Android 都用 `DisplayMetrics.density` 返回 `screenDensity = 2.25`，不是 dpi。插件的 `runner.metrics` 将该值再除以 160，得到 199111 dp 的屏高；根 `ScrollArea` 由首帧的 678 dp 更新到 183142 dp，即 412070 px。Compose 的 `SizeNode` 在应用父约束前就尝试打包该高度，导致 `IllegalArgumentException`。日志中的宽 0 对应高度修饰符未指定宽度，并非屏宽为零。
+
+- 保留设备信息契约。DSL 普通尺寸走 Compose 原生测量；大尺寸在像素域先解析父约束，再按宽高共同可表示范围测量。滚动轴无界时保留可表示的长内容；超出编码能力的请求按窗口和轴预算限制。显式尺寸、范围、强制尺寸和默认最小尺寸分别保留原有语义，不按包名判断。
+- 使用原包的度量函数及页面，提供受控的设备、空工具目录和收藏数据，不执行工具。两个入口都复现 `Constraints.kt:401/425/496` 与 `Size.kt:816`，并以同一更新帧验证多种父约束。`ComposeDslDimensionsTest` 覆盖宽高组合、无界滚动、相反上下限及密度变化。
+- `ToolPkgComposeDslSizeAndroidTest` 检查面板由小变大再缩小的重测过程。设备验收：从任一入口打开，等工具列表加载完成后滚动再返回。隔离编译与重放不等于设备执行结果。

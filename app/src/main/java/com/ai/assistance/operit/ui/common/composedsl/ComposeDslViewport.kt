@@ -66,7 +66,7 @@ internal fun RenderComposeViewport(
     }
     val item: @Composable (Int) -> Unit = { index ->
         val child = spec.childIndex(index)?.let { node.children[it] }
-        val bounds = if (horizontal) Modifier.width(extent) else Modifier.height(extent)
+        val bounds = if (horizontal) Modifier.dslSize(width = extent) else Modifier.dslSize(height = extent)
         if (child == null) {
             Spacer(bounds)
         } else {

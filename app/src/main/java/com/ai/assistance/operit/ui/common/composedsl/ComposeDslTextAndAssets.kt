@@ -110,7 +110,7 @@ internal fun CodeViewerNode(node: ToolPkgComposeDslNode, action: (String, Any?) 
         if (node.contentNodes.isNotEmpty()) {
             // 嵌套懒列表保留有限高度；不对已有列表再套纵向滚动。
             val width = props.floatOrNull("contentWidth")
-            val outer = if (!wrap && width != null) horizontal.width((width * zoom).dp) else Modifier
+            val outer = if (!wrap && width != null) horizontal.dslSize(width = (width * zoom).dp) else Modifier
             Box(outer) { renderComposeDslNodes(node.contentNodes, action, path) }
         } else {
             val vertical = if (pan && constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
