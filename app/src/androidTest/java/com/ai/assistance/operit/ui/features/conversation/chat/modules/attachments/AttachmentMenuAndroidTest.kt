@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -28,16 +30,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeAppearanceState
+import com.ai.assistance.operit.data.theme.script.ThemeAttachmentChip
+import com.ai.assistance.operit.data.theme.script.ThemeMenuIndicator
+import com.ai.assistance.operit.data.theme.script.ThemeMenuRing
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ComposerMenu
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.ComposerMenuButton
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
+import com.ai.assistance.operit.ui.theme.script.LocalThemeSurfaceStates
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.rememberComposerMenuMotion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +56,49 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AttachmentMenuAndroidTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun customChipLimitsOnlyTheLabelAndKeepsTheNativeRemoveAction() {
+        val name = "Kong-Theme-Reference-2026.pdf"
+        var removed = 0
+        val style = ThemeScriptSurface(chip = ThemeAttachmentChip(labelMaxWidth = 48f), minHeight = 36f)
+        val theme = ThemeScriptState.Ready(
+            ThemeScriptAppearance(1, surfaces = mapOf("composer.attachment.chip" to style)),
+            emptyMap(), ThemeTextDecorators.Empty,
+        )
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalThemeScriptState provides theme) {
+                    FileAttachmentChip(name) { removed++ }
+                }
+            }
+        }
+        compose.onNodeWithText(name).assertIsDisplayed().assertWidthIsEqualTo(48.dp)
+        compose.onNodeWithContentDescription(label(R.string.remove_attachment)).performClick()
+        compose.runOnIdle { assertEquals(1, removed) }
+    }
+
+    @Test
+    fun selectedMenuPreviewDoesNotChangeTheActualPanelState() {
+        val selected = mutableStateOf(true)
+        val button = "composer.attachment"
+        val style = ThemeScriptSurface(menuIndicator = ThemeMenuIndicator(0f, ThemeMenuRing(0f)))
+        val theme = ThemeScriptState.Ready(
+            ThemeScriptAppearance(1, surfaces = mapOf(button to style)),
+            emptyMap(), ThemeTextDecorators.Empty,
+        )
+        compose.setContent {
+            MaterialTheme {
+                val states = if (selected.value) mapOf(button to "selected") else emptyMap()
+                CompositionLocalProvider(LocalThemeScriptState provides theme, LocalThemeSurfaceStates provides states) {
+                    ComposerMenuButton(ComposerMenu.Attachment, rememberComposerMenuMotion(false), onClick = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(label(R.string.close)).assertIsSelected()
+        compose.runOnIdle { selected.value = false }
+        compose.onNodeWithContentDescription(label(R.string.add_attachment)).assertIsDisplayed().assertIsEnabled()
+    }
 
     @Test
     fun menuButtonsTickOncePerUserOpening() {

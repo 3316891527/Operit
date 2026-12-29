@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.ai.assistance.operit.data.theme.script.composerMenuButtons
 import com.ai.assistance.operit.core.theme.studio.StudioArea
 import com.ai.assistance.operit.core.theme.studio.renderFailure
 import kotlin.math.roundToInt
@@ -200,8 +201,12 @@ private fun SyntheticChat(input: StudioFrameInput) {
                     body = { content -> Box(Modifier.captureTarget("assistantMessage")) { content() } })
             }
             val text = if (options?.state == "filled") stringResource(R.string.studio_preview_user_message) else ""
-            NativeInputSample(TextFieldValue(text), options?.state == "processing") { content ->
-                Box(Modifier.fillMaxWidth().captureTarget("composer")) { content() }
+            val button = options?.popup?.let { composerMenuButtons[it] }
+            val states = if (button == null) emptyMap() else mapOf(button to "selected")
+            CompositionLocalProvider(LocalThemeSurfaceStates provides states) {
+                NativeInputSample(TextFieldValue(text), options?.state == "processing") { content ->
+                    Box(Modifier.fillMaxWidth().captureTarget("composer")) { content() }
+                }
             }
         }
         options?.popup?.let { StudioSamplePopup(it) }

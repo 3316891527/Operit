@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
 import com.ai.assistance.operit.R
 
 @Composable
@@ -19,6 +20,7 @@ internal fun themeAppearanceAreaLabel(id: String): String = if (id in com.ai.ass
     "button" -> R.string.theme_area_button
     "iconButton" -> R.string.theme_area_icon_button
     "input" -> R.string.theme_area_input
+    ATTACHMENT_CHIP_ID -> R.string.studio_file_attachment
     "settingsCard" -> R.string.theme_area_settings_card
     "dialog" -> R.string.theme_area_dialog
     "sheet" -> R.string.theme_area_sheet

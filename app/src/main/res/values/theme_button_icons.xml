@@ -4,4 +4,9 @@
     <string name="studio_button_icons_hint">每行对应一个按钮；点选浅色或深色入口，可独立编辑填充、图标颜色、形状、边框、内边距、前后景图层、交互状态和图标素材。</string>
     <string name="studio_button_style_hint">当前按钮的外观独立保存；未单独配置时继承共用图标按钮。恢复继承只影响当前按钮和当前明暗模式，不清除图标素材。</string>
     <string name="studio_button_style_inherit">恢复共用按钮外观</string>
+    <string name="studio_file_attachment">文件附件</string>
+    <string name="studio_menu_effect">菜单展开效果</string>
+    <string name="studio_menu_effect_hint">展开此分组可预览按钮选中效果。角度为 0 时图标不旋转。</string>
+    <string name="studio_menu_angle">图标旋转角度</string>
+    <string name="studio_menu_ring">展开时显示光圈</string>
 </resources>

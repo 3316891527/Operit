@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -22,7 +22,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.data.theme.script.rotationFor
 import com.ai.assistance.operit.ui.theme.script.ComposerMenuMotion
+import com.ai.assistance.operit.ui.theme.script.LocalThemeSurfaceStates
+import com.ai.assistance.operit.ui.theme.script.baseThemeSurface
+import com.ai.assistance.operit.ui.theme.script.themeColor
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptActionButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
 
@@ -41,24 +45,30 @@ internal fun ComposerMenuButton(
     val actionId = if (attachment) "composer.attachment" else "composer.settings"
     val colors = MaterialTheme.colorScheme
     val tick = rememberLightTap()
-    val expanded = motion.expanded
-    val progress by motion.buttonProgress
+    // 工作室只模拟展开外观，不打开真实弹窗，也不改变菜单点击锁和锚点。
+    val previewSelected = LocalThemeSurfaceStates.current[actionId] == "selected"
+    val expanded = motion.expanded || previewSelected
+    val progress = if (previewSelected) 1f else motion.buttonProgress.value
+    val indicator = baseThemeSurface(actionId)?.menuIndicator
+    val rotation = indicator.rotationFor(actionId)
+    val ring = indicator?.ring
     fun canClick() = motion.isSettled && otherMenu?.isSettled != false
     val closedColor = if (classic) colors.surfaceVariant else Color.Transparent
     val openColor = if (classic) lerp(closedColor, colors.primary, 0.18f) else colors.primary.copy(alpha = 0.14f)
-    val outline = if (progress > 0f) {
+    val ringWidth = ring?.width ?: 1f
+    val outline = if (progress > 0f && ringWidth > 0f) {
+        val (first, last) = remember(ring, colors.primary) {
+            val start = ring?.startColor?.let(::themeColor)
+            val end = ring?.endColor?.let(::themeColor)
+            (start ?: colors.primary.copy(alpha = 0.64f)) to (end ?: start ?: colors.primary.copy(alpha = 0.25f))
+        }
         BorderStroke(
-            1.dp,
+            ringWidth.dp,
             Brush.linearGradient(
-                colors = listOf(
-                    colors.primary.copy(alpha = 0.64f * progress),
-                    colors.primary.copy(alpha = 0.25f * progress),
-                ),
+                listOf(first.copy(alpha = first.alpha * progress), last.copy(alpha = last.alpha * progress)),
             ),
         )
-    } else {
-        null
-    }
+    } else null
     val description = when {
         expanded -> R.string.close
         attachment -> R.string.add_attachment
@@ -101,7 +111,7 @@ internal fun ComposerMenuButton(
                 contentDescription = stringResource(description),
                 tint = lerp(colors.onSurfaceVariant, colors.primary, progress),
                 modifier = Modifier.size(iconSize).then(
-                    if (attachment) Modifier.graphicsLayer { rotationZ = 45f * progress } else Modifier,
+                    if (rotation != 0f) Modifier.graphicsLayer { rotationZ = rotation * progress } else Modifier,
                 ),
             )
         }

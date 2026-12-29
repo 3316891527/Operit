@@ -13,6 +13,22 @@ class ThemeStudioCatalogTest {
     }
 
     @Test
+    fun fileChipHasOneEditorWithoutAnIndependentActionOrFileIconEntry() {
+        val file = ThemeStudioTargets.single { it.id == "composer.attachment.chip" }
+        assertEquals(StudioGroup.Input, file.group)
+        assertEquals(StudioScene.Chat, file.scene)
+        assertEquals(listOf(StudioProperty.Appearance, StudioProperty.Layers), file.properties)
+        assertTrue(file.supports(StudioSurfaceControl.Typography))
+        assertTrue(file.supports(StudioSurfaceControl.Padding))
+        assertTrue(file.supports(StudioSurfaceControl.Shape))
+        assertFalse(ThemeStudioTargets.any { it.id == "composer.attachment.chip.file" })
+        assertEquals(12, ThemeStudioButtonIcons.size)
+        assertFalse(file.requiresAgentPreview)
+        assertTrue(ThemeStudioTargets.single { it.id == "composer.settings" }.requiresAgentPreview)
+        assertFalse(ThemeStudioTargets.single { it.id == "composer.attachment" }.requiresAgentPreview)
+    }
+
+    @Test
     fun onlyChatPopupMenusOfferPositionEditing() {
         val surfaces = ThemeStudioTargets.filter { it.kind == StudioKind.Surface }
         assertEquals(ThemeScriptContract.popupSurfaceIds, surfaces.filter { it.supports(StudioSurfaceControl.PopupOffset) }.map { it.id }.toSet())
@@ -29,7 +45,7 @@ class ThemeStudioCatalogTest {
         assertEquals(ThemeScriptContract.surfaceIds - "page.tokenConfig", ThemeStudioSurfaceIds)
         assertEquals(ThemeStudioSurfaceIds, ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.map { it.id }.toSet())
         assertEquals(ThemeStudioSurfaceIds, ThemeStudioSurfaceControls.keys)
-        assertEquals(ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { it.kind == StudioKind.Icon }.map { it.id }.toSet())
+        assertEquals(ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds - "composer.attachment.chip.file", ThemeStudioTargets.filter { it.kind == StudioKind.Icon }.map { it.id }.toSet())
         ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.forEach { assertTrue(it.id, StudioProperty.Layers in it.properties) }
         assertEquals(setOf("button", "iconButton", "navigationItem") + ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { StudioProperty.States in it.properties }.map { it.id }.toSet())
         assertEquals(listOf("pressed", "focused", "disabled"), ThemeStudioTargets.first { it.id == "button" }.states)

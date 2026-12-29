@@ -4,4 +4,9 @@
     <string name="studio_button_icons_hint">Setiap baris mewakili satu tombol. Pilih mode terang atau gelap untuk mengedit isian, warna ikon, bentuk, bingkai, padding, lapisan, status interaksi dan aset ikon secara terpisah.</string>
     <string name="studio_button_style_hint">Tampilan tombol ini disimpan terpisah. Tombol tanpa pengaturan mewarisi gaya umum. Pemulihan hanya memengaruhi tombol dan mode ini serta mempertahankan aset ikonnya.</string>
     <string name="studio_button_style_inherit">Pulihkan gaya tombol umum</string>
+    <string name="studio_file_attachment">Lampiran berkas</string>
+    <string name="studio_menu_effect">Efek saat menu dibuka</string>
+    <string name="studio_menu_effect_hint">Perluas untuk melihat tombol terpilih. Atur sudut ke 0 untuk menonaktifkan rotasi.</string>
+    <string name="studio_menu_angle">Rotasi ikon</string>
+    <string name="studio_menu_ring">Tampilkan cincin saat terbuka</string>
 </resources>

@@ -63,6 +63,7 @@ internal fun StudioPreviewToolbar(state: ThemeStudioState, onFullPreview: () -> 
 private fun StudioSceneSelector(state: ThemeStudioState, modifier: Modifier) {
     val focusManager = LocalFocusManager.current
     var expanded by remember { mutableStateOf(false) }
+    val inputStyle = if (state.target.requiresAgentPreview) "agent" else state.previewInputStyle
     Box(modifier) {
         Surface(
             onClick = { focusManager.clearFocus(force = true); expanded = true },
@@ -85,17 +86,18 @@ private fun StudioSceneSelector(state: ThemeStudioState, modifier: Modifier) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(stringResource(if (state.scene != StudioScene.Chat) state.scene.label else if (state.previewInputStyle == "agent") R.string.studio_agent_preview else R.string.studio_classic_preview), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(if (state.scene != StudioScene.Chat) state.scene.label else if (inputStyle == "agent") R.string.studio_agent_preview else R.string.studio_classic_preview), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
             }
         }
         WorkbenchDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             for (style in listOf("classic", "agent")) {
+                if (style == "classic" && state.target.requiresAgentPreview) continue
                 ActionSheetItem(
                     label = stringResource(if (style == "classic") R.string.studio_classic_preview else R.string.studio_agent_preview),
                     icon = Icons.AutoMirrored.Filled.Chat,
-                    selected = state.scene == StudioScene.Chat && state.previewInputStyle == style,
+                    selected = state.scene == StudioScene.Chat && inputStyle == style,
                     onClick = { expanded = false; state.previewInputStyle = style; state.selectScene(StudioScene.Chat) },
                 )
             }

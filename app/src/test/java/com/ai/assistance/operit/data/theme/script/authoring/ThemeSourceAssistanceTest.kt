@@ -134,7 +134,7 @@ class ThemeSourceAssistanceTest {
     @Test fun targetAndEnumCompletionsUseInstalledContract() {
         val text = """{"apiVersion":1,"surfaces":{"composer."}}"""
         val options = ThemeSourceCompletions.suggest("theme.json", text, text.indexOf("composer.") + 9, emptyMap())
-        assertEquals(ThemeScriptContract.actionButtonIds.filter { it.startsWith("composer.") }.toSet(), options.map { it.label }.toSet())
+        assertEquals(ThemeScriptContract.surfaceIds.filter { it.startsWith("composer.") }.toSet(), options.map { it.label }.toSet())
         val shape = """{"apiVersion":1,"surfaces":{"composer":{"shape":{"type":""}}}}"""
         assertEquals(setOf("rounded", "cut", "circle"), ThemeSourceCompletions.suggest("theme.json", shape, shape.indexOf("\"\"}") + 1, emptyMap()).map { it.label }.toSet())
         assertTrue(ThemeSourceCompletions.suggest("assets/main.js", "module.", 7, manifest.assets).isEmpty())

@@ -43,7 +43,12 @@ fun ThemeScriptActionButton(
             shape = themeScriptShape(actionId, shape),
             color = themeScriptFill(actionId, color),
             contentColor = themeScriptContentColor(actionId, LocalContentColor.current),
-            border = themeScriptBorder(actionId, border),
+            // 自定义光圈占用同一条边框；关掉光圈时仍保留按钮自身的主题描边。
+            border = if (style?.menuIndicator?.ring != null && border != null) {
+                border
+            } else {
+                themeScriptBorder(actionId, border)
+            },
             shadowElevation = (style?.elevation ?: 0f).dp,
             interactionSource = source,
         ) {
