@@ -44,6 +44,7 @@ import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.FileOperationData
 import com.ai.assistance.operit.data.config.model.ApiProviderType
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
+import com.ai.assistance.operit.core.chat.attachment.DraftRecording
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.data.chat.deletion.ChatDeletionResult
 import com.ai.assistance.operit.data.model.ChatHistory
@@ -2056,8 +2057,13 @@ class ChatViewModel(context: Context) : ViewModel() {
     fun createImageAttachmentEditTarget(original: AttachmentInfo): ImageAttachmentEditTarget =
         attachmentDelegate.createImageAttachmentEditTarget(original)
 
+    internal fun captureRecordingTarget(chatId: String?): (DraftRecording) -> Boolean {
+        val accept = attachmentDelegate.captureRecordingTarget(chatId)
+        return { recording -> currentChatId.value == chatId && accept(recording) }
+    }
+
     fun removeAttachment(filePath: String) {
-        attachmentDelegate.removeAttachment(filePath)
+        attachmentDelegate.discardAttachment(filePath)
     }
 
     /** Inserts a reference to an attachment at the current cursor position in the user's message */

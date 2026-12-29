@@ -13,6 +13,13 @@ class ThemeScriptPopupPositionTest {
     private val margin = IntOffset(12, 44)
 
     @Test
+    fun classicUsesStartWithoutReversingPhysicalOffsets() {
+        assertEquals(IntOffset(12, 256), themePopupPosition(window, panel, margin, IntOffset.Zero, LayoutDirection.Ltr, true))
+        assertEquals(IntOffset(48, 256), themePopupPosition(window, panel, margin, IntOffset.Zero, LayoutDirection.Rtl, true))
+        assertEquals(IntOffset(0, 232), themePopupPosition(window, panel, margin, IntOffset(-40, -24), LayoutDirection.Ltr, true))
+    }
+
+    @Test
     fun zeroOffsetPreservesTheExistingBottomEndAnchor() {
         assertEquals(IntOffset(48, 256), themePopupPosition(window, panel, margin, IntOffset.Zero, LayoutDirection.Ltr))
         assertEquals(IntOffset(24, 156), themePopupPosition(window, panel, margin, IntOffset(-24, -100), LayoutDirection.Ltr))

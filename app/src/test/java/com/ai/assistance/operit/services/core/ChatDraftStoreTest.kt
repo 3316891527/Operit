@@ -5,6 +5,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ChatDraftStoreTest {
+    @Test fun aRecordingCannotAttachAcrossChatsOrToAReusedChatId() {
+        val store = ChatDraftStore<List<String>>(emptyList())
+        store.switchTo("a", emptyList())
+        val target = store.captureTarget()
+        assertEquals(true, store.isCurrent(target, "a"))
+        store.switchTo("b", listOf("a.wav"))
+        assertEquals(false, store.isCurrent(target, "a"))
+        assertEquals(false, store.isCurrent(target, "b"))
+        assertEquals(listOf("a.wav"), store.snapshotForRemoval("a", listOf("b.wav")))
+        store.remove("a")
+        store.switchTo("a", listOf("b.wav"))
+        assertEquals(false, store.isCurrent(target, "a"))
+        assertEquals(true, store.isCurrent(store.captureTarget(), "a"))
+    }
+
     @Test fun backgroundAttachmentStaysWithItsOriginalChat() {
         val store = ChatDraftStore<List<String>>(emptyList())
         store.switchTo("a", emptyList())

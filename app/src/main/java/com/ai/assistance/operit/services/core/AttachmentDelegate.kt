@@ -2,6 +2,7 @@ package com.ai.assistance.operit.services.core
 
 import com.ai.assistance.operit.core.application.OperationFeedback
 
+import com.ai.assistance.operit.core.chat.attachment.DraftRecording
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
 import android.content.Context
@@ -62,6 +63,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
 
     fun removeDraft(chatId: String) {
         synchronized(attachmentListLock) {
+            drafts.snapshotForRemoval(chatId, _attachments.value).forEach { it.recording?.discard() }
             if (drafts.remove(chatId)) _attachments.value = emptyList()
         }
     }
@@ -88,7 +90,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                             if (uniqueFileName == incoming.fileName) {
                                 incoming
                             } else {
-                                incoming.copy(fileName = uniqueFileName)
+                                incoming.renamed(uniqueFileName)
                             }
                         }
                     }
@@ -710,6 +712,30 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
     }
 
     /** Removes an attachment by its file path */
+    /** 在申请麦克风权限之前固定目标。同步交接，不能在切换聊天后异步追加到别处。 */
+    internal fun captureRecordingTarget(chatId: String?): (DraftRecording) -> Boolean {
+        val target = synchronized(attachmentListLock) { drafts.captureTarget() }
+        return { recording ->
+            synchronized(attachmentListLock) {
+                drafts.isCurrent(target, chatId) &&
+                    addAttachments(listOf(recording.asAttachment())).isNotEmpty()
+            }
+        }
+    }
+
+    internal fun snapshotForSend(): List<AttachmentInfo> = synchronized(attachmentListLock) {
+        _attachments.value.onEach { it.recording?.retainForMessage() }
+    }
+
+    /** 仅用户主动移除时释放文件；排队、发送和草稿切换都是移交，不是删除。 */
+    internal fun discardAttachment(filePath: String) {
+        synchronized(attachmentListLock) {
+            val item = _attachments.value.firstOrNull { it.filePath == filePath } ?: return
+            removeAttachment(filePath)
+            item.recording?.discard()
+        }
+    }
+
     fun removeAttachment(filePath: String) {
         synchronized(attachmentListLock) {
             _attachments.value = _attachments.value.filter { it.filePath != filePath }

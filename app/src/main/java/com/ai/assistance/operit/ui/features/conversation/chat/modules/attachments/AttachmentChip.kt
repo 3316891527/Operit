@@ -3,7 +3,11 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachmen
 import com.ai.assistance.operit.core.chat.attachment.ImageAttachmentEditTarget
 
 import android.net.Uri
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.DraftRecordingPlayer
 import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +49,17 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.images.AttachmentPreviewImage
 import java.io.File
 
+/** 一段新录音追加在末尾时要能立即试听，移除普通附件时不重置滚动位置。 */
+@Composable
+internal fun rememberAttachmentStrip(attachments: List<AttachmentInfo>): LazyListState {
+    val state = rememberLazyListState()
+    val last = attachments.lastOrNull()?.recording
+    LaunchedEffect(last) {
+        if (last != null) state.scrollToItem(attachments.lastIndex)
+    }
+    return state
+}
+
 @Composable
 fun AttachmentChip(
     attachmentInfo: AttachmentInfo,
@@ -54,6 +69,20 @@ fun AttachmentChip(
     onEditImage: ((AttachmentInfo) -> ImageAttachmentEditTarget)? = null,
 ) {
     val context = LocalContext.current
+    val recording = attachmentInfo.recording
+    if (recording != null) {
+        val colors = MaterialTheme.colorScheme
+        Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DraftRecordingPlayer(attachmentInfo.filePath, recording.durationMs, recording.waveform)
+                IconButton(onClick = onRemove, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Default.Close, context.getString(R.string.remove_attachment),
+                        modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                }
+            }
+        }
+        return
+    }
     val isImage = attachmentInfo.mimeType.startsWith("image/")
     var previewVisible by remember(attachmentInfo.filePath) { mutableStateOf(false) }
     val icon: ImageVector = if (isImage) Icons.Default.Image else Icons.Default.Description

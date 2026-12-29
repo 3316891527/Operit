@@ -165,6 +165,8 @@ import com.ai.assistance.operit.ui.common.animations.SimpleAnimatedVisibility
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentChip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentMenuPlacement
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.AttachmentSelector
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.inputPopupContainerColor
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberAttachmentStrip
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.FullscreenInputDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardMemoryBindingSwitchConfirmDialog
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.common.CharacterCardModelBindingSwitchConfirmDialog
@@ -704,7 +706,7 @@ internal fun AgentChatInputContent(
         else -> 1f
     }
     val inputContainerColor = themeScriptFill("composer", inputBaseColor, inputDecorationOpacity)
-    val popupContainerColor = agentInputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity)
+    val popupContainerColor = inputPopupContainerColor(hasBackgroundImage, chatInputTransparent, chatInputOpacity)
     val queueContainerColor =
         when {
             hasTransparentBackground -> MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
@@ -944,6 +946,7 @@ internal fun AgentChatInputContent(
 
             if (attachments.isNotEmpty()) {
                 LazyRow(
+                    state = rememberAttachmentStrip(attachments),
                     modifier =
                         Modifier.fillMaxWidth()
                             .padding(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 6.dp),
@@ -1623,7 +1626,8 @@ internal fun AgentChatInputContent(
 
             AttachmentSelector(
                 menuMotion = attachmentMenu,
-                placement = AttachmentMenuPlacement.Popup(popupContainerColor),
+                onRecordAudio = runtime.onRecordAudio,
+                placement = AttachmentMenuPlacement(popupContainerColor),
                 onContinueGeneration = onContinueGeneration,
                 continueGenerationEnabled = continueGenerationEnabled && !isProcessing,
                 onAttachImage = { filePath -> onAttachmentRequest(filePath) },

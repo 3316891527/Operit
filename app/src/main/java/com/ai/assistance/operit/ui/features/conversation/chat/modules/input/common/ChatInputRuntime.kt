@@ -3,6 +3,8 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.input.com
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import com.ai.assistance.operit.ui.theme.script.ComposerMenuMotion
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberAudioAttachmentAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.R
@@ -20,6 +22,7 @@ internal data class ChatInputRuntime(
     val onVoiceCall: () -> Unit,
     val contextUsageEntry: @Composable (onClick: () -> Unit) -> Unit,
     val contextUsageDialog: @Composable (onDismiss: () -> Unit) -> Unit,
+    val onRecordAudio: (ComposerMenuMotion) -> Unit = {},
 )
 
 @Composable
@@ -35,6 +38,7 @@ internal fun rememberChatInputRuntime(viewModel: ChatViewModel): ChatInputRuntim
         else OKToast.warning(context, context.getString(R.string.microphone_permission_denied_toast)).show()
     }
     return ChatInputRuntime(
+        onRecordAudio = rememberAudioAttachmentAction(viewModel),
         currentWindowSize = windowSize,
         maxWindowSizeInK = maximum,
         modelName = model,

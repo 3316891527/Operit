@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,8 +191,11 @@ internal fun VoiceRecordingOverlayContent(
                         ) {
                             Text(voiceDurationLabel(state.elapsedMs), color = bubbleContent,
                                 style = MaterialTheme.typography.labelLarge)
-                            VoiceWaveform(state.levels, Modifier.fillMaxWidth().height(if (compact) 20.dp else 28.dp),
-                                live = state.phase == VoiceMessagePhase.RECORDING, color = bubbleContent)
+                            val live = state.phase == VoiceMessagePhase.RECORDING
+                            val levels = remember(state.levels, live) {
+                                if (live) holdWaveformLevels(state.levels) else state.levels
+                            }
+                            RecordingWaveform(levels, compact, bubbleContent, live)
                         }
                     }
                     Canvas(Modifier.align(Alignment.BottomCenter).offset(y = 8.dp).size(20.dp, 12.dp)) {

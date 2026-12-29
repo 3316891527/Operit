@@ -4958,6 +4958,10 @@
     <string name="attachment_menu_direct_input">Introducere directă</string>
     <string name="attachment_menu_context_capabilities">Context și funcții</string>
     <string name="attachment_menu_tools">Competențe și pachete de instrumente</string>
+    <string name="attachment_device_summary">Audio · Ecran · Notificări · Locație</string>
+    <string name="attachment_record_audio">Înregistrează audio</string>
+    <string name="attachment_record_description">Atașează o înregistrare de până la %1$d minute</string>
+    <string name="attachment_record_limit">Limită atinsă. Înregistrarea a fost adăugată la schiță.</string>
     <string name="attachment_menu_device_perception">Contextul dispozitivului în timp real</string>
     <string name="attachment_menu_screen_description">Capturează ecranul curent ca imagine</string>
     <string name="attachment_menu_notifications_description">Citește notificările curente ale dispozitivului</string>

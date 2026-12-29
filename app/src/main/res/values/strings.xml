@@ -5383,6 +5383,10 @@
     <string name="attachment_menu_direct_input">直接输入</string>
     <string name="attachment_menu_context_capabilities">上下文与能力</string>
     <string name="attachment_menu_tools">技能与工具包</string>
+    <string name="attachment_device_summary">录音 · 屏幕 · 通知 · 位置</string>
+    <string name="attachment_record_audio">录制音频</string>
+    <string name="attachment_record_description">最长 %1$d 分钟，录好后添加为附件</string>
+    <string name="attachment_record_limit">已达到录音上限，已添加到草稿</string>
     <string name="attachment_menu_device_perception">设备实时感知</string>
     <string name="attachment_menu_screen_description">截取当前画面并作为图片附件</string>
     <string name="attachment_menu_notifications_description">读取设备上的当前通知</string>

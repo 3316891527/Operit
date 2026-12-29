@@ -2,7 +2,7 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.voice
 
 import android.content.Context
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.api.speech.audio.RecordedVoiceMessage
+import com.ai.assistance.operit.api.speech.audio.CapturedAudio
 import com.ai.assistance.operit.api.speech.audio.VoiceMessageRecorder
 import com.ai.assistance.operit.api.speech.stt.transcribeVoiceMessage
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
@@ -24,7 +24,7 @@ internal data class VoiceMessageState(
     val phase: VoiceMessagePhase = VoiceMessagePhase.PREPARING,
     val levels: List<Float> = emptyList(),
     val elapsedMs: Long = 0,
-    val recording: RecordedVoiceMessage? = null,
+    val recording: CapturedAudio? = null,
     val message: VoiceMessageData? = null,
     val error: String? = null,
 )
