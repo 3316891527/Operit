@@ -47,7 +47,7 @@ tsc --strict --target ES2020 --module commonjs --outDir dist plugins/examples/th
 - `userMessage`、`assistantMessage`：双方 Cursor/Bubble 消息正文、宽度比例、文字样式和原生容器形状；包括现有宽窄布局和图片气泡路径。已有消息分片仍逐片绘制
 - `userAvatar`、`assistantAvatar`：消息头像尺寸、外形和装饰；不修改头像身份数据
 - `composer`：Classic/Agent 输入容器，支持形状、填色、描边、尺寸、留白、图层和字体
-- `composer.attachment.chip`：待发送普通文件标签；支持圆角、直角、切角、排版、背景图层与 `chip.labelMaxWidth`，不改变图片和录音草稿
+- `composer.attachment.chip`：输入区与 Bubble、Cursor 消息共用的普通文件标签；支持圆角、直角、切角、排版、背景图层与 `chip.labelMaxWidth`。发送后保留点击预览，不显示移除按钮；图片、语音及失效提示保持原样
 - `input`：Classic/Agent 真实输入外框的填色、形状、描边、留白与局部排版；其他业务表单与工作室自身表单不自动接入该部件
 - `statusBar`：手机时间、信号和电量所在的系统顶部栏；支持背景填色、渐变、图层及背景透明度，图标只支持跟随主题、深色或浅色。实际内容、字体和尺寸由系统控制，与消息 `status` 独立
 - `appBar`：主顶栏和聊天标题栏；不同入口保留各自的原生结构

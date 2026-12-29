@@ -74,7 +74,7 @@ fun AttachmentChip(
         return
     }
     if (!attachmentInfo.mimeType.startsWith("image/")) {
-        FileAttachmentChip(attachmentInfo.fileName, onRemove)
+        FileAttachmentChip(attachmentInfo.fileName, onRemove = onRemove)
         return
     }
     var previewVisible by remember(attachmentInfo.filePath) { mutableStateOf(false) }

@@ -79,7 +79,7 @@ export interface PopupOffset { up?: number; down?: number; left?: number; }
 export interface StateTransition { durationMillis?: number; }
 /** 原生按钮和导航项的点击反馈；未声明时继承应用默认设置。 */
 export interface Ripple { enabled?: boolean; color?: Color | null; }
-/** 待发送文件标签；文件名的最大宽度为 48..240 dp，默认 80。 */
+/** 输入区与已发送消息共用的主题文件标签；文件名的最大宽度为 48..240 dp，默认 80。 */
 export interface AttachmentChipStyle { labelMaxWidth?: number; }
 /** 宽度为 0..4 dp，零关闭光圈。只写起点为纯色；终点必须配合起点。 */
 export interface MenuIndicatorRing { width: number; startColor?: Color | null; endColor?: Color | null; }

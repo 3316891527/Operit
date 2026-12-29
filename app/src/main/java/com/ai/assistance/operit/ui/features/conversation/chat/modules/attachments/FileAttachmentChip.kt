@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,9 +43,14 @@ import com.ai.assistance.operit.ui.theme.script.themeScriptShape
 import com.ai.assistance.operit.ui.theme.script.themeScriptTextStyle
 import com.ai.assistance.operit.ui.theme.script.themeSurface
 
-/** 只处理文件标签外观；原始名称和移除操作始终留在原生组件中。 */
+/** 输入区与已发送的文件共用主题外观，只有输入区提供移除操作。 */
 @Composable
-internal fun FileAttachmentChip(fileName: String, onRemove: () -> Unit) {
+internal fun FileAttachmentChip(
+    fileName: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Default.Description,
+    onRemove: (() -> Unit)? = null,
+) {
     val id = ATTACHMENT_CHIP_ID
     val style = themeSurface(id)
     val colors = MaterialTheme.colorScheme
@@ -57,7 +63,7 @@ internal fun FileAttachmentChip(fileName: String, onRemove: () -> Unit) {
     val nativeBorder = if (imageBacked) null else BorderStroke(1.dp, colors.outline.copy(alpha = 0.5f))
     CompositionLocalProvider(LocalThemeHandledOpacity provides (LocalThemeHandledOpacity.current + id)) {
         Surface(
-            modifier = Modifier.alpha(style?.opacity ?: 1f),
+            modifier = modifier.alpha(style?.opacity ?: 1f),
             shape = shape,
             color = themeScriptFill(id, nativeFill),
             border = themeScriptBorder(id, nativeBorder),
@@ -70,7 +76,7 @@ internal fun FileAttachmentChip(fileName: String, onRemove: () -> Unit) {
             ) {
                 ThemeScriptIcon(
                     id = ATTACHMENT_FILE_ICON_ID,
-                    imageVector = Icons.Default.Description,
+                    imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(iconSize.dp),
                     tint = colors.primary,
@@ -86,14 +92,16 @@ internal fun FileAttachmentChip(fileName: String, onRemove: () -> Unit) {
                         modifier = Modifier.widthIn(max = (style?.chip?.labelMaxWidth ?: 80f).dp),
                     )
                 }
-                Spacer(Modifier.width(2.dp))
-                ThemeScriptIconButton(onClick = onRemove, modifier = Modifier.size(14.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.remove_attachment),
-                        modifier = Modifier.size(10.dp),
-                        tint = colors.onSurfaceVariant,
-                    )
+                if (onRemove != null) {
+                    Spacer(Modifier.width(2.dp))
+                    ThemeScriptIconButton(onClick = onRemove, modifier = Modifier.size(14.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.remove_attachment),
+                            modifier = Modifier.size(10.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
