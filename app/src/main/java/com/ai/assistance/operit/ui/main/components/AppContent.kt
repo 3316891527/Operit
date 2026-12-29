@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.main.components
 
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgAppBarActions
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgDslSurface
+
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
 import com.ai.assistance.operit.ui.theme.script.themeScriptShape
@@ -352,7 +355,7 @@ fun AppContent(
                                 )
                             }
                         },
-                        actions = actions,
+                        actions = { actions(); ToolPkgAppBarActions() },
                         colors =
                         TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
@@ -433,8 +436,8 @@ fun AppContent(
                                 ThemePageBackground(screenSnapshot.themePageId) {
                                     when (screenSnapshot) {
                                         is Screen.ToolPkgComposeDsl ->
-                                            ToolPkgComposeDslToolScreen(
-                                                navController = navController,
+                                            ToolPkgDslSurface(
+                                                hostState = currentRouteEntry.args.filterKeys { it == "input" },
                                                 routeInstanceId = currentScreenKey,
                                                 containerPackageName = screenSnapshot.containerPackageName,
                                                 uiModuleId = screenSnapshot.uiModuleId,

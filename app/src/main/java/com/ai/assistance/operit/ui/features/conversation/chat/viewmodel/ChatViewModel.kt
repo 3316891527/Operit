@@ -1,5 +1,9 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.viewmodel
 
+import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspacePluginTab
+
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgTextAttachment
+
 import com.ai.assistance.operit.ui.permissions.PermissionRequestOverlay
 
 import androidx.compose.runtime.getValue
@@ -2037,6 +2041,12 @@ class ChatViewModel(context: Context) : ViewModel() {
         }
     }
 
+    internal fun pluginAttachmentReceiver(chatId: String?): ((ToolPkgTextAttachment) -> Unit)? {
+        if (currentChatId.value != chatId) return null
+        val deliver = attachmentDelegate.capturePluginAttachment(chatId) ?: return null
+        return { value -> viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { deliver(value) } }
+    }
+
     suspend fun attachPastedText(text: String): Boolean {
         val currentChatId = chatHistoryDelegate.currentChatId.value ?: return false
         messageProcessingDelegate.setInputProcessingStateForChat(
@@ -2592,6 +2602,27 @@ class ChatViewModel(context: Context) : ViewModel() {
         _embeddedTerminalPage.value = page
         _workspaceHubPage.value = WorkspaceHubPage.TERMINAL
     }
+    internal val pluginTabs = androidx.compose.runtime.mutableStateListOf<WorkspacePluginTab>()
+    internal var selectedPlugin by androidx.compose.runtime.mutableStateOf<WorkspacePluginTab?>(null)
+        private set
+
+    internal fun openPluginTab(tab: WorkspacePluginTab) {
+        if (tab.chatId != currentChatId.value || !tab.entry.active()) return
+        cancelWorkspaceOpen()
+        val index = pluginTabs.indexOfFirst { it.identity == tab.identity }
+        if (index < 0) pluginTabs.add(tab) else pluginTabs[index] = tab
+        selectedPlugin = tab
+        _workspaceHubPage.value = WorkspaceHubPage.PLUGIN
+    }
+
+    internal fun closePluginTab(tab: WorkspacePluginTab) {
+        pluginTabs.remove(tab)
+        if (selectedPlugin == tab) {
+            selectedPlugin = null
+            if (_workspaceHubPage.value == WorkspaceHubPage.PLUGIN) showWorkspaceHubHome()
+        }
+    }
+
     internal val externalTabs = androidx.compose.runtime.mutableStateListOf<ExternalFile>()
     internal var selectedExternal by androidx.compose.runtime.mutableStateOf<ExternalFile?>(null)
         private set

@@ -57,10 +57,17 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.hjson.JsonValue
 import com.ai.assistance.operit.core.tools.packTool.install.deleteInstalledPackageSources
+import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
+import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResult
+import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgSuspension
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoadOrderResolver
 import com.ai.assistance.operit.core.tools.packTool.loader.ToolPkgLoader
 import com.ai.assistance.operit.core.tools.packTool.metadata.BuiltInPackageDefaults
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_RUNTIME_COMPOSE_DSL
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.parser.decodeScriptPackageMetadata
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgManifestRequirement
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgMarketOrigin
@@ -137,6 +144,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     @Volatile
     private var toolPkgPluginOrderCache: List<String> = emptyList()
 
+    // 仅在业务契约完成验收后装配原生提供者。未装配的能力不得满足依赖声明。
+    internal val nativeDependencies = ToolPkgNativeDependencies()
+    @Volatile private var activation: ToolPkgLoadOrderResult? = null
+    private val toolSelections = ToolPkgToolSelections()
+    private val suspensionState = MutableStateFlow<Map<String, ToolPkgSuspension>>(emptyMap())
+    internal val toolPkgSuspensions = suspensionState.asStateFlow()
     private val toolPkgManager = ToolPkgManager(context)
     private val toolPkgContainers: MutableMap<String, ToolPkgContainerRuntime>
         get() = toolPkgManager.containersInternal
@@ -198,6 +211,11 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val navigationEntryCount: Int = 0,
         val desktopWidgetCount: Int = 0,
         val hasConfigurableUi: Boolean = false,
+        internal val suspendedBy: Set<String> = emptySet(),
+        internal val blockedBy: Set<String> = emptySet(),
+        internal val suspends: List<String> = emptyList(),
+        internal val nativeRequirements: Map<String, String> = emptyMap(),
+        internal val standaloneUiModules: List<ToolPkgUiModule> = uiModules,
     )
 
     data class ToolPkgLogoBytes(
@@ -355,6 +373,8 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     @Volatile
     private var runtimeCachesReady = false
     private val initLock = Any()
+    // 扫描从读取来源到提交快照与安装串行，避免较早开始的扫描覆盖新登记结果。
+    private val packageSourceLock = Any()
     private val toolPkgCacheLock = Any()
     private val toolPkgMainScriptCache = ToolPkgMainScriptCache()
 
@@ -378,7 +398,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     private val skillVisibilityPreferences by lazy { SkillVisibilityPreferences.getInstance(context) }
 
-    private val toolPkgFacade by lazy { PackageManagerToolPkgFacade(this) }
+    internal val toolPkgFacade by lazy { PackageManagerToolPkgFacade(this) }
 
     // Environment preferences for package-level env variables
     private val envPreferences by lazy { EnvPreferences.getInstance(context) }
@@ -469,13 +489,26 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
     }
 
-    private fun buildEnabledToolPkgContainerRuntimes(
-        enabledPackageNames: List<String>
-    ): List<ToolPkgContainerRuntime> {
-        return toolPkgManager.getEnabledToolPkgContainerRuntimes(
-            enabledPackageNames = enabledPackageNames,
+    private fun resolveActivation(requested: List<String>): ToolPkgLoadOrderResult =
+        ToolPkgLoadOrderResolver.resolve(
+            containers = toolPkgContainers.values,
             availablePackages = availablePackages,
-            preferredOrder = toolPkgPluginOrderCache
+            enabledPackageNames = requested,
+            updating = PackageUpdateState.updating.value,
+            preferredOrder = toolPkgPluginOrderCache,
+            native = nativeDependencies,
+        )
+
+    /** 已激活工具撤下时只记名称。恢复时从当前目录取新状态，不能复用旧脚本或自动激活未用过的工具。 */
+    private fun reconcileSuspendedTools(next: ToolPkgLoadOrderResult) {
+        toolSelections.reconcile(
+            registered = activePackageToolNames.keys.toSet(),
+            children = toolPkgSubpackageByPackageName.keys,
+            requested = enabledPackageNameSetCache,
+            runnable = next.effectiveNames,
+            updating = PackageUpdateState.updating.value,
+            remove = ::unregisterPackageTools,
+            restore = { name -> registerPackageTools(selectToolPackageState(availablePackages.getValue(name))) },
         )
     }
 
@@ -484,9 +517,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             .map(String::trim)
             .filter(String::isNotBlank)
             .distinctBy(String::lowercase)
-        if (runtimeCachesReady) {
-            notifyToolPkgRuntimeChangeListeners()
-        }
+        if (runtimeCachesReady) refreshToolPkgRuntimeState(persistIfChanged = false)
     }
 
     private fun notifyToolPkgRuntimeChangeListeners() {
@@ -506,7 +537,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         enabledPackageNamesOverride: List<String>? = null,
         subpackageStatesOverride: Map<String, Boolean>? = null
     ) {
-        synchronized(initLock) {
+        val retired = synchronized(initLock) {
             val normalizedEnabledPackageNames =
                 normalizeEnabledPackageNames(enabledPackageNamesOverride ?: decodeEnabledPackageNamesFromPrefs())
             val cleanedEnabledPackageNames =
@@ -530,15 +561,26 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             enabledPackageNamesCache = cleanedEnabledPackageNames
             enabledPackageNameSetCache = cleanedEnabledPackageNames.toSet()
             toolPkgSubpackageStatesCache = cleanedStates
-            runtimeCachesReady = true
+            val next = resolveActivation(cleanedEnabledPackageNames)
             val needed = BuiltInExtensionResources.installed(context).filter { (pack, _) ->
-                pack.extension!!.packageNames.any { it in enabledPackageNameSetCache && availablePackages[it]?.isBuiltIn == true } &&
+                pack.extension!!.packageNames.any { it in next.effectiveNames && availablePackages[it]?.isBuiltIn == true } &&
                     requireNotNull(pack.extension).packageNames.none(PackageUpdateState::contains)
             }.map { it.first.id }.toSet()
             (builtInResourceUsage.keys - needed).forEach { builtInResourceUsage.remove(it)?.close() }
             (needed - builtInResourceUsage.keys).forEach { id ->
                 builtInResourceUsage[id] = checkNotNull(LocalModelRuntimeRegistry.acquire(PackResources.directory(context, id))) { "内置扩展正在移除" }
             }
+            val leaving = activation?.active?.keys.orEmpty() - next.active.keys
+            val engines = toolPkgManager.publishAdmission(next.active.keys, nativeDependencies.ids - next.suspensions.keys)
+            activation = next
+            runtimeCachesReady = true
+            suspensionState.value = next.suspensions
+            reconcileSuspendedTools(next)
+            engines to leaving
+        }
+        retired.first.forEach { it.destroy() }
+        retired.second.forEach { name ->
+            if (name !in toolPkgOwners.value) ToolPkgWasmRuntime.closeAllForPackage(name)
         }
         notifyToolPkgRuntimeChangeListeners()
     }
@@ -546,18 +588,27 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     internal val contextInternal: Context
         get() = context
 
+    internal val toolPkgOwners get() = toolPkgManager.activeOwners.also { ensureInitialized() }
+
+    internal fun tryAcquireToolPkgPage(contextKey: String, owner: ToolPkgRuntimeOwner): JsEngine? =
+        toolPkgManager.tryAcquirePage(contextKey, owner)
+
+    internal fun dependencyOwner(name: String): ToolPkgRuntimeOwner = toolPkgManager.dependencyOwner(name)
+
     internal fun getToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
-        return toolPkgManager.getToolPkgExecutionEngine(contextKey, containerPackageName)
+        return toolPkgManager.getToolPkgExecutionEngine(contextKey, containerPackageName, expectedOwner)
     }
 
     internal fun acquireToolPkgExecutionEngine(
         contextKey: String,
-        containerPackageName: String
+        containerPackageName: String,
+        expectedOwner: ToolPkgRuntimeOwner? = null,
     ): JsEngine {
-        return toolPkgManager.acquireToolPkgExecutionEngine(contextKey, containerPackageName)
+        return toolPkgManager.acquireToolPkgExecutionEngine(contextKey, containerPackageName, expectedOwner)
     }
 
     internal fun findToolPkgExecutionEngine(contextKey: String): JsEngine? {
@@ -614,21 +665,22 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         toolPkgManager.removeToolPkgRuntimeChangeListener(listener)
     }
 
-    internal fun getEnabledPackageNameSetInternal(): Set<String> {
+    internal fun toolPkgActivation(): ToolPkgLoadOrderResult {
         ensureInitialized()
-        if (runtimeCachesReady) {
-            return enabledPackageNameSetCache - PackageUpdateState.updating.value
-        }
-        return getEnabledPackageNamesInternal().toSet() - PackageUpdateState.updating.value
+        return activation ?: resolveActivation(getEnabledPackageNamesInternal())
     }
 
-    internal fun getEnabledToolPkgContainerRuntimes(): List<ToolPkgContainerRuntime> {
-        ensureInitialized()
-        if (runtimeCachesReady) {
-            return buildEnabledToolPkgContainerRuntimes(enabledPackageNamesCache).filterNot { PackageUpdateState.contains(it.packageName) }
-        }
-        return buildEnabledToolPkgContainerRuntimes(getEnabledPackageNamesInternal()).filterNot { PackageUpdateState.contains(it.packageName) }
+    internal fun getEnabledPackageNameSetInternal(): Set<String> =
+        toolPkgActivation().effectiveNames - PackageUpdateState.updating.value
+
+    // 管理界面继续读取用户选择；提示词、工具目录和脚本只能看到有效集合。
+    internal fun getRunnablePackageNames(): List<String> {
+        val effective = getEnabledPackageNameSetInternal()
+        return getEnabledPackageNames().filter { it in effective }
     }
+
+    internal fun getEnabledToolPkgContainerRuntimes(): List<ToolPkgContainerRuntime> =
+        toolPkgActivation().orderedContainers.filterNot { PackageUpdateState.contains(it.packageName) }
 
     fun cancelToolPkgExecutionsForChat(
         chatId: String,
@@ -1276,6 +1328,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         candidateResults.forEach { result ->
             stagedPackageLoadErrors.putAll(result.packageLoadErrors)
             result.toolPackage?.let { packageMetadata ->
+                if (nativeDependencies.reserves(packageMetadata.name)) {
+                    stagedPackageLoadErrors[packageMetadata.name] = formatPackageLoadError(
+                        message = "Reserved native dependency: ${packageMetadata.name}", sourcePath = result.sourcePath
+                    )
+                    return@let
+                }
                 if (result.phase == "external") {
                     val prepared =
                         prepareExternalStandalonePackageOverride(
@@ -1304,6 +1362,14 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                 }
             }
             result.toolPkgLoadResult?.let { loadResult ->
+                // 必须先于覆盖内置包的准备步骤，否则被拒绝的候选也会移除旧包。
+                if (nativeDependencies.conflictsWith(loadResult.containerRuntime)) {
+                    val name = loadResult.containerRuntime.packageName
+                    stagedPackageLoadErrors[name] = formatPackageLoadError(
+                        message = "ToolPkg '$name' conflicts with a native dependency", sourcePath = result.sourcePath
+                    )
+                    return@let
+                }
                 if (result.phase == "external") {
                     prepareExternalToolPkgOverride(
                         loadResult = loadResult,
@@ -1625,6 +1691,11 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
     }
 
+    internal fun isV2ToolPkg(packageName: String): Boolean =
+        getToolPkgApiVersion(packageName)?.let { version ->
+            ToolPkgApiContract.find(ToolPkgApiCompatibility.parseDeclaredApiVersion(version))?.isV2
+        } == true
+
     /**
      * Resolves the manifest API version for either a ToolPkg container or one of its subpackages.
      * Execution code should use this package-centric lookup instead of inferring the container
@@ -1766,6 +1837,25 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             uiModuleId = uiModuleId,
             preferEnabledContainer = preferEnabledContainer
         )
+    }
+
+    /** 将脚本、路径和导出名绑定到同一份已启用的模块，避免跨两次查询拼接入口。 */
+    internal data class ToolPkgComposeSource(
+        val script: String,
+        val screen: String,
+        val screenExport: String?
+    )
+
+    internal fun getToolPkgComposeDslSource(
+        containerPackageName: String,
+        uiModuleId: String?
+    ): ToolPkgComposeSource? = toolPkgFacade.getToolPkgComposeDslSource(containerPackageName, uiModuleId)
+
+    internal fun getToolPkgComposeDslScriptForRoute(route: ToolPkgUiRoute): String? {
+        val source = getToolPkgComposeDslSource(route.containerPackageName, route.uiModuleId) ?: return null
+        // 归档更新可能改变同一路由的文件或导出名，必须使用同一份已核对的入口。
+        if (source.screen != route.screen || source.screenExport != route.moduleSpec["screenExport"]) return null
+        return source.script
     }
 
     fun getToolPkgComposeDslScript(
@@ -1956,20 +2046,17 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val loadStart = System.currentTimeMillis()
         logToolPkgInfo("loadAvailablePackages start")
 
-        val assetSnapshot =
-            if (refreshExternalOnly) {
-                val cachedSnapshot = assetPackageScanSnapshot
-                if (cachedSnapshot != null) {
-                    cachedSnapshot
-                } else {
-                    scanAssetPackages().also { assetPackageScanSnapshot = it }
-                }
+        val mergedSnapshot = synchronized(packageSourceLock) {
+            val cached = assetPackageScanSnapshot
+            val assetSnapshot = if (refreshExternalOnly && cached != null) {
+                cached
             } else {
                 scanAssetPackages().also { assetPackageScanSnapshot = it }
             }
 
-        val mergedSnapshot = validateToolPkgRelationships(scanExternalPackages(scanDownloadedBuiltIns(assetSnapshot)))
-        applyPackageScanSnapshot(mergedSnapshot)
+            validateToolPkgRelationships(scanExternalPackages(scanDownloadedBuiltIns(assetSnapshot)))
+                .also(::applyPackageScanSnapshot)
+        }
         reconcileToolPkgCaches()
         if (isInitialized) {
             initializeDefaultPackages()
@@ -1977,16 +2064,6 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
         logToolPkgInfo(
             "loadAvailablePackages finish, elapsedMs=${System.currentTimeMillis() - loadStart}, available=${mergedSnapshot.availablePackages.size}, containers=${mergedSnapshot.toolPkgContainers.size}, subpackages=${mergedSnapshot.toolPkgSubpackages.size}, errors=${mergedSnapshot.packageLoadErrors.size}"
-        )
-    }
-
-    private fun registerToolPkg(loadResult: ToolPkgLoadResult): Boolean {
-        return registerToolPkgInto(
-            loadResult = loadResult,
-            availablePackagesTarget = availablePackages,
-            toolPkgContainersTarget = toolPkgContainers,
-            toolPkgSubpackageByPackageNameTarget = toolPkgSubpackageByPackageName,
-            packageLoadErrorsTarget = packageLoadErrors
         )
     }
 
@@ -1998,7 +2075,8 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                 containers = currentSnapshot.toolPkgContainers.values,
                 availablePackages = currentSnapshot.availablePackages,
                 enabledPackageNames = availablePackageNames,
-                preferredOrder = currentSnapshot.toolPkgContainers.keys.toList()
+                preferredOrder = currentSnapshot.toolPkgContainers.keys.toList(),
+                native = nativeDependencies,
             )
             if (validation.failures.isEmpty()) {
                 return currentSnapshot
@@ -2166,7 +2244,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     file = file,
                     sourceType = sourceType,
                     jsEngine = registrationEngine,
-                    parseJsPackage = { jsContent, onError -> parseJsPackage(jsContent, onError) },
+                    parseJsPackage = ::parseJsPackage,
                     reportPackageLoadError = { key, error ->
                         reportPackageLoadError(
                             key,
@@ -2244,7 +2322,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     context = context,
                     assetPath = assetPath,
                     jsEngine = registrationEngine,
-                    parseJsPackage = { jsContent, onError -> parseJsPackage(jsContent, onError) },
+                    parseJsPackage = ::parseJsPackage,
                     prepareAssetCache = { manifestPreview ->
                         prepareToolPkgAssetCache(
                             assetPath = assetPath,
@@ -2410,6 +2488,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      */
     private fun parseJsPackage(
         jsContent: String,
+        container: ToolPkgApiContract? = null,
         onError: (key: String, error: String) -> Unit = { _, _ -> }
     ): ToolPackage? {
         try {
@@ -2422,40 +2501,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             // 统一历史键名/值格式，避免 enabledByDefault 在 Kotlin 侧被错误解析为默认值
             normalizeJsPackageMetadata(metadataJson)
 
-            // 检查并修复 tools 数组中的元素，确保每个工具都有 script 字段
-            if (metadataJson.has("tools") && metadataJson.get("tools") is org.json.JSONArray) {
-                val toolsArray = metadataJson.getJSONArray("tools")
-                for (i in 0 until toolsArray.length()) {
-                    val tool = toolsArray.getJSONObject(i)
-                    if (!tool.has("script")) {
-                        // 添加一个临时的空 script 字段
-                        tool.put("script", "")
-                    }
-                }
-            }
-
-            // 检查并修复 states.tools 数组中的元素，确保每个工具都有 script 字段
-            if (metadataJson.has("states") && metadataJson.get("states") is org.json.JSONArray) {
-                val statesArray = metadataJson.getJSONArray("states")
-                for (i in 0 until statesArray.length()) {
-                    val state = statesArray.optJSONObject(i) ?: continue
-                    if (state.has("tools") && state.get("tools") is org.json.JSONArray) {
-                        val toolsArray = state.getJSONArray("tools")
-                        for (j in 0 until toolsArray.length()) {
-                            val tool = toolsArray.getJSONObject(j)
-                            if (!tool.has("script")) {
-                                tool.put("script", "")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 使用修改后的 JSON 字符串进行反序列化
-            val jsonString = metadataJson.toString()
-
-            val jsonConfig = Json { ignoreUnknownKeys = true }
-            val packageMetadata = jsonConfig.decodeFromString<ToolPackage>(jsonString)
+            val packageMetadata = decodeScriptPackageMetadata(metadataJson, container)
 
             // 更新所有工具，使用相同的完整脚本内容，但记录每个工具的函数名
             val tools =
@@ -2575,6 +2621,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     fun deleteExternalPackageSource(sourcePath: String): Boolean {
         ensureInitialized()
+        return synchronized(packageSourceLock) { deleteExternalSourceLocked(sourcePath) }
+    }
+
+    private fun deleteExternalSourceLocked(sourcePath: String): Boolean {
         val normalizedSourcePath = sourcePath.trim()
         if (normalizedSourcePath.isEmpty()) {
             return false
@@ -2668,137 +2718,162 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      * Supports legacy JS/TS/HJSON files and .toolpkg containers.
      */
     internal fun addPackageFileFromExternalStorage(filePath: String): ExternalPackageImportResult {
-        return importPackageFileFromExternalStorage(filePath)
-    }
-
-    private fun importPackageFileFromExternalStorage(filePath: String): ExternalPackageImportResult {
         try {
             ensureInitialized()
-
-            val file = File(filePath)
-            if (!file.exists() || !file.canRead()) {
-                return ExternalPackageImportResult("Cannot access file at path: $filePath")
-            }
-
-            val lowerPath = filePath.lowercase()
-            val isToolPkg = lowerPath.endsWith(TOOLPKG_EXTENSION)
-            val isJsLike = lowerPath.endsWith(".js") || lowerPath.endsWith(".ts")
-            val isHjson = lowerPath.endsWith(".hjson")
-
-            if (!isToolPkg && !isJsLike && !isHjson) {
-                return ExternalPackageImportResult(
-                    "Only .toolpkg, HJSON, JavaScript (.js) and TypeScript (.ts) package files are supported"
-                )
-            }
-            pluginDenylistRejection(file)?.let { rejection ->
-                return ExternalPackageImportResult(rejection)
-            }
-
-            if (isToolPkg) {
-                val preview = loadToolPkgFromExternalFile(file)
-                    ?: return ExternalPackageImportResult("Failed to parse toolpkg file")
-                val containerName = preview.containerPackage.name
-                if (availablePackages.containsKey(containerName)) {
-                    return ExternalPackageImportResult(
-                        "A package with name '$containerName' already exists in available packages"
-                    )
-                }
-
-                val conflictSubpackages =
-                    preview.subpackagePackages
-                        .map { it.name }
-                        .filter { availablePackages.containsKey(it) }
-                if (conflictSubpackages.isNotEmpty()) {
-                    return ExternalPackageImportResult(
-                        "Subpackage name conflict: ${conflictSubpackages.joinToString(", ")}"
-                    )
-                }
-
-                val destinationFile = File(externalPackagesDir, file.name)
-                if (file.absolutePath != destinationFile.absolutePath) {
-                    file.inputStream().use { input ->
-                        destinationFile.outputStream().use { output -> input.copyTo(output) }
-                    }
-                }
-
-                val loadedFromDestination = loadToolPkgFromExternalFile(destinationFile)
-                    ?: return ExternalPackageImportResult("Failed to parse copied toolpkg file")
-                if (!registerToolPkg(loadedFromDestination)) {
-                    return ExternalPackageImportResult(
-                        "Failed to register toolpkg '$containerName' due to naming conflict"
-                    )
-                }
-                pluginActivityStore.recordInstallation(containerName)
-                val marketOrigin = loadedFromDestination.containerRuntime.marketOrigin
-                return ExternalPackageImportResult(
-                    message = buildToolPkgImportSuccessMessage(
-                        containerName = containerName,
-                        destinationFile = destinationFile,
-                        marketOrigin = marketOrigin
-                    ),
-                    marketOrigin = marketOrigin
-                )
-            }
-
-            val packageMetadata =
-                if (isHjson) {
-                    val hjsonContent = file.readText()
-                    val metadataJson = org.json.JSONObject(JsonValue.readHjson(hjsonContent).toString())
-                    normalizeJsPackageMetadata(metadataJson)
-                    val jsonString = metadataJson.toString()
-                    val jsonConfig = Json { ignoreUnknownKeys = true }
-                    jsonConfig.decodeFromString<ToolPackage>(jsonString)
-                } else {
-                    loadPackageFromJsFile(file)
-                        ?: return ExternalPackageImportResult(
-                            "Failed to parse ${if (lowerPath.endsWith(".ts")) "TypeScript" else "JavaScript"} package file"
-                        )
-                }
-
-            if (availablePackages.containsKey(packageMetadata.name)) {
-                return ExternalPackageImportResult(
-                    "A package with name '${packageMetadata.name}' already exists in available packages"
-                )
-            }
-
-            val destinationFile = File(externalPackagesDir, file.name)
-            if (file.absolutePath != destinationFile.absolutePath) {
-                file.inputStream().use { input ->
-                    destinationFile.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-
-            availablePackages[packageMetadata.name] = packageMetadata.copy(isBuiltIn = false)
-
-            AppLogger.d(TAG, "Successfully imported external package to: ${destinationFile.absolutePath}")
-            val marketOrigin =
-                readScriptMarketOrigin(
-                    script = destinationFile.readText(),
-                    packageName = packageMetadata.name
-                )
-            return ExternalPackageImportResult(
-                message = buildScriptImportSuccessMessage(
-                    packageName = packageMetadata.name,
-                    destinationFile = destinationFile,
-                    marketOrigin = marketOrigin
-                ),
-                marketOrigin = marketOrigin
-            )
+            return synchronized(packageSourceLock) { importExternalFileLocked(File(filePath)) }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error importing package from external storage", e)
             return ExternalPackageImportResult("Error importing package: ${e.message}")
         }
     }
 
+    private fun importExternalFileLocked(file: File): ExternalPackageImportResult {
+        val filePath = file.path
+        if (!file.exists() || !file.canRead()) {
+            return ExternalPackageImportResult("Cannot access file at path: $filePath")
+        }
+
+        val lowerPath = filePath.lowercase()
+        val isToolPkg = lowerPath.endsWith(TOOLPKG_EXTENSION)
+        val isJsLike = lowerPath.endsWith(".js") || lowerPath.endsWith(".ts")
+        val isHjson = lowerPath.endsWith(".hjson")
+
+        if (!isToolPkg && !isJsLike && !isHjson) {
+            return ExternalPackageImportResult(
+                "Only .toolpkg, HJSON, JavaScript (.js) and TypeScript (.ts) package files are supported"
+            )
+        }
+        if (isToolPkg) {
+            return importToolPkgLocked(file, expectedName = null, replacing = null)
+        }
+        pluginDenylistRejection(file)?.let { rejection ->
+            return ExternalPackageImportResult(rejection)
+        }
+
+        val packageMetadata =
+            if (isHjson) {
+                val hjsonContent = file.readText()
+                val metadataJson = org.json.JSONObject(JsonValue.readHjson(hjsonContent).toString())
+                normalizeJsPackageMetadata(metadataJson)
+                val jsonString = metadataJson.toString()
+                val jsonConfig = Json { ignoreUnknownKeys = true }
+                jsonConfig.decodeFromString<ToolPackage>(jsonString)
+            } else {
+                loadPackageFromJsFile(file)
+                    ?: return ExternalPackageImportResult(
+                        "Failed to parse ${if (lowerPath.endsWith(".ts")) "TypeScript" else "JavaScript"} package file"
+                    )
+            }
+
+        if (nativeDependencies.reserves(packageMetadata.name)) {
+            return ExternalPackageImportResult("Reserved native dependency: ${packageMetadata.name}")
+        }
+        if (availablePackages.containsKey(packageMetadata.name)) {
+            return ExternalPackageImportResult(
+                "A package with name '${packageMetadata.name}' already exists in available packages"
+            )
+        }
+
+        val destinationFile = File(externalPackagesDir, file.name)
+        if (file.absolutePath != destinationFile.absolutePath) {
+            file.inputStream().use { input ->
+                destinationFile.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+
+        availablePackages[packageMetadata.name] = packageMetadata.copy(isBuiltIn = false)
+
+        AppLogger.d(TAG, "Successfully imported external package to: ${destinationFile.absolutePath}")
+        val marketOrigin =
+            readScriptMarketOrigin(
+                script = destinationFile.readText(),
+                packageName = packageMetadata.name
+            )
+        return ExternalPackageImportResult(
+            message = buildScriptImportSuccessMessage(
+                packageName = packageMetadata.name,
+                destinationFile = destinationFile,
+                marketOrigin = marketOrigin
+            ),
+            marketOrigin = marketOrigin
+        )
+    }
+
+    internal fun installMarketToolPkg(file: File, expectedName: String, replacing: String?) {
+        ensureInitialized()
+        synchronized(packageSourceLock) {
+            require(file.name.endsWith(TOOLPKG_EXTENSION, ignoreCase = true)) { "Expected a .toolpkg archive" }
+            require(expectedName.isNotBlank()) { "Missing market ToolPkg id" }
+            importToolPkgLocked(file, expectedName, replacing)
+        }
+    }
+
+    private fun importToolPkgLocked(file: File, expectedName: String?, replacing: String?): ExternalPackageImportResult {
+        val previous = replacing?.let { name ->
+            requireNotNull(toolPkgContainers[name]?.takeIf { it.sourceType == ToolPkgSourceType.EXTERNAL }) {
+                "Not an installed external ToolPkg: $name"
+            }
+        }
+        val destination = if (previous == null) File(externalPackagesDir, file.name) else File(previous.sourcePath)
+        if (previous != null) {
+            require(externalPackageScanCache.values.none { cached ->
+                val entry = cached.result
+                entry.sourcePath != previous.sourcePath &&
+                    (entry.toolPkgLoadResult?.containerPackage?.name == replacing || entry.toolPackage?.name == replacing)
+            }) { "Multiple installed sources for ToolPkg '$replacing'" }
+        }
+        val runtime = commitToolPkgLocked(file, destination, expectedName, previous)
+        pluginActivityStore.recordInstallation(runtime.packageName)
+        return ExternalPackageImportResult(
+            buildToolPkgImportSuccessMessage(runtime, destination), runtime.marketOrigin
+        )
+    }
+
+    private fun loadInstallCandidate(file: File): ToolPkgLoadResult {
+        pluginDenylistRejection(file)?.let { throw IllegalArgumentException(it) }
+        val errors = mutableListOf<String>()
+        val loaded = loadToolPkgFromExternalFile(file, reportPackageLoadError = { _, error -> errors += error })
+        require(loaded != null && errors.isEmpty()) { "Failed to load ToolPkg: ${errors.joinToString("\n")}" }
+        return loaded
+    }
+
+    private fun toolPkgInstall() = ToolPkgInstall(
+        availablePackages, toolPkgContainers, toolPkgSubpackageByPackageName, enabledPackageNameSetCache, nativeDependencies
+    )
+
+    private fun commitToolPkgLocked(
+        source: File,
+        destination: File,
+        expectedName: String?,
+        previous: ToolPkgContainerRuntime?
+    ): ToolPkgContainerRuntime {
+        require(destination.canonicalFile.parentFile == externalPackagesDir.canonicalFile) {
+            "Invalid external ToolPkg destination: $destination"
+        }
+        val result = toolPkgInstall().install(source, destination, expectedName, previous, ::loadInstallCandidate)
+        cacheInstalledToolPkg(destination, result)
+        if (previous != null) deleteToolPkgCacheDir(result.containerRuntime.packageName)
+        return result.containerRuntime
+    }
+
+    private fun cacheInstalledToolPkg(destination: File, result: ToolPkgLoadResult) {
+        val runtime = result.containerRuntime
+        // 同版本、同大小甚至同时间戳的更新也必须切换到刚刚校验的归档，不再次执行注册脚本。
+        val entry = ExternalPackageScanCacheEntry(
+            signature = buildExternalPackageScanSignature(destination),
+            result = PackageScanCandidateResult("external", toolPkgLoadResult = result, sourcePath = runtime.sourcePath)
+        )
+        externalPackageScanCache = externalPackageScanCache + (runtime.sourcePath to entry)
+    }
+
     private fun buildToolPkgImportSuccessMessage(
-        containerName: String,
-        destinationFile: File,
-        marketOrigin: ToolPkgMarketOrigin?
+        runtime: ToolPkgContainerRuntime,
+        destinationFile: File
     ): String {
         return buildString {
-            append("Successfully imported toolpkg: $containerName")
+            append("Successfully imported toolpkg: ${runtime.packageName}")
             append("\nStored at: ${destinationFile.absolutePath}")
-            appendMarketOriginNotice(marketOrigin, "ToolPkg")
+            appendMarketOriginNotice(runtime.marketOrigin, "ToolPkg")
         }
     }
 
@@ -2935,12 +3010,19 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
     }
 
+    internal fun externalToolPkgSource(packageName: String): File? {
+        ensureInitialized()
+        val runtime = toolPkgContainers[packageName] ?: return null
+        return if (runtime.sourceType == ToolPkgSourceType.EXTERNAL) File(runtime.sourcePath) else null
+    }
+
     internal fun installDebugToolPkgResult(
         containerPackageName: String,
         externalFilePath: String,
         resetSubpackageStatesToManifest: Boolean = true,
         enableContainer: Boolean = true,
-        reactivatePackages: Boolean = true
+        reactivatePackages: Boolean = true,
+        sourceArchive: File? = null
     ): DebugToolPkgInstallResult {
         ensureInitialized()
 
@@ -2955,17 +3037,16 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
 
         val targetFile = File(normalizedExternalFilePath)
-        if (!targetFile.exists()) {
+        if (sourceArchive == null && !targetFile.exists()) {
             return DebugToolPkgInstallResult(false, "ToolPkg file not found: ${targetFile.absolutePath}")
         }
-        if (!targetFile.isFile) {
+        if (sourceArchive == null && !targetFile.isFile) {
             return DebugToolPkgInstallResult(false, "ToolPkg path is not a file: ${targetFile.absolutePath}")
         }
         if (!targetFile.name.endsWith(TOOLPKG_EXTENSION, ignoreCase = true)) {
             return DebugToolPkgInstallResult(false, "ToolPkg debug install only supports .toolpkg files: ${targetFile.absolutePath}")
         }
 
-        pluginDenylistRejection(targetFile)?.let { return DebugToolPkgInstallResult(false, it) }
 
         val externalPackagesCanonicalPath =
             runCatching { externalPackagesDir.canonicalPath }.getOrElse { externalPackagesDir.absolutePath }
@@ -2989,16 +3070,36 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                 .toSortedSet(String.CASE_INSENSITIVE_ORDER)
 
         val removedDuplicateArchives = mutableListOf<String>()
-        findDuplicateExternalToolPkgFiles(
-            containerPackageName = normalizedContainerPackageName,
-            preferredFilePath = normalizedExternalFilePath
-        ).forEach { duplicateFile ->
-            if (!duplicateFile.delete()) {
-                return DebugToolPkgInstallResult(false, "Failed to remove duplicate external toolpkg file: ${duplicateFile.absolutePath}")
+        synchronized(packageSourceLock) {
+            if (previousContainerRuntime !== toolPkgContainers[normalizedContainerPackageName]) {
+                return DebugToolPkgInstallResult(false, "ToolPkg changed during debug install: $normalizedContainerPackageName")
             }
-            removedDuplicateArchives += duplicateFile.absolutePath
-        }
+            try {
+                if (sourceArchive != null) {
+                    commitToolPkgLocked(sourceArchive, targetFile, normalizedContainerPackageName, previousContainerRuntime)
+                } else {
+                    // 广播接收的是外部已推送的文件，清理其他副本前也要完整验证它。
+                    val candidate = loadInstallCandidate(targetFile)
+                    toolPkgInstall()
+                        .validate(candidate, normalizedContainerPackageName, previousContainerRuntime)
+                    cacheInstalledToolPkg(targetFile, candidate)
+                    deleteToolPkgCacheDir(normalizedContainerPackageName)
+                }
+            } catch (error: Exception) {
+                AppLogger.e(TAG, "Debug ToolPkg install rejected: $normalizedContainerPackageName", error)
+                return DebugToolPkgInstallResult(false, "Failed to install debug toolpkg: ${error.message}")
+            }
+            findDuplicateExternalToolPkgFiles(
+                containerPackageName = normalizedContainerPackageName,
+                preferredFilePath = normalizedExternalFilePath
+            ).forEach { duplicateFile ->
+                if (!duplicateFile.delete()) {
+                    return DebugToolPkgInstallResult(false, "Failed to remove duplicate external toolpkg file: ${duplicateFile.absolutePath}")
+                }
+                removedDuplicateArchives += duplicateFile.absolutePath
+            }
 
+        }
         getAvailablePackages(forceRefresh = true)
 
         val runtime = toolPkgContainers[normalizedContainerPackageName]
@@ -3111,9 +3212,9 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val enabledSubpackages =
             runtime.subpackages
                 .map(ToolPkgSubpackageRuntime::packageName)
-                .filter(::isPackageEnabled)
+                .filter { it in getEnabledPackageNames() }
 
-        val completed = (!enableContainer || isPackageEnabled(normalizedContainerPackageName)) && reactivationFailures.isEmpty()
+        val completed = (!enableContainer || normalizedContainerPackageName in getEnabledPackageNames()) && reactivationFailures.isEmpty()
         return DebugToolPkgInstallResult(completed, buildString {
             append(if (completed) "Successfully installed debug toolpkg: " else "Debug toolpkg installation incomplete: ")
             append(normalizedContainerPackageName)
@@ -3157,6 +3258,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         getAvailablePackages(forceRefresh = true)
 
         enabledToolPkgContainersBeforeRefresh.forEach(::destroyToolPkgExecutionEngines)
+        notifyToolPkgRuntimeChangeListeners()
         previouslyActivePackages.forEach(::unregisterPackageTools)
 
         val reactivatedPackages = mutableListOf<String>()
@@ -3258,12 +3360,17 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val visitedContainers = mutableSetOf<String>()
         val requiredPackages = mutableListOf<String>()
 
-        fun visitContainer(containerName: String) {
-            if (!visitedContainers.add(containerName.lowercase())) {
-                return
-            }
-            val container = toolPkgContainers[containerName] ?: return
+        val pending = ArrayDeque<String>()
+        pending.add(rootContainerName)
+        while (pending.isNotEmpty()) {
+            val containerName = pending.removeFirst()
+            if (!visitedContainers.add(containerName.lowercase())) continue
+            val container = toolPkgContainers[containerName] ?: continue
             container.requires.forEach { requirement ->
+                if (nativeDependencies.reserves(requirement.id)) {
+                    nativeDependencies.validate(container, requirement)
+                    return@forEach
+                }
                 val resolvedName =
                     resolveToolPkgDependencyPackageName(requirement.id)
                         ?: throw IllegalArgumentException(
@@ -3291,12 +3398,11 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
                     requiredPackages += resolvedName
                 }
                 if (toolPkgContainers.containsKey(requiredContainerName)) {
-                    visitContainer(requiredContainerName)
+                    pending.addLast(requiredContainerName)
                 }
             }
         }
 
-        visitContainer(rootContainerName)
         return requiredPackages.distinctBy(String::lowercase)
     }
 
@@ -3320,7 +3426,8 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     private fun getEnabledToolPkgDependents(packageName: String): List<String> {
         val normalizedPackageName = normalizePackageName(packageName)
-        val enabledPackageNames = getEnabledPackageNameSetInternal()
+        // 检查禁用冲突必须看用户意愿，否则挂起期间可误删恢复所需的强依赖。
+        val enabledPackageNames = getEnabledPackageNames().toSet()
         return toolPkgContainers.values
             .asSequence()
             .filter { container ->
@@ -3471,7 +3578,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         }
 
         // First check if packageName is a standard enabled package (priority)
-        val enabledPackageNames = getEnabledPackageNames()
+        val enabledPackageNames = getEnabledPackageNameSetInternal()
         val subpackageRuntime = toolPkgSubpackageByPackageName[normalizedPackageName]
         if (subpackageRuntime != null &&
             !enabledPackageNames.contains(subpackageRuntime.containerPackageName)
@@ -3559,9 +3666,13 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             packageUpdateError(normalizedPackageName)?.let {
                 return failure(PackageActivationErrorCode.PACKAGE_LOAD_FAILED, it)
             }
-            // Register the package tools with AIToolHandler
-            val selectedPackage = selectToolPackageState(toolPackage)
-            registerPackageTools(selectedPackage)
+            // 处理环境变量期间可能已挂起或替换；最后一次核验和登记必须与运行集切换互斥。
+            val selectedPackage = synchronized(initLock) {
+                if (availablePackages[normalizedPackageName] !== toolPackage || !isPackageEnabled(normalizedPackageName)) {
+                    return failure(PackageActivationErrorCode.PACKAGE_DISABLED, "Package is inactive: $normalizedPackageName")
+                }
+                selectToolPackageState(toolPackage).also(::registerPackageTools)
+            }
 
             AppLogger.d(TAG, "Successfully loaded and activated package: $normalizedPackageName")
 
@@ -3975,12 +4086,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     /** Stop this extension's runtimes and release resource leases while keeping activation preferences. */
     fun preparePackageUpdate(names: Set<String>) {
-        names.filter { isToolPkgContainer(it) }.forEach(::destroyToolPkgExecutionEngines)
+        // 由运行集切换统一撤销，不能先销毁再给正在更新的容器签发临时身份。
         synchronized(initLock) {
             BuiltInExtensionResources.specs(context).filter { spec -> spec.extension!!.packageNames.any { it in names } }
                 .forEach { spec -> builtInResourceUsage.remove(spec.id)?.close() }
         }
-        notifyToolPkgRuntimeChangeListeners()
+        refreshToolPkgRuntimeState(persistIfChanged = false)
     }
 
     fun completePackageUpdate(names: Set<String>) {
@@ -4020,7 +4131,14 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     fun packageAvailabilityError(packageName: String): String? {
         packageUpdateError(packageName)?.let { return it }
-        val kind = if (isToolPkgContainer(updateRootName(packageName))) "package" else "script"
+        val root = updateRootName(packageName)
+        val status = toolPkgActivation().suspensions[root]
+        if (status != null) {
+            val reason = if (status.suspendedBy.isNotEmpty()) "suspended by ${status.suspendedBy.joinToString()}"
+                else "blocked by ${status.blockedBy.joinToString()}"
+            return "package $root is $reason"
+        }
+        val kind = if (isToolPkgContainer(root)) "package" else "script"
         return if (!isPackageEnabled(packageName)) "$kind is disabled: $packageName" else null
     }
 
@@ -4214,6 +4332,10 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     fun deletePackage(packageName: String, preservePluginActivity: Boolean = false, forUpdate: Boolean = false): Boolean {
         if (!forUpdate && packageUpdateError(packageName) != null) return false
         ensureInitialized()
+        return synchronized(packageSourceLock) { deletePackageLocked(packageName, preservePluginActivity, forUpdate) }
+    }
+
+    private fun deletePackageLocked(packageName: String, preservePluginActivity: Boolean, forUpdate: Boolean): Boolean {
         val normalizedPackageName = normalizePackageName(packageName)
         // 刷新真实来源，避免旧缓存或同 ID 的另一份安装包在删除后重新出现。
         loadAvailablePackages(refreshExternalOnly = true)
@@ -4337,7 +4459,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      */
     fun getEnabledPackagesPromptCategories(): List<PackageToolPromptCategory> {
         ensureInitialized()
-        val enabledPackageNames = getEnabledPackageNames()
+        val enabledPackageNames = getRunnablePackageNames()
         return enabledPackageNames.mapNotNull { packageName ->
             getPackageTools(packageName)
                 ?.takeIf { it.tools.isNotEmpty() }

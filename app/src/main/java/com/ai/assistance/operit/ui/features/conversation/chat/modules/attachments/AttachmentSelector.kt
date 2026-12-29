@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments
 
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+
 import com.ai.assistance.operit.ui.common.withLightTap
 import android.Manifest
 import android.content.Context
@@ -139,6 +142,7 @@ internal fun AttachmentSelector(
     val menuContent: @Composable () -> Unit = {
         when (page) {
             AttachmentMenuPage.Home -> AttachmentMenuHome(
+                dismissPicker = onDismiss,
                 onFile = { filePicker.launch(arrayOf("*/*")) },
                 onPhoto = { showImagePicker = true },
                 onCamera = launchCamera,
@@ -229,6 +233,7 @@ private data class AttachmentInputTile(val icon: ImageVector, val label: String,
 
 @Composable
 private fun AttachmentMenuHome(
+    dismissPicker: () -> Unit,
     onFile: () -> Unit,
     onPhoto: () -> Unit,
     onCamera: () -> Unit,
@@ -239,6 +244,10 @@ private fun AttachmentMenuHome(
     onContinueGeneration: () -> Unit,
     onVoiceCall: () -> Unit,
 ) {
+    val picker = LocalPluginAttachmentPicker.current
+    val extra = if (picker == null) emptyList() else LocalToolPkgHosts.current[ToolPkgNavigationHost.ATTACHMENTS].map { item ->
+        AttachmentInputTile(item.icon, item.title, { picker(item); dismissPicker() })
+    }
     val file = AttachmentInputTile(Icons.Default.Description, stringResource(R.string.attachment_file), onFile)
     val photo = AttachmentInputTile(Icons.Default.Image, stringResource(R.string.attachment_photo), onPhoto)
     val camera = AttachmentInputTile(Icons.Default.PhotoCamera, stringResource(R.string.attachment_camera), onCamera)
@@ -249,7 +258,7 @@ private fun AttachmentMenuHome(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AttachmentSectionLabel(stringResource(R.string.attachment_menu_direct_input))
-        val inputTiles = listOf(file, photo, camera, memory)
+        val inputTiles = listOf(file, photo, camera, memory) + extra
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // 窄窗口分成两行，给每个卡片保留足够的触控宽度。
             val columnCount = if (maxWidth >= 210.dp) 4 else 2

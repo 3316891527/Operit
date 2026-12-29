@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages
 
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgMessageAfter
+
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import android.content.ClipData
 import com.ai.assistance.operit.ui.common.markdown.responseProcessKey
@@ -865,6 +867,10 @@ private fun MessageItem(
                         onSwitchMessageVariant?.invoke(index, targetVariantIndex)
                     },
                 )
+            }
+            if (messageSlice?.last != false && !isHidden && !isHiddenUserMessage && !isWaifuProcess &&
+                !isMultiSelectMode && isActionable && !message.isVariantPreview) {
+                ToolPkgMessageAfter(currentChatId, message) { onRollbackToMessage?.invoke(index) }
             }
         }
         }

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.hub
 
+import com.ai.assistance.operit.data.model.ChatHistory
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,6 +41,29 @@ class WorkspaceHubHomeTest {
         assertEquals(before, compose.onNodeWithText(terminals).getUnclippedBoundsInRoot().top)
     }
 
+    @Test fun pluginHomeRequiresBindingAndDoesNotReserveSpaceAfterRemoval() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bound = mutableStateOf(false)
+        val enabled = mutableStateOf(true)
+        val terminal = context.getString(R.string.workspace_hub_terminal_work)
+        val name = "Plugin Home"
+        compose.setContent {
+            MaterialTheme {
+                Home(null, chat = ChatHistory(title = "Test", messages = emptyList(), workspace = if (bound.value) "/demo" else null)) {
+                    if (enabled.value) androidx.compose.material3.Text(name, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        compose.onNodeWithText(name).assertDoesNotExist()
+        compose.runOnIdle { bound.value = true }
+        val pluginBottom = compose.onNodeWithText(name).getUnclippedBoundsInRoot().bottom
+        val withPlugin = compose.onNodeWithText(terminal).getUnclippedBoundsInRoot().top
+        assertTrue(pluginBottom <= withPlugin)
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithText(name).assertDoesNotExist()
+        assertTrue(compose.onNodeWithText(terminal).getUnclippedBoundsInRoot().top < withPlugin)
+    }
+
     @Test fun browserSessionRowsRetainTheirOpenAndCloseDestinations() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         var opened: String? = null
@@ -53,8 +78,9 @@ class WorkspaceHubHomeTest {
 
     @androidx.compose.runtime.Composable
     private fun Home(path: String?, tabs: List<WebSessionBrowserTab> = emptyList(),
-        open: (String) -> Unit = {}, close: (String) -> Unit = {}) {
-        WorkspaceHubHome(currentChat = null, sessions = emptyList(), browserTabs = tabs, outputPath = path,
+        open: (String) -> Unit = {}, close: (String) -> Unit = {},
+        chat: ChatHistory? = null, plugin: @androidx.compose.runtime.Composable () -> Unit = {}) {
+        WorkspaceHubHome(pluginContent = plugin, currentChat = chat, sessions = emptyList(), browserTabs = tabs, outputPath = path,
             onOpenWorkspace = {}, onCreateWorkspace = {}, onSelectWorkspace = {}, onOpenChanges = {}, onOpenOutputs = {},
             onNewTerminal = {}, onTerminal = {}, onCloseTerminal = {}, onNewBrowser = {}, onBrowser = open, onCloseBrowser = close)
     }

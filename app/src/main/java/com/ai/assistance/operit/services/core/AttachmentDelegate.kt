@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.services.core
 
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgTextAttachment
+
 import com.ai.assistance.operit.core.application.OperationFeedback
 
 import com.ai.assistance.operit.core.chat.attachment.DraftRecording
@@ -356,7 +358,22 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                 }
             }
 
-    suspend fun attachPastedText(text: String): Boolean =
+    internal fun capturePluginAttachment(chatId: String?): (suspend (ToolPkgTextAttachment) -> Unit)? {
+        val owner = synchronized(attachmentListLock) { DraftOwner(drafts.captureTarget()) }
+        if (owner.target.chatId != chatId) return null
+        return { value ->
+            withContext(owner) {
+                withOrderedAttachmentDraft {
+                    synchronized(attachmentListLock) { drafts.snapshot(owner.target, _attachments.value) }
+                    attachTextFile(value.content, value.name)
+                }
+            }
+        }
+    }
+
+    suspend fun attachPastedText(text: String): Boolean = attachTextFile(text, null)
+
+    private suspend fun attachTextFile(text: String, displayName: String?): Boolean =
         withAttachmentDraft {
             try {
                 val externalDir = OperitPaths.cleanOnExitDir()
@@ -375,7 +392,7 @@ class AttachmentDelegate(private val context: Context, private val toolHandler: 
                 appendAttachment(
                     AttachmentInfo(
                         filePath = textFile.absolutePath,
-                        fileName = textFile.name,
+                        fileName = displayName ?: textFile.name,
                         mimeType = "text/plain",
                         fileSize = textFile.length(),
                     )

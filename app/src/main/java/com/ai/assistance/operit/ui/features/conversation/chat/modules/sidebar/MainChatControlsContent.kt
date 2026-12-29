@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
 
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgAppBarActions
+
 import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton
@@ -88,6 +90,7 @@ internal fun MainChatControlsContent(
                 )
             }
         }
+        ToolPkgAppBarActions()
     }
     if (classic != null) {
         ClassicChatHeader(classic, contentColor, bar, menu, actions)

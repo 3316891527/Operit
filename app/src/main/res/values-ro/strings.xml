@@ -9008,6 +9008,7 @@
     <string name="pkg_delete_success">Fișierele extensiei au fost șterse</string>
 
     <string name="extension_interfaces">Interfețe</string>
+    <string name="extension_choose_interface">Alege ecranul de deschis</string>
     <string name="extension_description_title">Descriere</string>
     <string name="extension_description_expand">Citește tot</string>
     <string name="extension_description_collapse">Restrânge</string>
@@ -9039,6 +9040,11 @@
     <string name="extension_detail_entry">Punct de intrare</string>
     <string name="extension_detail_path">Cale</string>
     <string name="extension_detail_market_entry">Element din piață</string>
+    <string name="extension_detail_suspended">Suspendat</string>
+    <string name="extension_suspended_by">Suspendat de: %1$s</string>
+    <string name="extension_blocked_by">Dependențe obligatorii suspendate: %1$s</string>
+    <string name="extension_suspends">Ținte declarate pentru suspendare: %1$s</string>
+    <string name="extension_native_version">Furnizor nativ · %1$s</string>
     <string name="extension_detail_enabled">Activat</string>
     <string name="extension_detail_disabled">Dezactivat</string>
     <string name="extension_detail_other_versions">Alte versiuni</string>

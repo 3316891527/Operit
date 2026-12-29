@@ -242,7 +242,8 @@ fun getJsToolsDefinition(): String {
                 return toolCall("execute_cli_command", { args: JSON.stringify(args) });
             };
         }
-        var Tools = {
+        // 二代按调用构造工具集，所有闭包均捕获同一条宿主派发通道。
+        function __operitCreateToolSet(toolCall) { return {
             // 文件系统操作
             Files: __operitCreateFileTools(toolCall),
             // 网络操作
@@ -1644,6 +1645,7 @@ fun getJsToolsDefinition(): String {
                 // 列出所有角色卡
                 listCharacterCards: () => toolCall("list_character_cards", {})
             }),
-        };
+        }; }
+        var Tools = __operitCreateToolSet(toolCall);
     """.trimIndent()
 }

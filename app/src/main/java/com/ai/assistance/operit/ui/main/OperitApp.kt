@@ -1,5 +1,13 @@
 package com.ai.assistance.operit.ui.main
 
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgWorkspace
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgWorkspaceTarget
+import com.ai.assistance.operit.ui.features.conversation.workspace.hub.WorkspacePluginTab
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.ui.common.composedsl.navigationHosts
+
 import com.ai.assistance.operit.core.navigation.ScriptRoute
 
 import kotlinx.coroutines.ensureActive
@@ -129,6 +137,7 @@ fun OperitApp(
     var navigationRevision by remember { mutableStateOf(0) }
     val configuration = LocalConfiguration.current
     val navigationModel = remember(context, configuration, navigationRevision) { AppRouteCatalog.build(context) }
+    val pluginHosts = remember(context, configuration, navigationRevision) { packageManager.navigationHosts(context) }
 
     val navigationViewModel: AppNavigationViewModel = viewModel()
     val routerState = navigationViewModel.getOrCreateRouter {
@@ -350,6 +359,21 @@ fun OperitApp(
         }
     }
 
+    val pluginChatId = mainChatViewModel.currentChatId.collectAsState().value
+    val workspaceTarget = remember(pluginChatId, pluginHosts, currentRouteEntry.instanceId) {
+        ToolPkgWorkspaceTarget(pluginChatId) { item, request ->
+            if (pluginChatId != null && mainChatViewModel.currentChatId.value == pluginChatId && item.active()) {
+                runMainChatAction {
+                    mainChatViewModel.openPluginTab(WorkspacePluginTab(item, pluginChatId, request))
+                }
+            }
+        }
+    }
+    LaunchedEffect(pluginChatId, pluginHosts) {
+        val valid = pluginHosts[ToolPkgNavigationHost.WORKSPACE] + pluginHosts[ToolPkgNavigationHost.WORKSPACE_FILE]
+        mainChatViewModel.pluginTabs.toList().filter { it.chatId != pluginChatId || it.entry !in valid }
+            .forEach(mainChatViewModel::closePluginTab)
+    }
     fun performGoBack() {
         if (routerState.canPop) {
             isNavigatingBack = true
@@ -501,9 +525,13 @@ fun OperitApp(
                 packageManager.removeToolPkgRuntimeChangeListener(listener)
             }
         }
-        DisposableEffect(routerState, navigationModel) {
+        DisposableEffect(routerState, navigationModel, pluginHosts) {
             AppRouterGateway.install(
                 handler = { routeId, args, source ->
+                    // 工作台跳转仅接收带当前页面归属的调用，不走无归属的通用脚本路由。
+                    if (source == RouteEntrySource.SCRIPT && pluginHosts[ToolPkgNavigationHost.WORKSPACE].any {
+                            it.entry.routeId == routeId
+                        }) return@install
                     val routeSpec = navigationModel.routesById[routeId] ?: return@install
                     val currentEntry = routerState.currentEntry
                     if (
@@ -554,6 +582,8 @@ fun OperitApp(
             }
         }
         CompositionLocalProvider(
+            LocalToolPkgWorkspace provides workspaceTarget,
+            LocalToolPkgHosts provides pluginHosts,
             LocalMainChatViewModel provides mainChatViewModel,
             LocalMainChatSidebarState provides chatSidebarState,
             LocalRunMainChatAction provides ::runMainChatAction,

@@ -914,6 +914,8 @@ object ToolPkgCommonBridgePlugin : OperitPlugin {
     private fun syncToolPkgRegistrations(
         activeContainers: List<ToolPkgContainerRuntime>
     ) {
+        ToolPkgHostExtensions.sync(activeContainers)
+        ToolPkgV2ChatHooks.sync(activeContainers)
         val messageHooks =
             activeContainers.flatMap { runtime ->
                 runtime.messageProcessingPlugins.map { hook ->

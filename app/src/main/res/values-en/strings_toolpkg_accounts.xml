@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tp_account_free">This provider does not require an API key.</string>
+    <string name="tp_account_login">Sign in with browser</string>
+    <string name="tp_account_signed_in">Signed in</string>
+    <string name="tp_account_callback">Callback URL or authorization code</string>
+    <string name="tp_account_usage">View usage</string>
+    <string name="tp_account_checkin">Check in</string>
+    <string name="tp_account_checked_in">Checked in</string>
+    <string name="tp_account_already_done">Already checked in today</string>
+    <string name="tp_account_unavailable">Currently unavailable</string>
+    <string name="tp_account_error">Could not complete the action. Check the provider and sign-in status and try again.</string>
+    <string name="tp_account_pending">Waiting for authorization. Confirm again when finished.</string>
+    <string name="tp_account_slot_error">Could not load plugin panel</string>
+    <string name="tp_account_retry">Retry</string>
+</resources>

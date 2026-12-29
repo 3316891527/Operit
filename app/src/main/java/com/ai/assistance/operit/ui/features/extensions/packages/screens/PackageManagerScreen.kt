@@ -131,8 +131,9 @@ fun PackageManagerScreen(
     val updateRevision by com.ai.assistance.operit.core.tools.packTool.runtime.PackageUpdateState.revision.collectAsState()
     LaunchedEffect(updateRevision) { refreshGeneration++ }
 
+    val suspensions by packageManager.toolPkgSuspensions.collectAsState()
     val filteredPluginContainers by remember(
-        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value
+        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value, suspensions
     ) {
         derivedStateOf {
             val searchText = pluginSearchQuery.trim()
@@ -145,6 +146,10 @@ fun PackageManagerScreen(
                     PluginFilter.BUILT_IN -> details.isBuiltIn
                 }
                 matchesFilter && (searchText.isEmpty() || pluginMatchesSearch(packageName, details, searchText))
+            }.mapValues { (name, details) ->
+                // 只更新运行状态，切换开关时不触发重新扫描归档。
+                val status = suspensions[name]
+                details.copy(suspendedBy = status?.suspendedBy.orEmpty(), blockedBy = status?.blockedBy.orEmpty())
             }
         }
     }

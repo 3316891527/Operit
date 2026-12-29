@@ -8260,6 +8260,7 @@
     <string name="pkg_delete_success">확장 설치 파일을 삭제했습니다</string>
 
     <string name="extension_interfaces">인터페이스</string>
+    <string name="extension_choose_interface">열 화면 선택</string>
     <string name="extension_description_title">설명</string>
     <string name="extension_description_expand">전체 보기</string>
     <string name="extension_description_collapse">접기</string>
@@ -8291,6 +8292,11 @@
     <string name="extension_detail_entry">진입점</string>
     <string name="extension_detail_path">경로</string>
     <string name="extension_detail_market_entry">마켓 항목</string>
+    <string name="extension_detail_suspended">일시 중지됨</string>
+    <string name="extension_suspended_by">중지한 플러그인: %1$s</string>
+    <string name="extension_blocked_by">중지된 필수 의존성: %1$s</string>
+    <string name="extension_suspends">중지 대상 선언: %1$s</string>
+    <string name="extension_native_version">네이티브 제공 · %1$s</string>
     <string name="extension_detail_enabled">활성화됨</string>
     <string name="extension_detail_disabled">비활성화됨</string>
     <string name="extension_detail_other_versions">다른 버전</string>

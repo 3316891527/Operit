@@ -1,5 +1,15 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+
+import com.ai.assistance.operit.ui.common.composedsl.LocalToolPkgHosts
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgHostEntry
+import com.ai.assistance.operit.ui.common.composedsl.ToolPkgHostPage
+import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgNavigationHost
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import java.time.ZoneId
+
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconButton
 
@@ -96,9 +106,40 @@ fun ChatSidebarContent(
     DisposableEffect(Unit) {
         onDispose { GestureStateHolder.isChatScreenGestureConsumed = false }
     }
+    val tabs = LocalToolPkgHosts.current[ToolPkgNavigationHost.SIDEBAR_TABS]
+    var selected by remember { mutableStateOf<ToolPkgHostEntry?>(null) }
+    val tab = tabs.firstOrNull { it == selected }
+    LaunchedEffect(tab) { if (tab == null) selected = null }
     ChatSidebarBody(
         modifier = modifier,
         brandName = brandName,
+        tabs = tabs, selectedTab = tab, onSelectTab = { selected = it },
+        tabContent = {
+            if (tab != null) {
+                // 只向当前标签提供列表摘要，不传历史正文或角色配置。
+                val summaries = remember(state.displayedChatHistories) {
+                    state.displayedChatHistories.map { chat ->
+                        mapOf("id" to chat.id, "title" to chat.title, "displayOrder" to chat.displayOrder,
+                            "updatedAt" to chat.updatedAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                            "workspaceId" to null, "workspaceName" to chat.workspace?.substringAfterLast('/'),
+                            "locked" to chat.locked, "pinned" to chat.pinned, "group" to chat.group,
+                            "parentChatId" to chat.parentChatId)
+                    }
+                }
+                ToolPkgHostPage(tab, currentChatId, mapOf(
+                    "input" to tab.input,
+                    "chatSidebarCapabilities" to mapOf("openInWindow" to false),
+                    "chatSidebar" to mapOf("chats" to summaries, "currentChatId" to currentChatId,
+                        "activeStreamingChatIds" to streamingIds.toList()),
+                )) { result ->
+                    val id = result["chatId"] as? String
+                    if (result.size == 2 && result["type"] == "toolpkg.chat.activate" && !id.isNullOrBlank() &&
+                        selected == tab && state.displayedChatHistories.any { it.id == id }) {
+                        onRunChatAction { viewModel.showChatPage(); viewModel.switchChat(id) }
+                    }
+                }
+            }
+        },
         appearance = appearance,
         pluginEntries = pluginEntries,
         selectedItem = selectedItem,
@@ -181,21 +222,48 @@ internal fun ChatSidebarBody(
     onCloseSidebar: () -> Unit,
     bottomContent: @Composable () -> Unit,
     showNavigationShortcuts: Boolean = true,
+    tabs: List<ToolPkgHostEntry> = emptyList(),
+    selectedTab: ToolPkgHostEntry? = null,
+    onSelectTab: (ToolPkgHostEntry?) -> Unit = {},
+    tabContent: @Composable () -> Unit = {},
     historyContent: @Composable ColumnScope.() -> Unit,
 ) {
     val textColor = themeScriptContentColor("navigation", getTextColorForBackground(appearance.containerColor))
+    val historyHolder = rememberSaveableStateHolder()
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(brandName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, color = appearance.titleColor,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (tabs.isEmpty()) {
+                Text(brandName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = appearance.titleColor,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    @Composable fun label(tab: ToolPkgHostEntry?, title: String) {
+                        val selected = selectedTab == tab
+                        Surface(onClick = { onSelectTab(tab) }, shape = CircleShape,
+                            color = if (selected) appearance.selectedContainerColor else Color.Transparent) {
+                            Text(title, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                                color = if (selected) getTextColorForBackground(appearance.selectedContainerColor) else appearance.titleColor)
+                        }
+                    }
+                    label(null, brandName)
+                    tabs.forEach { label(it, it.title) }
+                }
+            }
             IconButton(onClick = onCloseSidebar, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.app_content_collapse_sidebar),
                     tint = appearance.itemColor, modifier = Modifier.size(18.dp))
             }
+        }
+        if (selectedTab != null) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { tabContent() }
+            Spacer(Modifier.height(4.dp))
+            bottomContent()
+            return@Column
         }
         if (showNavigationShortcuts) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -240,7 +308,8 @@ internal fun ChatSidebarBody(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val pluginListMaxHeight = maxHeight * 0.3f
             Column(Modifier.fillMaxSize()) {
-                historyContent()
+                // 切换的是侧栏内容而不是归档筛选器，返回时恢复原面板的可保存状态。
+                historyHolder.SaveableStateProvider("history") { historyContent() }
                 SidebarPluginSection(
                     entries = pluginEntries,
                     selectedRouteId = selectedRouteId,

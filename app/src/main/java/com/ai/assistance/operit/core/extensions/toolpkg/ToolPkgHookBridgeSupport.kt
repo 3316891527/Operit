@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import com.ai.assistance.operit.core.application.OperitApplication
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.core.tools.LocalizedText
@@ -12,6 +13,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 internal data class ToolPkgAppLifecycleHookRegistration(
+    val owner: ToolPkgRuntimeOwner,
     val containerPackageName: String,
     val hookId: String,
     val event: String,
@@ -45,7 +47,8 @@ internal data class ToolPkgChatInputHookRegistration(
     val containerPackageName: String,
     val hookId: String,
     val functionName: String,
-    val functionSource: String? = null
+    val functionSource: String? = null,
+    val isV2: Boolean = false,
 )
 
 internal data class ToolPkgChatViewHookRegistration(
@@ -64,6 +67,7 @@ internal data class ToolPkgChatMessageHookRegistration(
 
 internal data class ToolPkgChatMessageMenuDialogRegistration(
     val screenPath: String,
+    val screenExport: String?,
     val title: LocalizedText
 )
 
@@ -112,8 +116,18 @@ internal data class ToolPkgAiProviderRegistration(
     val testConnectionFunctionName: String,
     val testConnectionFunctionSource: String? = null,
     val calculateInputTokensFunctionName: String,
-    val calculateInputTokensFunctionSource: String? = null
+    val calculateInputTokensFunctionSource: String? = null,
+    val extras: com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgProviderExtras? = null,
+    // 同一版本覆盖安装也不能接收上一份脚本的授权回调。
+    private val registrationIdentity: Any = Any(),
 ) {
+    // 语言切换只改变界面显示，不改变已记账的提供商身份。
+    fun localizedName(context: android.content.Context): String {
+        val names = extras?.displayNames ?: return displayName
+        val locale = context.resources.configuration.locales[0]
+        return names[locale.toLanguageTag()] ?: names[locale.language] ?: displayName
+    }
+
     /** Historical counters use the full provider ID while new requests use the display name. */
     val releasedTokenProviderAliases: Map<String, String>
         get() {

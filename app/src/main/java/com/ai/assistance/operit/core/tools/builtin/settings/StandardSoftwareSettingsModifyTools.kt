@@ -360,14 +360,14 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
             )
         }
 
-        val previousEnabled = packageManager.isPackageEnabled(packageName)
+        val previousEnabled = packageName in packageManager.getEnabledPackageNames()
         val operationMessage =
             if (enabled) {
                 packageManager.enablePackage(packageName)
             } else {
                 packageManager.disablePackage(packageName)
             }
-        val currentEnabled = packageManager.isPackageEnabled(packageName)
+        val currentEnabled = packageName in packageManager.getEnabledPackageNames()
         val success = currentEnabled == enabled
 
         return ToolResult(

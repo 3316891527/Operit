@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.extensions.toolpkg
 
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.packTool.metadata.TOOLPKG_EVENT_CHAT_INPUT
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgContainerRuntime
@@ -85,7 +87,7 @@ internal object ToolPkgChatInputHookBridge {
                         eventName = current.eventName,
                         pluginId = hook.hookId,
                         inlineFunctionSource = hook.functionSource,
-                        eventPayload = buildChatInputEventPayload(current),
+                        eventPayload = buildChatInputEventPayload(current, hook.isV2),
                         timeoutMillis = timeoutMillis
                     )
                 if (
@@ -166,6 +168,7 @@ internal object ToolPkgChatInputHookBridge {
                 runtime.chatInputHooks.map { hook ->
                     ToolPkgChatInputHookRegistration(
                         containerPackageName = runtime.packageName,
+                        isV2 = ToolPkgApiContract.find(ToolPkgApiVersion.parse(runtime.apiVersion))?.isV2 == true,
                         hookId = hook.id,
                         functionName = hook.function,
                         functionSource = hook.functionSource
@@ -178,19 +181,28 @@ internal object ToolPkgChatInputHookBridge {
             )
     }
 
-    private fun buildChatInputEventPayload(context: ChatInputHookContext): Map<String, Any?> =
-        mapOf(
-            "chatId" to context.chatId,
-            "text" to context.text,
-            "selectionStart" to context.selectionStart,
-            "selectionEnd" to context.selectionEnd,
-            "hasAttachments" to context.hasAttachments,
-            "attachmentCount" to context.attachmentCount,
-            "isProcessing" to context.isProcessing,
-            "inputStyle" to context.inputStyle,
-            "source" to context.source,
-            "submitSource" to context.submitSource
-        )
+    internal fun buildChatInputEventPayload(context: ChatInputHookContext, isV2: Boolean): Map<String, Any?> =
+        buildMap {
+            put("chatId", context.chatId)
+            put("text", context.text)
+            put("selectionStart", context.selectionStart)
+            put("selectionEnd", context.selectionEnd)
+            put("hasAttachments", context.hasAttachments)
+            put("attachmentCount", context.attachmentCount)
+            put("isProcessing", context.isProcessing)
+            put("inputStyle", context.inputStyle)
+            put("source", context.source)
+            put("submitSource", context.submitSource)
+            if (isV2) {
+                put("runtime", context.runtime)
+                put("notifyReply", context.notifyReply)
+                put("replyToMessageTimestamp", context.replyToMessageTimestamp)
+                put("attachments", context.submittedAttachments?.map { file ->
+                    mapOf("filePath" to file.filePath, "fileName" to file.fileName, "mimeType" to file.mimeType,
+                        "fileSize" to file.fileSize, "content" to file.content, "nodeId" to null, "vfsPath" to null)
+                })
+            }
+        }
 
     private fun parseChatInputHookResult(decoded: Any?): ChatInputHookResult? {
         return when (decoded) {

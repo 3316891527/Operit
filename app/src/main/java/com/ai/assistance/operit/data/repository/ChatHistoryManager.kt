@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.repository
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgV2ChatHooks
 import com.ai.assistance.operit.core.chat.context.TokenUsageBreakdown
 import com.ai.assistance.operit.data.chat.deletion.ChatDeletionPolicy
 import com.ai.assistance.operit.data.chat.deletion.ChatDeletionResult
@@ -1089,6 +1090,61 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    /** 直接从指定版本读取，不切换会话当前选中的答案。 */
+    internal suspend fun readMessageRevision(chatId: String, timestamp: Long, index: Int): ChatMessage? =
+        database.withTransaction {
+            require(timestamp > 0 && index >= 0)
+            require(chatDao.getChatById(chatId)?.chatKind == ChatKind.NORMAL)
+            val row = chatContentDao.getMessageByTimestamp(chatId, timestamp) ?: return@withTransaction null
+            val variants = chatContentDao.getVariantsForMessages(chatId, listOf(timestamp))
+            require(index == 0 || variants.any { it.variantIndex == index }) { "Unknown message revision" }
+            hydrateMessages(listOf(row.copy(selectedVariantIndex = index)), variants).single()
+        }
+
+    /** 同一时间戳只能幂等重投同一条消息，不能借此覆盖原聊天记录。 */
+    internal suspend fun insertPreparedMessage(chatId: String, message: ChatMessage): Boolean =
+        chatMutex(chatId).withLock {
+            database.withTransaction {
+                val target = requireNotNull(chatDao.getChatById(chatId))
+                require(target.chatKind == ChatKind.NORMAL && !target.locked)
+                require(message.timestamp in 1..System.currentTimeMillis() && message.sender == "ai" && message.content.isNotBlank())
+                val old = chatContentDao.getMessageByTimestamp(chatId, message.timestamp)?.toChatMessage()
+                if (old != null) {
+                    require(old.sender == message.sender && old.content == message.content) { "Message timestamp collision" }
+                    true
+                } else {
+                    persistMessageLocked(chatId, message)
+                    false
+                }
+            }
+        }
+
+    internal suspend fun promoteBranchToRoot(id: String) = globalMutex.withLock {
+        database.withTransaction {
+            val chat = requireNotNull(chatDao.getChatById(id))
+            require(chat.chatKind == ChatKind.NORMAL && !chat.locked)
+            if (chat.parentChatId != null) chatDao.insertChat(chat.copy(parentChatId = null))
+        }
+    }
+
+    /** 只重排传入的普通聊天；复用原来的排序位置，不写分组、置顶或分支关系。 */
+    internal suspend fun reorderConversations(ids: List<String>) = globalMutex.withLock {
+        require(ids.size in 1..500 && ids.distinct().size == ids.size)
+        database.withTransaction {
+            val selected = ids.map { id -> requireNotNull(chatDao.getChatById(id)) }
+            require(selected.all { it.chatKind == ChatKind.NORMAL && !it.locked })
+            val positions = selected.map { it.displayOrder }.sorted()
+            require(positions.distinct().size == positions.size) { "Duplicate chat order" }
+            selected.forEachIndexed { index, chat ->
+                if (chat.displayOrder != positions[index]) chatDao.updateDisplayOrder(chat.id, positions[index])
+            }
+        }
+    }
+
+    internal fun observeConversationParents() = chatDao.getAllChats().map { chats ->
+        chats.associate { it.id to it.parentChatId }
+    }
+
     // 添加单条消息，并返回最终持久化的消息
     suspend fun addMessage(chatId: String, message: ChatMessage): ChatMessage {
         requireNormalConversation(chatId)
@@ -1479,6 +1535,8 @@ class ChatHistoryManager private constructor(private val context: Context) {
      */
     suspend fun deleteMessagesFrom(chatId: String, timestamp: Long) {
         requireNormalConversation(chatId)
+        // 插件可能读取历史或取消任务，不在持有会话锁时等待脚本。
+        ToolPkgV2ChatHooks.beforeTruncate(chatId, timestamp)
         chatMutex(chatId).withLock {
             try {
                 AppLogger.d(TAG, "正在从数据库删除消息. ChatId: $chatId, Timestamp >=: $timestamp")
@@ -1514,6 +1572,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
      * ```
      */
     suspend fun clearChatMessages(chatId: String) {
+        if (ToolPkgV2ChatHooks.hasLifecycle) {
+            requireNormalConversation(chatId)
+            chatContentDao.getMessagesForChatAscRange(chatId, 0, 1).firstOrNull()?.let {
+                ToolPkgV2ChatHooks.beforeTruncate(chatId, it.timestamp)
+            }
+        }
         chatMutex(chatId).withLock {
             requireNormalConversation(chatId)
             SubagentCoordinator.getInstance(context).withChildrenRemoved(chatId) {
@@ -1733,7 +1797,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
 
         // 保存新聊天
         val chatEntity = ChatEntity.fromChatHistory(newHistory)
-        chatDao.insertChat(chatEntity)
+        ToolPkgV2ChatHooks.create(context, newHistory) { chatDao.insertChat(chatEntity) }
 
         // 设置为当前聊天
         if (setAsCurrentChat) {

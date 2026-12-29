@@ -5,6 +5,7 @@ import com.ai.assistance.operit.core.tools.ToolPackage
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import java.io.File
 import java.util.zip.ZipFile
+import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgArchiveParser
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgLoadResult
 import com.ai.assistance.operit.core.tools.packTool.parser.ToolPkgMainRegistrationParseResult
@@ -16,7 +17,7 @@ internal object ToolPkgLoader {
     fun loadToolPkgFromExternalFile(
         file: File,
         jsEngine: JsEngine,
-        parseJsPackage: (String, (String, String) -> Unit) -> ToolPackage?,
+        parseJsPackage: (String, ToolPkgApiContract, (String, String) -> Unit) -> ToolPackage?,
         reportPackageLoadError: (key: String, error: String) -> Unit,
         sourceType: ToolPkgSourceType = ToolPkgSourceType.EXTERNAL,
     ): ToolPkgLoadResult {
@@ -56,7 +57,7 @@ internal object ToolPkgLoader {
         context: Context,
         assetPath: String,
         jsEngine: JsEngine,
-        parseJsPackage: (String, (String, String) -> Unit) -> ToolPackage?,
+        parseJsPackage: (String, ToolPkgApiContract, (String, String) -> Unit) -> ToolPackage?,
         prepareAssetCache: (ToolPkgManifestPreview) -> File,
         reportPackageLoadError: (key: String, error: String) -> Unit
     ): ToolPkgLoadResult {

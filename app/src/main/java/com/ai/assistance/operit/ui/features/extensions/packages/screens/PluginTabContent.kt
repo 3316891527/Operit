@@ -159,7 +159,13 @@ fun PluginTabContent(
                         isDragging = isDragging,
                         dragHandle = Modifier.longPressDraggableHandle(),
                         onClick = { onPluginClick(packageName) },
-                        version = { ExtensionListVersion(packageName, details.version, details.isBuiltIn) },
+                        version = {
+                            ExtensionListVersion(packageName, details.version, details.isBuiltIn)
+                            if (isEnabled && (details.suspendedBy.isNotEmpty() || details.blockedBy.isNotEmpty())) {
+                                Text(stringResource(R.string.extension_detail_suspended),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        },
                         actions = { ExtensionUpdateAction(packageName, isEnabled) { onTogglePlugin(details, it) } },
                     )
                     if (index < orderedItems.lastIndex) {

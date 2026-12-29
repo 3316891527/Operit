@@ -8253,6 +8253,7 @@
     <string name="pkg_delete_success">拡張機能のファイルを削除しました</string>
 
     <string name="extension_interfaces">インターフェース</string>
+    <string name="extension_choose_interface">開く画面を選択</string>
     <string name="extension_description_title">説明</string>
     <string name="extension_description_expand">全文を表示</string>
     <string name="extension_description_collapse">折りたたむ</string>
@@ -8284,6 +8285,11 @@
     <string name="extension_detail_entry">エントリーポイント</string>
     <string name="extension_detail_path">パス</string>
     <string name="extension_detail_market_entry">マーケット項目</string>
+    <string name="extension_detail_suspended">一時停止中</string>
+    <string name="extension_suspended_by">停止元：%1$s</string>
+    <string name="extension_blocked_by">必須の依存先が停止中：%1$s</string>
+    <string name="extension_suspends">停止対象の指定：%1$s</string>
+    <string name="extension_native_version">ネイティブ提供 · %1$s</string>
     <string name="extension_detail_enabled">有効</string>
     <string name="extension_detail_disabled">無効</string>
     <string name="extension_detail_other_versions">他のバージョン</string>

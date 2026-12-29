@@ -9155,6 +9155,7 @@
     <string name="update_source_failed_reason">%1$s 下载失败：%2$s</string>
 
     <string name="extension_interfaces">界面</string>
+    <string name="extension_choose_interface">选择要打开的界面</string>
     <string name="extension_description_title">介绍</string>
     <string name="extension_description_expand">展开全文</string>
     <string name="extension_description_collapse">收起</string>
@@ -9186,6 +9187,11 @@
     <string name="extension_detail_entry">入口</string>
     <string name="extension_detail_path">路径</string>
     <string name="extension_detail_market_entry">市场条目</string>
+    <string name="extension_detail_suspended">已挂起</string>
+    <string name="extension_suspended_by">挂起来源：%1$s</string>
+    <string name="extension_blocked_by">以下强依赖已挂起：%1$s</string>
+    <string name="extension_suspends">声明挂起：%1$s</string>
+    <string name="extension_native_version">原生提供 · %1$s</string>
     <string name="extension_detail_enabled">已启用</string>
     <string name="extension_detail_disabled">已停用</string>
     <string name="extension_detail_other_versions">其他版本</string>

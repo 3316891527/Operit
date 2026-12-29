@@ -8413,6 +8413,7 @@
     <string name="pkg_delete_success">File ekstensi telah dihapus</string>
 
     <string name="extension_interfaces">Antarmuka</string>
+    <string name="extension_choose_interface">Pilih layar yang akan dibuka</string>
     <string name="extension_description_title">Deskripsi</string>
     <string name="extension_description_expand">Baca selengkapnya</string>
     <string name="extension_description_collapse">Tutup</string>
@@ -8444,6 +8445,11 @@
     <string name="extension_detail_entry">Titik masuk</string>
     <string name="extension_detail_path">Jalur</string>
     <string name="extension_detail_market_entry">Entri pasar</string>
+    <string name="extension_detail_suspended">Ditangguhkan</string>
+    <string name="extension_suspended_by">Ditangguhkan oleh: %1$s</string>
+    <string name="extension_blocked_by">Dependensi wajib ditangguhkan: %1$s</string>
+    <string name="extension_suspends">Target penangguhan: %1$s</string>
+    <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Diaktifkan</string>
     <string name="extension_detail_disabled">Dinonaktifkan</string>
     <string name="extension_detail_other_versions">Versi lain</string>

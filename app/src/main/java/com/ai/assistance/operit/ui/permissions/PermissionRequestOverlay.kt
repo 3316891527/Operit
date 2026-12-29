@@ -218,17 +218,19 @@ private fun PermissionRequestContent(
                                         )
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = stringResource(R.string.permission_request_always_allow),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 12.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clickable { onAlwaysAllow() }
-                                        .padding(vertical = 4.dp)
-                                )
+                                if (!toolName.startsWith("toolpkg_approvals:")) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.permission_request_always_allow),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .clickable { onAlwaysAllow() }
+                                            .padding(vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -470,7 +472,7 @@ internal class PermissionRequestOverlay(private val context: Context) : ToolPerm
         }
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         try {
             overlayView?.let { view ->
                 // 清理生命周期资源

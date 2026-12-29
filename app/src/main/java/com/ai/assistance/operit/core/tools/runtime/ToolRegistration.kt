@@ -410,6 +410,9 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 } },
                 schema = { target -> schemas[target] },
                 isVisible = { target -> target in registeredNames && isProxyTargetAllowedForRoleCard(target, emptyList(), access) },
+                pluginCommands = com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgHostExtensions.commands(
+                    ToolExecutionManager.currentToolRuntimeContext()?.callerChatId, isEnglishLanguage(),
+                ) { owner -> access.isExternalSourceAllowed(owner) },
                 skillDirectory = SkillManager.getInstance(context).getSkillsDirectoryPath(),
             ).execute(tool)
         },
@@ -1918,7 +1921,10 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 val preview = if (message.length > 30) "${message.take(30)}..." else message
                 s(R.string.toolreg_send_message_to_ai_desc, preview)
             },
-            executor = { tool -> runBlocking(Dispatchers.IO) { chatManagerTool.sendMessageToAI(tool) } }
+            executor = { tool ->
+                val capture = com.ai.assistance.operit.core.chat.tools.ToolExecutionManager.currentToolRuntimeContext()?.capturePluginReply
+                runBlocking(Dispatchers.IO) { chatManagerTool.sendOwnedMessageToAI(tool, capture) }
+            }
     )
 
     handler.registerTool(
