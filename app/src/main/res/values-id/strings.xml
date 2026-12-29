@@ -6981,8 +6981,6 @@
     <string name="github_login_method_external">Masuk dengan browser eksternal</string>
     <string name="github_login_starting">Menyiapkan otorisasi GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versi rilis ToolPkg berasal dari manifest dalam paket, tidak dapat dimodifikasi secara manual sebelum rilis</string>
-    <string name="market_toolpkg_api_incompatible_title">Tidak dapat menginstal: API ToolPkg tidak didukung</string>
-    <string name="market_toolpkg_api_incompatible_message">Plugin ini mendeklarasikan API ToolPkg %1$s. Perangkat ini mendukung %2$s, sehingga plugin ini tidak dapat diinstal.</string>
     <string name="search_group_title">Cari</string>
     <string name="thinking_search_group_title">Berpikir dan cari</string>
     <string name="thinking_search_tools_group_title_with_count">Berpikir, cari, dan panggil alat (%1$d)</string>
@@ -8446,8 +8444,9 @@
     <string name="extension_detail_path">Jalur</string>
     <string name="extension_detail_market_entry">Entri pasar</string>
     <string name="extension_detail_suspended">Ditangguhkan</string>
-    <string name="extension_suspended_by">Ditangguhkan oleh: %1$s</string>
-    <string name="extension_blocked_by">Dependensi wajib ditangguhkan: %1$s</string>
+    <string name="extension_suspended_by">Masalah dependensi: ditangguhkan oleh %1$s</string>
+    <string name="extension_enable_blocked_by">Tidak dapat diaktifkan: diblokir oleh %1$s</string>
+    <string name="extension_blocked_by">Dependensi terblokir: %1$s</string>
     <string name="extension_suspends">Target penangguhan: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Diaktifkan</string>
@@ -8744,4 +8743,6 @@
     <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
     <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, lalu memeriksa ulang konfigurasi dan database…</string>
     <string name="data_recovery_database_summary_incomplete">Pemeriksaan belum selesai. Hentikan aplikasi utama dan periksa lagi.</string>
+    <string name="a2ui_wait_channel">Formulir tertunda</string>
+    <string name="a2ui_wait_message">Formulir menunggu kiriman. Ketuk untuk kembali ke obrolan.</string>
 </resources>

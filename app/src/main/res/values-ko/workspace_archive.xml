@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">압축 파일 검증</string>
     <string name="workspace_archive_stage_publish">압축 파일 게시</string>
     <string name="workspace_archive_create_failed_detail">%1$s을(를) 만들 수 없습니다\n단계: %2$s\n대상: %3$s\n원인: %4$s</string>
+    <string name="workspace_archive_write_back">“%1$s”을(를) 원본 압축 파일 “%2$s”에 저장할까요?</string>
+    <string name="workspace_archive_changed">압축 파일이 변경되어 덮어쓰지 않았습니다. 편집 내용을 보관한 후 다시 여세요.</string>
 </resources>

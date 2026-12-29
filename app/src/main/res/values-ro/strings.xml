@@ -7572,8 +7572,6 @@
     <string name="github_login_method_external">Autentificați-vă cu browserul extern</string>
     <string name="github_login_starting">Se pregătește autorizarea GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versiunea de publicare ToolPkg provine din manifestul pachetului și nu poate fi modificată manual înainte de publicare</string>
-    <string name="market_toolpkg_api_incompatible_title">Nu se poate instala: API ToolPkg nu este acceptată</string>
-    <string name="market_toolpkg_api_incompatible_message">Acest plugin declară API ToolPkg %1$s. Acest dispozitiv acceptă %2$s, deci pluginul nu poate fi instalat.</string>
     <string name="search_group_title">Căutare</string>
     <string name="thinking_search_group_title">Gândiți și căutați</string>
     <string name="thinking_search_tools_group_title_with_count">Gândiți, căutați și apelați instrumente (%1$d)</string>
@@ -9041,8 +9039,9 @@
     <string name="extension_detail_path">Cale</string>
     <string name="extension_detail_market_entry">Element din piață</string>
     <string name="extension_detail_suspended">Suspendat</string>
-    <string name="extension_suspended_by">Suspendat de: %1$s</string>
-    <string name="extension_blocked_by">Dependențe obligatorii suspendate: %1$s</string>
+    <string name="extension_suspended_by">Problemă de dependență: suspendat de %1$s</string>
+    <string name="extension_enable_blocked_by">Activare blocată de %1$s</string>
+    <string name="extension_blocked_by">Dependență blocată: %1$s</string>
     <string name="extension_suspends">Ținte declarate pentru suspendare: %1$s</string>
     <string name="extension_native_version">Furnizor nativ · %1$s</string>
     <string name="extension_detail_enabled">Activat</string>
@@ -9336,4 +9335,6 @@
     <string name="data_recovery_stop_main_process_action">Oprește aplicația principală</string>
     <string name="data_recovery_main_process_stopping">Se oprește aplicația principală, apoi se verifică din nou configurația și bazele de date…</string>
     <string name="data_recovery_database_summary_incomplete">Verificare incompletă. Oprește aplicația principală și verifică din nou.</string>
+    <string name="a2ui_wait_channel">Formular în așteptare</string>
+    <string name="a2ui_wait_message">Un formular așteaptă trimiterea. Atinge pentru a reveni la conversație.</string>
 </resources>

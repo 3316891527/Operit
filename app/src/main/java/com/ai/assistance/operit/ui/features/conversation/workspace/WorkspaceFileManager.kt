@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.ArchiveTextTarget
+
 import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.core.workspace.files.key
 import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
@@ -137,6 +139,7 @@ internal fun FileBrowser(
     var showPathDialog by remember { mutableStateOf(false) }
     var showFullSearch by remember { mutableStateOf(false) }
     var searchScope by remember { mutableStateOf(emptyList<WorkspaceSearchEntry>()) }
+    var archiveTarget by remember { mutableStateOf<ArchiveTextTarget?>(null) }
     var archivePath by rememberSaveable { mutableStateOf<String?>(null) }
     var manualArchive by rememberSaveable { mutableStateOf(false) }
     var showArchiveApkInfo by rememberSaveable { mutableStateOf(false) }
@@ -586,6 +589,8 @@ internal fun FileBrowser(
                         val opened = OpenFileInfo(path, text?.content.orEmpty(), System.currentTimeMillis(), mimeType = action.mime,
                             textEncoding = text?.encoding?.name ?: "UTF8",
                             environment = env, initialLine = initialLine)
+                        opened.archiveTarget = archiveTarget?.takeIf { it.cachePath == path && env == "android" }
+                        archiveTarget = null
                         if (opened.isImage) {
                             val directory = currentLocation
                             val entries = visibleFiles
@@ -889,8 +894,8 @@ internal fun FileBrowser(
     archivePath?.takeIf { browserActive }?.let { path ->
         key(path, archiveEnvironment, manualArchive, showArchiveApkInfo) {
             WorkspaceArchiveBrowser(WorkspaceLocation(path, archiveEnvironment),
-                onDismiss = { archivePath = null; loadDirectory(currentPath) },
-                onOpen = { opened -> openFile(opened) },
+                onDismiss = { archivePath = null; archiveTarget = null; loadDirectory(currentPath) },
+                onOpen = { opened, target -> archiveTarget = target; openFile(opened) },
                 detectFormat = manualArchive, showApkInfo = showArchiveApkInfo)
         }
     }

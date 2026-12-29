@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.links
 
+import com.ai.assistance.operit.core.workspace.files.ArchiveTextTarget
+
 import com.ai.assistance.operit.core.workspace.files.WorkspaceFileRoute
 
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -89,6 +91,7 @@ internal fun WorkspaceFileLinkDialog(
     prepared: WorkspaceFileLinkContent? = null,
     browserFile: OpenFileInfo? = null,
     temporaryCopy: Boolean = false,
+    archiveTarget: ArchiveTextTarget? = null,
     onOpenResult: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -100,7 +103,7 @@ internal fun WorkspaceFileLinkDialog(
     var file by remember { mutableStateOf<OpenFileInfo?>(null) }
     var directory by remember { mutableStateOf<String?>(null) }
     var archive by remember { mutableStateOf<WorkspaceLocation?>(null) }
-    var archiveEntry by remember { mutableStateOf<WorkspaceFileLink?>(null) }
+    var archiveEntry by remember { mutableStateOf<Pair<WorkspaceFileLink, ArchiveTextTarget>?>(null) }
     var fileInfo by remember { mutableStateOf<FileExistsData?>(null) }
 
     LaunchedEffect(target, browserFile) {
@@ -119,6 +122,7 @@ internal fun WorkspaceFileLinkDialog(
             if (info.isDirectory) directory = target.path
             else if (route == WorkspaceFileRoute.ARCHIVE) archive = WorkspaceLocation(target.path, target.environment)
             else if (route == WorkspaceFileRoute.SYSTEM) { onDismiss(); return@LaunchedEffect }
+            if (openedFile != null && archiveTarget != null) openedFile.archiveTarget = archiveTarget
             if (openedFile != null && onFileOpen != null) {
                 onFileOpen(openedFile)
                 onDismiss()
@@ -139,9 +143,9 @@ internal fun WorkspaceFileLinkDialog(
     val openedArchive = archive
     if (openedArchive != null) {
         WorkspaceArchiveBrowser(openedArchive, onDismiss,
-            onOpen = { opened -> archiveEntry = WorkspaceFileLink(opened.path, opened.environment) })
+            onOpen = { opened, edit -> archiveEntry = WorkspaceFileLink(opened.path, opened.environment) to edit })
         archiveEntry?.let { entry ->
-            WorkspaceFileLinkDialog(actualViewModel, currentChat, entry, { archiveEntry = null },
+            WorkspaceFileLinkDialog(actualViewModel, currentChat, entry.first, { archiveEntry = null }, archiveTarget = entry.second,
                 onFileOpen = onFileOpen?.let { opener -> { info: OpenFileInfo -> opener(info); onDismiss() } })
         }
         return

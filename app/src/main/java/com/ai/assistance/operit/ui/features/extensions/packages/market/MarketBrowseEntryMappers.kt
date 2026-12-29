@@ -23,7 +23,6 @@ fun MarketV2Entry.toUnifiedMarketBrowseEntry(
 ): MarketBrowseEntry {
     val installState = installStates[id]
     val localState = localInstallStates[id]
-    val isToolPkgApiUnsupported = resolveToolPkgApiCompatibility() != null
     return MarketBrowseEntry(
         model =
             MarketBrowseCardModel(
@@ -35,7 +34,7 @@ fun MarketV2Entry.toUnifiedMarketBrowseEntry(
                 toolPkgApiVersion =
                     latestVersion
                         ?.takeIf {
-                            PublishArtifactType.fromWireValue(type) == PublishArtifactType.PACKAGE
+                            PublishArtifactType.fromWireValue(type) == PublishArtifactType.PACKAGE || declaresMarketApi2()
                         }
                         ?.effectiveToolPkgApiVersion(),
                 ownerUsername = publisherLogin(),
@@ -47,8 +46,6 @@ fun MarketV2Entry.toUnifiedMarketBrowseEntry(
                 actionState =
                     if (installState != null) {
                         MarketBrowseActionState.Installing(installState.progress)
-                    } else if (isToolPkgApiUnsupported) {
-                        MarketBrowseActionState.Unavailable(MarketUnavailableKind.Warning)
                     } else {
                         localState.toBrowseActionState()
                     }

@@ -3,7 +3,6 @@ package com.ai.assistance.operit.ui.features.extensions.packages.market
 import com.ai.assistance.operit.core.market.PLACEHOLDER_MARKET_ARTIFACT_ID
 import com.ai.assistance.operit.core.market.normalizeMarketArtifactId
 
-import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiVersion
 import com.ai.assistance.operit.data.api.GitHubRelease
 import com.ai.assistance.operit.data.api.MarketV2Entry
@@ -72,11 +71,6 @@ enum class PublishArtifactType(
         }
     }
 }
-
-data class MarketToolPkgApiCompatibility(
-    val requiredApiVersion: String,
-    val supportedApiVersions: String
-)
 
 fun PublishArtifactType.marketFormatVersion(): String {
     return when (this) {
@@ -527,30 +521,15 @@ fun compareAppVersions(left: String, right: String): Int {
     return leftBuild.compareTo(rightBuild)
 }
 
-fun resolveToolPkgApiCompatibility(
-    artifactType: String,
-    apiVersion: String?,
-    supportedApiVersions: List<String> =
-        ToolPkgApiCompatibility.supportedApiVersions().map { it.toString() }
-): MarketToolPkgApiCompatibility? {
-    if (PublishArtifactType.fromWireValue(artifactType) != PublishArtifactType.PACKAGE) return null
-    val declaredVersion = apiVersion.effectiveToolPkgApiVersion()
-    // Match the loader's parsed API versions, including rejection of malformed declarations.
-    val parsedVersion = try {
-        ToolPkgApiVersion.parse(declaredVersion).toString()
+/** 只描述最新发布物的 API 代际；市场元数据不决定下载资格，实际契约由安装器检查。 */
+internal fun MarketV2Entry.declaresMarketApi2(): Boolean {
+    if (type.lowercase() !in setOf("package", "toolpkg", "script")) return false
+    val declared = latestVersion?.apiVersion ?: return false
+    return try {
+        ToolPkgApiVersion.parse(declared).major == 2
     } catch (_: IllegalArgumentException) {
-        null
+        false
     }
-    if (parsedVersion != null && parsedVersion in supportedApiVersions) return null
-    return MarketToolPkgApiCompatibility(
-        requiredApiVersion = declaredVersion,
-        supportedApiVersions = supportedApiVersions.joinToString(", ")
-    )
-}
-
-fun MarketV2Entry.resolveToolPkgApiCompatibility(): MarketToolPkgApiCompatibility? {
-    val version = latestVersion ?: return null
-    return resolveToolPkgApiCompatibility(type, version.apiVersion)
 }
 
 fun isOperit2VersionAllowed(maxSupportedAppVersion: String?): Boolean {

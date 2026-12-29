@@ -116,6 +116,8 @@ internal fun PackageDetailsScreen(
     val isCurrentScreen = LocalIsCurrentScreen.current
     val suspensions by packageManager.toolPkgSuspensions.collectAsState()
     val suspension = suspensions[packageName]
+    val enableBlocks by packageManager.toolPkgEnableBlocks.collectAsState()
+    val block = enableBlocks[packageName]
     LaunchedEffect(packageName, toolPackage, isContainerEnabled, isCurrentScreen, updateRevision, suspension) {
         if (!isCurrentScreen) return@LaunchedEffect
         // A retained detail route must reread child states after its configuration UI closes.
@@ -350,13 +352,18 @@ internal fun PackageDetailsScreen(
                 badges = buildList { add(typeLabel); if (version.isNotBlank()) add("v$version") },
                 logo = logoPainter,
                 logoEnabled = isContainerEnabled && !isUpdating,
+                notice = {
+                    if (block != null) PluginBlockReason(
+                        block.suspendedBy, block.blockedBy, isContainerEnabled, packageManager::pluginLabel,
+                    )
+                },
                 actions = {
                     ExtensionDetailActions(
                         displayName = packageDisplayName,
                         checked = isContainerEnabled,
                         showOpen = details?.hasConfigurableUi == true,
                         openEnabled = canRunTools && launchModules.isNotEmpty(),
-                        toggleEnabled = !isToggling && !isDeleting && !isUpdating,
+                        toggleEnabled = !isToggling && !isDeleting && !isUpdating && (isContainerEnabled || block == null),
                         onOpen = {
                             when (launchModules.size) {
                                 0 -> Unit
@@ -386,18 +393,8 @@ internal fun PackageDetailsScreen(
                     add(ExtensionDetailStat(stringResource(R.string.extension_detail_tools), resolvedPackage?.tools?.size?.toString() ?: "…"))
                 }
             })
-            if (suspension != null) {
-                if (suspension.suspendedBy.isNotEmpty()) {
-                    Text(stringResource(R.string.extension_suspended_by, suspension.suspendedBy.joinToString()),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                }
-                if (suspension.blockedBy.isNotEmpty()) {
-                    Text(stringResource(R.string.extension_blocked_by, suspension.blockedBy.joinToString()),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
             if (details != null && details.suspends.isNotEmpty()) {
-                Text(stringResource(R.string.extension_suspends, details.suspends.joinToString()),
+                Text(stringResource(R.string.extension_suspends, details.suspends.joinToString(transform = packageManager::pluginLabel)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
             }
             resourceVersion?.let { fullVersion ->
@@ -525,7 +522,7 @@ internal fun PackageDetailsScreen(
                                             ExtensionSwitch(
                                                 checked = isContainerEnabled && subpackage.enabled,
                                                 onCheckedChange = { enabled -> applySubpackageToggle(enabled) },
-                                                enabled = isContainerEnabled && !isToggling && !isUpdating,
+                                                enabled = isContainerEnabled && !isToggling && !isUpdating && block == null,
                                                 modifier = Modifier.semantics { contentDescription = subpackage.displayName }
                                             )
                                         }

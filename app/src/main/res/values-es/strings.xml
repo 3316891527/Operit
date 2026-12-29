@@ -7048,8 +7048,6 @@
     <string name="github_login_method_external">Iniciar sesión con navegador externo</string>
     <string name="github_login_starting">Preparando autorización de GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">La versión de publicación de ToolPkg proviene del manifiesto del paquete y no se puede modificar manualmente antes de publicar</string>
-    <string name="market_toolpkg_api_incompatible_title">No se puede instalar: API de ToolPkg no compatible</string>
-    <string name="market_toolpkg_api_incompatible_message">Este complemento declara la API de ToolPkg %1$s. Este dispositivo admite %2$s, por lo que no se puede instalar.</string>
     <string name="search_group_title">Buscar</string>
     <string name="thinking_search_group_title">Pensar y buscar</string>
     <string name="thinking_search_tools_group_title_with_count">Pensar, buscar y usar herramientas (%1$d)</string>
@@ -8517,8 +8515,9 @@
     <string name="extension_detail_path">Ruta</string>
     <string name="extension_detail_market_entry">Entrada del mercado</string>
     <string name="extension_detail_suspended">Suspendido</string>
-    <string name="extension_suspended_by">Suspendido por: %1$s</string>
-    <string name="extension_blocked_by">Dependencias obligatorias suspendidas: %1$s</string>
+    <string name="extension_suspended_by">Dependencia: suspendido por %1$s</string>
+    <string name="extension_enable_blocked_by">No se puede activar: bloqueado por %1$s</string>
+    <string name="extension_blocked_by">Dependencia bloqueada: %1$s</string>
     <string name="extension_suspends">Objetivos de suspensión declarados: %1$s</string>
     <string name="extension_native_version">Proveedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Activado</string>
@@ -8812,4 +8811,6 @@
     <string name="data_recovery_stop_main_process_action">Detener app principal</string>
     <string name="data_recovery_main_process_stopping">Deteniendo la app principal para volver a comprobar la configuración y las bases de datos…</string>
     <string name="data_recovery_database_summary_incomplete">Comprobación incompleta. Detén la app principal y vuelve a comprobar.</string>
+    <string name="a2ui_wait_channel">Formulario pendiente</string>
+    <string name="a2ui_wait_message">Hay un formulario pendiente. Toca para volver al chat.</string>
 </resources>

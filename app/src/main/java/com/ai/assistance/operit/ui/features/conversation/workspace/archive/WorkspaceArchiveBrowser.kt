@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.ArchiveTextTarget
+
 import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
 import com.ai.assistance.operit.core.workspace.files.isWorkspaceApk
 import com.ai.assistance.operit.core.workspace.files.isWorkspaceThemeArchive
@@ -41,7 +43,7 @@ import kotlinx.coroutines.launch
 internal fun WorkspaceArchiveBrowser(
     source: WorkspaceLocation,
     onDismiss: () -> Unit,
-    onOpen: (WorkspaceLocation) -> Unit,
+    onOpen: (WorkspaceLocation, ArchiveTextTarget) -> Unit,
     readOnly: Boolean = false,
     showApkInfo: Boolean = isWorkspaceApk(source.path),
     detectFormat: Boolean = false,
@@ -57,7 +59,7 @@ internal fun WorkspaceArchiveBrowser(
 private fun WorkspaceArchiveContents(
     source: WorkspaceLocation,
     onDismiss: () -> Unit,
-    onOpen: (WorkspaceLocation) -> Unit,
+    onOpen: (WorkspaceLocation, ArchiveTextTarget) -> Unit,
     readOnly: Boolean,
     detectFormat: Boolean,
 ) {
@@ -227,7 +229,10 @@ private fun WorkspaceArchiveContents(
                                             else -> run(opening = true) { current ->
                                                 val file = store.openEntry(current, entry, preparePreview = true)
                                                 if (workspaceArchiveKind(file.path) != null) nested = file.path
-                                                else onOpen(WorkspaceLocation(file.path, "android"))
+                                                else {
+                                                    val target = store.textTarget(current, entry, file, canEdit, signedContainer) { revision++ }
+                                                    onOpen(WorkspaceLocation(file.path, "android"), target)
+                                                }
                                             }
                                         }
                                     },

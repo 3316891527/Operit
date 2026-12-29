@@ -42,29 +42,33 @@ internal fun ExtensionDetailHeader(
     badges: List<String>,
     logo: Painter?,
     logoEnabled: Boolean = true,
+    notice: @Composable () -> Unit = {},
     actions: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        ExtensionTitleLogo(title, logo, 80.dp, MaterialTheme.typography.headlineLarge, enabled = logoEnabled)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, themeTarget = "package.name", style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, themeTarget = "package.description", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (badges.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    badges.forEach { badge ->
-                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                            Text(badge, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            ExtensionTitleLogo(title, logo, 80.dp, MaterialTheme.typography.headlineLarge, enabled = logoEnabled)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, themeTarget = "package.name", style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                notice()
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, themeTarget = "package.description", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (badges.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        badges.forEach { badge ->
+                            Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                                Text(badge, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
             }
-            actions()
         }
+        actions()
     }
 }
 

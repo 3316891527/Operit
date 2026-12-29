@@ -15,6 +15,7 @@ import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketIns
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketInstallStateStore
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketLocalInstallState
 import com.ai.assistance.operit.ui.features.extensions.packages.market.MarketSortOption
+import com.ai.assistance.operit.ui.features.extensions.packages.market.declaresMarketApi2
 import com.ai.assistance.operit.ui.features.extensions.packages.market.resolveMarketLocalInstallStates
 import com.ai.assistance.operit.ui.features.extensions.packages.market.toRankMetric
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -97,6 +98,7 @@ class UnifiedMarketBrowseViewModel(
 
     private val _sortOption = MutableStateFlow(MarketSortOption.UPDATED)
 
+    private val _api2Only = MutableStateFlow(false)
     private val _featuredOnly = MutableStateFlow(false)
 
     private val _entries = MutableStateFlow<List<MarketV2Entry>>(emptyList())
@@ -113,9 +115,9 @@ class UnifiedMarketBrowseViewModel(
         private set
 
     val entries: StateFlow<List<MarketV2Entry>> =
-        combine(_entries, _searchQuery, _featuredOnly) { entries, query, featuredOnly ->
+        combine(_entries, _searchQuery, _featuredOnly, _api2Only) { entries, query, featuredOnly, api2Only ->
             val trimmedQuery = query.trim()
-            var filtered = entries
+            var filtered = if (api2Only) entries.filter { it.declaresMarketApi2() } else entries
             if (!trimmedQuery.isBlank()) {
                 filtered = filtered.filter { entry ->
                     entry.title.contains(trimmedQuery, ignoreCase = true) ||
@@ -140,7 +142,8 @@ class UnifiedMarketBrowseViewModel(
     private var totalPages = 1
     private var hasLoadedEntries = false
     /** 筛选条件来自市场页，切换范围只在排序已改变时重新取第一页。 */
-    fun browse(option: MarketSortOption, query: String, featured: Boolean) {
+    fun browse(option: MarketSortOption, query: String, featured: Boolean, api2Only: Boolean = false) {
+        _api2Only.value = api2Only
         _searchQuery.value = query
         _featuredOnly.value = featured
         if (option != _sortOption.value) {
@@ -231,7 +234,11 @@ class UnifiedMarketBrowseViewModel(
         pageJob = viewModelScope.launch {
             _isLoadingMore.value = true
             try {
-                val result = loadPage(page = currentPage + 1)
+                val requested = currentPage + 1
+                val result = loadPage(page = requested).mapCatching { page ->
+                    check(page.page == requested) { "Unexpected market page: ${page.page}" }
+                    page
+                }
                 if (!isActive) return@launch
                 result.fold(
                     onSuccess = { page ->

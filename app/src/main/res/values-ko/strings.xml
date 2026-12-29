@@ -6828,8 +6828,6 @@
     <string name="github_login_method_external">외부 브라우저로 로그인</string>
     <string name="github_login_starting">GitHub 인증 준비 중...</string>
     <string name="artifact_publish_toolpkg_version_readonly">ToolPkg 릴리스 버전은 패키지 내 매니페스트에서 가져오므로 게시 전에 수동으로 수정할 수 없습니다</string>
-    <string name="market_toolpkg_api_incompatible_title">설치 불가: ToolPkg API가 지원되지 않음</string>
-    <string name="market_toolpkg_api_incompatible_message">이 플러그인은 ToolPkg API %1$s을(를) 선언합니다. 이 기기에서 지원하는 버전은 %2$s이므로 설치할 수 없습니다.</string>
     <string name="search_group_title">검색</string>
     <string name="thinking_search_group_title">생각하고 검색</string>
     <string name="thinking_search_tools_group_title_with_count">생각, 검색 및 도구 호출(%1$d)</string>
@@ -8293,8 +8291,9 @@
     <string name="extension_detail_path">경로</string>
     <string name="extension_detail_market_entry">마켓 항목</string>
     <string name="extension_detail_suspended">일시 중지됨</string>
-    <string name="extension_suspended_by">중지한 플러그인: %1$s</string>
-    <string name="extension_blocked_by">중지된 필수 의존성: %1$s</string>
+    <string name="extension_suspended_by">의존성 문제: %1$s에 의해 중단됨</string>
+    <string name="extension_enable_blocked_by">%1$s에 의해 활성화가 차단됨</string>
+    <string name="extension_blocked_by">차단된 필수 의존성: %1$s</string>
     <string name="extension_suspends">중지 대상 선언: %1$s</string>
     <string name="extension_native_version">네이티브 제공 · %1$s</string>
     <string name="extension_detail_enabled">활성화됨</string>
@@ -8591,4 +8590,6 @@
     <string name="data_recovery_stop_main_process_action">기본 앱 중지</string>
     <string name="data_recovery_main_process_stopping">기본 앱을 중지한 후 설정과 데이터베이스를 다시 확인하는 중…</string>
     <string name="data_recovery_database_summary_incomplete">검사가 완료되지 않았습니다. 기본 앱을 중지하고 다시 검사하세요.</string>
+    <string name="a2ui_wait_channel">작성 대기 중인 양식</string>
+    <string name="a2ui_wait_message">양식 제출을 기다리고 있습니다. 탭하여 채팅으로 돌아가세요.</string>
 </resources>

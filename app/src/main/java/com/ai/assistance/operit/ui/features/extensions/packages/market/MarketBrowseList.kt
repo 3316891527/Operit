@@ -87,13 +87,7 @@ sealed interface MarketBrowseActionState {
     data object Updatable : MarketBrowseActionState
     data object Installed : MarketBrowseActionState
     data class Installing(val progress: Float? = null) : MarketBrowseActionState
-    data class Unavailable(val kind: MarketUnavailableKind = MarketUnavailableKind.Info) :
-        MarketBrowseActionState
-}
-
-enum class MarketUnavailableKind {
-    Info,
-    Warning
+    class Unavailable : MarketBrowseActionState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,6 +111,7 @@ fun <T> MarketBrowseList(
     initialFirstVisibleItemIndex: Int = 0,
     initialFirstVisibleItemScrollOffset: Int = 0,
     onScrollPositionChanged: (Int, Int) -> Unit = { _, _ -> },
+    api2Only: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex, initialFirstVisibleItemScrollOffset)
@@ -125,13 +120,19 @@ fun <T> MarketBrowseList(
     var previousQuery by rememberSaveable { mutableStateOf(searchQuery) }
     var previousSort by rememberSaveable { mutableStateOf(sortOption) }
     var previousFeatured by rememberSaveable { mutableStateOf(featuredOnly) }
-    LaunchedEffect(searchQuery, sortOption, featuredOnly) {
-        if (previousQuery != searchQuery || previousSort != sortOption || previousFeatured != featuredOnly) {
+    var previousApi2 by rememberSaveable { mutableStateOf(api2Only) }
+    LaunchedEffect(searchQuery, sortOption, featuredOnly, api2Only) {
+        if (previousQuery != searchQuery || previousSort != sortOption || previousFeatured != featuredOnly || previousApi2 != api2Only) {
             listState.scrollToItem(0)
             previousQuery = searchQuery
             previousSort = sortOption
             previousFeatured = featuredOnly
+            previousApi2 = api2Only
         }
+    }
+    // 分页结果尚未耗尽时，API 过滤可能让整页消失。先寻找首个匹配，已有结果后仍按需加载。
+    LaunchedEffect(api2Only, hasMore, isLoading, isLoadingMore, items.isEmpty()) {
+        if (api2Only && hasMore && !isLoading && !isLoadingMore && items.isEmpty()) latestLoadMore()
     }
     LaunchedEffect(listState, items, hasMore, isLoading, isLoadingMore, searchQuery, featuredOnly) {
         if (!hasMore || isLoading || isLoadingMore || searchQuery.isNotBlank() || featuredOnly || items.isEmpty()) return@LaunchedEffect
@@ -163,7 +164,7 @@ fun <T> MarketBrowseList(
                     }
                 }
             } else {
-                if (items.isEmpty() && !isLoading) item(key = "empty") {
+                if (items.isEmpty() && !isLoading && !hasMore) item(key = "empty") {
                     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(if (searchQuery.isNotBlank()) Icons.Default.SearchOff else Icons.Default.Store, null, Modifier.size(38.dp))
@@ -426,12 +427,11 @@ private fun MarketBrowseInstallButton(
         MarketBrowseActionState.Available -> R.string.hub_get
         MarketBrowseActionState.Updatable -> R.string.extension_update_now
         MarketBrowseActionState.Installed -> R.string.installed
-        is MarketBrowseActionState.Unavailable -> if (state.kind == MarketUnavailableKind.Warning) R.string.hub_incompatible else R.string.status_unavailable
+        is MarketBrowseActionState.Unavailable -> R.string.status_unavailable
         is MarketBrowseActionState.Installing -> null
     }
     val foreground = when {
         available -> colors.primary
-        state is MarketBrowseActionState.Unavailable && state.kind == MarketUnavailableKind.Warning -> colors.error
         else -> colors.onSurfaceVariant
     }
     Surface(shape = RoundedCornerShape(9.dp), color = if (available) colors.primary.copy(alpha = 0.14f) else Color.Transparent,

@@ -54,6 +54,31 @@ class WorkspaceArchiveZipTest {
         assertFalse(File(extracted, "renamed/remove.txt").exists())
         assertEquals("new", File(extracted, "new.txt").readText())
     }
+    @Test fun replaceNestedEntryPreservesSiblingsOrderAndEncryption() = runBlocking<Unit> {
+        val source = temporary.newFolder("nested")
+        File(source, "edit.txt").writeText("before")
+        File(source, "other.txt").writeText("unchanged")
+        val original = output()
+        val updated = output()
+        engine.create(original, WorkspaceArchiveKind.ZIP, engine.inputs(listOf(source)), "pw", 1)
+        val before = original.readBytes()
+        engine.rewriteZip(original, updated, "pw", replacement = "nested/edit.txt" to file("cache", "新正文"))
+        assertArrayEquals(before, original.readBytes())
+        val entries = engine.list(updated, WorkspaceArchiveKind.ZIP, "pw")
+        assertEquals(engine.list(original, WorkspaceArchiveKind.ZIP, "pw").map { it.path }, entries.map { it.path })
+        assertTrue(entries.single { it.path == "nested/edit.txt" }.encrypted)
+        val extracted = temporary.newFolder()
+        engine.extract(updated, WorkspaceArchiveKind.ZIP, "pw", emptySet(), extracted)
+        assertEquals("新正文", File(extracted, "nested/edit.txt").readText())
+        assertEquals("unchanged", File(extracted, "nested/other.txt").readText())
+        for (path in listOf("nested", "missing", "../edit.txt")) {
+            assertThrows(Exception::class.java) { runBlocking {
+                engine.rewriteZip(original, output(), "pw", replacement = path to file("input", "bad"))
+            } }
+        }
+        assertArrayEquals(before, original.readBytes())
+    }
+
     @Test fun wrongPasswordsAndCorruptDataDoNotVerify() = runBlocking<Unit> {
         val archive = output()
         engine.create(archive, WorkspaceArchiveKind.ZIP, engine.inputs(listOf(file("file.txt", "private"))), "secret", 1)

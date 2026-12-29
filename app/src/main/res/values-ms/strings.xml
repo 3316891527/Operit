@@ -6979,8 +6979,6 @@
     <string name="github_login_method_external">Log masuk dengan penyemak imbas luaran</string>
     <string name="github_login_starting">Menyediakan kebenaran GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versi keluaran ToolPkg berasal daripada manifest dalam pakej, tidak boleh diubah suai secara manual sebelum penerbitan</string>
-    <string name="market_toolpkg_api_incompatible_title">Tidak dapat memasang: API ToolPkg tidak disokong</string>
-    <string name="market_toolpkg_api_incompatible_message">Pemalam ini mengisytiharkan API ToolPkg %1$s. Peranti ini menyokong %2$s, jadi pemalam ini tidak dapat dipasang.</string>
     <string name="search_group_title">Carian</string>
     <string name="thinking_search_group_title">Berfikir dan cari</string>
     <string name="thinking_search_tools_group_title_with_count">Berfikir, cari dan gunakan alat (%1$d)</string>
@@ -8448,8 +8446,9 @@
     <string name="extension_detail_path">Laluan</string>
     <string name="extension_detail_market_entry">Entri pasaran</string>
     <string name="extension_detail_suspended">Digantung</string>
-    <string name="extension_suspended_by">Digantung oleh: %1$s</string>
-    <string name="extension_blocked_by">Kebergantungan wajib digantung: %1$s</string>
+    <string name="extension_suspended_by">Masalah kebergantungan: digantung oleh %1$s</string>
+    <string name="extension_enable_blocked_by">Tidak dapat didayakan: disekat oleh %1$s</string>
+    <string name="extension_blocked_by">Kebergantungan disekat: %1$s</string>
     <string name="extension_suspends">Sasaran penggantungan: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Didayakan</string>
@@ -8743,4 +8742,6 @@
     <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
     <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, kemudian menyemak semula konfigurasi dan pangkalan data…</string>
     <string name="data_recovery_database_summary_incomplete">Semakan belum lengkap. Hentikan aplikasi utama dan semak semula.</string>
+    <string name="a2ui_wait_channel">Borang menunggu</string>
+    <string name="a2ui_wait_message">Borang menunggu penyerahan. Ketik untuk kembali ke sembang.</string>
 </resources>

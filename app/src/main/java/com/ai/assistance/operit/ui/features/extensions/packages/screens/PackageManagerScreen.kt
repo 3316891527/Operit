@@ -133,8 +133,9 @@ fun PackageManagerScreen(
     LaunchedEffect(updateRevision) { refreshGeneration++ }
 
     val suspensions by packageManager.toolPkgSuspensions.collectAsState()
+    val enableBlocks by packageManager.toolPkgEnableBlocks.collectAsState()
     val filteredPluginContainers by remember(
-        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value, suspensions
+        pluginContainers.value, pluginSearchQuery, pluginFilter, visibleImportedPackages.value, suspensions, enableBlocks
     ) {
         derivedStateOf {
             val searchText = pluginSearchQuery.trim()
@@ -144,12 +145,13 @@ fun PackageManagerScreen(
                     PluginFilter.ALL -> true
                     PluginFilter.ENABLED -> enabled
                     PluginFilter.DISABLED -> !enabled
+                    PluginFilter.SUSPENDED -> packageName in suspensions
                     PluginFilter.BUILT_IN -> details.isBuiltIn
                 }
                 matchesFilter && (searchText.isEmpty() || pluginMatchesSearch(packageName, details, searchText))
             }.mapValues { (name, details) ->
                 // 只更新运行状态，切换开关时不触发重新扫描归档。
-                val status = suspensions[name]
+                val status = enableBlocks[name]
                 details.copy(suspendedBy = status?.suspendedBy.orEmpty(), blockedBy = status?.blockedBy.orEmpty())
             }
         }
@@ -232,6 +234,7 @@ fun PackageManagerScreen(
                 PluginFilter.ALL -> true
                 PluginFilter.ENABLED -> name in visibleImportedPackages.value
                 PluginFilter.DISABLED -> name !in visibleImportedPackages.value
+                PluginFilter.SUSPENDED -> false
                 PluginFilter.BUILT_IN -> toolPackage.isBuiltIn
             }
         }
@@ -528,7 +531,8 @@ fun PackageManagerScreen(
                 val names = if (scripts) availablePackages.value.keys else pluginContainers.value.keys
                 val counts = HubCounts(names.size, names.count { it in visibleImportedPackages.value },
                     if (scripts) availablePackages.value.values.count { it.isBuiltIn }
-                    else pluginContainers.value.values.count { it.isBuiltIn })
+                    else pluginContainers.value.values.count { it.isBuiltIn },
+                    suspended = if (scripts) null else names.count { it in suspensions })
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     HubHeader(R.string.installed, counts.total, counts.enabled,
                         if (scripts) R.string.package_add_dialog_title_package else R.string.package_add_dialog_title_plugin
@@ -576,6 +580,7 @@ fun PackageManagerScreen(
                         PackageTab.PLUGINS -> {
                             PluginTabContent(
                                 plugins = filteredPluginContainers,
+                                pluginLabel = packageManager::pluginLabel,
                                 showReorder = showReorder,
                                 dismissReorder = { showReorder = false },
                                 enabledPackageNames = visibleImportedPackages.value,

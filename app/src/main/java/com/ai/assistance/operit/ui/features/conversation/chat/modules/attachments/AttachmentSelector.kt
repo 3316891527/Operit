@@ -281,7 +281,6 @@ private fun AttachmentMenuHome(
             icon = Icons.Default.AutoAwesome,
             title = stringResource(R.string.attachment_menu_tools),
             subtitle = "${stringResource(R.string.attachment_package)} · ${stringResource(R.string.package_tab_skills)} · MCP",
-            accented = true,
             onClick = onPackages,
             trailing = { AttachmentChevron() },
         )
@@ -409,7 +408,6 @@ private fun DeviceContextMenu(
                 title = stringResource(R.string.attachment_record_audio),
                 subtitle = stringResource(R.string.attachment_record_description,
                     AudioAttachmentRecorder.MAX_DURATION_MS / 60_000L),
-                accented = true,
                 onClick = onRecordAudio,
             )
             AttachmentMenuRow(

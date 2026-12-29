@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Verifikasi arsip</string>
     <string name="workspace_archive_stage_publish">Terbitkan arsip</string>
     <string name="workspace_archive_create_failed_detail">Tidak dapat membuat %1$s\nLangkah: %2$s\nTujuan: %3$s\nAlasan: %4$s</string>
+    <string name="workspace_archive_write_back">Simpan “%1$s” kembali ke arsip asli “%2$s”?</string>
+    <string name="workspace_archive_changed">Arsip berubah dan tidak ditimpa. Simpan suntingan dan buka kembali arsip.</string>
 </resources>

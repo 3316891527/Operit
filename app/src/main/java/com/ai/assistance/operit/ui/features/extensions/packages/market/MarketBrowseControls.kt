@@ -34,6 +34,8 @@ internal fun MarketBrowseControls(
     onFeaturedOnlyChanged: (Boolean) -> Unit,
     showBuiltIn: Boolean,
     builtInSelected: Boolean,
+    api2Only: Boolean?,
+    onApi2Changed: (Boolean) -> Unit,
     onBuiltInChanged: (Boolean) -> Unit,
     category: String?,
     count: Int?,
@@ -48,6 +50,9 @@ internal fun MarketBrowseControls(
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!builtInSelected) {
                 HubButton(stringResource(sortOption.labelRes), "arrow-up-down", dropdown = true) { showSort = true }
+                if (api2Only != null) HubButton("API 2", "list-filter", active = api2Only) {
+                    onApi2Changed(!api2Only)
+                }
                 if (category != null) HubButton(stringResource(R.string.market_tab_categories), "layout-grid",
                     active = category.isNotBlank(), dropdown = true, onClick = onChooseCategory)
             }

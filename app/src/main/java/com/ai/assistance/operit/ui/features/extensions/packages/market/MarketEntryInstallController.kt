@@ -35,15 +35,6 @@ class MarketEntryInstallController(
         heldUpdateNames: Set<String> = emptySet(),
         onProgress: MarketInstallProgressReporter = { _, _ -> }
     ) {
-        entry.resolveToolPkgApiCompatibility()?.let { incompatibility ->
-            throw IllegalArgumentException(
-                context.getString(
-                    R.string.market_toolpkg_api_incompatible_message,
-                    incompatibility.requiredApiVersion,
-                    incompatibility.supportedApiVersions
-                )
-            )
-        }
         val localNames = if (entry.type.lowercase() in setOf("script", "package") && heldUpdateNames.isEmpty()) {
             withContext(Dispatchers.IO) {
                 packageManager.getTopLevelAvailablePackages().keys.filter { name ->

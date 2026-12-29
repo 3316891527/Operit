@@ -8060,8 +8060,6 @@
     <string name="market_manage_submit_revision">Submit new version after modification</string>
     <string name="market_manage_loading_request_title">Loading Request</string>
     <string name="market_manage_loading_request_message">Request is being processed, please wait…</string>
-    <string name="market_toolpkg_api_incompatible_title">Cannot Install: ToolPkg API Not Supported</string>
-    <string name="market_toolpkg_api_incompatible_message">This plugin declares ToolPkg API %1$s. This device supports %2$s, so this plugin cannot be installed.</string>
     <string name="thinking_config_invalid_json">Invalid Thinking Configuration</string>
     <string name="thinking_option_not_supported">This thinking level is unavailable for the current model configuration. Please choose another level.</string>
     <string name="thinking_option_update_failed">Unable to update the thinking level. Please try again later.</string>
@@ -9213,8 +9211,9 @@
     <string name="extension_detail_path">Path</string>
     <string name="extension_detail_market_entry">Market entry</string>
     <string name="extension_detail_suspended">Suspended</string>
-    <string name="extension_suspended_by">Suspended by: %1$s</string>
-    <string name="extension_blocked_by">Suspended required dependencies: %1$s</string>
+    <string name="extension_suspended_by">Dependency issue: suspended by %1$s</string>
+    <string name="extension_enable_blocked_by">Cannot enable: blocked by %1$s</string>
+    <string name="extension_blocked_by">Dependency issue: %1$s is blocked</string>
     <string name="extension_suspends">Declares suspension of: %1$s</string>
     <string name="extension_native_version">Native provider · %1$s</string>
     <string name="extension_detail_enabled">Enabled</string>
@@ -9753,4 +9752,6 @@
     <string name="data_recovery_stop_main_process_action">Stop main app</string>
     <string name="data_recovery_main_process_stopping">Stopping the main app, then checking configuration and databases again…</string>
     <string name="data_recovery_database_summary_incomplete">Check incomplete. Stop the main app and check again.</string>
+    <string name="a2ui_wait_channel">Pending form</string>
+    <string name="a2ui_wait_message">A form is waiting for submission. Tap to return to the chat.</string>
 </resources>
