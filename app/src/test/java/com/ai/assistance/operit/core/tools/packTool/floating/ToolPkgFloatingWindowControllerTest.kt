@@ -36,6 +36,7 @@ class ToolPkgFloatingWindowControllerTest {
         var closed = false
         val appliedOptions = mutableListOf<ToolPkgFloatingWindowOptions>()
         val updatedStates = mutableListOf<JSONObject>()
+        val statePatches = mutableListOf<JSONObject>()
         var shown = 0
         var hidden = 0
 
@@ -57,8 +58,9 @@ class ToolPkgFloatingWindowControllerTest {
             alive = false
         }
 
-        override fun updateState(state: JSONObject) {
+        override fun updateState(state: JSONObject, patch: JSONObject) {
             updatedStates.add(state)
+            statePatches.add(patch)
         }
 
         override fun isAlive(): Boolean = alive
@@ -171,6 +173,8 @@ class ToolPkgFloatingWindowControllerTest {
         assertEquals(2, merged.getInt("count"))
         assertEquals("a", merged.getString("label"))
         assertEquals(2, surface.updatedStates.size)
+        assertEquals(2, surface.statePatches.single().getInt("count"))
+        assertFalse(surface.statePatches.single().has("label"))
         assertTrue(info.getBoolean("visible"))
 
         val geometry = harness.controller.command(
@@ -182,6 +186,7 @@ class ToolPkgFloatingWindowControllerTest {
         val options = geometry.getJSONObject("options")
         assertEquals(120, options.getInt("x"))
         assertEquals(300, options.getInt("width"))
+        assertEquals(1, surface.statePatches.size)
         val applied = surface.appliedOptions.last()
         assertEquals(120, applied.x)
         assertEquals(300, applied.width)
@@ -409,6 +414,12 @@ class ToolPkgFloatingWindowControllerTest {
         assertEquals("shown", set())
         assertEquals(1, h.surfaces.single().shown)
         assertEquals(1, h.surfaces.single().updatedStates.last().getInt("counter"))
+        content.put("state", JSONObject().put("text", JSONObject.NULL))
+        assertEquals("shown", set())
+        val surface = h.surfaces.single()
+        assertEquals(1, surface.updatedStates.last().getInt("counter"))
+        assertFalse(surface.statePatches.last().has("counter"))
+        assertEquals(JSONObject.NULL, surface.statePatches.last().get("text"))
         content.put("route", "other")
         assertEquals("unsupported", set())
         assertFalse(h.surfaces.single().closed)

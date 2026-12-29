@@ -24,8 +24,8 @@ interface ToolPkgFloatingWindowSurface {
     /** 关闭窗口并释放 UI 会话与引擎。 */
     fun close()
 
-    /** 以浅合并后的完整 state 重渲染内容。 */
-    fun updateState(state: JSONObject)
+    /** 一代使用浅合并后的完整输入；二代活会话只写入本次显式指定的字段。 */
+    fun updateState(state: JSONObject, patch: JSONObject)
 
     /**
      * 窗口是否仍被宿主持有。窗口被系统或用户移除后返回 false，

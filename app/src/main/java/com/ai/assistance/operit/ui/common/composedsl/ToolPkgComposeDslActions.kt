@@ -33,12 +33,21 @@ internal fun ObserveToolPkgComposeDslFrames(
 ) {
     val context = rememberUpdatedState(currentContext)
     val draw = rememberUpdatedState(rerender)
-    LaunchedEffect(jsEngine, renderMutex) {
+    ObserveToolPkgComposeDslFrames(jsEngine) { requested ->
+        renderMutex.withLock {
+            if (context.value() == requested) draw.value()
+        }
+    }
+}
+
+/** 同一引擎只由当前挂载的宿主消费帧通知；重组时更新回调，不重启接收器。 */
+@Composable
+internal fun ObserveToolPkgComposeDslFrames(jsEngine: JsEngine, onFrame: suspend (String) -> Unit) {
+    val draw = rememberUpdatedState(onFrame)
+    LaunchedEffect(jsEngine) {
         for (requested in jsEngine.composePage.frames) {
             withFrameNanos { }
-            renderMutex.withLock {
-                if (context.value() == requested) draw.value()
-            }
+            draw.value(requested)
         }
     }
 }

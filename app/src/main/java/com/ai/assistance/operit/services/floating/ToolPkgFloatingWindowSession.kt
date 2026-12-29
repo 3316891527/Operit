@@ -4,11 +4,11 @@ import com.ai.assistance.operit.core.tools.packTool.runtime.ToolPkgRuntimeOwner
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,12 +18,15 @@ import androidx.compose.ui.Modifier
 import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslParser
-import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
+import com.ai.assistance.operit.core.tools.packTool.floating.ToolPkgFloatingWindowFrames
 import com.ai.assistance.operit.core.tools.packTool.floating.ToolPkgFloatingWindowOptions
 import com.ai.assistance.operit.core.tools.packTool.floating.ToolPkgFloatingWindowSurface
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
 import com.ai.assistance.operit.ui.common.composedsl.RenderToolPkgComposeDslNode
 import com.ai.assistance.operit.util.logging.AppLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -40,13 +43,11 @@ class ToolPkgFloatingWindowSession private constructor(
     override val id: String,
     private val route: PackageManager.ToolPkgUiRoute,
     initialOptions: ToolPkgFloatingWindowOptions,
-    private val initialState: JSONObject,
+    initialState: JSONObject,
     onGeometryChanged: (ToolPkgFloatingWindowSession, Int, Int) -> Unit,
 ) : ToolPkgFloatingWindowSurface {
 
     private val owner = windowOwner.packageName
-    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val active: Boolean get() = windowOwner.active && !closed.get()
     private val packageManager =
         PackageManager.getInstance(
             context,
@@ -57,10 +58,10 @@ class ToolPkgFloatingWindowSession private constructor(
 
     private val jsEngine: JsEngine
 
-    private var renderResult by mutableStateOf<ToolPkgComposeDslRenderResult?>(null)
-    private var errorMessage by mutableStateOf<String?>(null)
+    private val frames: ToolPkgFloatingWindowFrames
+    private val runtimeOptions = buildRuntimeOptions()
     private var hasDispatchedInitialOnLoad by mutableStateOf(false)
-    private val imageOwner = owner.takeIf { packageManager.isV2ToolPkg(it) }
+    private val isV2 = packageManager.isV2ToolPkg(owner)
     internal val media = ToolPkgWindowMedia(context, owner)
     internal fun fullscreen(value: Boolean) = host.fullscreen(value)
     internal fun snapshot() = host.snapshot()
@@ -77,13 +78,15 @@ class ToolPkgFloatingWindowSession private constructor(
             expectedOwner = windowOwner,
         )
         try {
-            check(active) { "Expired floating window owner" }
-            val raw = jsEngine.executeComposeDslScript(script, buildRuntimeOptions(initialState))
-            check(active) { "Expired floating window owner" }
+            check(windowOwner.active) { "Expired floating window owner" }
+            val raw = jsEngine.executeComposeDslScript(
+                script, runtimeOptions + ToolPkgFloatingWindowFrames.initialOptions(initialState)
+            )
+            check(windowOwner.active) { "Expired floating window owner" }
             val parsed = checkNotNull(ToolPkgComposeDslParser.parseRenderResult(raw)) {
                 "Floating window route failed to render: ${route.routeId}"
             }
-            publishRenderResult(parsed)
+            frames = ToolPkgFloatingWindowFrames(windowOwner, isV2, parsed)
             // 先验证首帧，再挂到窗口管理器。任一步失败都要归还引擎。
             host = ToolPkgFloatingWindowHost(
                 context = context,
@@ -142,44 +145,35 @@ class ToolPkgFloatingWindowSession private constructor(
 
     @Composable
     private fun Content() {
-        val rootNode = renderResult?.tree
+        val display by frames.display.collectAsState()
+        val result = display.result
+        val rootNode = result.tree
         val rootOnLoadActionId = remember(rootNode) {
-            rootNode?.let { ToolPkgComposeDslParser.extractActionId(it.props["onLoad"]) }
+            ToolPkgComposeDslParser.extractActionId(rootNode.props["onLoad"])
         }
         LaunchedEffect(rootNode, rootOnLoadActionId, hasDispatchedInitialOnLoad) {
-            if (rootNode == null || rootOnLoadActionId.isNullOrBlank() || hasDispatchedInitialOnLoad) {
-                return@LaunchedEffect
-            }
+            if (rootOnLoadActionId.isNullOrBlank() || hasDispatchedInitialOnLoad) return@LaunchedEffect
             hasDispatchedInitialOnLoad = true
             dispatchAction(rootOnLoadActionId, null)
         }
-        when {
-            errorMessage != null -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = errorMessage.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+        val error = display.error
+        if (error != null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(text = error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
             }
-            rootNode == null -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-            else -> RenderToolPkgComposeDslNode(
-                node = rootNode,
+        } else {
+            RenderToolPkgComposeDslNode(
+                result = result,
+                jsEngine = jsEngine,
+                onFrame = if (isV2) ::refreshEffect else null,
                 modifier = Modifier.fillMaxSize(),
                 camera = media.camera,
-                imageOwner = imageOwner,
-                onAction = { actionId, payload -> dispatchAction(actionId, payload) },
-                onTextInputAction = { actionId, text -> dispatchAction(actionId, text) },
+                imageOwner = owner.takeIf { isV2 },
+                onAction = ::dispatchAction,
+                onTextInputAction = ::dispatchAction,
             )
         }
     }
-
     override fun applyOptions(options: ToolPkgFloatingWindowOptions) = host.applyOptions(options)
 
     override fun show() = host.show()
@@ -187,7 +181,7 @@ class ToolPkgFloatingWindowSession private constructor(
     override fun hide() = host.hide()
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        if (!frames.close()) return
         try {
             host.close()
         } finally {
@@ -195,71 +189,65 @@ class ToolPkgFloatingWindowSession private constructor(
         }
     }
 
-    /** 以浅合并后的完整 state 重渲染（renderResult 变更自动触发重组）。 */
-    override fun updateState(state: JSONObject) {
-        val raw = try {
-            jsEngine.rerenderComposeDslTree(
-                runtimeOptions = buildRuntimeOptions(state)
-            )
-        } catch (error: Exception) {
-            AppLogger.e(TAG, "Floating window $id rerender failed", error)
-            errorMessage = "compose_dsl rerender error: ${error.message}"
-            throw IllegalStateException(
-                "Floating window $id state update failed: ${error.message}", error
-            )
-        }
-        val parsed = ToolPkgComposeDslParser.parseRenderResult(raw)
-        if (parsed == null) {
-            errorMessage = "compose_dsl rerender error: invalid render result"
-            throw IllegalStateException(
-                "Floating window state update returned an invalid render result"
-            )
-        }
-        publishRenderResult(parsed)
+    override fun updateState(state: JSONObject, patch: JSONObject) {
+        rerender(runtimeOptions + frames.updateOptions(state, patch))
     }
 
-    private fun publishRenderResult(result: ToolPkgComposeDslRenderResult) {
-        if (!active) return
-        jsEngine.retainComposeDslActions(result)
-        errorMessage = null
-        renderResult = result
+    // 效果回调只要求重读当前会话。不得附带上一次宿主补丁，也不能在主线程等待 JS。
+    private suspend fun refreshEffect() = withContext(Dispatchers.IO) {
+        if (!frames.active) return@withContext
+        try {
+            rerender(runtimeOptions)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IllegalStateException) {
+            if (frames.active) AppLogger.e(TAG, "Floating window $id effect refresh failed", error)
+        }
+    }
+
+    private fun rerender(options: Map<String, Any?>) {
+        check(frames.active) { "Expired floating window owner" }
+        val before = frames.display.value.result
+        try {
+            val raw = jsEngine.rerenderComposeDslTree(runtimeOptions = options)
+            val parsed = checkNotNull(ToolPkgComposeDslParser.parseRenderResult(raw)) {
+                "Floating window state update returned an invalid render result"
+            }
+            frames.publish(parsed)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            frames.fail(before, "compose_dsl rerender error: ${error.message}")
+            throw IllegalStateException("Floating window $id state update failed: ${error.message}", error)
+        }
     }
 
     override fun isAlive(): Boolean = host.isAlive()
-
     private fun dispatchAction(actionId: String, payload: Any?) {
         val normalizedActionId = actionId.trim()
-        if (!active || normalizedActionId.isBlank()) {
-            return
+        if (!frames.active || normalizedActionId.isBlank()) return
+        var expected = frames.display.value.result
+        fun receive(raw: Any?) {
+            if (!frames.active) return
+            val result = ToolPkgComposeDslParser.parseRenderResult(raw) ?: return
+            if (frames.publish(result)) expected = result
         }
         jsEngine.dispatchComposeDslActionAsync(
             actionId = normalizedActionId,
             payload = payload,
-            runtimeOptions = buildRuntimeOptions(currentState()),
-            onIntermediateResult = { intermediate ->
-                if (!active) return@dispatchComposeDslActionAsync
-                ToolPkgComposeDslParser.parseRenderResult(intermediate)?.let { parsed ->
-                    renderResult = parsed
-                    errorMessage = null
-                }
-            },
-            onFinalResult = { result ->
-                ToolPkgComposeDslParser.parseRenderResult(result)?.let(::publishRenderResult)
-            },
+            runtimeOptions = runtimeOptions + frames.actionOptions(expected),
+            onIntermediateResult = ::receive,
+            onFinalResult = ::receive,
             onComplete = {},
             onError = { error ->
-                if (!active) return@dispatchComposeDslActionAsync
-                errorMessage = "compose_dsl runtime error: $error"
+                if (!frames.active) return@dispatchComposeDslActionAsync
+                frames.fail(expected, "compose_dsl runtime error: $error")
                 AppLogger.e(TAG, "Floating window $id action failed: $error")
             },
         )
     }
 
-    private fun currentState(): JSONObject {
-        return renderResult?.state?.let(::mapToJsonObject) ?: JSONObject()
-    }
-
-    private fun buildRuntimeOptions(state: JSONObject): Map<String, Any?> {
+    private fun buildRuntimeOptions(): Map<String, Any?> {
         return mapOf(
             "packageName" to route.containerPackageName,
             "containerPackageName" to route.containerPackageName,
@@ -274,8 +262,6 @@ class ToolPkgFloatingWindowSession private constructor(
             "__operit_compose_execution_context_key" to executionContextKey,
             "__operit_script_screen" to route.screen,
             "moduleSpec" to route.moduleSpec,
-            "state" to jsonObjectToMap(state),
-            "memo" to emptyMap<String, Any?>(),
         )
     }
 
@@ -285,21 +271,5 @@ class ToolPkgFloatingWindowSession private constructor(
         } catch (error: Exception) {
             AppLogger.e(TAG, "Error releasing floating window engine $executionContextKey", error)
         }
-    }
-
-    private fun jsonObjectToMap(json: JSONObject): Map<String, Any?> {
-        val map = LinkedHashMap<String, Any?>()
-        for (key in json.keys()) {
-            map[key] = json.opt(key)
-        }
-        return map
-    }
-
-    private fun mapToJsonObject(map: Map<String, Any?>): JSONObject {
-        val json = JSONObject()
-        for ((key, value) in map) {
-            json.put(key, value ?: JSONObject.NULL)
-        }
-        return json
     }
 }

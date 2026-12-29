@@ -220,7 +220,7 @@ internal class ToolPkgFloatingWindowController(
         window.options = options
         if (rawState is JSONObject) {
             val merged = shallowMerge(window.state, rawState)
-            window.surface.updateState(merged)
+            window.surface.updateState(merged, rawState)
             window.state = merged
         }
         return windowInfo(window)

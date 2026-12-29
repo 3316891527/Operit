@@ -15,8 +15,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.tools.javascript.JsEngine
 import com.ai.assistance.operit.core.tools.packTool.media.ToolPkgCameraSession
 import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslNode
+import com.ai.assistance.operit.core.tools.packTool.uidsl.ToolPkgComposeDslRenderResult
 import kotlinx.coroutines.launch
 
 private val LocalWindowCamera = staticCompositionLocalOf<ToolPkgCameraSession?> { null }
@@ -24,17 +26,25 @@ private val LocalWindowCamera = staticCompositionLocalOf<ToolPkgCameraSession?> 
 /** 只有浮窗渲染入口装配相机会话，常规嵌入渲染的签名和调用方式不变。 */
 @Composable
 internal fun RenderToolPkgComposeDslNode(
-    node: ToolPkgComposeDslNode,
+    result: ToolPkgComposeDslRenderResult,
+    jsEngine: JsEngine,
+    onFrame: (suspend () -> Unit)?,
     modifier: Modifier,
     camera: ToolPkgCameraSession,
     imageOwner: String?,
     onAction: (String, Any?) -> Unit,
     onTextInputAction: (String, String) -> Unit,
 ) {
+    RetainToolPkgComposeDslActions(jsEngine, result)
+    if (onFrame != null) {
+        ObserveToolPkgComposeDslFrames(jsEngine) { requested ->
+            if (result.actionSnapshot?.contextId == requested) onFrame()
+        }
+    }
     val imageHost = rememberToolPkgImageHost(imageOwner, camera)
     CompositionLocalProvider(LocalWindowCamera provides camera, LocalToolPkgImageHost provides imageHost) {
         RenderToolPkgComposeDslNode(
-            node = node,
+            node = result.tree,
             modifier = modifier,
             onAction = onAction,
             onTextInputAction = onTextInputAction,
