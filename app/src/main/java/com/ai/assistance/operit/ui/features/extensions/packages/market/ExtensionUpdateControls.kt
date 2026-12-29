@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
+import com.ai.assistance.operit.core.tools.packTool.install.packageErrorSummary
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.AuthoringSkill
@@ -194,7 +195,8 @@ fun ExtensionUpdateAction(packageName: String, checked: Boolean, enabled: Boolea
                     catch (error: Exception) {
                         AppLogger.e("ExtensionUpdates", "Update failed: $packageName", error)
                         OKToast.error(context,
-                            context.getString(R.string.extension_update_failed, extensionErrorDetails(error)),
+                            context.getString(R.string.extension_update_failed,
+                                packageErrorSummary(error.message) ?: context.getString(R.string.unknown_error)),
                             OKToast.LENGTH_LONG).show()
                     }
                 }
