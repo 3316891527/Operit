@@ -179,6 +179,8 @@ set(MNN_BUILD_TRAIN OFF CACHE BOOL "Build train" FORCE)
 
 # 添加 MNN 主项目
 add_subdirectory(${MNN_SOURCE_DIR} ${OPERIT_MNN_BINARY_DIR})
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/OpenCLLogFormats.cmake")
+operit_fix_opencl_log_formats()
 
 # 包含 JNI 绑定代码（只包含我们需要的文件）
 add_library(
