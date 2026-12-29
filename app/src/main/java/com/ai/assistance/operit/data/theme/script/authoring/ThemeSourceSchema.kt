@@ -122,7 +122,7 @@ object ThemeSourceSchema {
     }
 
     fun allowedKeys(path: ThemeJsonPath): List<String>? = when (path.lastOrNull()) {
-        "surfaces" -> ThemeScriptContract.surfaceIds.toList()
+        "surfaces" -> ThemeScriptContract.editableSurfaceIds.toList()
         "icons" -> ThemeScriptContract.iconIds.toList()
         "textStyles" -> ThemeStyleTargets.textIds.toList()
         "modes" -> listOf("light", "dark")
@@ -190,7 +190,8 @@ object ThemeSourceSchema {
             }
             StructureKind.MAP -> {
                 ensure(value is JsonObject, "Expected an object")
-                val allowed = allowedKeys(path)
+                // 兼容旧主题的读取，但补全、字段查询和结构化写入只使用活跃目标。
+                val allowed = if (path.lastOrNull() == "surfaces") ThemeScriptContract.surfaceIds else allowedKeys(path)
                 val palette = path.getOrNull(path.lastIndex - 1) == "palette"
                 value.jsonObject.forEach { (key, child) ->
                     val childPath = path + key

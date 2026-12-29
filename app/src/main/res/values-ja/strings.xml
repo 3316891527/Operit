@@ -24,7 +24,6 @@
     <string name="nav_memory_base">記憶庫</string>
     <string name="nav_terminal">ターミナル</string>
     <string name="nav_item_agreement">利用規約</string>
-    <string name="nav_help">使い方</string>
     <string name="nav_workflow">ワークフロー</string>
     <string name="nav_group_ai_features">AI機能</string>
     <string name="nav_group_tools">ツール</string>
@@ -587,7 +586,7 @@
     <string name="show_message_timing_stats_description">生成の詳細に初回応答の待機時間と生成時間を表示します</string>
     <string name="show_message_token_speed_description">生成の詳細に平均出力速度（Speed、tokens/s）を表示します</string>
     <string name="show_message_timestamp_description">生成の詳細の展開状態に関係なく、AI メッセージの右下に完了時刻を表示します</string>
-    <string name="settings_about_subtitle">バージョン、使用マニュアル、オープンソース情報</string>
+    <string name="settings_about_subtitle">アップデート、プロジェクトのリンク、オープンソースライセンス</string>
     <string name="folder_root">ルート</string>
     <string name="folder_drop_root">ルートへ移動</string>
     <string name="folder_actions">その他の操作</string>
@@ -1556,7 +1555,6 @@
     <string name="import_success">インポート成功</string>
     <string name="operation_failed">操作が失敗しました</string>
     <string name="danger_zone">危険区域</string>
-    <string name="about_website">&lt;a href=\"https://github.com/AAswordman/Operit\"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="send">送信する</string>
     <string name="free_usage_cancel">キャンセル</string>
     <string name="plugin_skip">スキップする</string>
@@ -1829,7 +1827,8 @@
     <string name="main_github_get_user_failed">ユーザー情報の取得に失敗しました: %1$s</string>
     <string name="main_github_login_failed">ログインに失敗しました: %1$s</string>
     <string name="main_github_login_error">ログイン中にエラーが発生しました: %1$s</string>
-    <string name="main_update_available_toast">新しいバージョン %1$s が見つかりました。詳細を表示するには、「概要」ページに移動してください。</string>
+    <string name="startup_update_available">新しいバージョン %1$s があります</string>
+    <string name="startup_update_view">表示</string>
     <string name="beta_plan_enabled">すでにベータプログラムに参加しています</string>
     <string name="beta_plan_disabled">ベータプログラムには含まれていません</string>
     <string name="beta_plan_join">参加する</string>
@@ -4050,8 +4049,6 @@
     <string name="termux_setup_guide">Termux 設定ウィザード</string>
     <string name="about_title">Operit AI について</string>
     <string name="about_description">Operit AI は、画面分析やチャットなどの機能を通じて、デバイスをより効率よく使えるよう支援する AI アシスタントアプリです。</string>
-    <string name="about_developer">開発者：&lt;a href=\"https://github.com/AAswordman\"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">お問い合わせ：aaswordsman@foxmail.com</string>
     <string name="about_copyright">© 2025 - 2026 Operit. All rights reserved.</string>
     <string name="star_on_github">GitHub で Star を付ける</string>
     <string name="ai_response_placeholder">これは AI の応答のサンプルです。実際のアプリでは、ここで AI API を呼び出します。</string>
@@ -6475,7 +6472,6 @@
     <string name="backup_memory_import_strategy_update_desc">インポートしたデータで既存の記憶を更新</string>
     <string name="backup_memory_import_strategy_create_new_title">新しい記録を作成</string>
     <string name="backup_memory_import_strategy_create_new_desc">UUID が同じでも新しい記憶を作成します（重複する場合があります）</string>
-    <string name="help_loading_message">ユーザーガイドを読み込んでいます...</string>
     <string name="vd_overlay_a11y_exit_fullscreen">全画面表示を終了</string>
     <string name="vd_overlay_a11y_minimize_to_ball">フローティングボタンに最小化</string>
     <string name="vd_overlay_a11y_toggle_fullscreen">全画面表示を切り替え</string>
@@ -8095,11 +8091,8 @@
     <string name="packager_template_ready_detail">テンプレートは準備済みです。アプリの設定を続けられます。</string>
     <string name="packager_template_missing_detail">タップして、この環境のテンプレートをダウンロードまたはインポート</string>
     <string name="function_thinking_required">このモデルは常に思考モードを使用します</string>
-    <string name="about_current_project">現在のプロジェクト</string>
-    <string name="about_original_project">元のプロジェクト</string>
-    <string name="about_original_developer">元のプロジェクトの開発者</string>
-    <string name="about_distribution_maintainer">現在の配布版のメンテナー</string>
-    <string name="about_distribution_feedback">現在の配布版へのフィードバック</string>
+    <string name="about_afdian_support">愛発電で Kong を支援</string>
+    <string name="about_afdian_description">このアプリを気に入っていただけたら、こちらから開発者を支援できます。</string>
     <string name="resource_catalog_title">リソースフォルダー</string>
     <string name="resource_catalog_speech">音声認識</string>
     <string name="resource_catalog_environment">実行環境</string>

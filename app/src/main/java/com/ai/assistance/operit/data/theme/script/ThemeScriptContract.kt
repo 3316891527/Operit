@@ -24,13 +24,15 @@ object ThemeScriptContract {
         "composer.stop", "composer.fullscreen", "composer.queue", "composer.expand",
         "appBar.back", "appBar.menu", "appBar.workspace", "appBar.floating",
     )
-    // 旧余额页面保留样式读取及背景字段校验，不再对应运行时页面。
-    private val pageBackgroundIds = ThemeStyleTargets.pageIds + setOf("page.tokenConfig")
+    // 已移除页面只参与旧主题读取及背景字段校验，不进入新主题的可编辑目标。
+    internal val retiredPageIds = setOf("page.tokenConfig", "page.help")
+    private val pageBackgroundIds = ThemeStyleTargets.pageIds + retiredPageIds
     val surfaceIds = setOf(
         "background", "userMessage", "assistantMessage", "composer", "userAvatar", "assistantAvatar",
         "statusBar", "appBar", "navigation", "navigationItem", "button", "iconButton", "input",
         "settingsCard", "dialog", "sheet", "menu", "listItem", "status", "toolCard",
     ) + popupSurfaceIds + actionButtonIds + pageBackgroundIds
+    internal val editableSurfaceIds = surfaceIds - retiredPageIds
     val iconIds = setOf(
         "composer.settings", "composer.attachment", "composer.microphone", "composer.send",
         "composer.stop", "composer.fullscreen", "composer.queue", "composer.expand",

@@ -11,7 +11,6 @@
     <string name="nav_packages">Gestión de paquetes</string>
     <string name="nav_terminal">Terminal</string>
     <string name="nav_item_agreement">Acuerdo de usuario</string>
-    <string name="nav_help">Centro de ayuda</string>
     <string name="menu">Menú</string>
 
     <!-- Tool Test Names -->
@@ -82,9 +81,6 @@
     <string name="about_title">Acerca de Operit AI</string>
     <string name="about_version">Versión: %1$s</string>
     <string name="about_description">Operit AI es una aplicación de asistente inteligente que ayuda a los usuarios a utilizar sus dispositivos de manera más eficiente, proporcionando funciones como análisis de interfaz y chat.</string>
-    <string name="about_developer">Desarrollador: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contáctenos: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Todos los derechos reservados.</string>
 
     <!-- AI Chat Screen -->
@@ -1516,7 +1512,8 @@
     <string name="main_github_get_user_failed">Error al obtener información del usuario: %1$s</string>
     <string name="main_github_login_failed">Error al iniciar sesión: %1$s</string>
     <string name="main_github_login_error">Error durante el inicio de sesión: %1$s</string>
-    <string name="main_update_available_toast">Nueva versión %1$s encontrada, vaya a la página "Acerca de" para más detalles</string>
+    <string name="startup_update_available">Nueva versión disponible: %1$s</string>
+    <string name="startup_update_view">Ver</string>
     <string name="beta_plan_enabled">Plan Beta activado</string>
     <string name="beta_plan_disabled">Plan Beta desactivado</string>
     <string name="beta_plan_join">Unirse</string>
@@ -4739,7 +4736,6 @@
     <string name="backup_memory_import_strategy_create_new_desc">Crear un nuevo recuerdo incluso si el UUID es el mismo (puede causar duplicados)</string>
     <string name="backup_confirm">Confirmar</string>
     <string name="backup_cancel">Cancelar</string>
-    <string name="help_loading_message">Cargando manual de uso...</string>
     <string name="vd_overlay_a11y_minimize">Minimizar</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Salir de pantalla completa</string>
     <string name="vd_overlay_a11y_close">Cerrar</string>
@@ -7478,7 +7474,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Finalizado</string>
-    <string name="settings_about_subtitle">Versión, manual de usuario e información de código abierto</string>
+    <string name="settings_about_subtitle">Actualizaciones, enlace al proyecto y licencias de código abierto</string>
     <string name="folder_root">Raíz</string>
     <string name="folder_drop_root">Mover a la raíz</string>
     <string name="folder_actions">Más acciones</string>
@@ -8309,11 +8305,8 @@
     <string name="packager_template_missing_detail">Haga clic para descargar o importar una plantilla para esta plataforma</string>
     <string name="function_thinking_title">modelo de pensamiento</string>
     <string name="function_thinking_required">Este modelo siempre permite pensar</string>
-    <string name="about_current_project">Proyecto actual</string>
-    <string name="about_original_project">proyecto original</string>
-    <string name="about_original_developer">Desarrollador del proyecto original</string>
-    <string name="about_distribution_maintainer">Mantenedor de la versión actual</string>
-    <string name="about_distribution_feedback">Comentarios sobre la versión actual</string>
+    <string name="about_afdian_support">Apoya a Kong en Afdian</string>
+    <string name="about_afdian_description">Si te gusta esta aplicación, puedes apoyar aquí el trabajo del autor.</string>
     <string name="resource_catalog_title">Directorio de recursos</string>
     <string name="resource_catalog_speech">Reconocimiento de voz</string>
     <string name="resource_catalog_environment">Entorno operativo</string>

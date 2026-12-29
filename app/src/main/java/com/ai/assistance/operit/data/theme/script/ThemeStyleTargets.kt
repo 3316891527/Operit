@@ -24,7 +24,6 @@ object ThemeStyleTargets {
         "page.shizukuCommands",
         "page.settings",
         "page.gitHubAccount",
-        "page.help",
         "page.about",
         "page.agreement",
         "page.updateHistory",

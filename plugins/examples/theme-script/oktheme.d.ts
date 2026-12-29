@@ -121,6 +121,8 @@ export interface AppearanceMode {
     surfaces?: Partial<Record<SurfaceId, Surface>> & {
         /** @deprecated 仅兼容旧主题数据，页面已移除。 */
         "page.tokenConfig"?: Surface;
+        /** @deprecated 仅兼容旧主题数据，使用手册页已移除。 */
+        "page.help"?: Surface;
     };
     icons?: Partial<Record<IconId, IconAsset>>;
     typography?: Typography | null;
@@ -131,6 +133,8 @@ export interface Appearance {
     surfaces?: Partial<Record<SurfaceId, Surface>> & {
         /** @deprecated 仅兼容旧主题数据，页面已移除。 */
         "page.tokenConfig"?: Surface;
+        /** @deprecated 仅兼容旧主题数据，使用手册页已移除。 */
+        "page.help"?: Surface;
     };
     icons?: Partial<Record<IconId, IconAsset>>;
     palette?: Palette;
@@ -246,7 +250,6 @@ export type PageId =
     | "page.shizukuCommands"
     | "page.settings"
     | "page.gitHubAccount"
-    | "page.help"
     | "page.about"
     | "page.agreement"
     | "page.updateHistory"
