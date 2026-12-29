@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
-import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiCompatibility
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.api.MarketV2Version
@@ -30,16 +29,11 @@ class MarketToolPkgApiCompatibilityTest {
     }
 
     @Test
-    fun `market entries and local imports allow trial contracts only on debug`() {
+    fun `market entries and local imports accept both v2 contracts in every build`() {
         for (api in listOf("2.0.0", "2.0.1")) {
             val entry = MarketV2Entry(type = "package", latestVersion = MarketV2Version(apiVersion = api))
-            val expected = if (BuildConfig.BUILD_TYPE == "debug") {
-                null
-            } else {
-                MarketToolPkgApiCompatibility(api, "1.0.0, 1.0.1, 1.1.0")
-            }
-            assertEquals(expected, entry.resolveToolPkgApiCompatibility())
-            assertEquals(expected, resolveToolPkgApiCompatibility("package", api))
+            assertNull(entry.resolveToolPkgApiCompatibility())
+            assertNull(resolveToolPkgApiCompatibility("package", api))
         }
     }
 

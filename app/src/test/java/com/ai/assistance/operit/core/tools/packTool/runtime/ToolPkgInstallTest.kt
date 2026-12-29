@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.core.tools.packTool.runtime
 
-import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeDependencies
 import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeMethod
 import com.ai.assistance.operit.core.tools.packTool.dependency.ToolPkgNativeProvider
@@ -131,11 +130,6 @@ class ToolPkgInstallTest {
             }
         }
         fun put(file: File, bar: String) = installer.install(file, destination, "demo", containers["demo"]) { parsed(it, bar) }
-        if (BuildConfig.BUILD_TYPE != "debug") {
-            assertThrows(IllegalArgumentException::class.java) { put(source, "app_bar") }
-            assertFalse(destination.exists())
-            return
-        }
         val installed = put(source, "app_bar").containerRuntime
         assertEquals(listOf("chat_message_after", "app_bar"), installed.navigationEntries.map { it.surface })
         assertEquals("panel", installed.navigationEntries.first().mount?.page?.screenExport)
@@ -173,7 +167,6 @@ class ToolPkgInstallTest {
             }
             assertTrue(containers.isEmpty() && !destination.exists())
         }
-        if (BuildConfig.BUILD_TYPE != "debug") return
         fun requiring(min: String) = archive(api = "2.0.1",
             requires = """[{"id":"directory","min_version":"$min"}]""")
         assertThrows(IllegalArgumentException::class.java) { install(requiring("0.2.1")) }
@@ -187,7 +180,6 @@ class ToolPkgInstallTest {
 
     @Test
     fun updatingSuspensionRulesDoesNotInvalidateInstalledDependents() {
-        if (BuildConfig.BUILD_TYPE != "debug") return
         install(archive(api = "2.0.1"))
         installer.install(archive("library", ids = emptyList()), File(directory, "lib.toolpkg"), "library", null, ::load)
         enabled += listOf("demo", "library", "old")
@@ -200,17 +192,7 @@ class ToolPkgInstallTest {
     }
 
     @Test
-    fun onlyDebugCanInstallUpgradeAndReopenTrialPackages() {
-        if (BuildConfig.BUILD_TYPE != "debug") {
-            install(archive())
-            for (api in listOf("2.0.0", "2.0.1")) {
-                assertOldSurvives {
-                    assertThrows(IllegalArgumentException::class.java) { install(archive(api = api)) }
-                }
-            }
-            return
-        }
-
+    fun allBuildsInstallUpgradeAndReopenBothV2Contracts() {
         for ((index, api) in listOf("2.0.0", "2.0.1").withIndex()) {
             val source = archive(version = "1.0.$index", api = api)
             val installed = install(source).containerRuntime

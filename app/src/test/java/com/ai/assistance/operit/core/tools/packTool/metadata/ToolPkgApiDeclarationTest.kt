@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.core.tools.packTool.metadata
 
-import com.ai.assistance.operit.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -56,30 +55,19 @@ class ToolPkgApiCompatibilityTest {
     }
 
     @Test
-    fun `only the exact debug build type adds the two trial contracts`() {
-        val published = listOf("1.0.0", "1.0.1", "1.1.0")
-        fun versions(buildType: String) =
-            ToolPkgApiContract.availableVersions("99.0.0", buildType).map { it.toString() }
-
-        assertEquals(published + listOf("2.0.0", "2.0.1"), versions("debug"))
-        for (buildType in listOf("release", "clone", "nightly", "debugPreview", "")) {
-            assertEquals(buildType, published, versions(buildType))
-        }
+    fun `v2 versions are independent of the build variant and preserve older host gates`() {
+        assertEquals(listOf("1.0.0", "1.0.1", "1.1.0", "2.0.0", "2.0.1"),
+            ToolPkgApiContract.availableVersions("2.0.0+16").map { it.toString() })
+        assertEquals(listOf("1.0.0", "1.0.1", "2.0.0", "2.0.1"),
+            ToolPkgApiContract.availableVersions("1.12.1+4").map { it.toString() })
     }
 
     @Test
     fun `current build checks the same contract list for execution and diagnostics`() {
-        val debug = BuildConfig.BUILD_TYPE == "debug"
-        val expected = if (debug) "1.0.0, 1.0.1, 1.1.0, 2.0.0, 2.0.1" else "1.0.0, 1.0.1, 1.1.0"
+        val expected = "1.0.0, 1.0.1, 1.1.0, 2.0.0, 2.0.1"
         assertEquals(expected, ToolPkgApiCompatibility.supportedApiVersionText())
         for (api in listOf("2.0.0", "2.0.1")) {
-            if (debug) {
-                assertEquals(api, ToolPkgApiCompatibility.requireSupported(api).toString())
-            } else {
-                expectIllegalArgument("ToolPkg API version '$api' is not supported") {
-                    ToolPkgApiCompatibility.requireSupported(api)
-                }
-            }
+            assertEquals(api, ToolPkgApiCompatibility.requireSupported(api).toString())
         }
         for (api in listOf("2.0.2", "2.1.0", "3.0.0")) {
             expectIllegalArgument("Supported ToolPkg API versions: $expected.") {

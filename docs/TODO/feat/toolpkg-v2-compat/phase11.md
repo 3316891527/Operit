@@ -1,6 +1,6 @@
 # 第十一阶段：运行资格、挂起与原生依赖
 
-Kong 基线 `9fdc29744`；对照二代 `e5b7d9ac2` 的 `ToolPkgParser.rs`、`ToolPkgManager.rs` 和内置角色卡。API 2.0.0/2.0.1 的安装与运行范围仍为 Debug。**生产原生提供表为空**。本轮只做通用机制，角色卡见[95 项契约与原生映射方案](phase11-character-cards.md)，不把任何未提供的版本登记为可用。
+Kong 基线 `9fdc29744`；对照二代 `e5b7d9ac2` 的 `ToolPkgParser.rs`、`ToolPkgManager.rs` 和内置角色卡。阶段初验时 API 2.0.0/2.0.1 仅限 Debug；`+16` 发布准备已移除该限制，四种配置均执行安装和升级回归。**生产原生提供表为空**。本轮只做通用机制，角色卡见[95 项契约与原生映射方案](phase11-character-cards.md)，不把任何未提供的版本登记为可用。
 
 ## 清单与运行规则
 

@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
-import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
 import kotlinx.serialization.SerializationException
@@ -59,11 +58,7 @@ class ScriptPackageMetadataTest {
         assertThrows(IllegalArgumentException::class.java) {
             decodeScriptPackageMetadata(sample().put("api_version", "2.1.0"), null)
         }
-        if (BuildConfig.BUILD_TYPE == "debug") {
-            assertEquals(2, decodeScriptPackageMetadata(v2, null).tools.size)
-        } else {
-            assertThrows(IllegalArgumentException::class.java) { decodeScriptPackageMetadata(v2, null) }
-        }
+        assertEquals(2, decodeScriptPackageMetadata(v2, null).tools.size)
     }
 
     @Test fun unrelatedRequiredFieldsAndPackageDescriptionRemainRequired() {

@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.core.tools.packTool.parser
 
-import com.ai.assistance.operit.BuildConfig
 import com.ai.assistance.operit.core.tools.LocalizedText
 import com.ai.assistance.operit.core.tools.javascript.JsToolPkgRegistrationSession
 import com.ai.assistance.operit.core.tools.packTool.metadata.ToolPkgApiContract
@@ -185,33 +184,25 @@ class ToolPkgArchivePlanTest {
                     )
                 }
                 val v2 = api.startsWith("2.")
-                val eligible = !v2 || BuildConfig.BUILD_TYPE == "debug"
-                assertEquals(eligible, parsed)
-                assertEquals(v2 && eligible, registered)
-                assertEquals(v2 && eligible, attempt.isSuccess)
+                assertTrue(parsed)
+                assertEquals(v2, registered)
+                assertEquals(v2, attempt.isSuccess)
             }
         }
     }
 
     @Test
-    fun preflightRecognizesBothTrialContractsButOnlyDebugReachesRegistration() {
+    fun bothV2ContractsReachRegistrationInEveryBuild() {
         for (api in listOf("2.0.0", "2.0.1")) {
             archive("""{"toolpkg_id":"demo","api_version":"$api","main":"main.js"}""", "main.js") { zip ->
                 assertEquals(api, ToolPkgArchiveParser.inspectArchive(zip).contract.version.toString())
-                if (BuildConfig.BUILD_TYPE == "debug") {
-                    val registered = mutableListOf<String>()
-                    val loaded = load(zip) { version ->
-                        registered += version
-                        ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration())
-                    }
-                    assertEquals(listOf(api), registered)
-                    assertEquals(api, loaded.containerRuntime.apiVersion)
-                } else {
-                    val failure = assertThrows(IllegalArgumentException::class.java) {
-                        load(zip) { error("非 Debug 构建不应注册二代脚本") }
-                    }
-                    assertTrue(failure.message.orEmpty().contains("'$api' is not supported"))
+                val registered = mutableListOf<String>()
+                val loaded = load(zip) { version ->
+                    registered += version
+                    ToolPkgMainRegistrationParseResult.Success(ToolPkgMainRegistration())
                 }
+                assertEquals(listOf(api), registered)
+                assertEquals(api, loaded.containerRuntime.apiVersion)
             }
         }
     }

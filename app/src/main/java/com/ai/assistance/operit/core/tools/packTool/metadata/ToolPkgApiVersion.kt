@@ -90,13 +90,11 @@ internal enum class ToolPkgApiContract(versionText: String, introducedIn: String
             find(version)
                 ?: throw IllegalArgumentException("Unknown ToolPkg API contract: $version")
 
-        fun availableVersions(host: String, buildType: String): List<ToolPkgApiVersion> {
+        fun availableVersions(host: String): List<ToolPkgApiVersion> {
             val current = OperitVersion.parse(host)
             return entries.filter { contract ->
                 when (contract) {
-                    LEGACY -> true
-                    // clone 继承 debug 的可调试配置，但不参与二代插件试用。
-                    V200, V201 -> buildType == "debug"
+                    LEGACY, V200, V201 -> true
                     CHAT, FLOATING -> current >= requireNotNull(contract.minimumHost)
                 }
             }.map { it.version }
@@ -120,7 +118,7 @@ internal object ToolPkgApiCompatibility {
     }
 
     fun supportedApiVersions(operitVersion: String = BuildConfig.VERSION_NAME): List<ToolPkgApiVersion> =
-        ToolPkgApiContract.availableVersions(operitVersion, BuildConfig.BUILD_TYPE)
+        ToolPkgApiContract.availableVersions(operitVersion)
 
     fun supportedApiVersionText(operitVersion: String = BuildConfig.VERSION_NAME): String {
         return supportedApiVersions(operitVersion).joinToString(", ")
