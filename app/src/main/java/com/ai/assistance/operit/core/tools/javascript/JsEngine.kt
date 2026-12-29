@@ -107,6 +107,7 @@ class JsEngine(private val context: Context) {
     private val businessHosts = ConcurrentHashMap<String, ToolPkgBusinessHost>()
     private val businessSlots = java.util.concurrent.Semaphore(32)
     private val observerSlots = java.util.concurrent.Semaphore(16)
+    private val mainRuntime = ToolPkgMainRuntime()
     private val businessCalls = ConcurrentHashMap<String, Job>()
     private data class BusinessPage(
         val callId: String, val owner: String, val version: ToolPkgApiVersion, val context: ToolExecutionManager.ToolRuntimeContext?
@@ -116,6 +117,13 @@ class JsEngine(private val context: Context) {
 
     private fun retainedBusinessPage(id: String): BusinessPage? =
         businessPage?.takeIf { it.callId == id && !composePage.closing && !destroyed.get() }
+
+    private fun retainedMain(id: String): ToolPkgMainRuntime.Binding? =
+        if (destroyed.get() || composePage.closing) null else mainRuntime.resolve(id)
+
+    private fun businessJob(id: String): Job =
+        requireNotNull(businessCalls[id] ?: retainedMain(id)?.job) { "Expired ToolPkg call" }
+
     private val functionCallDispatcher = QuickJsFunctionCallDispatcher(engineScope)
     private val quickJsInitLock = Any()
     // A disposed Compose host can otherwise close QuickJS between setup and task dispatch.
@@ -556,6 +564,7 @@ class JsEngine(private val context: Context) {
     private fun drainExecutionSessions(reason: String): List<ExecutionSession> {
         val sessions = activeExecutionSessions.values.toList()
         activeExecutionSessions.clear()
+        mainRuntime.clear()
         businessCalls.values.forEach { it.cancel() }
         businessCalls.clear()
         businessPage = null
@@ -866,7 +875,8 @@ class JsEngine(private val context: Context) {
             timeoutSec: Long? = JsTimeoutConfig.MAIN_TIMEOUT_SECONDS.toLong(),
             timeoutMillis: Long? = null,
             toolPkgApiVersion: String? = null,
-            executionListener: JsExecutionListener? = null
+            executionListener: JsExecutionListener? = null,
+            useMainRuntime: Boolean = false,
     ): Any? {
         val effectiveParams = params.toMutableMap()
         val explicitLanguage = effectiveParams["__operit_package_lang"]?.toString()?.trim().orEmpty()
@@ -952,7 +962,18 @@ class JsEngine(private val context: Context) {
                 it.isNotBlank() && executionToolPkgApiVersion != null &&
                     ToolPkgApiContract.find(executionToolPkgApiVersion)?.isV2 == true
             }
-            if (businessOwner != null) (apiContext as JSONObject).put("businessOwner", businessOwner)
+            if (businessOwner != null) {
+                (apiContext as JSONObject).put("businessOwner", businessOwner)
+                // 仅原生主入口签发；页面、注册、子包和对话请求不能通过脚本参数申请常驻身份。
+                if (useMainRuntime) {
+                    val owner = checkNotNull(toolPkgRuntimeOwner)
+                    check(owner.packageName == businessOwner && script.isNotBlank())
+                    val main = mainRuntime.bind(
+                        owner, requireNotNull(executionToolPkgApiVersion), requireNotNull(engineScope.coroutineContext[Job])
+                    )
+                    apiContext.put("mainRuntimeId", main.id)
+                }
+            }
             val executionArgsJson =
                 JSONArray()
                     .put(callId)
@@ -1495,12 +1516,15 @@ class JsEngine(private val context: Context) {
         if (normalizedChannel == "operit.context.run" && toolPkgEngineOwner != normalizedTarget) {
             return buildToolPkgIpcFailure("Context runner requires an owned runtime")
         }
-        val explicitTargetContextKey = targetContextKey.trim()
+        val canonicalMainKey = "toolpkg_main:$normalizedTarget"
+        val explicitTargetContextKey = targetContextKey.trim().let {
+            if (it.equals(canonicalMainKey, ignoreCase = true)) canonicalMainKey else it
+        }
         val resolvedTargetContextKey =
             if (explicitTargetContextKey.isNotEmpty()) {
                 explicitTargetContextKey
             } else if (requestedRuntime.isEmpty() || requestedRuntime == "main") {
-                "toolpkg_main:$normalizedTarget"
+                canonicalMainKey
             } else {
                 return buildToolPkgIpcFailure(
                     "ToolPkg.ipc targetContextKey is required for targetRuntime=$requestedRuntime"
@@ -1527,7 +1551,7 @@ class JsEngine(private val context: Context) {
                 )
             }
         val isMainTarget = resolvedTargetRuntime == "main"
-        if (isMainTarget && !resolvedTargetContextKey.equals("toolpkg_main:$normalizedTarget", ignoreCase = true)) {
+        if (isMainTarget && resolvedTargetContextKey != canonicalMainKey) {
             return buildToolPkgIpcFailure(
                 "ToolPkg.ipc main targetContextKey is invalid: $resolvedTargetContextKey"
             )
@@ -1621,6 +1645,7 @@ class JsEngine(private val context: Context) {
             val result =
                 engine.executeScriptFunction(
                     script = script,
+                    useMainRuntime = isMainTarget,
                     functionName = dispatchFunctionName,
                 toolPkgApiVersion = containerRuntime.apiVersion,
                     params =
@@ -1986,9 +2011,10 @@ class JsEngine(private val context: Context) {
             // 通过宿主保存的调用会话确定版本和容器身份。
             val session = resolveExecutionSession(callId)
             val page = if (session == null) retainedBusinessPage(callId) else null
-            val container = session?.toolPkgContainerName ?: page?.owner
+            val main = if (session == null) retainedMain(callId) else null
+            val container = session?.toolPkgContainerName ?: page?.owner ?: main?.owner?.packageName
             val owner = toolPkgRuntimeOwner
-            val version = session?.toolPkgApiVersion ?: page?.version
+            val version = session?.toolPkgApiVersion ?: page?.version ?: main?.version
             if (owner == null || !owner.active || owner.packageName != container || version == null || version < ToolPkgApiCompatibility.floatingWindowApiVersion ||
                 (operation in ToolPkgFloatingWindowRuntime.v2Commands && ToolPkgApiContract.find(version)?.isV2 != true)) {
                 sendToolPkgStringResult(
@@ -2000,7 +2026,7 @@ class JsEngine(private val context: Context) {
                 return
             }
             if (operation == "record" || operation == "captureCameraFrame") {
-                val parent = requireNotNull(businessCalls[callId])
+                val parent = businessJob(callId)
                 engineScope.launch(parent + kotlinx.coroutines.Dispatchers.IO) {
                     try {
                         val value = ToolPkgFloatingWindowRuntime.capture(context, owner, operation, JSONObject(argsJson))
@@ -2017,6 +2043,7 @@ class JsEngine(private val context: Context) {
             ToolPkgFloatingWindowRuntime.enqueue {
                 // 命令可能排在停用或页面关闭之后，不能改用同名新容器的身份执行。
                 if (destroyed.get() || composePage.closing || !owner.active) return@enqueue
+                if (main != null && retainedMain(callId) !== main) return@enqueue
                 try {
                     val value = ToolPkgFloatingWindowRuntime.command(
                         engineContext = context,
@@ -2716,7 +2743,7 @@ class JsEngine(private val context: Context) {
         private fun businessHost(callId: String): ToolPkgBusinessHost? {
             val session = resolveExecutionSession(callId)
             val version = session?.toolPkgApiVersion
-            val owner = if (session == null) retainedBusinessPage(callId)?.owner
+            val owner = if (session == null) retainedBusinessPage(callId)?.owner ?: retainedMain(callId)?.owner?.packageName
                 else if (version != null && ToolPkgApiContract.find(version)?.isV2 == true) session.toolPkgContainerName
                 else null
             if (owner.isNullOrBlank() || destroyed.get()) return null
@@ -2737,14 +2764,15 @@ class JsEngine(private val context: Context) {
             val host = requireNotNull(businessHost(callId)) { "Inactive ToolPkg business context" }
             require(toolType == "default")
             // 长期监听不能用尽关闭句柄、提交事务所需的普通名额。
-            val parent = requireNotNull(businessCalls[callId]) { "Expired ToolPkg call" }
+            val parent = businessJob(callId)
             val slots = if (operation in setOf("storage.observe", "chat.observe.next", "chat.stream.next")) observerSlots else businessSlots
             require(slots.tryAcquire()) { "Too many ToolPkg requests" }
             engineScope.launch(parent + kotlinx.coroutines.Dispatchers.IO) {
                 val result = JSONObject()
                 try {
                     if (operation.startsWith("model.")) {
-                        val version = resolveExecutionSession(callId)?.toolPkgApiVersion ?: retainedBusinessPage(callId)?.version
+                        val version = resolveExecutionSession(callId)?.toolPkgApiVersion
+                            ?: retainedBusinessPage(callId)?.version ?: retainedMain(callId)?.version
                         if (version != ToolPkgApiContract.V201.version) throw UnsupportedOperationException(operation)
                     }
                     if (operation == "page.save" && retainedBusinessPage(callId) == null) {
@@ -2780,7 +2808,7 @@ class JsEngine(private val context: Context) {
                 capturePluginReply = capture::capture
             }
             JsNativeInterfaceDelegates.callToolAsync(
-                scope = CoroutineScope(engineScope.coroutineContext + requireNotNull(businessCalls[callId])),
+                scope = CoroutineScope(engineScope.coroutineContext + businessJob(callId)),
                 authorize = { tool ->
                     kotlinx.coroutines.runBlocking { host.permit(tool) }
                     check(businessHost(callId) === host) { "Expired ToolPkg call" }
@@ -2798,7 +2826,7 @@ class JsEngine(private val context: Context) {
             requireToolPkgRegistrationOperationAllowed("ToolPkg business")
             val host = requireNotNull(businessHost(callId))
             JsNativeInterfaceDelegates.callToolAsyncStreaming(
-                scope = CoroutineScope(engineScope.coroutineContext + requireNotNull(businessCalls[callId])),
+                scope = CoroutineScope(engineScope.coroutineContext + businessJob(callId)),
                 authorize = { tool ->
                     kotlinx.coroutines.runBlocking { host.permit(tool) }
                     check(businessHost(callId) === host) { "Expired ToolPkg call" }

@@ -16,6 +16,11 @@ private fun buildExecutionPreludeSource(): String {
                 typeof root.__operit_call_runtime_ref === 'object'
                     ? root.__operit_call_runtime_ref
                     : __operit_call_runtime;
+            // 主模块定时器可能与子包或对话调用交错，不能读取无关调用的上下文。
+            var mainId = __operit_call_runtime.business && __operit_call_runtime.business.mainRuntimeId;
+            if (mainId && (!runtime || !runtime.business || runtime.business.mainRuntimeId !== mainId)) {
+                return __operit_call_runtime;
+            }
             return runtime && typeof runtime === 'object' ? runtime : __operit_call_runtime;
         }
         function __operitInvokeCallRuntime(methodName, argsLike) {
@@ -114,6 +119,9 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
             }
 
             var runtimePrelude = $preludeSource;
+            // 此闭包属于单个 QuickJS 引擎。主入口只在完整加载成功后才发布，失败的局部注册不能外泄。
+            var mountedMain = null;
+
 
             function text(value) {
                 return value == null ? '' : String(value);
@@ -649,21 +657,25 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     return true;
                 }
 
+                // 身份由原生引擎放在契约中，不从插件传来的 params 读取。回执始终按本次 callId 完成。
+                var mainRuntimeId = toolPkgApi && toolPkgApi.businessOwner && toolPkgApi.mainRuntimeId;
+                var businessCallId = mainRuntimeId || callId;
                 function createRuntime() {
                     return {
                         // 非对话模块可能跨调用复用，不能把首次调用绑定到后续实例。
                         business: toolPkgApi && toolPkgApi.businessOwner ? {
                             version: toolPkgApi.apiVersion,
                             owner: toolPkgApi.businessOwner,
-                            callId: callId,
+                            callId: businessCallId,
+                            mainRuntimeId: mainRuntimeId,
                             invoke: root.toolCall.bind({
-                                __operitCallId: callId,
+                                __operitCallId: businessCallId,
                                 __operitAsyncToolMethod: 'callToolPkgBusinessForCall'
                             })
                         } : null,
                         chatScoped: !!readCallValue('__operit_package_chat_id', ''),
                         toolCall: root.toolCall.bind({
-                            __operitCallId: callId,
+                            __operitCallId: businessCallId,
                             __operitAsyncToolMethod: toolPkgApi && toolPkgApi.businessOwner ? 'callToolPkgAsync' : 'callToolAsyncForCall',
                             __operitStreamingToolMethod: toolPkgApi && toolPkgApi.businessOwner ? 'callToolPkgStreaming' : 'callToolAsyncStreamingForCall'
                         }),
@@ -733,6 +745,15 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     ? Object.create(null)
                     : ensureModuleInstanceCache();
 
+                var mainInstance = null;
+                if (mainRuntimeId) {
+                    var mainKey = JSON.stringify([mainRuntimeId, packageTarget, toolPkgApi.apiVersion, screenPath]);
+                    mainInstance = mountedMain && mountedMain.key === mainKey && mountedMain.source === scriptText ? mountedMain : {
+                        key: mainKey, source: scriptText, modules: Object.create(null), channels: Object.create(null),
+                        functions: Object.create(null), pendingConfig: null
+                    };
+                    moduleCache = mainInstance.modules;
+                }
                 function readToolPkgModule(modulePath) {
                     if (
                         !packageTarget ||
@@ -806,6 +827,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                 }
 
                 function ensureToolPkgIpcRegistry() {
+                    if (mainInstance) return mainInstance.channels;
                     if (callRuntime.business) {
                         // 同名频道只在相同的包、运行时和上下文中共享，不覆盖其他页面。
                         var scopes = root.__operitV2IpcScopes || (root.__operitV2IpcScopes = Object.create(null));
@@ -881,7 +903,8 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                     b.kind=getCurrentToolPkgRuntimeKind();
                     const key=JSON.stringify([b.owner,b.kind,b.contextKey]);
                     const contexts=root.__operitV2ContextModules || (root.__operitV2ContextModules=Object.create(null));
-                    b.contextFunctions=contexts[key] || (contexts[key]=Object.create(null));
+                    b.contextFunctions=mainInstance ? mainInstance.functions :
+                        contexts[key] || (contexts[key]=Object.create(null));
                     b.receivingExistingContext=b.kind!=='main' && !!params.__operit_toolpkg_ipc_channel;
                 }
                     var toolPkgApi = root.ToolPkg && typeof root.ToolPkg === 'object'
@@ -1434,6 +1457,10 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         root.__operitActiveModuleExports = exports;
                         try {
                             mainFactory(module, exports, require, callRuntime);
+                            if (mainInstance) {
+                                mainInstance.pendingConfig = callRuntime.business.pendingConfig;
+                                mountedMain = mainInstance;
+                            }
                         } catch (error) {
                             delete moduleCache[mainModuleKey];
                             throw error;
@@ -1446,6 +1473,7 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                             exports = {};
                             module.exports = exports;
                         }
+                        if (mainInstance) callRuntime.business.pendingConfig = mainInstance.pendingConfig;
                         markStage('reuse_main_script');
                     }
                     var rootExports = module.exports || exports || {};
@@ -1459,11 +1487,15 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         if (typeof inlineFunction !== 'function') {
                             throw new Error('inline hook source did not evaluate to function');
                         }
-                        rootExports[inlineFunctionName] = inlineFunction;
-                        module.exports[inlineFunctionName] = inlineFunction;
+                        // 单次 IPC 的内联派发器不能成为常驻主模块的导出。
+                        if (!mainInstance) {
+                            rootExports[inlineFunctionName] = inlineFunction;
+                            module.exports[inlineFunctionName] = inlineFunction;
+                        }
                     }
 
-                    var targetFunction = findTargetFunction(rootExports, module, targetFunctionName);
+                    var targetFunction = mainInstance && inlineFunctionName === targetFunctionName && inlineFunctionSource
+                        ? inlineFunction : findTargetFunction(rootExports, module, targetFunctionName);
                     if (typeof targetFunction !== 'function') {
                         emitError(
                             "Function '" +

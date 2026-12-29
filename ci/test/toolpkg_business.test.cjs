@@ -41,11 +41,11 @@ function fixture(reply = () => ({})) {
       context.__operitExecuteScriptFunction(id,params,`exports.check = async (event) => { ${body} };`,'check',null,null,api);
     });
   }
-  function incoming(source,id,params) {
+  function incoming(source,id,params,mainRuntimeId,fn='__operit_toolpkg_runtime_dispatch__',version='2.0.1') {
     return new Promise((resolve,reject)=>{
       pending.set(id,{resolve,reject});
-      context.__operitExecuteScriptFunction(id,params,source,'__operit_toolpkg_runtime_dispatch__',null,null,
-        {apiVersion:'2.0.1',businessOwner:params.__operit_ui_package_name});
+      context.__operitExecuteScriptFunction(id,params,source,fn,null,null,
+        {apiVersion:version,businessOwner:params.__operit_ui_package_name,mainRuntimeId});
     });
   }
   return {calls,context,execute,incoming};
@@ -466,4 +466,82 @@ test('页面与独立主引擎双向 IPC：冷启动注册与既有页面上下�
     'start','2.0.1','lab',{__operit_toolpkg_runtime_kind:'ui',__operit_compose_execution_context_key:key});
   assert.deepEqual(JSON.parse(JSON.stringify(await ui.context.testIpc())),[{n:42},{text:'ui:7'}]);
   assert.equal(n,3);
+});
+
+function mainEntry(owner, channel, value = null) {
+  const params = {__operit_ui_package_name:owner, __operit_script_screen:'main.js'};
+  if (channel) Object.assign(params, {
+    __operit_execution_context_key:'toolpkg_main:'+owner, __operit_toolpkg_runtime_kind:'main',
+    __operit_toolpkg_ipc_channel:channel, __operit_toolpkg_ipc_payload_json:JSON.stringify(value),
+    __operit_toolpkg_ipc_caller_context_key:'settings:'+owner,
+    __operit_inline_function_name:'__operit_toolpkg_runtime_dispatch__',
+    __operit_inline_function_source:'async function(){throw Error("unexpected inline dispatch")}',
+  });
+  return params;
+}
+
+test('生命周期、并发 IPC 和延迟刷新共用主实例，不反复关窗、开窗或导出资源', async () => {
+  for (const version of ['2.0.0','2.0.1']) {
+    const {context, incoming, calls} = fixture(({name})=>name==='resource'?'idle.gif':{});
+    const windows = [];
+    context.NativeInterface.invokeToolPkgFloatingWindowCommand=(cb,id,op,raw)=>{
+      windows.push([id,op,JSON.parse(raw).id]);
+      context[cb](JSON.stringify({success:true,value:'ok'}),false);
+    };
+    context.NativeInterface.readToolPkgTextResource=(_,name)=>name==='lib.js'
+      ? `globalThis.loaded=(globalThis.loaded||0)+1; exports.id='pet';` : null;
+    const source=`const win=ToolPkg.ui.floatingWindows, id=require('./lib.js').id;
+      let ready, visible=true, seq=0;
+      function init(){return ready || (ready=(async()=>{
+        await win.set(id,null);await win.open({id,route:'pet',state:{sprite:''}});
+        const sprite=await ToolPkg.readResource('anim','idle.gif',true);
+        await win.update(id,{},{sprite});
+      })())}
+      exports.resume=()=>{init();return true};
+      globalThis.tick=()=>visible && win.update(id,{},{frame:++seq});
+      ToolPkg.ipc.on('read',async p=>{await init();return [p,++seq,visible]});
+      ToolPkg.ipc.on('hide',async()=>{visible=false;await win.close(id);return true});`;
+    let serial=0;
+    const send=(channel,value)=>incoming(source,'req'+(++serial),mainEntry('demo',channel,value),'engine',undefined,version);
+    const resume=()=>incoming(source,'req'+(++serial),mainEntry('demo'),'engine','resume',version);
+    await resume();
+    const values=await Promise.all(Array.from({length:16},(_,i)=>send('read',i)));
+    assert.deepEqual(values.map(a=>a[0]),Array.from({length:16},(_,i)=>i));
+    assert.equal(new Set(values.map(a=>a[1])).size,16);
+    await resume();await context.tick();await send('hide');await context.tick();
+    assert.equal((await send('read',42))[2],false);
+    assert.equal(context.loaded,1);
+    assert.deepEqual(windows.map(x=>x[1]),['set','open','update','update','close']);
+    assert.ok(windows.every(([id,,name])=>id==='engine' && name==='pet'));
+    assert.deepEqual(calls.map(c=>[c.id,c.name]),[['engine','resource']]);
+  }
+});
+
+test('主实例不借用对话身份，调用参数不能选择常驻实例或覆盖其频道',async()=>{
+  const {context,incoming,execute,calls}=fixture(()=>({}));
+  const src=`let n=0;globalThis.wake=async()=>{await Tools.System.getDeviceInfo();return getChatId()};
+    ToolPkg.ipc.on('value',p=>[p,++n,getChatId()||null]);`;
+  const read=(id,scope)=>incoming(src,id,mainEntry('demo','value',id),scope);
+  assert.deepEqual(await read('first','mainA'),['first',1,null]);
+  const chat=execute(`ToolPkg.ipc.on('value',()=>99);await new Promise(r=>{globalThis.releaseChat=r});
+    await Tools.System.getDeviceInfo();return true;`,'chat','2.0.1','demo',{
+      mainRuntimeId:'mainA',__operit_package_chat_id:'chat',__operit_toolpkg_runtime_kind:'main'});
+  assert.equal(await context.wake(),undefined);
+  context.releaseChat();await chat;
+  assert.deepEqual(calls.map(c=>c.id),['mainA','chat']);
+  assert.deepEqual(await read('second','mainA'),['second',2,null]);
+  assert.deepEqual(await read('new','mainB'),['new',1,null]);
+});
+
+test('主入口加载失败不发布半成品，重试时依赖和 IPC 注册一起重建',async()=>{
+  const {context,incoming}=fixture();
+  context.NativeInterface.readToolPkgTextResource=()=>`globalThis.count=(globalThis.count||0)+1;exports.n=globalThis.count;`;
+  const src=`const n=require('./counter.js').n;
+    if(n===1){ToolPkg.ipc.on('broken',()=>123);throw Error('first mount');}
+    ToolPkg.ipc.on('read',()=>n);`;
+  const send=(id,channel)=>incoming(src,id,mainEntry('demo',channel,{}),'scope');
+  await assert.rejects(send('a','read'),/first mount/);
+  assert.equal(await send('b','read'),2);
+  await assert.rejects(send('c','broken'),/not registered/);
+  assert.equal(await send('d','read'),2);
 });

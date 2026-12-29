@@ -979,7 +979,15 @@ internal class PackageManagerToolPkgFacade(
             val executeScriptFunctionStartTime = if (shouldLogTiming) messageTimingNow() else 0L
             check(!PackageUpdateState.contains(runtime.packageName)) { "package is unavailable: ${runtime.packageName}" }
             packageManager.recordPluginUse(runtime.packageName)
+            // 应用生命周期和主入口 IPC 必须落到同一实例；对话、提供商及临时入口仍按调用隔离。
+            val mainLifecycle = resolvedExecutionContextKey == "toolpkg_main:${runtime.packageName}" &&
+                runtimeKind == null && !params.containsKey("__operit_package_chat_id") &&
+                !params.containsKey("__operit_package_caller_participant_id") &&
+                runtime.appLifecycleHooks.any {
+                    it.id == normalizedPluginId && it.event == event && it.function == functionName
+                }
             val executionResult = executionEngine.executeScriptFunction(
+                useMainRuntime = mainLifecycle,
                 script = script,
                 functionName = functionName,
                 params = params,
