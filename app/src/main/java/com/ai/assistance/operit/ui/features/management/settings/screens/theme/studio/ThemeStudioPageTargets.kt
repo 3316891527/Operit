@@ -37,7 +37,6 @@ internal val ThemeStudioPagePreviewTargets: Map<String, StudioPagePreviewTarget>
     "page.shizukuCommands" to StudioPagePreviewTarget.Page(Screen.ShizukuCommands),
     "page.settings" to StudioPagePreviewTarget.Page(Screen.Settings),
     "page.gitHubAccount" to StudioPagePreviewTarget.Page(Screen.GitHubAccount),
-    "page.help" to StudioPagePreviewTarget.Page(Screen.Help),
     "page.about" to StudioPagePreviewTarget.Page(Screen.About),
     "page.agreement" to StudioPagePreviewTarget.Page(Screen.Agreement),
     "page.updateHistory" to StudioPagePreviewTarget.Page(Screen.UpdateHistory),

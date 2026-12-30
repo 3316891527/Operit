@@ -1,14 +1,13 @@
 package com.ai.assistance.operit.ui.features.support.about.screens
 
 import com.ai.assistance.operit.ui.common.oktoast.ErrorToast
+import com.ai.assistance.operit.ui.common.oktoast.OKToast
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.text.Html
-import android.text.method.LinkMovementMethod
-import android.widget.TextView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,13 +21,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -37,11 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
-import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.data.updates.FullUpdateInstaller
 import com.ai.assistance.operit.data.updates.SourceCandidate
 import com.ai.assistance.operit.data.updates.UpdateSourceRanking
@@ -63,8 +62,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private const val UPSTREAM_PROJECT_URL = "https://github.com/AAswordman/Operit"
 private const val CURRENT_PROJECT_URL = "https://github.com/3316891527/Operit"
+private const val AFDIAN_URL = "https://afdian.com/a/mlenc"
 
 private enum class PatchUpdatePhase {
     DOWNLOADING_META,
@@ -116,35 +115,6 @@ private data class FullUpdateDialogState(
     val errorMessage: String? = null
 )
 
-
-@Composable
-fun HtmlText(
-    html: String,
-    modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium
-) {
-    val context = LocalContext.current
-    val textColor = style.color.toArgb()
-
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            TextView(context).apply {
-                this.textSize = style.fontSize.value
-                this.setTextColor(textColor)
-                this.movementMethod = LinkMovementMethod.getInstance()
-            }
-        },
-        update = { textView ->
-            textView.text =
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                    Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT)
-                } else {
-                    @Suppress("DEPRECATION") Html.fromHtml(html)
-                }
-        }
-    )
-}
 
 private fun mapPatchStage(stage: PatchUpdateInstaller.Stage): PatchUpdatePhase {
     return when (stage) {
@@ -435,15 +405,69 @@ private fun SettingsGroup(
     }
 }
 
+private fun openAboutLink(context: Context, url: String) {
+    // 用通用 HTTPS 能力选择默认浏览器，实际交给浏览器的是完整链接。
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+        selector = Intent(Intent.ACTION_VIEW, Uri.parse("https:")).addCategory(Intent.CATEGORY_BROWSABLE)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (error: RuntimeException) {
+        AppLogger.w("AboutScreen", "无法打开关于页链接", error)
+        OKToast.error(context, context.getString(R.string.open_link_failed, url)).show()
+    }
+}
+
+@Composable
+private fun AfdianIcon(tint: Color) {
+    // 镂空的闪电直接透出图标底色，深浅主题共用同一条路径。
+    val heart = remember {
+        Path().apply {
+            fillType = PathFillType.EvenOdd
+            moveTo(12f, 21.5f)
+            cubicTo(10f, 20f, 1.5f, 14f, 1.5f, 8.5f)
+            cubicTo(1.5f, 2.8f, 8f, 0.8f, 12f, 5.3f)
+            cubicTo(16f, 0.8f, 22.5f, 2.8f, 22.5f, 8.5f)
+            cubicTo(22.5f, 14f, 14f, 20f, 12f, 21.5f)
+            close()
+            moveTo(12f, 7f)
+            lineTo(8f, 13f)
+            lineTo(11.5f, 13f)
+            lineTo(10f, 18f)
+            lineTo(16f, 10.5f)
+            lineTo(12.5f, 10.5f)
+            lineTo(15f, 7f)
+            close()
+        }
+    }
+    Canvas(Modifier.size(20.dp)) {
+        scale(size.minDimension / 24f, pivot = Offset.Zero) { drawPath(heart, tint) }
+    }
+}
+
 @Composable
 private fun SettingsRow(
     icon: ImageVector,
     iconTint: Color,
     title: String,
     subtitleText: String? = null,
-    subtitleContent: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
+) {
+    SettingsRowContent(iconTint, title, subtitleText, trailing, onClick) { tint ->
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun SettingsRowContent(
+    iconTint: Color,
+    title: String,
+    subtitleText: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    icon: @Composable (Color) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -460,22 +484,15 @@ private fun SettingsRow(
             shadowElevation = 0.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
+                icon(iconTint)
             }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitleContent != null) {
-                Box(modifier = Modifier.padding(top = 2.dp)) { subtitleContent() }
-            } else if (!subtitleText.isNullOrBlank()) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (!subtitleText.isNullOrBlank()) {
                 Text(
                     text = subtitleText,
                     style = MaterialTheme.typography.bodySmall,
@@ -500,7 +517,6 @@ private fun SettingsRow(
 @Composable
 fun AboutScreen(
     navigateToUpdateHistory: () -> Unit,
-    navigateToHelp: () -> Unit,
     navigateToAgreement: () -> Unit
 ) {
     val context = LocalContext.current
@@ -520,7 +536,13 @@ fun AboutScreen(
         val observer = androidx.lifecycle.Observer<UpdateStatus> { newStatus -> updateStatus = newStatus }
         updateManager.updateStatus.observeForever(observer)
 
-        onDispose { updateManager.updateStatus.removeObserver(observer) }
+        onDispose {
+            updateManager.updateStatus.removeObserver(observer)
+            // 离开后不重放本次确认框；在途的手动检查由原协程负责取消。
+            if (updateManager.updateStatus.value === updateStatus && updateStatus !is UpdateStatus.Checking) {
+                updateManager.resetUpdateStatus()
+            }
+        }
     }
 
     // 显示更新对话框
@@ -538,7 +560,6 @@ fun AboutScreen(
 
     // 添加开源许可对话框状态
     var showLicenseDialog by remember { mutableStateOf(false) }
-    var projectMenuExpanded by remember { mutableStateOf(false) }
 
     // 获取应用版本信息
     val appVersion = remember {
@@ -933,7 +954,7 @@ fun AboutScreen(
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Default.Update,
-                        iconTint = MaterialTheme.colorScheme.primary,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         title = stringResource(id = R.string.check_for_updates),
                         subtitleText = updateSubtitle,
                         trailing = {
@@ -966,7 +987,7 @@ fun AboutScreen(
 
                     SettingsRow(
                         icon = Icons.Default.NewReleases,
-                        iconTint = MaterialTheme.colorScheme.tertiary,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         title = stringResource(id = R.string.beta_plan),
                         subtitleText = stringResource(id = R.string.beta_plan_desc),
                         trailing = {
@@ -988,65 +1009,27 @@ fun AboutScreen(
             item {
                 SettingsGroup {
                     SettingsRow(
-                        icon = NavItem.Help.icon,
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        title = stringResource(R.string.nav_help),
-                        onClick = navigateToHelp
+                        icon = Icons.Default.Language,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        title = stringResource(R.string.project_url),
+                        subtitleText = "3316891527/Operit",
+                        onClick = { openAboutLink(context, CURRENT_PROJECT_URL) }
                     )
-
-                    HorizontalDivider(modifier = Modifier.padding(start = 66.dp))
-
-                    Box {
-                        SettingsRow(
-                            icon = Icons.Default.Language,
-                            iconTint = MaterialTheme.colorScheme.secondary,
-                            title = stringResource(R.string.project_url),
-                            subtitleText = "3316891527/Operit",
-                            trailing = {
-                                Icon(if (projectMenuExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
-                            },
-                            onClick = { projectMenuExpanded = true },
-                        )
-                        DropdownMenu(expanded = projectMenuExpanded, onDismissRequest = { projectMenuExpanded = false }) {
-                            listOf(
-                                R.string.about_current_project to CURRENT_PROJECT_URL,
-                                R.string.about_original_project to UPSTREAM_PROJECT_URL,
-                            ).forEach { (label, url) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(stringResource(label))
-                                            Text(url, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    },
-                                    onClick = {
-                                        projectMenuExpanded = false
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                    },
-                                )
-                            }
-                        }
-                    }
 
                     HorizontalDivider(modifier = Modifier.padding(start = 66.dp))
 
                     SettingsRow(
                         icon = Icons.Default.Star,
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        title = stringResource(id = R.string.star_on_github),
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(CURRENT_PROJECT_URL)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        }
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        title = stringResource(R.string.star_on_github),
+                        onClick = { openAboutLink(context, CURRENT_PROJECT_URL) }
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(start = 66.dp))
 
                     SettingsRow(
                         icon = Icons.Default.History,
-                        iconTint = MaterialTheme.colorScheme.secondary,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         title = stringResource(R.string.update_log),
                         onClick = { navigateToUpdateHistory() }
                     )
@@ -1055,7 +1038,7 @@ fun AboutScreen(
 
                     SettingsRow(
                         icon = Icons.Default.Policy,
-                        iconTint = MaterialTheme.colorScheme.secondary,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         title = stringResource(R.string.tool_user_agreement),
                         onClick = navigateToAgreement
                     )
@@ -1064,7 +1047,7 @@ fun AboutScreen(
 
                     SettingsRow(
                         icon = Icons.Default.Source,
-                        iconTint = MaterialTheme.colorScheme.secondary,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         title = stringResource(id = R.string.open_source_licenses),
                         onClick = { showLicenseDialog = true }
                     )
@@ -1073,38 +1056,12 @@ fun AboutScreen(
 
             item {
                 SettingsGroup {
-                    SettingsRow(
-                        icon = Icons.Default.Email,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.about_distribution_feedback),
-                        subtitleText = "3316891527/Operit · GitHub Issues",
-                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$CURRENT_PROJECT_URL/issues"))) }
-                    )
-
-                    HorizontalDivider(modifier = Modifier.padding(start = 66.dp))
-
-                    SettingsRow(
-                        icon = Icons.Default.Person,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.about_original_developer),
-                        subtitleContent = {
-                            HtmlText(
-                                html = stringResource(id = R.string.about_developer),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    )
-
-                    HorizontalDivider(modifier = Modifier.padding(start = 66.dp))
-                    SettingsRow(
-                        icon = Icons.Default.Person,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.about_distribution_maintainer),
-                        subtitleText = "3316891527",
-                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/3316891527"))) },
-                    )
+                    SettingsRowContent(
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        title = stringResource(R.string.about_afdian_support),
+                        subtitleText = stringResource(R.string.about_afdian_description),
+                        onClick = { openAboutLink(context, AFDIAN_URL) },
+                    ) { tint -> AfdianIcon(tint) }
                 }
             }
 

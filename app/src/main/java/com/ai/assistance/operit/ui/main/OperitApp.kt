@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,6 +46,7 @@ import com.ai.assistance.operit.data.preferences.ApiPreferences
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
+import com.ai.assistance.operit.data.updates.UpdateManager
 import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.ui.main.layout.PhoneLayout
 import com.ai.assistance.operit.ui.main.layout.TabletLayout
@@ -318,7 +320,11 @@ fun OperitApp(
     }
 
     // Navigation functions
-    fun navigateTo(newScreen: Screen, fromDrawer: Boolean = false) {
+    fun navigateTo(
+        newScreen: Screen,
+        fromDrawer: Boolean = false,
+        onNavigated: () -> Unit = {},
+    ) {
         val nextEntry =
             AppRouteCatalog.toEntry(
                 screen = newScreen,
@@ -344,6 +350,7 @@ fun OperitApp(
                     routeSpec = navigationModel.routesById[nextEntry.routeId]
                 )
             }
+            onNavigated()
         }
     }
 
@@ -670,5 +677,14 @@ fun OperitApp(
             }
         }
 
+        StartupUpdateNotice(
+            aboutVisible = currentScreen == Screen.About,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            onView = { result ->
+                navigateTo(Screen.About) {
+                    UpdateManager.getInstance(appContext).acceptStartupUpdate(result)
+                }
+            },
+        )
     }
 }

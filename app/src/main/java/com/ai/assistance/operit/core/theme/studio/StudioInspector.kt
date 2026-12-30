@@ -96,8 +96,8 @@ internal object StudioInspector {
             "targets" -> buildList {
                 fun addTargets(kind: String, ids: Set<String>) = ids.forEach { id ->
                     add(buildJsonObject {
-                        put("id", id); put("kind", kind); put("compatibility_only", id == "page.tokenConfig")
-                        put("writable", id != "page.tokenConfig"); put("capturable", env.scenes.any { id in StudioScene.targets[it].orEmpty() })
+                        put("id", id); put("kind", kind); put("compatibility_only", id in ThemeScriptContract.retiredPageIds)
+                        put("writable", id !in ThemeScriptContract.retiredPageIds); put("capturable", env.scenes.any { id in StudioScene.targets[it].orEmpty() })
                     })
                 }
                 addTargets("surfaces", ThemeScriptContract.surfaceIds)

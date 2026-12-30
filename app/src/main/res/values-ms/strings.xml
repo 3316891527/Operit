@@ -74,7 +74,6 @@
     <string name="floating_thinking_2">Berfikir...</string>
     <string name="floating_didnt_hear_clearly">Tidak mendengar dengan jelas</string>
     <string name="floating_hello">Helo</string>
-    <string name="nav_help">Panduan Penggunaan</string>
     <string name="colorpicker_select_primary">Pilih warna utama</string>
     <string name="colorpicker_select_secondary">Pilih warna sekunder</string>
     <string name="colorpicker_select_cursor_user_bubble">Pilih warna gelembung mesej pengguna arahan</string>
@@ -426,9 +425,6 @@
     <string name="about_title">Perihal Operit AI</string>
     <string name="about_version">Versi: %1$s</string>
     <string name="about_description">Operit AI ialah aplikasi pembantu pintar yang membantu pengguna menggunakan peranti dengan lebih cekap, menyediakan analisis antara muka, perbualan sembang dan fungsi lain.</string>
-    <string name="about_developer">Pembangun: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Hubungi kami: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Hak cipta terpelihara.</string>
     <string name="star_on_github">Beri Bintang di GitHub</string>
     <string name="update_log">Log kemas kini</string>
@@ -1037,7 +1033,8 @@
     <string name="main_github_get_user_failed">Gagal mendapatkan maklumat pengguna: %1$s</string>
     <string name="main_github_login_failed">Log masuk gagal: %1$s</string>
     <string name="main_github_login_error">Ralat berlaku semasa log masuk: %1$s</string>
-    <string name="main_update_available_toast">Versi baru %1$s ditemui, sila pergi ke halaman "Tentang" untuk butiran</string>
+    <string name="startup_update_available">Versi baharu %1$s tersedia</string>
+    <string name="startup_update_view">Lihat</string>
     <string name="beta_plan_enabled">Telah menyertai Pelan Beta</string>
     <string name="beta_plan_disabled">Belum menyertai Pelan Beta</string>
     <string name="beta_plan_join">Sertai</string>
@@ -4516,7 +4513,6 @@
     <string name="backup_cancel">Batal</string>
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
-    <string name="help_loading_message">Sedang memuatkan manual penggunaan...</string>
     <string name="vd_overlay_a11y_minimize">Minimakan</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Keluar skrin penuh</string>
     <string name="vd_overlay_a11y_close">Tutup</string>
@@ -7419,7 +7415,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Masa selesai</string>
-    <string name="settings_about_subtitle">Versi, manual pengguna dan maklumat sumber terbuka</string>
+    <string name="settings_about_subtitle">Kemas kini, pautan projek dan lesen sumber terbuka</string>
     <string name="folder_root">Akar</string>
     <string name="folder_drop_root">Alih ke akar</string>
     <string name="folder_actions">Tindakan lain</string>
@@ -8250,11 +8246,8 @@
     <string name="packager_template_missing_detail">Klik untuk memuat turun atau mengimport templat untuk platform ini</string>
     <string name="function_thinking_title">Model berfikir</string>
     <string name="function_thinking_required">Model ini sentiasa membolehkan pemikiran</string>
-    <string name="about_current_project">Projek semasa</string>
-    <string name="about_original_project">projek asal</string>
-    <string name="about_original_developer">Pemaju projek asal</string>
-    <string name="about_distribution_maintainer">Penyelenggara keluaran semasa</string>
-    <string name="about_distribution_feedback">Maklum balas keluaran semasa</string>
+    <string name="about_afdian_support">Sokong Kong di Afdian</string>
+    <string name="about_afdian_description">Jika anda menyukai aplikasi ini, anda boleh menyokong pembangunnya di sini.</string>
     <string name="resource_catalog_title">Direktori sumber</string>
     <string name="resource_catalog_speech">Pengecaman pertuturan</string>
     <string name="resource_catalog_environment">Persekitaran operasi</string>

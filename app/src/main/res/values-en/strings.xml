@@ -93,7 +93,6 @@
     <string name="floating_hello">Hello</string>
 
 
-    <string name="nav_help">User Manual</string>
 
     <!-- Color Picker -->
     <string name="colorpicker_select_primary">Select primary color</string>
@@ -472,9 +471,6 @@
     <string name="about_title">About Operit AI</string>
     <string name="about_version">Version: %1$s</string>
     <string name="about_description">Operit AI is an intelligent assistant application that helps users use their devices more efficiently, providing interface analysis, chat conversations, and more.</string>
-    <string name="about_developer">Developer: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contact Us: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. All Rights Reserved.</string>
     <string name="star_on_github">Star on GitHub</string>
     <string name="update_log">Update Log</string>
@@ -1551,7 +1547,8 @@
     <string name="main_github_get_user_failed">Failed to get user info: %1$s</string>
     <string name="main_github_login_failed">Login failed: %1$s</string>
     <string name="main_github_login_error">Error during login: %1$s</string>
-    <string name="main_update_available_toast">New version %1$s found. Please check details on the "About" page.</string>
+    <string name="startup_update_available">Version %1$s is available</string>
+    <string name="startup_update_view">View</string>
 
     <string name="developer">Developer</string>
     <string name="contact">Contact</string>
@@ -5236,9 +5233,6 @@
     <string name="backup_confirm">Confirm</string>
     <string name="backup_cancel">Cancel</string>
 
-    <!-- Help Screen - Mirror Selection Dialog -->
-    <string name="help_loading_message">Loading user guide...</string>
-
     <!-- About Screen -->
     <string name="about_version_unknown">Unknown</string>
 
@@ -8089,7 +8083,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Completed at</string>
-    <string name="settings_about_subtitle">Version, user manual, and open-source information</string>
+    <string name="settings_about_subtitle">Updates, project link, and open-source licenses</string>
     <string name="folder_root">Root</string>
     <string name="folder_drop_root">Move to root</string>
     <string name="folder_actions">More actions</string>
@@ -8629,11 +8623,8 @@
 
     <string name="function_thinking_title">Thinking</string>
     <string name="function_thinking_required">This model always uses reasoning</string>
-    <string name="about_current_project">Current project</string>
-    <string name="about_original_project">Original project</string>
-    <string name="about_original_developer">Original developer</string>
-    <string name="about_distribution_maintainer">Distribution maintainer</string>
-    <string name="about_distribution_feedback">Distribution feedback</string>
+    <string name="about_afdian_support">Support Kong on Afdian</string>
+    <string name="about_afdian_description">If you like this app, you can support its development here.</string>
     <string name="resource_catalog_title">Resource catalog</string>
     <string name="resource_catalog_speech">Speech recognition</string>
     <string name="resource_catalog_environment">Runtime environment</string>
@@ -9317,7 +9308,6 @@
     <string name="studio_page_shizukucommands">Shizuku Commands</string>
     <string name="studio_page_settings">Settings</string>
     <string name="studio_page_githubaccount">Git Hub Account</string>
-    <string name="studio_page_help">Help</string>
     <string name="studio_page_about">About</string>
     <string name="studio_page_agreement">Agreement</string>
     <string name="studio_page_updatehistory">Update History</string>

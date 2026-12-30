@@ -83,7 +83,6 @@
     <string name="floating_thinking_2">Mă gândesc...</string>
     <string name="floating_didnt_hear_clearly">Nu am auzit bine</string>
     <string name="floating_hello">Bună ziua</string>
-    <string name="nav_help">Manual de utilizare</string>
 
     <!-- Color Picker -->
     <string name="colorpicker_select_primary">Alege culoarea principală</string>
@@ -471,9 +470,6 @@
     <string name="about_title">Despre Operit AI</string>
     <string name="about_version">Versiune: %1$s</string>
     <string name="about_description">Operit AIEste o aplicație de asistență inteligentă, care ajută utilizatorii să-și folosească dispozitivele mai eficient, oferind funcții precum analiza interfeței și conversații prin chat.</string>
-    <string name="about_developer">Dezvoltator: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contactați-ne: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Toate drepturile rezervate.</string>
     <string name="star_on_github">în GitHub Dă un clic pe Star</string>
     <string name="update_log">Jurnalul de actualizări</string>
@@ -1367,7 +1363,8 @@
     <string name="main_github_get_user_failed">Eroare la preluarea informațiilor utilizatorului: %1$s</string>
     <string name="main_github_login_failed">Autentificare eșuată: %1$s</string>
     <string name="main_github_login_error">A apărut o eroare în timpul procesului de autentificare: %1$s</string>
-    <string name="main_update_available_toast">Descoperă noua versiune %1$s, accesați pagina „Despre” pentru detalii</string>
+    <string name="startup_update_available">Versiunea %1$s este disponibilă</string>
+    <string name="startup_update_view">Vezi</string>
     <string name="beta_plan_enabled">S-a alăturat Beta Plan</string>
     <string name="beta_plan_disabled">Nu s-a alăturat Beta Plan</string>
     <string name="beta_plan_join">Alătură-te</string>
@@ -5419,8 +5416,6 @@
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
 
-    <!-- Help Screen - Mirror Selection Dialog -->
-    <string name="help_loading_message">Se încarcă manualul de utilizare...</string>
 
     <string name="vd_overlay_a11y_minimize">Minimizare</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Ieșire din modul ecran complet</string>
@@ -8012,7 +8007,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Finalizat la</string>
-    <string name="settings_about_subtitle">Versiune, manual de utilizare și informații despre sursa deschisă</string>
+    <string name="settings_about_subtitle">Actualizări, linkul proiectului și licențe open-source</string>
     <string name="folder_root">Rădăcină</string>
     <string name="folder_drop_root">Mută în rădăcină</string>
     <string name="folder_actions">Mai multe acțiuni</string>
@@ -8843,11 +8838,8 @@
     <string name="packager_template_missing_detail">Faceți clic pentru a descărca sau a importa un șablon pentru această platformă</string>
     <string name="function_thinking_title">Model de gândire</string>
     <string name="function_thinking_required">Acest model permite întotdeauna gândirea</string>
-    <string name="about_current_project">Proiect curent</string>
-    <string name="about_original_project">proiect original</string>
-    <string name="about_original_developer">Dezvoltator de proiect original</string>
-    <string name="about_distribution_maintainer">Menținătorul ediției curente</string>
-    <string name="about_distribution_feedback">Feedback despre lansarea curentă</string>
+    <string name="about_afdian_support">Susține Kong pe Afdian</string>
+    <string name="about_afdian_description">Dacă îți place aplicația, poți susține aici munca autorului.</string>
     <string name="resource_catalog_title">Director de resurse</string>
     <string name="resource_catalog_speech">Recunoaștere vocală</string>
     <string name="resource_catalog_environment">Mediul de operare</string>
