@@ -15,7 +15,7 @@
 <a id="capabilities"></a>
 ## 能制作什么
 
-当前接口包含 23 个通用原生区域、12 个独立动作按钮容器、65 个页面背景目标、13 个图标槽位、36 个 Material 配色 token 与 24 个独立文字目标，并支持全局与局部排版、渐变、交互效果和前后景装饰层。适合制作统一配色、纸张纹理、像素九宫格消息框、自定义输入按钮图像、字体主题、浅深两套外观，以及按钮按下或导航选中时的装饰。
+当前接口包含 24 个通用原生区域、12 个独立动作按钮容器、按当前版本列出的页面背景目标、14 个图标槽位、36 个 Material 配色 token 与 24 个独立文字目标，并支持全局与局部排版、渐变、交互效果和前后景装饰层。适合制作统一配色、纸张纹理、像素九宫格消息框、自定义输入按钮图像、字体主题、浅深两套外观，以及按钮按下或导航选中时的装饰。
 
 JSON 保存静态外观；JS 根据当前浅深模式、原生配色和已有主题设置计算最终外观。例如，用一个函数给多个区域生成同款边框，根据 `input_style` 调整输入容器最小高度，或者按模式生成点阵背景。
 
@@ -147,8 +147,8 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `apiVersion` | 整数，必填 | 无 | 必须为 `1` |
-| `surfaces` | 区域 ID 到 `Surface` 的对象 | `{}` | 23 个通用区域、12 个独立动作按钮与 65 个页面背景，共 100 个合法 ID |
-| `icons` | 图标 ID 到 `IconAsset` 的对象 | `{}` | 只接受下文的 13 个槽位 |
+| `surfaces` | 区域 ID 到 `Surface` 的对象 | `{}` | 24 个通用区域、12 个独立动作按钮与 当前版本的页面背景，仅接受已声明目标及兼容键 |
+| `icons` | 图标 ID 到 `IconAsset` 的对象 | `{}` | 只接受下文的 14 个槽位 |
 | `palette` | `Palette` | 浅深两个空映射 | 部分覆盖 Material 色板 |
 | `typography` | `Typography` | 默认排版 | 全局排版 |
 | `textStyles` | 文字目标到 `Typography` 的对象 | `{}` | 15 个文字角色与 9 个语义位置 |
@@ -159,7 +159,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 <a id="surfaces"></a>
 ## 原生区域与扩展目标
 
-下表列出 23 个通用区域。另有 12 个与图标同名的动作按钮容器，以及 65 个 `page.*` 背景目标。完整列表与使用示例见[能力与接口索引](theme_capabilities.md)和[渐变、页面与文字扩展](theme_foundation_extensions.md)。
+下表列出 24 个通用区域。另有 12 个与图标同名的动作按钮容器，以及 当前版本的 `page.*` 背景目标。完整列表与使用示例见[能力与接口索引](theme_capabilities.md)和[渐变、页面与文字扩展](theme_foundation_extensions.md)。
 
 同一个区域 ID 可影响多个已接入的位置，不能按 CSS 选择器指定某一条消息或某一个业务按钮。区域对象通过校验，不代表每个消费位置都会使用其所有字段。
 
@@ -178,6 +178,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 | `button` | 已适配的 Material3 常用按钮 | 填充、描边、文字、色调按钮共用；支持原生按下、聚焦、禁用状态 |
 | `iconButton` | 已适配的常用图标按钮 | 按钮容器形状、颜色、装饰和状态；按钮图像由 `icons` 单独绑定 |
 | `input` | Classic/Agent 的实际文本输入区域 | 填色、形状、描边、留白与排版接入真实外框，正文和占位文字读取区域内容色；其他业务表单不自动接入 |
+| `composer.attachment.chip` | 待发送及消息中已发送的普通文件标签 | 形状、填色、描边、背景图层、留白、最小高度与文件名排版 |
 | `settingsCard` | 设置首页卡片、主题工作台卡片 | 容器填色、形状与单个原生边框；主题工作台标题和说明使用区域文字样式 |
 | `dialog` | 已适配的常用 AlertDialog | 容器、排版、颜色、阴影、装饰；自定义内容保留原有内部布局 |
 | `sheet` | 消息复制底部面板 | 容器形状、颜色及装饰；其他业务底部面板不自动接入 |
@@ -221,6 +222,8 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 | 字段 | 类型 | 默认值 | 合法范围与效果 |
 | --- | --- | --- | --- |
 | `padding` | `Insets` | 四边 0 | 每边 `0..48 dp`，叠加到原有内容内距；背景仅允许全 0 |
+| `chip` | `AttachmentChipStyle` 或 `null` | `null` | 仅 `composer.attachment.chip`，`labelMaxWidth` 为 48–240 dp，默认 80 |
+| `menuIndicator` | `MenuIndicator` 或 `null` | `null` | 仅 `composer.attachment` 与 `composer.settings`，见[菜单展开效果](#composer-attachments) |
 | `popupOffset` | `PopupOffset` | 三方向 0 | 仅三个聊天弹起菜单可设非零值，移动整个容器及命中区域 |
 | `layers` | `Layer` 数组 | `[]` | 按数组顺序绘制装饰；所有区域合计最多 128 层 |
 | `shape` | `Shape` 或 `null` | `null` | 原生形状覆盖；装饰也受指定形状裁切 |
@@ -392,12 +395,13 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 状态对象仅覆盖上表五个字段。要在按下时增加纹理或图案，将图层加入该区域的 `layers`，并设置该层 `state: "pressed"`。条件图层按各自可见条件绘制；`always` 层与当前满足的状态层可以叠加，颜色状态优先级不表示只允许画一个状态层。
 
 <a id="icons"></a>
-## 13 个图标槽位
+## 14 个图标槽位
 
 | 图标 ID | 位置与显示条件 |
 | --- | --- |
 | `composer.settings` | Agent 输入设置入口 |
 | `composer.attachment` | 已有附件入口，两种输入风格 |
+| `composer.attachment.chip.file` | 普通文件标签左侧的图标；只在源码中配置，不注册为动作按钮 |
 | `composer.microphone` | 已有录音入口，两种输入风格 |
 | `composer.send` | 发送入口，两种输入风格 |
 | `composer.stop` | 停止入口，仅当前原生界面处于相应状态时 |
@@ -738,7 +742,7 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 | 图层不显示 | 检查区域背景不透明度、Surface/图层 opacity、placement、state、bounds 和素材引用 |
 | 调整描边仍看不到边线 | 确认当前浅深模式、可见描边色和正数 `strokeWidth`；继承色只在已有原生边框的控件上调整宽度。`input` 已接入 Classic/Agent 真实外框，背景不展示描边；线段类型最少画 1 个物理像素 |
 | 看不到原有背景图片 | 检查是否配置了不透明背景区域填色或覆盖整屏的图层 |
-| 按钮图标没替换 | 检查 13 个精确槽位及素材 ID；该操作必须在当前原生入口存在 |
+| 按钮图标没替换 | 检查 14 个精确槽位及素材 ID；该操作必须在当前原生入口存在 |
 | 文字或局部颜色没变化 | 确认消费入口读取该局部字段；检查业务显式样式、原有自定义字体与全局排版叠加 |
 | `undeclared asset` | 先资源导入，再使用真实 ID；不要把路径当 ID，不要把字体当图像 |
 | 九宫格失败 | 使用真实位图，取整后的两侧切片和严格小于图像对应尺寸 |
@@ -808,3 +812,49 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 编辑器为每个按钮开放外观、图层、状态三个页签。按下、聚焦、选中和禁用状态使用实际按钮交互。经典与 Agent 输入区的自绘按钮、两种 Agent 外观、全屏入口和顶栏入口均接入，预览使用相同组件。发送、停止、排队和录音通过当前动作标识分别读取样式；原有业务回调及启用条件保留。
 
 包含独立按钮容器声明的主题需要支持此扩展的应用版本；既有主题及图标素材声明保持可用。
+
+
+<a id="composer-attachments"></a>
+## 文件附件与菜单展开效果
+
+在“输入区 → 文件附件”预览短文件名和长文件名。Classic 和 Agent 使用同一个文件标签，支持圆角、直角（`rounded` 半径 0）、切角、排版和常驻背景图层。选择图片、SVG 或位图九宫格作底时，不再绘制原生填充和描边，显式主题填充及描边仍可使用。`padding` 叠加在原生内距上。前景层、圆形和按钮状态不适用于文件标签。文件名保持原文，过长时单行省略。
+
+发送后，Bubble 与 Cursor 消息中的普通文件标签使用当前主题的同一份卡片样式和文件图标，已有消息也随主题改变。输入区保留移除按钮，消息中只保留原有的点击预览行为。仅绑定文件图标时，不改变已发送标签的原生配色与文件名宽度。图片组、语音播放器、工作区与屏幕内容标记、宿主显示的失效提示不套用文件标签样式。
+
+以下 CommonJS 示例可在支持扩展的新版本中使用，旧版宿主不能识别新字段。它为文件名预留 144 dp，把添加图标的旋转和光圈关掉，同时给设置按钮设置逆时针旋转与渐变光圈。
+
+```js
+module.exports = {
+  apiVersion: 1,
+  render(context) {
+    return {
+      ...context.appearance,
+      surfaces: {
+        ...context.appearance.surfaces,
+        "composer.attachment.chip": {
+          shape: { type: "cut", radius: 6 },
+          fillColor: context.colors.surfaceContainerHigh,
+          contentColor: context.colors.onSurface,
+          textStyle: { scale: 1.05, weight: 500 },
+          chip: { labelMaxWidth: 144 }
+        },
+        "composer.attachment": {
+          menuIndicator: { rotationDegrees: 0, ring: { width: 0 } }
+        },
+        "composer.settings": {
+          menuIndicator: {
+            rotationDegrees: -30,
+            ring: { width: 1.5, startColor: context.colors.primary, endColor: "#00000000" }
+          }
+        }
+      }
+    };
+  }
+};
+```
+
+`icons["composer.attachment.chip.file"]` 仅通过源码绑定，如 `{ asset: "doc", size: 16, useContentTint: true }`，需先导入对应的 `doc` 素材。它只替换图像，不向主题传入路径、文件名或文件内容。上述示例替换整个同名目标；如果要保留原有按钮样式，请显式展开原目标或继承的 `iconButton`。
+
+在“按钮 → 添加附件 / 输入设置 → 外观 → 菜单展开效果”调节角度和光圈开关。图标默认分别旋转 45°、0°；`rotationDegrees` 为 −180…180，正值顺时针，0 不旋转。动作绑定、点击锁与面板进度保持不变。背景和内容色仍使用 `states.selected`；固定着色或保留原色的素材不会自动跟随内容色。
+
+`ring` 省略时沿用原来的按钮描边规则。指定后 `width` 必填，范围 0–4 dp。正宽度时展开光圈占用按钮的同一条边框，不叠画两层；0 只关闭光圈，不删除原有主题描边，不影响 `ripple`。颜色均省略时沿用原生主色渐变，只写 `startColor` 时为纯色，两个颜色同时指定时从左上向右下渐变，不能只写 `endColor`。颜色支持透明度，格式为 `#RRGGBB` 或 `#AARRGGBB`。

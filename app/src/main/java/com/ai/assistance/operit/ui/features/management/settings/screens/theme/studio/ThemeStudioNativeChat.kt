@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentChatInputContent
@@ -123,13 +125,20 @@ internal fun StudioNativeInput(state: ThemeStudioState) {
         }
     )
     val processing = state.target.id in setOf("composer.stop", "composer.queue")
-    NativeInputSample(text, processing)
+    val attachments = if (state.target.id == ATTACHMENT_CHIP_ID) remember {
+        listOf(
+            AttachmentInfo("README.md", "README.md", "text/markdown", 0L),
+            AttachmentInfo("Kong-Theme-Reference.pdf", "Kong-Theme-Reference.pdf", "application/pdf", 0L),
+        )
+    } else emptyList()
+    NativeInputSample(text, processing, attachments = attachments)
 }
 
 @Composable
 internal fun NativeInputSample(
     text: TextFieldValue,
     processing: Boolean,
+    attachments: List<AttachmentInfo> = emptyList(),
     input: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val snapshot = LocalThemePreferenceSnapshot.current
@@ -145,7 +154,7 @@ internal fun NativeInputSample(
         input {
             AgentChatInputContent(
                 inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
-                runtime = runtime, userMessage = text, onUserMessageChange = {},
+                runtime = runtime, userMessage = text, onUserMessageChange = {}, attachments = attachments,
                 onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
                 onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {}, currentChatId = null,
                 inputMenuRuntime = "theme-preview",
@@ -163,7 +172,7 @@ internal fun NativeInputSample(
         input {
             ClassicChatInputContent(
                 inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
-                runtime = runtime, userMessage = text, onUserMessageChange = {},
+                runtime = runtime, userMessage = text, onUserMessageChange = {}, attachments = attachments,
                 onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
                 onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {},
                 hasBackgroundImage = values.requiredBoolean("use_background_image"),

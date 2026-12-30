@@ -29,14 +29,14 @@ object ThemeScriptContract {
     private val pageBackgroundIds = ThemeStyleTargets.pageIds + retiredPageIds
     val surfaceIds = setOf(
         "background", "userMessage", "assistantMessage", "composer", "userAvatar", "assistantAvatar",
-        "statusBar", "appBar", "navigation", "navigationItem", "button", "iconButton", "input",
+        "statusBar", "appBar", "navigation", "navigationItem", "button", "iconButton", "input", "composer.attachment.chip",
         "settingsCard", "dialog", "sheet", "menu", "listItem", "status", "toolCard",
     ) + popupSurfaceIds + actionButtonIds + pageBackgroundIds
     internal val editableSurfaceIds = surfaceIds - retiredPageIds
     val iconIds = setOf(
         "composer.settings", "composer.attachment", "composer.microphone", "composer.send",
         "composer.stop", "composer.fullscreen", "composer.queue", "composer.expand",
-        "appBar.back", "appBar.menu", "appBar.workspace", "appBar.floating", "navigation.item",
+        "appBar.back", "appBar.menu", "appBar.workspace", "appBar.floating", "navigation.item", "composer.attachment.chip.file",
     )
     val colorTokens = setOf(
         "primary", "onPrimary", "primaryContainer", "onPrimaryContainer", "inversePrimary",
@@ -123,6 +123,17 @@ object ThemeScriptContract {
         ensure(path, surfaces.values.sumOf { it.layers.size } <= 128, "Theme appearance permits at most 128 layers")
         surfaces.forEach { (id, surface) ->
             val p = path + id
+            ensure(p + "chip", id == ATTACHMENT_CHIP_ID || surface.chip == null, "File label options belong to $ATTACHMENT_CHIP_ID")
+            surface.menuIndicator?.let { indicator ->
+                val key = p + "menuIndicator"
+                ensure(key, id in composerMenuButtons.values, "Menu indicators require a composer menu button")
+                val ring = indicator.ring
+                ensure(key + listOf("ring", "endColor"), ring?.endColor == null || ring.startColor != null, "A gradient end requires a start color")
+            }
+            if (id == ATTACHMENT_CHIP_ID) {
+                ensure(p + "shape" + "type", surface.shape?.type != "circle", "File labels support rounded and cut corners")
+                ensure(p + "states", surface.states.isEmpty(), "File labels have no button states")
+            }
             ensure(p + "placeholder", id == "input" || surface.placeholder == null, "Placeholder belongs to the chat input")
             if (surface.transition != null && id !in interactiveSurfaceIds) {
                 throw ThemeContractException(p + "transition", "State transitions require an interactive surface: ${interactiveSurfaceIds.joinToString()}")
@@ -141,6 +152,10 @@ object ThemeScriptContract {
             ensure(p + "padding", (id != "background" && id !in pageBackgroundIds) || surface.padding == ThemeScriptInsets(), "Background cannot add content padding")
             surface.layers.forEachIndexed { index, layer ->
                 val l = p + listOf("layers", index.toString())
+                if (id == ATTACHMENT_CHIP_ID) {
+                    ensure(l + "placement", layer.placement == "background", "File decoration cannot cover the remove button")
+                    ensure(l + "state", layer.state == "always", "File label layers are always visible")
+                }
                 layer.gradient?.let { validateGradient(it, l + "gradient") }
                 ensure(l + "gradient", layer.gradient == null || layer.color == null, "color and gradient are mutually exclusive")
                 ensure(l + "id", layer.id == null || assetName.matches(layer.id), "Layer ID must match [A-Za-z][A-Za-z0-9_-]{0,63}")

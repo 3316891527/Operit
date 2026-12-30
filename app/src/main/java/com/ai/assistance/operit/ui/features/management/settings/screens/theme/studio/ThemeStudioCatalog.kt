@@ -19,6 +19,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_FILE_ICON_ID
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
 import com.ai.assistance.operit.ui.features.management.settings.screens.theme.script.themeAppearanceAreaLabel
@@ -50,6 +52,7 @@ internal data class StudioTarget(
         "userMessage" -> Icons.Default.ChatBubbleOutline
         "assistantMessage" -> Icons.Default.ChatBubble
         "composer" -> Icons.Default.Keyboard
+        ATTACHMENT_CHIP_ID -> Icons.Default.Description
         "userAvatar" -> Icons.Default.Person
         "assistantAvatar" -> Icons.Default.SmartToy
         "statusBar" -> Icons.Default.Smartphone
@@ -89,6 +92,11 @@ internal data class StudioTarget(
 // 导入兼容键不进入实际编辑目标，目录、控件及能力查询必须使用同一集合。
 internal val ThemeStudioSurfaceIds = ThemeScriptContract.editableSurfaceIds
 
+// 经典模式没有输入设置按钮；预览时保留原来的风格偏好，离开该目标后恢复。
+internal val StudioTarget.requiresAgentPreview: Boolean
+    get() = id in ThemeScriptContract.popupSurfaceIds || id == "composer.settings"
+
+
 internal val ThemeStudioTargets: List<StudioTarget> = buildList {
     add(StudioTarget("typography", StudioKind.Typography, StudioGroup.Global, StudioScene.Chat))
     add(StudioTarget("palette", StudioKind.Palette, StudioGroup.Global, StudioScene.Chat))
@@ -96,7 +104,7 @@ internal val ThemeStudioTargets: List<StudioTarget> = buildList {
         val group = if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) StudioGroup.Global else if (id in ThemeScriptContract.actionButtonIds) StudioGroup.Buttons else when (id) {
             "background" -> StudioGroup.Global
             "userMessage", "assistantMessage", "userAvatar", "assistantAvatar", "status", "toolCard" -> StudioGroup.Messages
-            "composer", "input" -> StudioGroup.Input
+            "composer", "input", ATTACHMENT_CHIP_ID -> StudioGroup.Input
             "statusBar", "appBar", "navigation", "navigationItem" -> StudioGroup.Navigation
             "button", "iconButton" -> StudioGroup.Buttons
             "settingsCard", "listItem" -> StudioGroup.Settings
@@ -116,7 +124,8 @@ internal val ThemeStudioTargets: List<StudioTarget> = buildList {
         }
         add(StudioTarget(id, StudioKind.Surface, group, scene, states))
     }
-    (ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds).forEach { id ->
+    // 文件素材只允许源码绑定，不产生新的独立按钮或图标编辑入口。
+    (ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds - ATTACHMENT_FILE_ICON_ID).forEach { id ->
         add(StudioTarget(id, StudioKind.Icon, StudioGroup.Icons, if (id.startsWith("appBar.") || id == "navigation.item") StudioScene.Navigation else StudioScene.Chat))
     }
 }

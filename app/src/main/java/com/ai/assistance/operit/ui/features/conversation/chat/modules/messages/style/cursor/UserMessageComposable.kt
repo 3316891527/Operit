@@ -10,7 +10,7 @@ import com.ai.assistance.operit.ui.theme.script.themeScriptContentColor
 import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
 import com.ai.assistance.operit.core.chat.voice.VoiceMessageMarkup
 import com.ai.assistance.operit.core.chat.media.unescapeMediaAttribute
-import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.MediaFileGuard
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.SentAttachmentTags
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.VoiceMessagePlayer
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.ExpiredVoiceMessageTag
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.rememberMediaFileMissing
@@ -23,7 +23,6 @@ import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyP
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,12 +41,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ScreenshotMonitor
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -141,7 +132,12 @@ fun UserMessageComposable(
             }
         }
     val textContent = parseResult.processedText
-    val trailingAttachments = parseResult.trailingAttachments.filterNot { it.type.startsWith("image/", ignoreCase = true) }
+    val trailingAttachments = remember(parseResult.trailingAttachments) {
+        parseResult.trailingAttachments.mapNotNull { file ->
+            if (file.type.startsWith("image/", ignoreCase = true)) null
+            else ChatAttachment(file.id, file.filename, file.type, file.size, file.content)
+        }
+    }
     val sentImages = remember(message.content, isHiddenPlaceholder) {
         if (isHiddenPlaceholder) emptyList() else sentImageSources(message.content)
     }
@@ -219,36 +215,16 @@ fun UserMessageComposable(
                 SentImageGroup(sources = sentImages, enabled = enableDialogs)
             }
         }
-        if (trailingAttachments.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Display other trailing attachments
-                trailingAttachments.forEach { attachment ->
-                    AttachmentTag(
-                        attachment = attachment,
-                        textColor = effectiveTextColor,
-                        backgroundColor = effectiveBackgroundColor,
-                        enabled = enableDialogs,
-                        onClick = { attachmentData ->
-                            selectedChatAttachment.value =
-                                ChatAttachment(
-                                    id = attachmentData.id,
-                                    filename = attachmentData.filename,
-                                    mimeType = attachmentData.type,
-                                    size = attachmentData.size,
-                                    content = attachmentData.content
-                                )
-                            showContentPreview.value = true
-                        }
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-            }
+        SentAttachmentTags(
+            attachments = trailingAttachments,
+            textColor = effectiveTextColor,
+            backgroundColor = effectiveBackgroundColor,
+            alignment = Alignment.Start,
+            enabled = enableDialogs,
+        ) { attachment ->
+            selectedChatAttachment.value = attachment
+            showContentPreview.value = true
         }
-
         val waterGlassEnabled = !isHiddenPlaceholder && enableWaterGlass && isWaterGlassSupported()
         val liquidGlassEnabled =
             !isHiddenPlaceholder && !waterGlassEnabled && enableLiquidGlass && isLiquidGlassSupported()
@@ -616,95 +592,3 @@ data class AttachmentData(
     val size: Long = 0,
     val content: String = "" // Added content field
 )
-
-/** Compact attachment tag component for displaying in user messages */
-@Composable
-private fun AttachmentTag(
-    attachment: AttachmentData,
-    textColor: Color,
-    backgroundColor: Color,
-    enabled: Boolean = true,
-    onClick: (AttachmentData) -> Unit = {},
-) {
-    MediaFileGuard(attachment.id, attachment.filename, attachment.type) { checkFile ->
-        AttachmentTagContent(attachment, textColor, backgroundColor, enabled) { value ->
-            checkFile { onClick(value) }
-        }
-    }
-}
-
-@Composable
-private fun AttachmentTagContent(
-    attachment: AttachmentData,
-    textColor: Color,
-    backgroundColor: Color,
-    enabled: Boolean = true,
-    onClick: (AttachmentData) -> Unit = {}
-) {
-    val context = LocalContext.current
-    // 根据附件类型选择图标
-    val icon: ImageVector =
-        when {
-            attachment.type.startsWith("image/") -> Icons.Default.Image
-            attachment.type.startsWith("audio/") -> Icons.AutoMirrored.Filled.VolumeUp
-            attachment.type.startsWith("video/") -> Icons.Default.PlayArrow
-            attachment.type == "text/json" && attachment.filename == "screen_content.json" ->
-                Icons.Default.ScreenshotMonitor
-
-            attachment.type == "application/vnd.workspace-context+xml" -> Icons.Default.Code
-            else -> Icons.Default.Description
-        }
-
-    // 根据附件类型调整显示标签
-    val displayLabel =
-        when {
-            attachment.type == "text/json" && attachment.filename == "screen_content.json" -> context.getString(R.string.screen_content)
-            attachment.type == "application/vnd.workspace-context+xml" -> context.getString(R.string.workspace)
-            else -> attachment.filename
-        }
-
-    Surface(
-        modifier =
-        Modifier
-            .height(24.dp)
-            .padding(vertical = 2.dp)
-            .clickable(
-                enabled =
-                enabled &&
-                        (
-                            attachment.content.isNotEmpty() ||
-                                attachment.id.startsWith("/") ||
-                                attachment.id.startsWith("content://") ||
-                                attachment.id.startsWith("file://") ||
-                                attachment.id.startsWith("media_pool:") ||
-                                attachment.type.startsWith("image/")
-                        ),
-                onClick = { onClick(attachment) }
-            ),
-        shape = RoundedCornerShape(12.dp),
-        color = backgroundColor.copy(alpha = 0.5f)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = textColor.copy(alpha = 0.8f)
-            )
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            Text(
-                text = displayLabel,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = textColor,
-                modifier = Modifier.widthIn(max = 120.dp)
-            )
-        }
-    }
-}

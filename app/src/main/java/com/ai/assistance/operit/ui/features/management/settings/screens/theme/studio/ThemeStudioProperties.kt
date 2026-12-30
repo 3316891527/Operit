@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
+import com.ai.assistance.operit.data.theme.script.composerMenuButtons
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
@@ -141,7 +143,9 @@ internal fun StudioProperties(state: ThemeStudioState) {
                                 TextButton(onClick = { state.moveLayer(index, 1) }, enabled = index < surface.layers.lastIndex) { Text(stringResource(R.string.studio_layer_up)) }
                                 TextButton(onClick = { state.deleteLayer(index) }) { Text(stringResource(R.string.studio_delete)) }
                             }
-                            StudioChoices(layer.placement, listOf("background" to stringResource(R.string.studio_background_layer), "foreground" to stringResource(R.string.studio_foreground_layer))) { value -> state.updateLayer(index) { it.copy(placement = value) } }
+                            if (state.target.id != ATTACHMENT_CHIP_ID) {
+                                StudioChoices(layer.placement, listOf("background" to stringResource(R.string.studio_background_layer), "foreground" to stringResource(R.string.studio_foreground_layer))) { value -> state.updateLayer(index) { it.copy(placement = value) } }
+                            }
                             StudioSlider(state, stringResource(R.string.studio_opacity), layer.opacity, 0f..1f) { value -> state.updateLayer(index) { it.copy(opacity = value) } }
                             if (layer.type in setOf("image", "nineSlice")) {
                                 StudioAssetThumbnail(state.images.getValue(requireNotNull(layer.asset)), Modifier.fillMaxWidth().height(86.dp))
@@ -209,6 +213,7 @@ internal fun StudioProperties(state: ThemeStudioState) {
                 if (state.target.id in ThemeScriptContract.actionButtonIds) StudioActionIconProperties(state, ::color) { bindIcon = true }
                 else StudioButtonIcons(state)
             }
+            if (state.target.id in composerMenuButtons.values) StudioMenuIndicatorProperties(state)
             StudioAdvancedGradient(state)
         }
     }
@@ -322,7 +327,14 @@ private fun StudioSurfaceAppearance(state: ThemeStudioState, onColor: (String, S
     if (target.isBackground) StudioBackgroundBlurProperties(state)
     if (target.supports(StudioSurfaceControl.Shape)) StudioSection(stringResource(R.string.studio_shape_border)) {
         val shape = when { s.shape == null -> "inherit"; s.shape.type == "rounded" && s.shape.radius == 0f -> "rect"; else -> s.shape.type }
-        StudioChoices(shape, listOf("inherit" to stringResource(R.string.studio_inherit), "rounded" to stringResource(R.string.studio_rounded), "rect" to stringResource(R.string.studio_square), "cut" to stringResource(R.string.studio_cut), "circle" to stringResource(R.string.studio_circle))) { value ->
+        val shapes = buildList {
+            add("inherit" to stringResource(R.string.studio_inherit))
+            add("rounded" to stringResource(R.string.studio_rounded))
+            add("rect" to stringResource(R.string.studio_square))
+            add("cut" to stringResource(R.string.studio_cut))
+            if (target.id != ATTACHMENT_CHIP_ID) add("circle" to stringResource(R.string.studio_circle))
+        }
+        StudioChoices(shape, shapes) { value ->
             state.updateSurface { it.copy(shape = when (value) { "inherit" -> null; "rect" -> ThemeAppearanceShape("rounded", 0f); else -> ThemeAppearanceShape(value, it.shape?.radius?.takeIf { radius -> radius > 0f } ?: 16f) }) }
         }
         val configuredShape = s.shape

@@ -35,7 +35,7 @@ object ThemeSourceSchema {
     private fun range(min: Number, max: Number, unit: String = "", exclusive: Boolean = false) = Rule(min.toDouble(), max.toDouble(), exclusive, unit)
     private fun choices(vararg values: String) = Rule(choices = values.toList())
     private val colorPattern = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
-    private val colorFields = setOf("color", "fillColor", "contentColor", "strokeColor", "tintColor", "backgroundColor")
+    private val colorFields = setOf("color", "fillColor", "contentColor", "strokeColor", "tintColor", "backgroundColor", "startColor", "endColor")
     private val imageOwners = setOf("ThemeScriptLayer", "ThemeAppearanceIcon")
     val states = listOf("pressed", "focused", "selected", "disabled", "error")
     val fontFamilies = listOf("default", "sans-serif", "serif", "monospace", "cursive")
@@ -88,6 +88,9 @@ object ThemeSourceSchema {
                 else -> Rule()
             }
             "ThemeTextStroke" -> if (name == "width") range(0, 8, "dp") else Rule()
+            "ThemeAttachmentChip" -> range(48, 240, "dp")
+            "ThemeMenuIndicator" -> if (name == "rotationDegrees") range(-180, 180, "°") else Rule()
+            "ThemeMenuRing" -> if (name == "width") range(0, 4, "dp") else Rule()
             "ThemeStateTransition" -> range(0, 1000, "ms; interactive surfaces")
             "ThemeGradient" -> when (name) {
                 "type" -> choices("linear", "radial")
@@ -121,6 +124,18 @@ object ThemeSourceSchema {
         return current
     }
 
+    /** 局部字段的编辑提示与宿主使用同一组目标，避免把菜单反馈推荐给其他按钮。 */
+    internal fun offersField(path: ThemeJsonPath, name: String): Boolean {
+        if (path.getOrNull(path.lastIndex - 1) != "surfaces") return true
+        val id = path.last()
+        return when (name) {
+            "chip" -> id == ATTACHMENT_CHIP_ID
+            "menuIndicator" -> id in composerMenuButtons.values
+            "states", "ripple", "transition" -> id != ATTACHMENT_CHIP_ID
+            else -> true
+        }
+    }
+
     fun allowedKeys(path: ThemeJsonPath): List<String>? = when (path.lastOrNull()) {
         "surfaces" -> ThemeScriptContract.editableSurfaceIds.toList()
         "icons" -> ThemeScriptContract.iconIds.toList()
@@ -137,12 +152,21 @@ object ThemeSourceSchema {
         return when {
             name == "asset" -> assets.filterValues(ThemeAssetFormats::isImage).keys.toList()
             name == "family" -> fontFamilies + assets.filterValues(ThemeAssetFormats::isFont).keys.map { "asset:$it" }
+            name == "type" && path.takeLast(3) == listOf(ATTACHMENT_CHIP_ID, "shape", "type") -> listOf("rounded", "cut")
+            path.takeLast(4).let { it.size == 4 && it[0] == ATTACHMENT_CHIP_ID && it[1] == "layers" } -> when (name) {
+                "placement" -> listOf("background")
+                "state" -> listOf("always")
+                else -> rule(parent, name).choices
+            }
             else -> rule(parent, name).choices
         }
     }
 
     fun seed(descriptor: SerialDescriptor, path: ThemeJsonPath, rule: Rule = Rule()): String = when {
         path.lastOrNull() == "apiVersion" -> ThemeScriptContract.API_VERSION.toString()
+        path.lastOrNull() == "menuIndicator" -> "{}"
+        path.takeLast(2) == listOf("menuIndicator", "ring") -> "{\"width\": 1}"
+        path.takeLast(2) == listOf(ATTACHMENT_CHIP_ID, "chip") -> "{\"labelMaxWidth\": 80}"
         descriptor.isNullable -> "null"
         descriptor.kind == StructureKind.CLASS || descriptor.kind == StructureKind.MAP -> "{}"
         descriptor.kind == StructureKind.LIST -> "[]"

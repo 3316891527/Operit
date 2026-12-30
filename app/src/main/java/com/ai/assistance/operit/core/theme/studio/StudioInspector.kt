@@ -61,7 +61,9 @@ internal object StudioInspector {
             put("choices", ThemeSourceSchema.options(root, path + name, emptyMap()).strings())
         }
         return when (owner.kind) {
-            StructureKind.CLASS -> (0 until owner.elementsCount).map { field(owner.getElementName(it), owner.getElementDescriptor(it)) }
+            StructureKind.CLASS -> (0 until owner.elementsCount)
+                .filter { ThemeSourceSchema.offersField(path, owner.getElementName(it)) }
+                .map { field(owner.getElementName(it), owner.getElementDescriptor(it)) }
             StructureKind.MAP -> (ThemeSourceSchema.allowedKeys(path) ?: listOf("*")).map { field(it, owner.getElementDescriptor(1)) }
             StructureKind.LIST -> listOf(field("[]", owner.getElementDescriptor(0)))
             else -> {

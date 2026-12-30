@@ -1,14 +1,14 @@
 /** Android 原生主题外观协议；apiVersion 仅用于机器校验。 */
 export type SurfaceId = "background" | "userMessage" | "assistantMessage" | "composer" |
     "userAvatar" | "assistantAvatar" | "statusBar" | "appBar" | "navigation" | "navigationItem" |
-    "button" | "iconButton" | "input" | "settingsCard" | "dialog" | "sheet" | "menu" |
+    "button" | "iconButton" | "input" | "composer.attachment.chip" | "settingsCard" | "dialog" | "sheet" | "menu" |
     "listItem" | "status" | "toolCard" | "attachmentMenu" | "modelMenu" | "chatSettingsMenu" | ActionButtonId | PageId;
 export type IconId = "composer.settings" | "composer.attachment" | "composer.microphone" |
     "composer.send" | "composer.stop" | "composer.fullscreen" | "composer.queue" |
     "composer.expand" | "appBar.back" | "appBar.menu" | "appBar.workspace" |
-    "appBar.floating" | "navigation.item";
+    "appBar.floating" | "navigation.item" | "composer.attachment.chip.file";
 /** 动作按钮容器与图标素材分别声明，未声明容器时继承共用 iconButton。 */
-export type ActionButtonId = Exclude<IconId, "navigation.item">;
+export type ActionButtonId = Exclude<IconId, "navigation.item" | "composer.attachment.chip.file">;
 /** 六位是 RGB，八位是 ARGB。 */
 export type Color = `#${string}`;
 export type ColorToken = "primary" | "onPrimary" | "primaryContainer" | "onPrimaryContainer" |
@@ -79,7 +79,17 @@ export interface PopupOffset { up?: number; down?: number; left?: number; }
 export interface StateTransition { durationMillis?: number; }
 /** 原生按钮和导航项的点击反馈；未声明时继承应用默认设置。 */
 export interface Ripple { enabled?: boolean; color?: Color | null; }
+/** 输入区与已发送消息共用的主题文件标签；文件名的最大宽度为 48..240 dp，默认 80。 */
+export interface AttachmentChipStyle { labelMaxWidth?: number; }
+/** 宽度为 0..4 dp，零关闭光圈。只写起点为纯色；终点必须配合起点。 */
+export interface MenuIndicatorRing { width: number; startColor?: Color | null; endColor?: Color | null; }
+/** 图标展开角度为 -180..180 度；添加附件默认 45，输入设置默认 0。 */
+export interface MenuIndicator { rotationDegrees?: number | null; ring?: MenuIndicatorRing | null; }
 export interface Surface {
+    /** 仅 composer.attachment.chip，使用常驻背景图层。 */
+    chip?: AttachmentChipStyle | null;
+    /** 仅 composer.attachment 与 composer.settings，颜色仍由 states.selected 管理。 */
+    menuIndicator?: MenuIndicator | null;
     transition?: StateTransition | null;
     ripple?: Ripple | null;
     /** 整个弹起菜单的物理位置偏移，窗口边缘限制与实际命中区域同步生效。 */

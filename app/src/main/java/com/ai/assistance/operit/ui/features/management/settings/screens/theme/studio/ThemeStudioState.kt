@@ -96,6 +96,8 @@ internal class ThemeStudioState(
     var property by mutableStateOf(StudioProperty.Appearance)
     var textTarget by mutableStateOf("global")
     var previewState by mutableStateOf("always")
+    // 仅在菜单效果分组展开时临时显示选中态，不覆盖状态编辑器已选的状态。
+    var previewMenuButton by mutableStateOf<String?>(null)
     val pagePreview = StudioPagePreviewState()
     var previewCollapsed by mutableStateOf(false)
     var currentFolder by mutableStateOf("assets")
