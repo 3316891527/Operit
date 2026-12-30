@@ -18,22 +18,33 @@ import kotlinx.coroutines.flow.map
 internal fun themeAdornmentInput(vm: ChatViewModel, chatId: String, lastSentAt: Long?): AdornmentInput {
     val template = messageTemplate() ?: return AdornmentInput()
     if ((!template.needsUser && !template.needsAi) || chatId.isBlank()) return AdornmentInput()
+    // 保留会话隔离。提前返回放在具名函数中，避免 Compose 内联 key 后残留 D8 无法转换的返回标记。
     return key(chatId, vm) {
-        val loaded by vm.loadedChatId.collectAsState()
-        val selected by vm.currentChatId.collectAsState()
-        if (chatId != selected || chatId != loaded) return@key AdornmentInput()
-        val phase by remember(vm) {
-            vm.processingStateForChat(chatId).map { AdornmentPhase.from(it) }.distinctUntilChanged()
-        }.collectAsState(initial = AdornmentPhase.Idle)
-        val request = lastSentAt?.takeIf { it > 0L && vm.activeRequestSentAt(chatId) == it }
-        if (!template.needsUser) return@key AdornmentInput(phase, request = request)
-        val draft by remember(vm) {
-            combine(vm.userMessage, vm.attachments) { field, files -> field.text.isNotBlank() || files.isNotEmpty() }
-                .distinctUntilChanged()
-        }.collectAsState(initial = false)
-        val queued by remember(vm, chatId) {
-            vm.pendingMessageQueueStates.map { !it[chatId]?.messages.isNullOrEmpty() }.distinctUntilChanged()
-        }.collectAsState(initial = false)
-        AdornmentInput(phase, draft, queued, request)
+        collectAdornmentInput(vm, chatId, lastSentAt, template.needsUser)
     }
+}
+
+@Composable
+private fun collectAdornmentInput(
+    vm: ChatViewModel,
+    chatId: String,
+    lastSentAt: Long?,
+    needsUser: Boolean,
+): AdornmentInput {
+    val loaded by vm.loadedChatId.collectAsState()
+    val selected by vm.currentChatId.collectAsState()
+    if (chatId != selected || chatId != loaded) return AdornmentInput()
+    val phase by remember(vm) {
+        vm.processingStateForChat(chatId).map { AdornmentPhase.from(it) }.distinctUntilChanged()
+    }.collectAsState(initial = AdornmentPhase.Idle)
+    val request = lastSentAt?.takeIf { it > 0L && vm.activeRequestSentAt(chatId) == it }
+    if (!needsUser) return AdornmentInput(phase, request = request)
+    val draft by remember(vm) {
+        combine(vm.userMessage, vm.attachments) { field, files -> field.text.isNotBlank() || files.isNotEmpty() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = false)
+    val queued by remember(vm, chatId) {
+        vm.pendingMessageQueueStates.map { !it[chatId]?.messages.isNullOrEmpty() }.distinctUntilChanged()
+    }.collectAsState(initial = false)
+    return AdornmentInput(phase, draft, queued, request)
 }
