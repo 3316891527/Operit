@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
@@ -51,6 +52,7 @@ internal sealed interface ThemeScriptState {
         val appearance: ThemeScriptAppearance,
         val images: Map<String, ThemeScriptImage>,
         val textDecorators: ThemeTextDecorators,
+        val adornments: ThemeMessageAdornments = ThemeMessageAdornments.Empty,
     ) : ThemeScriptState
     data class Failed(
         val message: String,
@@ -105,7 +107,7 @@ fun ThemeScriptHost(
             ))
             ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
             ensureActive()
-            state = ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators)
+            state = ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -119,6 +121,7 @@ fun ThemeScriptHost(
     val typography = if (ready == null) MaterialTheme.typography else applyThemeTypography(MaterialTheme.typography, ready.appearance.typography, ready.images)
     val textColor = ready?.appearance?.typography?.color?.let(::themeColor)
     CompositionLocalProvider(
+        LocalAdornmentClock provides rememberAdornmentClock(ready?.adornments),
         LocalThemeScriptState provides state,
         LocalThemeTextStroke provides ready?.appearance?.typography?.stroke?.takeIf { it.width > 0f }?.resolved(),
         // 主题根不继承窗口默认黑色；生效色板已包含脚本声明的全局文字色。

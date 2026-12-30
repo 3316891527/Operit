@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.waifu
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.avatarColumnWidth
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedAvatar
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -93,6 +95,7 @@ internal fun WaifuReplyAvatarRow(
     val avatarSize = themeScriptAvatarSize("assistantAvatar", 32.dp)
     WaifuAvatarLayout(
         avatarSize = avatarSize,
+        avatarColumn = if (avatarEnabled) avatarColumnWidth(message, avatarSize) else avatarSize,
         showAvatar = showAvatar,
         reserveAvatarColumn = avatarEnabled && !wide,
         processOnly = processOnly,
@@ -101,14 +104,16 @@ internal fun WaifuReplyAvatarRow(
                 .clip(themeScriptShape("assistantAvatar", avatarShape))
                 .themeScriptDecoration("assistantAvatar", originalShape = avatarShape)
                 .combinedClickable(onClick = {}, onLongClick = { onAvatarLongPress?.invoke(message.roleName) })
-            if (!avatarUri.isNullOrEmpty()) {
-                Image(
-                    painter = rememberAsyncImagePainter(Uri.parse(avatarUri)),
-                    contentDescription = "AI Avatar",
-                    modifier = avatarModifier,
-                )
-            } else {
-                Icon(Icons.Default.Assistant, contentDescription = "AI Avatar", tint = Color.Unspecified, modifier = avatarModifier)
+            AdornedAvatar(message) {
+                if (!avatarUri.isNullOrEmpty()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(Uri.parse(avatarUri)),
+                        contentDescription = "AI Avatar",
+                        modifier = avatarModifier,
+                    )
+                } else {
+                    Icon(Icons.Default.Assistant, contentDescription = "AI Avatar", tint = Color.Unspecified, modifier = avatarModifier)
+                }
             }
         },
         header = {

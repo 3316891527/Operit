@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.rememberAdornmentTimeline
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.LocalAdornmentStatus
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornmentStatus
 import com.ai.assistance.operit.ui.common.composedsl.ToolPkgMessageAfter
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -331,7 +334,7 @@ fun ChatArea(
     val historyHeaderCount = if (hasOlderDisplayHistory) 1 else 0
     val itemMessageIndices = List(historyHeaderCount) { -1 } + timelineEntries.map { it.messageIndex }
     val lastRenderNodes = timelineEntries.lastOrNull()?.slice?.renderNodes
-    var hasLastAiMessageStartedStreaming by remember(lastMessage?.timestamp) {
+    var hasLastAiMessageStartedStreaming by remember(currentChatId, lastMessage?.timestamp, lastMessage?.sentAt) {
         mutableStateOf(lastMessage?.run { sender == "ai" && content.isNotBlank() } == true)
     }
 
@@ -371,7 +374,7 @@ fun ChatArea(
         pendingJumpToMessageTimestamp = null
     }
 
-    LaunchedEffect(lastMessage?.timestamp, lastMessage?.contentStream) {
+    LaunchedEffect(currentChatId, lastMessage?.timestamp, lastMessage?.sentAt, lastMessage?.contentStream) {
         val lastAiMessageHasStaticContent =
             lastMessage?.let { it.sender == "ai" && it.content.isNotBlank() } == true
         hasLastAiMessageStartedStreaming = lastAiMessageHasStaticContent
@@ -392,6 +395,10 @@ fun ChatArea(
     }
 
     val isLatestMessageVisible = messagesCount > 0 && !hasNewerDisplayHistory
+    val adornmentTimeline = rememberAdornmentTimeline(
+        currentChatId, chatHistory, isLatestMessageVisible && !isLoadingDisplayWindow, isLoading,
+        hasLastAiMessageStartedStreaming, lastRenderNodes.takeIf { timelineEntries.lastOrNull()?.messageIndex == chatHistory.lastIndex },
+    )
     val showLoadingIndicator =
         isLatestMessageVisible &&
             isLoading &&
@@ -491,6 +498,7 @@ fun ChatArea(
                     waifuJoinedToPrevious = waifuTimelineJoinsPrevious(
                         chatHistory, timelineEntries.getOrNull(timelineIndex - 1), entry, waifuEnabled,
                     ),
+                    adornmentStatus = adornmentTimeline?.status(actualIndex, message),
                     isWaifuProcess = entry.waifuProcess,
                     enableDialogs = enableDialogs,
                     userMessageColor = userMessageColor,
@@ -649,6 +657,7 @@ private fun MessageItem(
     message: ChatMessage,
     waifuEnabled: Boolean,
     waifuJoinedToPrevious: Boolean = false,
+    adornmentStatus: AdornmentStatus?,
     isWaifuProcess: Boolean = false,
     enableDialogs: Boolean,
     userMessageColor: Color,
@@ -777,6 +786,9 @@ private fun MessageItem(
             // 消息继续按原身份懒加载，主题外壳在独立卡片两侧分别闭合。
             LocalThemeSurfaceFragments provides (LocalThemeSurfaceFragments.current +
                 ("assistantMessage" to ThemeSurfaceFragment(messageSlice?.shellFirst != false, messageSlice?.shellLast != false))),
+            LocalAdornmentStatus provides adornmentStatus?.takeUnless {
+                isHidden || isHiddenUserMessage || message.isVariantPreview || !isActionable
+            },
             LocalChatMessageSlice provides messageSlice,
             LocalMarkdownRenderFragment provides messageSlice?.fragment,
         ) {

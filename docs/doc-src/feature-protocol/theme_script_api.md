@@ -139,7 +139,7 @@ Promise、循环引用、未知字段、非法数值和不支持的机器版本�
 容量与执行预算：
 
 - JS 64 KiB，外观结果 128 KiB，独立脚本清单 64 KiB，JSON 深度最多 16 层
-- QuickJS 16 MiB 内存、256 KiB 原生栈，模块加载、`render` 与 `message.textDecorators` 分别最多 100 ms
+- QuickJS 16 MiB 内存、256 KiB 原生栈，模块加载、`render`、`message.textDecorators` 与 `message.adornments` 分别最多 100 ms
 - 最多 96 个图片与字体素材，单个最多 8 MiB，源码与素材总计最多 64 MiB
 - 位图总预算 41,943,040 像素，单张也受同一上限约束，所有部件合计最多 128 层
 - 单 SVG 最多 512 KiB、2048 节点、24 层；允许静态形状、路径、分组、渐变与裁切，禁用脚本、事件、动画、外部资源、样式表、DOCTYPE 和 ENTITY
@@ -171,6 +171,58 @@ Markdown 选择器在 `aiMessage` 的可见文字上匹配。`{ markdown: "empha
 用户文本以空行分段，AI 以渲染后的标题和正文段落为块。跨块引号分开匹配，行内代码和公式占位保留原有样式。表格单元格、代码块、卡片和界面固定标签由各自渲染器处理。流式正文只对尚无缓存结果的块发起后台匹配。
 
 每次主题求值最多收集 24 条规则。单条表达式限 384 个 UTF-16 单元、512 条 RE2/J 指令，并限制源码中计数重复的展开规模。单块最多匹配 8192 个 UTF-16 单元，每条正则最多查找 128 次，每块按规则优先顺序收集至多 256 个命中。超过块长度预算的正文使用原有样式。这些限制同时适用于主题工作室预览。
+
+## 消息附加文字
+
+`message.adornments(context, msg)` 声明新的原生文字，`message.textDecorators(context)` 修饰已有正文，两者可单独使用，也可同时导出。工作室在源码页编辑，聊天场景用样例消息预览，不读取聊天记录。可直接导入 [message-adornments.js](../../../plugins/examples/theme-script/message-adornments.js)。
+
+```js
+module.exports = {
+  apiVersion: 1,
+  render: context => context.appearance,
+  message: {
+    adornments(context, msg) {
+      return [
+        { id: "receipt", type: "text", target: "userMessage", position: "innerSide",
+          gap: 6, alignment: "bottom", text: msg.replyState({ sent: "已发送", read: "已读" }) },
+        { id: "clock", type: "text", target: "aiAvatar", position: "bottom", gap: 3,
+          text: msg.aiState({ idle: msg.messageTime(), thinking: "思考中", writing: "输入中" }) },
+        { id: "stats", type: "text", target: "aiMessage", position: "bottom", alignment: "start",
+          text: msg.text`${msg.roleName} · ${msg.totalTokens} tokens · ${msg.tps} TPS` }
+      ];
+    }
+  }
+};
+```
+
+`msg` 构造绑定，不是当前消息。固定文字写 `text: "已读"`，单个绑定写 `text: msg.roleName`。组合多段内容时用 JavaScript 原生标签模板 `msg.text`，反引号紧跟标签。普通模板字符串或 `+` 会尝试立即转成字符串，绑定不允许这种转换。标签内还可以插入脚本算出的字符串、数字和布尔值。
+
+宿主在主题求值时取得模板，显示每条消息时再选择分支、格式化和拼接，不为新消息、流式增量或时钟刷新重跑 JS。启用主题即可显示旧消息已保存的数据，不写回历史，不更改发送内容、模型上下文或消息信息开关。缺少必要数据、分支未声明或结果为空时整条附加文字隐藏，不残留单位和间距。
+
+### 锚点、间距与样式
+
+- 同步返回最多 12 个节点的数组。每个节点必填 `type: "text"`、`id`、`target`、`position` 和 `text`。`id` 标识模板而非聊天记录，数组内唯一，以英文字母开头，仅含英文、数字、下划线和连字符，最多 64 个字符
+- `userAvatar`、`aiAvatar` 支持 `top`、`bottom`；`userMessage`、`aiMessage` 还支持 `innerSide`、`outerSide`。旧外观区域仍叫 `assistantMessage`、`assistantAvatar`。头像未显示时不创建头像，也不为它留位置
+- 两侧都在气泡外。普通从左到右的布局中，`innerSide` 在用户气泡左侧、AI 气泡右侧，`outerSide` 正好相反。左右随布局方向镜像。两侧 `alignment` 可用 `top`、`center`、`bottom`，上下方可用 `start`、`center`、`end`，默认均为 `center`
+- `gap` 预留 0–32 dp，`offset: { x, y }` 各为 −24 至 24 dp，默认都是 0。正 x 向右、正 y 向下。局部偏移受可用空间限制，不是屏幕坐标。多个同侧文字按声明顺序排列，空间不足时单行省略；分片消息顶部跟首个气泡片段，底部和侧面跟末个气泡片段
+- `style` 可选。`fontSize` 为 6–32 sp，默认 11；`weight` 为 1–1000 的整数，默认 400；`letterSpacing` 为 −2 至 8 sp，默认 0；`fontStyle` 为 `normal` 或 `italic`。`color` 用 `#RRGGBB` 或 `#AARRGGBB`，默认取主题次级前景色；`opacity` 为 0–1，默认 1
+- 每个表达式最多 33 段，每个节点连同状态分支合计最多 96 段、256 个字面 UTF-16 代码单元，解析后的显示上限为 1024 个。文字不响应点击，不参与正文选择
+
+### 只读时间和统计
+
+`msg.messageTime()` 显示消息记录时间，`msg.sentAt()` 是本轮请求发出时间，`msg.completedAt()` 是原生生成时间使用的完成时间，中断也可能记录该值。`msg.currentTime()` 才是当前时间，多条消息共用时钟。在当前时间绑定中，秒级格式和 `iso` 按秒更新，其余按分钟更新。
+
+四个方法参数相同，如 `msg.sentAt("HH:mm:ss", "Asia/Shanghai")`。格式可用 `HH:mm`、`HH:mm:ss`、`hh:mm a`、`MM-dd HH:mm`、`yyyy-MM-dd`、`yyyy-MM-dd HH:mm:ss`、`iso`，默认 `HH:mm`。`iso` 输出带偏移的 ISO 8601 时间。时区默认 `system`，可传系统识别的 IANA 标识或 `UTC`。错误格式和时区会产生诊断。
+
+`msg.roleName` 取该条 AI 消息记录的角色名。模型和服务为 `msg.modelName`、`msg.provider`。`msg.inputTokens`、`msg.outputTokens`、`msg.cachedInputTokens` 分别代表输入、输出和命中缓存的输入量。`msg.totalTokens` 只加输入和输出，`msg.cacheHitRate` 显示缓存占输入的百分比。`msg.tps` 用输出量乘 1000 除以输出毫秒数，保留一位小数。`msg.waitDuration`、`msg.outputDuration` 复用原生耗时格式。
+
+### 只读状态分支
+
+状态方法接收对象，由宿主选择文案，不能用它获取实际状态值再写 `if`。分支可写固定文字、绑定或 `msg.text` 模板，不能再嵌套状态选择器。主题拿不到草稿、消息正文、思考原文、工具参数、结果和错误详情。
+
+- 用户消息和头像：`msg.userState({ idle, draft, queued, sending })`。`draft` 表示有未发送的文字或附件，不等于正在打字。只有当前会话最新用户消息使用实时状态；同时满足时依次显示发送、草稿、队列、空闲
+- AI 消息和头像：`msg.aiState({ idle, processing, connecting, thinking, writing, executingTool, processingToolResult, summarizing, executingPlan })`。只标记当前活跃回复，按宿主处理阶段和流式结构判断，不用提示语猜测。历史消息使用 `idle`。没有对应消息或头像时不凭空新增锚点
+- 用户消息和头像：`msg.replyState({ sent: "已发送", read: "已读" })`。`read` 只是同一请求已观察到 AI 开始回复的视觉提示，不表示实际送达、阅读或生成成功。历史按同会话已有请求时间关联，不凭相邻位置或完成时间判断。无法关联时不显示
 
 ## 文件与分享码
 

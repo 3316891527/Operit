@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.completion
 
+import com.ai.assistance.operit.data.theme.script.AdornmentSource
 import com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceCapability
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.completion.CompletionItem
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.completion.CompletionItemKind
@@ -10,6 +11,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
     private data class Candidate(val name: String, val detail: String, val kind: CompletionItemKind, val insertion: String = name)
     private sealed class Shape {
         data class Contract(val path: String) : Shape()
+        object MessageBindings : Shape()
         data class Builtin(val name: String) : Shape()
         data class Literal(val index: Int) : Shape()
     }
@@ -40,7 +42,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 Candidate(it.name, if (it.parameter) "函数参数" else "当前作用域声明", it.kind)
             }
             val shadowed = visible.map { it.name }.toSet()
-            listOfNotNull(exportEntry(index, previous, current)) + locals +
+            exportEntries(index, previous, current) + locals +
                 keywords.filter { it !in shadowed }.map { Candidate(it, "JavaScript 关键字", CompletionItemKind.KEYWORD) } +
                 globals.filter { it !in shadowed }.map { Candidate(it, "主题脚本可用的 JavaScript 对象", CompletionItemKind.VARIABLE) }
         }
@@ -54,11 +56,11 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
             }.toList()
     }
 
-    private fun exportEntry(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): Candidate? {
+    private fun exportEntries(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): List<Candidate> {
         val tokens = index.tokens
-        if (tokens.getOrNull(previous)?.text !in setOf("{", ",")) return null
+        if (tokens.getOrNull(previous)?.text !in setOf("{", ",")) return emptyList()
         val next = tokens.getOrNull(previous + if (current == null) 1 else 2)?.text
-        if (next !in setOf(null, "}", ",")) return null
+        if (next !in setOf(null, "}", ",")) return emptyList()
         val open = tokens.indices.firstOrNull { at ->
             at <= previous && tokens.getOrNull(at - 4)?.text == "module" &&
                 tokens.getOrNull(at - 5)?.text !in setOf(".", "?.") &&
@@ -66,20 +68,21 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 tokens.getOrNull(at - 1)?.text == "=" && tokens[at].text == "{" &&
                 index.visible(tokens[at - 4].start).none { it.name == "module" } &&
                 previous < (index.pairs[at] ?: tokens.size)
-        } ?: return null
+        } ?: return emptyList()
         val exports = literalMembers(open, index)
         if (isPropertyStart(index, open, previous) && "message" !in exports) {
-            return Candidate("message", "聊天正文装饰规则入口", CompletionItemKind.PROPERTY,
-                "message: { textDecorators(context) { return []; } }")
+            return listOf(Candidate("message", "消息正文与附加文字规则入口", CompletionItemKind.PROPERTY,
+                "message: { textDecorators(context) { return []; } }"))
         }
-        val message = exports["message"] ?: return null
-        if (tokens.getOrNull(message)?.text == "{" && isPropertyStart(index, message, previous) &&
-            "textDecorators" !in literalMembers(message, index)
-        ) {
-            return Candidate("textDecorators", "同步返回聊天正文装饰规则", CompletionItemKind.METHOD,
-                "textDecorators(context) { return []; }")
+        val message = exports["message"] ?: return emptyList()
+        if (tokens.getOrNull(message)?.text != "{" || !isPropertyStart(index, message, previous)) return emptyList()
+        val declared = literalMembers(message, index)
+        return buildList {
+            if ("textDecorators" !in declared) add(Candidate("textDecorators", "同步返回聊天正文装饰规则", CompletionItemKind.METHOD,
+                "textDecorators(context) { return []; }"))
+            if ("adornments" !in declared) add(Candidate("adornments", "同步返回消息附加文字模板", CompletionItemKind.METHOD,
+                "adornments(context, msg) { return []; }"))
         }
-        return null
     }
 
     private fun isPropertyStart(index: ThemeJavaScriptSymbols, open: Int, previous: Int): Boolean {
@@ -113,6 +116,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
             symbol != null && !index.isAvailable(symbol, position) -> null
             pathWritten(root, symbol, path.drop(1), index, position) -> null
             symbol?.initializer != null -> if (initializedBefore(symbol, index, position)) infer(symbol.initializer, index, depth + 1) else null
+            symbol?.messageBindings == true -> Shape.MessageBindings
             symbol != null -> if (symbol.themeContext) Shape.Contract("context") else null
             root == "context" -> Shape.Contract("context")
             root in staticObjects -> Shape.Builtin(root)
@@ -218,6 +222,15 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 }
             }.map { Candidate(it.id.removePrefix(parent), it.detail, CompletionItemKind.PROPERTY) }
         }
+        Shape.MessageBindings -> listOf(Candidate("text", "消息文字标签模板", CompletionItemKind.METHOD)) +
+            AdornmentSource.entries.map { source ->
+                val info = when {
+                    source.time -> "时间绑定 (format, timeZone)"
+                    source.states.isNotEmpty() -> "状态分支：" + source.states.joinToString()
+                    else -> "只读消息展示绑定"
+                }
+                Candidate(source.wire, info, if (source.time || source.states.isNotEmpty()) CompletionItemKind.METHOD else CompletionItemKind.PROPERTY)
+            }
         is Shape.Builtin -> builtinMembers.getValue(shape.name).map {
             Candidate(it, "JavaScript " + shape.name, if (it in valueProperties) CompletionItemKind.PROPERTY else CompletionItemKind.METHOD)
         }

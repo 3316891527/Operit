@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedBubbleBox
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.avatarColumnWidth
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedAvatar
 import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
@@ -346,23 +349,25 @@ fun BubbleAiMessageComposable(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (bubbleShowAvatar) {
-                        if (!aiAvatarUri.isNullOrEmpty()) {
-                            Image(
-                                painter = rememberAsyncImagePainter(
-                                    model = Uri.parse(aiAvatarUri),
-                                    imageLoader = currentAppImageLoader(),
-                                ),
-                                contentDescription = "AI Avatar",
-                                modifier = avatarModifier,
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Assistant,
-                                contentDescription = "AI Avatar",
-                                modifier = avatarModifier,
-                                tint = MaterialTheme.colorScheme.secondary,
-                            )
+                        AdornedAvatar(message) {
+                            if (!aiAvatarUri.isNullOrEmpty()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(
+                                        model = Uri.parse(aiAvatarUri),
+                                        imageLoader = currentAppImageLoader(),
+                                    ),
+                                    contentDescription = "AI Avatar",
+                                    modifier = avatarModifier,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Assistant,
+                                    contentDescription = "AI Avatar",
+                                    modifier = avatarModifier,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -397,7 +402,7 @@ fun BubbleAiMessageComposable(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            AdornedBubbleBox(message, Modifier.fillMaxWidth()) {
                 val maxBubbleWidth = themeScriptMessageWidth("assistantMessage", maxWidth)
                 if (imageUrl != null) {
                     AsyncImage(
@@ -555,27 +560,29 @@ fun BubbleAiMessageComposable(
                     }
                 )
             // Avatar
-            if (!aiAvatarUri.isNullOrEmpty()) {
-                Image(
-                    painter = rememberAsyncImagePainter(
-                        model = Uri.parse(aiAvatarUri),
-                        imageLoader = currentAppImageLoader(),
-                    ),
-                    contentDescription = "AI Avatar",
-                    modifier = avatarModifier,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Assistant,
-                    contentDescription = "AI Avatar",
-                    modifier = avatarModifier,
-                    tint = MaterialTheme.colorScheme.secondary
-                )
+            AdornedAvatar(message) {
+                if (!aiAvatarUri.isNullOrEmpty()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(
+                            model = Uri.parse(aiAvatarUri),
+                            imageLoader = currentAppImageLoader(),
+                        ),
+                        contentDescription = "AI Avatar",
+                        modifier = avatarModifier,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Assistant,
+                        contentDescription = "AI Avatar",
+                        modifier = avatarModifier,
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
             } else {
                 // 续段与首段使用同一头像占位，避免自定义头像尺寸使气泡左右跳动。
-                Spacer(modifier = Modifier.width(themeScriptAvatarSize("assistantAvatar", 32.dp)))
+                Spacer(modifier = Modifier.width(avatarColumnWidth(message, themeScriptAvatarSize("assistantAvatar", 32.dp))))
             }
             Spacer(modifier = Modifier.width(8.dp))
         }
@@ -626,7 +633,7 @@ fun BubbleAiMessageComposable(
                 )
             }
 
-            BoxWithConstraints {
+            AdornedBubbleBox(message) {
                 val maxBubbleWidth = themeScriptMessageWidth("assistantMessage", maxWidth) * if (waifuLayout != null) 1f else 0.85f
                 if (imageUrl != null) {
                     AsyncImage(

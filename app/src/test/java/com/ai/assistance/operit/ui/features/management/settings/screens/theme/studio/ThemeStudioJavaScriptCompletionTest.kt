@@ -170,6 +170,18 @@ class ThemeStudioJavaScriptCompletionTest {
         assertTrue(items("module.exports = { message: { textDec|: helper } };").none { it.label == "textDecorators" })
     }
 
+    @Test fun adornmentBindingsAreScopedAndOnlyExposeDeclaredSources() {
+        val entry = items("module.exports = {message:{textDecorators(){}, ador|}};").single { it.label == "adornments" }
+        assertEquals("adornments(context, msg) { return []; }", entry.insertText)
+        assertTrue(items("module.exports = {message:{adornments(){}, ador|}};").none { it.label == "adornments" })
+        for (body in listOf("adornments(c, b) { b.| }", "adornments: (c, b) => b.|", "adornments: function(c, b) { b.| }")) {
+            val names = items("module.exports = {message:{$body}};").map { it.label }
+            assertTrue(names.toString(), names.containsAll(listOf("text", "aiState", "userState", "replyState", "tps", "messageTime")))
+            assertTrue(names.none { it in listOf("draft", "content", "thinking", "toolName") })
+        }
+        assertTrue(items("function helper(c, msg) {msg.ai|}").isEmpty())
+    }
+
     @Test fun decoratorFunctionAndArrowParametersExposeTheThemeContext() {
         for (source in listOf(
             "function textDecorators(ctx) { return ctx.mo|; }",

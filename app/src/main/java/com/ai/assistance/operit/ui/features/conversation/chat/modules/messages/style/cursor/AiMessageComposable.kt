@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.cursor
 
+import com.ai.assistance.operit.data.theme.script.AdornmentTarget
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.MessageAnchor
 import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTypographyScope
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
@@ -149,113 +151,115 @@ fun AiMessageComposable(
 
     ThemeTypographyScope("assistantMessage") {
     ProvideAiMarkdownTextLayoutSettings {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth(themeScriptMessageFraction("assistantMessage"))
-                    .background(containerBackground, themeScriptShape("assistantMessage", RoundedCornerShape(8.dp)))
-                    .themeScriptDecoration("assistantMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
-                    .padding(top = if (slice?.first != false) 2.dp else 0.dp, bottom = if (slice?.last != false) 2.dp else 0.dp)
-                    .onSizeChanged { size ->
-                        heightMemory?.updateMeasured(message.timestamp, size.height)
-                    }
-        ) {
-        // 一条消息的标题只显示在首块，后续块保持相同内容缩进。
-        if (slice?.first != false && waifuLayout == null) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 左侧：Response标题
-            Text(
-                text = "Response",
-                style = MaterialTheme.typography.labelSmall,
-                color = themedTextColor.copy(alpha = 0.7f)
-            )
-            
-            // 右侧：详细信息（角色名、模型信息）
-            val detailText = buildString {
-                // 根据用户设置显示角色名称
-                if (showRoleName && message.roleName.isNotEmpty()) {
-                    append(message.roleName)
-                }
-                
-                // 根据用户设置显示模型信息
-                val showModel = showModelName && message.modelName.isNotEmpty()
-                val showProvider = showModelProvider && message.provider.isNotEmpty()
-                
-                if (showModel && showProvider) {
-                    if (isNotEmpty()) append(" | ")
-                    append("${message.modelName} by ${message.provider}")
-                } else if (showModel) {
-                    if (isNotEmpty()) append(" | ")
-                    append(message.modelName)
-                } else if (showProvider) {
-                    if (isNotEmpty()) append(" | ")
-                    append(message.provider)
-                }
-            }
-            
-            if (detailText.isNotEmpty()) {
+        MessageAnchor(message, AdornmentTarget.AiMessage) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(themeScriptMessageFraction("assistantMessage"))
+                        .background(containerBackground, themeScriptShape("assistantMessage", RoundedCornerShape(8.dp)))
+                        .themeScriptDecoration("assistantMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
+                        .padding(top = if (slice?.first != false) 2.dp else 0.dp, bottom = if (slice?.last != false) 2.dp else 0.dp)
+                        .onSizeChanged { size ->
+                            heightMemory?.updateMeasured(message.timestamp, size.height)
+                        }
+            ) {
+            // 一条消息的标题只显示在首块，后续块保持相同内容缩进。
+            if (slice?.first != false && waifuLayout == null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 左侧：Response标题
                 Text(
-                    text = detailText,
-                    modifier = Modifier.previewTarget(when {
-                        showRoleName -> "show_role_name"
-                        showModelName -> "show_model_name"
-                        else -> "show_model_provider"
-                    }),
+                    text = "Response",
                     style = MaterialTheme.typography.labelSmall,
-                    color = themedTextColor.copy(alpha = 0.5f)
+                    color = themedTextColor.copy(alpha = 0.7f)
                 )
-            }
-        }
-
-        }
-
-        // 使用 message.timestamp 作为 key，确保在重组期间，
-        // 只要是同一条消息，StreamMarkdownRenderer就不会被销毁和重建。
-        // 这可以防止流被不必要地取消，保证了渲染的连续性。
-        CompositionLocalProvider(LocalAiMessageTextDecorators provides true) {
-            key(message.timestamp) {
-                val streamToRender = if (LocalMarkdownRenderFragment.current != null) null else rememberRevisableTextStream(overrideStream ?: message.contentStream)
-                if (streamToRender != null) {
-                    // 对于正在流式传输的消息，使用流式渲染器
-                    // 保留上游增量块，避免显示层再次逐字符转发。
-                    StreamMarkdownChunkRenderer(
-                        markdownStream = streamToRender,
-                        textColor = themedTextColor,
-                        backgroundColor = backgroundColor,
-                        onLinkClick = rememberedOnLinkClick,
-                        xmlRenderer = xmlRenderer,
-                        nodeGrouper = nodeGrouper,
-                        enableDialogs = enableDialogs,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = if (waifuLayout == null) 16.dp else 0.dp),
-                        state = rendererState,
-                    )
-                } else {
-                    // 对于已完成的静态消息，使用新的字符串渲染器以提高性能
-                    // 共享相同的state，避免重新计算nodes等状态
-                    StreamMarkdownRenderer(
-                        sections = rememberDisplayMessageSections(message),
-                        collapseCompletedProcess = collapseCompletedProcess,
-                        responseDurationMs = (message.waitDurationMs + message.outputDurationMs).coerceAtLeast(0L),
-                        showThinkingProcess = effectiveShowThinkingProcess,
-                        textColor = themedTextColor,
-                        backgroundColor = backgroundColor,
-                        onLinkClick = rememberedOnLinkClick,
-                        xmlRenderer = xmlRenderer,
-                        nodeGrouper = nodeGrouper,
-                        enableDialogs = enableDialogs,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = if (waifuLayout == null) 16.dp else 0.dp),
-                        state = rendererState,
+            
+                // 右侧：详细信息（角色名、模型信息）
+                val detailText = buildString {
+                    // 根据用户设置显示角色名称
+                    if (showRoleName && message.roleName.isNotEmpty()) {
+                        append(message.roleName)
+                    }
+                
+                    // 根据用户设置显示模型信息
+                    val showModel = showModelName && message.modelName.isNotEmpty()
+                    val showProvider = showModelProvider && message.provider.isNotEmpty()
+                
+                    if (showModel && showProvider) {
+                        if (isNotEmpty()) append(" | ")
+                        append("${message.modelName} by ${message.provider}")
+                    } else if (showModel) {
+                        if (isNotEmpty()) append(" | ")
+                        append(message.modelName)
+                    } else if (showProvider) {
+                        if (isNotEmpty()) append(" | ")
+                        append(message.provider)
+                    }
+                }
+            
+                if (detailText.isNotEmpty()) {
+                    Text(
+                        text = detailText,
+                        modifier = Modifier.previewTarget(when {
+                            showRoleName -> "show_role_name"
+                            showModelName -> "show_model_name"
+                            else -> "show_model_provider"
+                        }),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = themedTextColor.copy(alpha = 0.5f)
                     )
                 }
             }
+
+            }
+
+            // 使用 message.timestamp 作为 key，确保在重组期间，
+            // 只要是同一条消息，StreamMarkdownRenderer就不会被销毁和重建。
+            // 这可以防止流被不必要地取消，保证了渲染的连续性。
+            CompositionLocalProvider(LocalAiMessageTextDecorators provides true) {
+                key(message.timestamp) {
+                    val streamToRender = if (LocalMarkdownRenderFragment.current != null) null else rememberRevisableTextStream(overrideStream ?: message.contentStream)
+                    if (streamToRender != null) {
+                        // 对于正在流式传输的消息，使用流式渲染器
+                        // 保留上游增量块，避免显示层再次逐字符转发。
+                        StreamMarkdownChunkRenderer(
+                            markdownStream = streamToRender,
+                            textColor = themedTextColor,
+                            backgroundColor = backgroundColor,
+                            onLinkClick = rememberedOnLinkClick,
+                            xmlRenderer = xmlRenderer,
+                            nodeGrouper = nodeGrouper,
+                            enableDialogs = enableDialogs,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (waifuLayout == null) 16.dp else 0.dp),
+                            state = rendererState,
+                        )
+                    } else {
+                        // 对于已完成的静态消息，使用新的字符串渲染器以提高性能
+                        // 共享相同的state，避免重新计算nodes等状态
+                        StreamMarkdownRenderer(
+                            sections = rememberDisplayMessageSections(message),
+                            collapseCompletedProcess = collapseCompletedProcess,
+                            responseDurationMs = (message.waitDurationMs + message.outputDurationMs).coerceAtLeast(0L),
+                            showThinkingProcess = effectiveShowThinkingProcess,
+                            textColor = themedTextColor,
+                            backgroundColor = backgroundColor,
+                            onLinkClick = rememberedOnLinkClick,
+                            xmlRenderer = xmlRenderer,
+                            nodeGrouper = nodeGrouper,
+                            enableDialogs = enableDialogs,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (waifuLayout == null) 16.dp else 0.dp),
+                            state = rendererState,
+                        )
+                    }
+                }
+            }
         }
-    }
+        }
 
     }
         // 链接预览弹窗 - 仅在启用弹窗时显示

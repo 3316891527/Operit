@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedBubbleBox
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.avatarColumnWidth
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedAvatar
 import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.script.text.ThemeUserMessageText
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -209,7 +212,7 @@ fun BubbleUserMessageComposable(
     // 图片组与正文共用右边界，普通气泡布局需预留头像列及其间距。
     val mediaEndPadding = when {
         bubbleWideLayoutEnabled -> 0.dp
-        shouldShowAvatar -> avatarSize + avatarSpacing
+        shouldShowAvatar -> avatarColumnWidth(message, avatarSize) + avatarSpacing
         else -> 8.dp
     }
 
@@ -364,27 +367,29 @@ fun BubbleUserMessageComposable(
                                 Spacer(modifier = Modifier.width(avatarSpacing))
                             }
 
-                            if (!avatarUri.isNullOrEmpty()) {
-                                Image(
-                                    painter = rememberAsyncImagePainter(
-                                        model = Uri.parse(avatarUri),
-                                        imageLoader = currentAppImageLoader(),
-                                    ),
-                                    contentDescription = "User Avatar",
-                                    modifier = Modifier
-                                        .size(avatarSize).previewTarget("custom_user_avatar_uri")
-                                        .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = if (isProxySender) Icons.Default.Assistant else Icons.Default.Person,
-                                    contentDescription = "User Avatar",
-                                    modifier = Modifier
-                                        .size(avatarSize).previewTarget("custom_user_avatar_uri")
-                                        .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
-                                    tint = if (isProxySender) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                                )
+                            AdornedAvatar(message) {
+                                if (!avatarUri.isNullOrEmpty()) {
+                                    Image(
+                                        painter = rememberAsyncImagePainter(
+                                            model = Uri.parse(avatarUri),
+                                            imageLoader = currentAppImageLoader(),
+                                        ),
+                                        contentDescription = "User Avatar",
+                                        modifier = Modifier
+                                            .size(avatarSize).previewTarget("custom_user_avatar_uri")
+                                            .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (isProxySender) Icons.Default.Assistant else Icons.Default.Person,
+                                        contentDescription = "User Avatar",
+                                        modifier = Modifier
+                                            .size(avatarSize).previewTarget("custom_user_avatar_uri")
+                                            .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
+                                        tint = if (isProxySender) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
                     }
@@ -392,7 +397,7 @@ fun BubbleUserMessageComposable(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                AdornedBubbleBox(message, Modifier.fillMaxWidth()) { decorated ->
                     val maxBubbleWidth = themeScriptMessageWidth("userMessage", maxWidth)
                     val bubbleShape =
                         if (bubbleRoundedCornersEnabled) {
@@ -406,7 +411,7 @@ fun BubbleUserMessageComposable(
                             .defaultMinSize(minHeight = 44.dp)
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (decorated) Modifier else Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
                         if (voiceMessage != null && voiceFileMissing.value) {
@@ -555,7 +560,7 @@ fun BubbleUserMessageComposable(
                     }
 
                     // Message bubble
-                    BoxWithConstraints {
+                    AdornedBubbleBox(message) {
                         val maxBubbleWidth = themeScriptMessageWidth("userMessage", maxWidth) * 0.85f
                         val bubbleShape =
                             if (bubbleRoundedCornersEnabled) {
@@ -684,27 +689,29 @@ fun BubbleUserMessageComposable(
                 if (shouldShowAvatar) {
                     Spacer(modifier = Modifier.width(avatarSpacing))
                     // Avatar
-                    if (!avatarUri.isNullOrEmpty()) {
-                        Image(
-                            painter = rememberAsyncImagePainter(
-                                model = Uri.parse(avatarUri),
-                                imageLoader = currentAppImageLoader(),
-                            ),
-                            contentDescription = "User Avatar",
-                            modifier = Modifier
-                                .size(avatarSize).previewTarget("custom_user_avatar_uri")
-                                .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (isProxySender) Icons.Default.Assistant else Icons.Default.Person,
-                            contentDescription = "User Avatar",
-                            modifier = Modifier
-                                .size(avatarSize).previewTarget("custom_user_avatar_uri")
-                                .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
-                            tint = if (isProxySender) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-                        )
+                    AdornedAvatar(message) {
+                        if (!avatarUri.isNullOrEmpty()) {
+                            Image(
+                                painter = rememberAsyncImagePainter(
+                                    model = Uri.parse(avatarUri),
+                                    imageLoader = currentAppImageLoader(),
+                                ),
+                                contentDescription = "User Avatar",
+                                modifier = Modifier
+                                    .size(avatarSize).previewTarget("custom_user_avatar_uri")
+                                    .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isProxySender) Icons.Default.Assistant else Icons.Default.Person,
+                                contentDescription = "User Avatar",
+                                modifier = Modifier
+                                    .size(avatarSize).previewTarget("custom_user_avatar_uri")
+                                    .clip(themeScriptShape("userAvatar", avatarShape)).themeScriptDecoration("userAvatar", originalShape = avatarShape),
+                                tint = if (isProxySender) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }

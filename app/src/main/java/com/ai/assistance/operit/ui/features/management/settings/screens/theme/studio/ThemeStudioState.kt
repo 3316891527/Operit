@@ -274,7 +274,8 @@ internal class ThemeStudioState(
         val diagnostic = sourceDiagnostic ?: return
         val file = when (diagnostic.file) {
             "${bundle.manifest.entry} → render(context)",
-            "${bundle.manifest.entry} → message.textDecorators(context)" -> bundle.manifest.entry
+            "${bundle.manifest.entry} → message.textDecorators(context)",
+            "${bundle.manifest.entry} → message.adornments(context, msg)" -> bundle.manifest.entry
             "theme.json", "manifest.json", bundle.manifest.entry -> diagnostic.file
             else -> return
         }
