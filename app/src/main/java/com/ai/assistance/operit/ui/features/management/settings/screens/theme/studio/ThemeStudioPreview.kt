@@ -154,8 +154,8 @@ internal fun StudioChatPreview(state: ThemeStudioState) {
                     StudioPick(state, if (state.target.id == "userAvatar") "userAvatar" else "userMessage", Modifier.fillMaxWidth()) {
                         StudioNativeMessage(state, true, stringResource(R.string.studio_preview_user_message))
                     }
-                    StudioPick(state, when (state.target.id) { "assistantAvatar" -> "assistantAvatar"; "status" -> "status"; else -> "assistantMessage" }, Modifier.fillMaxWidth()) {
-                        StudioNativeMessage(state, false, stringResource(R.string.studio_preview_assistant_message))
+                    StudioPick(state, when (state.target.id) { "aiAvatar" -> "aiAvatar"; "status" -> "status"; else -> "aiMessage" }, Modifier.fillMaxWidth()) {
+                        StudioNativeMessage(state, false, stringResource(R.string.studio_preview_ai_message))
                     }
                 }
             }

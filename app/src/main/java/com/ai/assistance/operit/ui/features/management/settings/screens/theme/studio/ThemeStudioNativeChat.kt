@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.LocalAdornmentStatus
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornmentStatus
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
@@ -46,7 +48,7 @@ internal fun NativeMessageSample(
     val model = stringResource(R.string.theme_workbench_example_model)
     val message = remember(user, content, role, variants, sampleTime, model) {
         ChatMessage(
-            sender = if (user) "user" else "ai", content = content, timestamp = if (user) 1L else 2L,
+            sender = if (user) "user" else "ai", content = content, timestamp = if (user) sampleTime - 2000L else sampleTime,
             roleName = if (user) "" else role,
             modelName = if (user) "" else model,
             provider = if (user) "" else "Operit",
@@ -58,46 +60,48 @@ internal fun NativeMessageSample(
     }
     Column {
         body {
-            with(chatMessageAppearance()) {
-                if (values.requiredString(if (user) "user_chat_style" else "ai_chat_style") == "cursor") {
-                    CursorStyleChatMessage(
-                        message = message,
-                        userMessageColor = userMessageColor,
-                        aiMessageColor = aiMessageColor,
-                        userTextColor = userTextColor,
-                        aiTextColor = aiTextColor,
-                        systemMessageColor = systemMessageColor,
-                        systemTextColor = systemTextColor,
-                        thinkingBackgroundColor = thinkingBackgroundColor,
-                        thinkingTextColor = thinkingTextColor,
-                        userMessageLiquidGlassEnabled = values.requiredBoolean("cursor_user_bubble_liquid_glass"),
-                        userMessageWaterGlassEnabled = values.requiredBoolean("cursor_user_bubble_water_glass"),
-                        enableDialogs = false,
-                    )
-                } else {
-                    BubbleStyleChatMessage(
-                        message = message,
-                        userMessageColor = userMessageColor,
-                        aiMessageColor = aiMessageColor,
-                        userTextColor = userTextColor,
-                        aiTextColor = aiTextColor,
-                        systemMessageColor = systemMessageColor,
-                        systemTextColor = systemTextColor,
-                        userMessageLiquidGlassEnabled = values.requiredBoolean("bubble_user_bubble_liquid_glass"),
-                        userMessageWaterGlassEnabled = values.requiredBoolean("bubble_user_bubble_water_glass"),
-                        aiMessageLiquidGlassEnabled = values.requiredBoolean("bubble_ai_bubble_liquid_glass"),
-                        aiMessageWaterGlassEnabled = values.requiredBoolean("bubble_ai_bubble_water_glass"),
-                        userBubbleImageStyle = bubbleUserImageStyle,
-                        aiBubbleImageStyle = bubbleAiImageStyle,
-                        bubbleUserRoundedCornersEnabled = values.requiredBoolean("bubble_rounded_corners_enabled"),
-                        bubbleAiRoundedCornersEnabled = values.requiredBoolean("bubble_ai_rounded_corners_enabled"),
-                        // 与正式消息共用类型化偏好；用户气泡的历史键名不带 user 前缀。
-                        bubbleUserContentPaddingLeft = snapshot.bubbleUserContentPaddingLeft,
-                        bubbleUserContentPaddingRight = snapshot.bubbleUserContentPaddingRight,
-                        bubbleAiContentPaddingLeft = snapshot.bubbleAiContentPaddingLeft,
-                        bubbleAiContentPaddingRight = snapshot.bubbleAiContentPaddingRight,
-                        enableDialogs = false,
-                    )
+            CompositionLocalProvider(LocalAdornmentStatus provides AdornmentStatus(reply = if (user) "read" else null)) {
+                with(chatMessageAppearance()) {
+                    if (values.requiredString(if (user) "user_chat_style" else "ai_chat_style") == "cursor") {
+                        CursorStyleChatMessage(
+                            message = message,
+                            userMessageColor = userMessageColor,
+                            aiMessageColor = aiMessageColor,
+                            userTextColor = userTextColor,
+                            aiTextColor = aiTextColor,
+                            systemMessageColor = systemMessageColor,
+                            systemTextColor = systemTextColor,
+                            thinkingBackgroundColor = thinkingBackgroundColor,
+                            thinkingTextColor = thinkingTextColor,
+                            userMessageLiquidGlassEnabled = values.requiredBoolean("cursor_user_bubble_liquid_glass"),
+                            userMessageWaterGlassEnabled = values.requiredBoolean("cursor_user_bubble_water_glass"),
+                            enableDialogs = false,
+                        )
+                    } else {
+                        BubbleStyleChatMessage(
+                            message = message,
+                            userMessageColor = userMessageColor,
+                            aiMessageColor = aiMessageColor,
+                            userTextColor = userTextColor,
+                            aiTextColor = aiTextColor,
+                            systemMessageColor = systemMessageColor,
+                            systemTextColor = systemTextColor,
+                            userMessageLiquidGlassEnabled = values.requiredBoolean("bubble_user_bubble_liquid_glass"),
+                            userMessageWaterGlassEnabled = values.requiredBoolean("bubble_user_bubble_water_glass"),
+                            aiMessageLiquidGlassEnabled = values.requiredBoolean("bubble_ai_bubble_liquid_glass"),
+                            aiMessageWaterGlassEnabled = values.requiredBoolean("bubble_ai_bubble_water_glass"),
+                            userBubbleImageStyle = bubbleUserImageStyle,
+                            aiBubbleImageStyle = bubbleAiImageStyle,
+                            bubbleUserRoundedCornersEnabled = values.requiredBoolean("bubble_rounded_corners_enabled"),
+                            bubbleAiRoundedCornersEnabled = values.requiredBoolean("bubble_ai_rounded_corners_enabled"),
+                            // 与正式消息共用类型化偏好；用户气泡的历史键名不带 user 前缀。
+                            bubbleUserContentPaddingLeft = snapshot.bubbleUserContentPaddingLeft,
+                            bubbleUserContentPaddingRight = snapshot.bubbleUserContentPaddingRight,
+                            bubbleAiContentPaddingLeft = snapshot.bubbleAiContentPaddingLeft,
+                            bubbleAiContentPaddingRight = snapshot.bubbleAiContentPaddingRight,
+                            enableDialogs = false,
+                        )
+                    }
                 }
             }
         }

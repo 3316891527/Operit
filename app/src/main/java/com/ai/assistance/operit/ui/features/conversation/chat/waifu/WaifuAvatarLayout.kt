@@ -24,6 +24,7 @@ internal fun WaifuAvatarLayout(
     showAvatar: Boolean,
     avatar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    avatarColumn: Dp = avatarSize,
     reserveAvatarColumn: Boolean = true,
     processOnly: Boolean = false,
     header: @Composable () -> Unit = {},
@@ -55,7 +56,7 @@ internal fun WaifuAvatarLayout(
         modifier = modifier.fillMaxWidth(),
         content = {
             Row(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.width(avatarSize + 8.dp))
+                Spacer(Modifier.width(avatarColumn + 8.dp))
                 Box(Modifier.weight(1f)) {
                     Column {
                         header()
@@ -63,11 +64,12 @@ internal fun WaifuAvatarLayout(
                     }
                 }
             }
-            if (showAvatar) Box { avatar() }
+            if (showAvatar) Box(contentAlignment = androidx.compose.ui.Alignment.TopCenter) { avatar() }
         },
     ) { measurables, constraints ->
         val body = measurables.first().measure(constraints.copy(minHeight = 0))
-        val avatar = measurables.getOrNull(1)?.measure(Constraints.fixed(avatarSize.roundToPx(), avatarSize.roundToPx()))
+        val columnWidth = minOf(constraints.maxWidth, avatarColumn.roundToPx())
+        val avatar = measurables.getOrNull(1)?.measure(Constraints(minWidth = columnWidth, maxWidth = columnWidth))
         val avatarTop = 2.dp.roundToPx()
         // 小表情可能只有几像素高，列表必须计入头像底边，避免下一条消息覆盖头像。
         val occupiedHeight = maxOf(body.height, avatar?.let { avatarTop + it.height } ?: 0)

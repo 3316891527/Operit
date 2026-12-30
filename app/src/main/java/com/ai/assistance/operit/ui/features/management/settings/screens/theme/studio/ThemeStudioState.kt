@@ -92,7 +92,7 @@ internal class ThemeStudioState(
     var scene by mutableStateOf(StudioScene.Chat)
     var previewInputStyle by mutableStateOf(session.currentValues.requiredString("input_style"))
     var mode by mutableStateOf("light")
-    var target by mutableStateOf(ThemeStudioTargets.first { it.id == "assistantMessage" })
+    var target by mutableStateOf(ThemeStudioTargets.first { it.id == "aiMessage" })
     var property by mutableStateOf(StudioProperty.Appearance)
     var textTarget by mutableStateOf("global")
     var previewState by mutableStateOf("always")
@@ -230,7 +230,7 @@ internal class ThemeStudioState(
     }
     fun selectScene(next: StudioScene) {
         scene = next
-        if (target.scene != next) select(ThemeStudioTargets.first { it.id == when (next) { StudioScene.Chat -> "assistantMessage"; StudioScene.Components -> "settingsCard"; StudioScene.Navigation -> "navigation"; StudioScene.Pages -> "page.packages" } })
+        if (target.scene != next) select(ThemeStudioTargets.first { it.id == when (next) { StudioScene.Chat -> "aiMessage"; StudioScene.Components -> "settingsCard"; StudioScene.Navigation -> "navigation"; StudioScene.Pages -> "page.packages" } })
     }
     fun report(failure: Exception) {
         AppLogger.e("ThemeStudio", "主题工作室操作失败", failure)
@@ -276,7 +276,8 @@ internal class ThemeStudioState(
         val diagnostic = sourceDiagnostic ?: return
         val file = when (diagnostic.file) {
             "${bundle.manifest.entry} → render(context)",
-            "${bundle.manifest.entry} → message.textDecorators(context)" -> bundle.manifest.entry
+            "${bundle.manifest.entry} → message.textDecorators(context)",
+            "${bundle.manifest.entry} → message.adornments(context, msg)" -> bundle.manifest.entry
             "theme.json", "manifest.json", bundle.manifest.entry -> diagnostic.file
             else -> return
         }

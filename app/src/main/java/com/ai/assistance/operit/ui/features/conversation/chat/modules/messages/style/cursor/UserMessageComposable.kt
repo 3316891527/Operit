@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.cursor
 
+import com.ai.assistance.operit.data.theme.script.AdornmentTarget
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.MessageAnchor
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTypographyScope
 import com.ai.assistance.operit.ui.theme.script.themeScriptShape
 import com.ai.assistance.operit.ui.theme.script.themeScriptMessageFraction
@@ -231,79 +233,81 @@ fun UserMessageComposable(
 
         // Message bubble
         if (voiceMessage == null || !voiceFileMissing.value) {
-            Card(
-                modifier =
-                Modifier
-                    // 语音卡片按内容收紧后，需要单独保留用户消息的右侧归属。
-                    .then(if (voiceMessage != null) Modifier.align(Alignment.End) else Modifier)
-                    .then(
-                        if (isHiddenPlaceholder || voiceMessage != null) {
-                            Modifier.widthIn(max = themeScriptMessageWidth("userMessage", 320.dp))
-                        } else {
-                            Modifier.fillMaxWidth(themeScriptMessageFraction("userMessage"))
-                        }
-                    )
-                    .waterGlass(
-                        enabled = waterGlassEnabled,
-                        shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp)),
-                        containerColor = effectiveBackgroundColor,
-                        backgroundOpacity = backgroundOpacity,
-                        region = GlassRegion.USER_MESSAGE,
-                    )
-                    .liquidGlass(
-                        enabled = liquidGlassEnabled,
-                        shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp)),
-                        containerColor = effectiveBackgroundColor,
-                        backgroundOpacity = backgroundOpacity,
-                        enableLens = false,
-                        region = GlassRegion.USER_MESSAGE,
-                    ),
-                colors = CardDefaults.cardColors(
-                    containerColor =
-                        if (liquidGlassEnabled || waterGlassEnabled) {
-                            Color.Transparent
-                        } else {
-                            effectiveBackgroundColor
-                        },
-                ),
-                shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp))
-            ) {
-                Column(modifier = Modifier
-                    .then(if (voiceMessage == null) Modifier.fillMaxWidth() else Modifier)
-                    .themeScriptDecoration("userMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
-                    .padding(
-                        start = 16.dp,
-                        top = if (isHiddenPlaceholder) 0.dp else 16.dp,
-                        end = 16.dp,
-                        bottom = if (isHiddenPlaceholder) 0.dp else 16.dp,
-                    )) {
-                    if (isHiddenPlaceholder) {
-                        HiddenUserMessagePlaceholderContent(
-                            titleColor = effectiveTextColor,
-                            subtitleColor = effectiveTextColor.copy(alpha = 0.72f),
-                        )
-                    } else {
-                        // 用户消息标题
-                        Text(
-                            text = if (!proxySenderName.isNullOrBlank()) {
-                                "Prompt by $proxySenderName"
+            MessageAnchor(message, AdornmentTarget.UserMessage, if (voiceMessage != null) Modifier.align(Alignment.End) else Modifier) {
+                Card(
+                    modifier =
+                    Modifier
+                        // 语音卡片按内容收紧后，需要单独保留用户消息的右侧归属。
+                        .then(if (voiceMessage != null) Modifier.align(Alignment.End) else Modifier)
+                        .then(
+                            if (isHiddenPlaceholder || voiceMessage != null) {
+                                Modifier.widthIn(max = themeScriptMessageWidth("userMessage", 320.dp))
                             } else {
-                                "Prompt"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = effectiveTextColor.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(bottom = 8.dp)
+                                Modifier.fillMaxWidth(themeScriptMessageFraction("userMessage"))
+                            }
                         )
-
-                        if (voiceMessage != null) {
-                            VoiceMessagePlayer(voiceMessage.attachment.filePath, voiceMessage.durationMs,
-                                voiceMessage.waveform, voiceMessage.transcript, embedded = true, contentColor = effectiveTextColor, missingState = voiceFileMissing)
-                        } else {
-                            ThemeUserMessageText(
-                                text = textContent,
-                                color = effectiveTextColor,
-                                style = MaterialTheme.typography.bodyMedium
+                        .waterGlass(
+                            enabled = waterGlassEnabled,
+                            shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp)),
+                            containerColor = effectiveBackgroundColor,
+                            backgroundOpacity = backgroundOpacity,
+                            region = GlassRegion.USER_MESSAGE,
+                        )
+                        .liquidGlass(
+                            enabled = liquidGlassEnabled,
+                            shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp)),
+                            containerColor = effectiveBackgroundColor,
+                            backgroundOpacity = backgroundOpacity,
+                            enableLens = false,
+                            region = GlassRegion.USER_MESSAGE,
+                        ),
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            if (liquidGlassEnabled || waterGlassEnabled) {
+                                Color.Transparent
+                            } else {
+                                effectiveBackgroundColor
+                            },
+                    ),
+                    shape = themeScriptShape("userMessage", RoundedCornerShape(8.dp))
+                ) {
+                    Column(modifier = Modifier
+                        .then(if (voiceMessage == null) Modifier.fillMaxWidth() else Modifier)
+                        .themeScriptDecoration("userMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
+                        .padding(
+                            start = 16.dp,
+                            top = if (isHiddenPlaceholder) 0.dp else 16.dp,
+                            end = 16.dp,
+                            bottom = if (isHiddenPlaceholder) 0.dp else 16.dp,
+                        )) {
+                        if (isHiddenPlaceholder) {
+                            HiddenUserMessagePlaceholderContent(
+                                titleColor = effectiveTextColor,
+                                subtitleColor = effectiveTextColor.copy(alpha = 0.72f),
                             )
+                        } else {
+                            // 用户消息标题
+                            Text(
+                                text = if (!proxySenderName.isNullOrBlank()) {
+                                    "Prompt by $proxySenderName"
+                                } else {
+                                    "Prompt"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = effectiveTextColor.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+
+                            if (voiceMessage != null) {
+                                VoiceMessagePlayer(voiceMessage.attachment.filePath, voiceMessage.durationMs,
+                                    voiceMessage.waveform, voiceMessage.transcript, embedded = true, contentColor = effectiveTextColor, missingState = voiceFileMissing)
+                            } else {
+                                ThemeUserMessageText(
+                                    text = textContent,
+                                    color = effectiveTextColor,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
                 }

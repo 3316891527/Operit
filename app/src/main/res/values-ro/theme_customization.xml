@@ -125,7 +125,7 @@
     <string name="studio_popup_position_hint">Mută întregul meniu; ajustează separat spațierea interioară. Sus și jos se exclud reciproc. Resetează direcția activă la zero pentru a o debloca pe cealaltă. Mișcarea se oprește la marginea ferestrei.</string>
     <string name="studio_popup_up">Mută în sus</string>
     <string name="studio_preview">Previzualizare în timp real</string>
-    <string name="studio_preview_assistant_message">*Desigur.* “Începe cu ce contează cel mai mult și păstrează timp și pentru odihnă.”</string>
+    <string name="studio_preview_ai_message">*Desigur.* “Începe cu ce contează cel mai mult și păstrează timp și pentru odihnă.”</string>
     <string name="studio_preview_complete">Finalizat</string>
     <string name="studio_preview_input">Scrie un mesaj…</string>
     <string name="studio_preview_scene">Scena previzualizării</string>
@@ -229,8 +229,8 @@
     <string name="theme_appearance_agent">Câmpul agentului</string>
     <string name="theme_appearance_area">Componentă</string>
     <string name="theme_appearance_assets_tab">Resurse</string>
-    <string name="theme_appearance_assistant_opacity">Opacitatea fundalului mesajelor AI</string>
-    <string name="theme_appearance_assistant_style">Stilul mesajelor AI</string>
+    <string name="theme_appearance_ai_opacity">Opacitatea fundalului mesajelor AI</string>
+    <string name="theme_appearance_ai_style">Stilul mesajelor AI</string>
     <string name="theme_appearance_avatar_size">Dimensiunea avatarului</string>
     <string name="theme_appearance_background_opacity">Opacitatea decorului de fundal</string>
     <string name="theme_appearance_basic">Parametrii temei</string>
@@ -299,8 +299,8 @@
     <string name="theme_appearance_user_style">Stilul mesajelor utilizatorului</string>
     <string name="theme_appearance_visual">Editor vizual</string>
     <string name="theme_area_app_bar">Antetul aplicației și al chatului</string>
-    <string name="theme_area_assistant_avatar">Avatarul AI</string>
-    <string name="theme_area_assistant_message">Mesaje AI</string>
+    <string name="theme_area_ai_avatar">Avatarul AI</string>
+    <string name="theme_area_ai_message">Mesaje AI</string>
     <string name="theme_area_attachment_menu">Meniu pop-up pentru atașamente</string>
     <string name="theme_area_background">Fundal</string>
     <string name="theme_area_button">Butoane comune</string>

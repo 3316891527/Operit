@@ -65,7 +65,7 @@ object ThemeStyleTargets {
         "page.logcat",
         "page.markdownDemo",
         "page.speechToText",
-        "page.defaultAssistantGuide",
+        "page.defaultAiGuide",
     )
     val textRoles = setOf(
         "displayLarge",

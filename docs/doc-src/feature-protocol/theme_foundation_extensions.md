@@ -123,7 +123,7 @@
 - `page.logcat`
 - `page.markdownDemo`
 - `page.speechToText`
-- `page.defaultAssistantGuide`
+- `page.defaultAiGuide`
 
 ## 独立文字样式
 

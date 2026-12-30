@@ -16,10 +16,10 @@ internal val ThemeStudioSurfaceControls = ThemeStudioSurfaceIds.associateWith { 
         "background" -> emptySet()
         ATTACHMENT_CHIP_ID -> geometryControls + textControls + StudioSurfaceControl.MinHeight
         "statusBar" -> setOf(StudioSurfaceControl.SystemBarIcons)
-        "userAvatar", "assistantAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
+        "userAvatar", "aiAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
         "iconButton" -> geometryControls + StudioSurfaceControl.ContentColor
         "appBar", "navigation", "navigationItem" -> geometryControls + textControls
-        "userMessage", "assistantMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
+        "userMessage", "aiMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
         "composer", "input", "settingsCard", "listItem", "status", "toolCard" -> geometryControls + textControls + StudioSurfaceControl.MinHeight
         "button", "dialog" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.Elevation)
         "menu", "sheet" -> geometryControls + StudioSurfaceControl.MinHeight

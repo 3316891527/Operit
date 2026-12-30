@@ -167,10 +167,10 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 | --- | --- | --- |
 | `background` | 主界面、角色草稿预览的装饰 | 位于媒体背景上方、业务界面下方；`padding` 必须全为 0 |
 | `userMessage` | 发送方 Cursor/Bubble 消息 | 形状、填色、文字样式、装饰及宽度；已有消息分片仍逐片绘制 |
-| `assistantMessage` | 助手 Cursor/Bubble 消息 | 同上；Cursor 助手背景原有不透明度可能为 0 |
+| `aiMessage` | AI Cursor/Bubble 消息 | 同上；Cursor AI 消息背景原有不透明度可能为 0 |
 | `composer` | Classic/Agent 输入容器 | 形状、填色、描边、留白、最小高度、装饰；输入文字读取局部排版 |
 | `userAvatar` | 消息中的发送方头像 | `size`、形状与装饰；实际头像图片由原主题设置提供 |
-| `assistantAvatar` | 消息中的助手头像 | 同上；不会改变角色头像身份数据 |
+| `aiAvatar` | 消息中的 AI 头像 | 同上；不会改变角色头像身份数据 |
 | `statusBar` | 系统时间、信号和电量所在的顶部栏 | 填色、渐变、图层与背景透明度；图标仅支持跟随主题、深色或浅色，实际内容、字体与尺寸由系统控制 |
 | `appBar` | 主顶栏、聊天标题栏 | 填色、形状、内侧描边与装饰；当前聊天标题使用区域排版，控件行保留原有固定高度 |
 | `navigation` | 手机抽屉、平板侧栏的内容容器 | 容器装饰及继承它的内容样式；保留导航结构 |
@@ -235,7 +235,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 | `strokeWidth` | 数值 | `0` | `0..16 dp`；设置描边色且宽度为 0 时不画描边 |
 | `elevation` | 数值或 `null` | `null` | `0..24 dp`，由装饰阴影或原生材质接入点消费 |
 | `minHeight` | 数值 | `0` | `0..256 dp`，最小高度，不能抵消原控件的最低约束 |
-| `size` | 数值或 `null` | `null` | 仅 `userAvatar/assistantAvatar`，`16..96 dp` |
+| `size` | 数值或 `null` | `null` | 仅 `userAvatar/aiAvatar`，`16..96 dp` |
 | `messageWidth` | 数值 | `1` | 仅双方消息可为 `0.3..1`；其余区域必须保持 `1` |
 | `textStyle` | `Typography` | 默认排版 | 读取该区域排版的内容使用；与全局排版可叠加 |
 | `states` | 状态名到 `SurfaceState` 的对象 | `{}` | 颜色、描边宽度与透明度的条件覆盖 |
@@ -324,7 +324,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
       "contentColor": "#FFFFFFFF",
       "textStyle": { "stroke": { "color": "#FF225588", "width": 2 } }
     },
-    "assistantMessage": { "textStyle": { "stroke": { "width": 0 } } }
+    "aiMessage": { "textStyle": { "stroke": { "width": 0 } } }
   }
 }
 ```
@@ -486,7 +486,7 @@ JSON 使用 UTF-8，不支持注释、尾随逗号、单引号或 `undefined`。
 - 填色自身的 ARGB alpha 只改变填色，不会顺带隐藏图层
 - 图层 `opacity` 乘以该入口原有背景不透明度；`background` 使用 `background_image_opacity`
 - Surface `opacity` 是部件制作透明度，状态 `opacity` 再与之相乘；原生适配器处理部件与内容合成
-- 区域原有背景不透明度为 0 时，装饰也不可见；Cursor 助手背景原有值尤其需要检查
+- 区域原有背景不透明度为 0 时，装饰也不可见；Cursor AI 消息背景原有值尤其需要检查
 
 做透明图片边框时，把 `fillColor` 设为 `#00000000`，保留大于 0 的区域背景不透明度，再绑定图层。非零 `blur` 在低于 Android 12 的设备上会明确校验失败；该模糊作用于装饰层自身，不是读取页面后景的玻璃材质。
 
@@ -765,7 +765,7 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 工作室命令使用原有 `operit_editor` 入口。先执行 `{"args":["help","theme_studio"]}`，只以当前安装包实际返回的动作与权限为准。动作正文是一段完整 JSON 字符串，不能按空格拆开。查询消息气泡形状的可用字段：
 
 ```json
-{"args":["theme_studio","inspect","{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"]}
+{"args":["theme_studio","inspect","{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"aiMessage\",\"shape\"]}"]}
 ```
 
 `inspect` 查询安装包的契约与能力，不读取聊天正文，不修改现用主题。`targets` 中的样式目标不代表角色身份。`settings` 只列出脚本可读的键和类型，不披露具体值。`theme.json` 对应脚本清单的 `appearance`，不是主题分享包的外层清单。
@@ -780,7 +780,7 @@ QuickJS 计算预算和 Android 绘制成本分别受约束。即使没有超过
 
 用 `validate` 指定 `level: syntax` 可单独检查某个文件，`static` 检查工程并编译脚本但不执行，`full` 默认实际求值浅色和深色。检查命令执行成功还要查看 `valid`。`batch_edit` 的 `check: full` 在提交前执行同样的检查。`resolve` 指定 `mode` 和可选的 `path`，对比 `base`、`mode_input` 和 `resolved`，区分模式覆盖与脚本改写。
 
-前台宿主可用时用 `inspect` 的 `scenes` 查询可取景的样例、焦点、状态与菜单。`preview` 使用独立 Compose 样例，默认浅色与深色；`compare_to` 指定历史版本，按 `frames[].side` 区分 `before` 和 `after`。例如选择 `scene: chat`、`focus: assistantMessage`、`crop: focus` 可只看助手气泡区域。`time_ms` 按每个 GIF 自身时长循环定帧，不代表连续播放。`pages` 目前仅开放 `page.aiChat`。窗口玻璃与外部背景不在样例中。退到后台、页面不支持或版本已变化时不交付旧图。
+前台宿主可用时用 `inspect` 的 `scenes` 查询可取景的样例、焦点、状态与菜单。`preview` 使用独立 Compose 样例，默认浅色与深色；`compare_to` 指定历史版本，按 `frames[].side` 区分 `before` 和 `after`。例如选择 `scene: chat`、`focus: aiMessage`、`crop: focus` 可只看助手气泡区域。`time_ms` 按每个 GIF 自身时长循环定帧，不代表连续播放。`pages` 目前仅开放 `page.aiChat`。窗口玻璃与外部背景不在样例中。退到后台、页面不支持或版本已变化时不交付旧图。
 
 #### 原件、保存与角色写回
 

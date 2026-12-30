@@ -36,14 +36,14 @@ internal data class StudioScene(
     val crop: Boolean, val time: Int, val edge: Int,
 ) {
     companion object {
-        val chatTargets = setOf("userMessage", "assistantMessage", "composer", "statusBar")
+        val chatTargets = setOf("userMessage", "aiMessage", "composer", "statusBar")
         val targets = mapOf(
             "chat" to chatTargets, "pages" to chatTargets,
             "components" to setOf("settingsCard", "listItem", "toolCard", "button", "statusBar"),
             "navigation" to setOf("navigation", "statusBar"),
         )
         val states = mapOf("button" to setOf("disabled"), "composer" to setOf("processing", "filled"),
-            "assistantMessage" to setOf("expanded"))
+            "aiMessage" to setOf("expanded"))
         val pages = setOf("page.aiChat")
         fun describe(id: String) = buildJsonObject {
             put("id", id); put("kind", "scene"); put("focus", targets.getValue(id).strings())

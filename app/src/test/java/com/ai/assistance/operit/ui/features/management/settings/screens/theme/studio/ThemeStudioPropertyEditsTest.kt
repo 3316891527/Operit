@@ -80,18 +80,18 @@ class ThemeStudioPropertyEditsTest {
         val project = ThemeScriptAppearance(
             apiVersion = 1,
             modes = mapOf(
-                "light" to ThemeAppearanceMode(surfaces = mapOf("assistantMessage" to light)),
-                "dark" to ThemeAppearanceMode(surfaces = mapOf("assistantMessage" to dark)),
+                "light" to ThemeAppearanceMode(surfaces = mapOf("aiMessage" to light)),
+                "dark" to ThemeAppearanceMode(surfaces = mapOf("aiMessage" to dark)),
             ),
         )
         val edited = project.copy(modes = project.modes + (
             "light" to project.modes.getValue("light").copy(surfaces = mapOf(
-                "assistantMessage" to light.withStudioColor("strokeColor", "#FF123456"),
+                "aiMessage" to light.withStudioColor("strokeColor", "#FF123456"),
             ))
         ))
         val restored = Json.decodeFromString<ThemeScriptAppearance>(Json.encodeToString(edited))
-        assertEquals(dark, restored.forMode("dark").surfaces.getValue("assistantMessage"))
-        val restoredLight = restored.forMode("light").surfaces.getValue("assistantMessage")
+        assertEquals(dark, restored.forMode("dark").surfaces.getValue("aiMessage"))
+        val restoredLight = restored.forMode("light").surfaces.getValue("aiMessage")
         assertEquals(light.padding, restoredLight.padding)
         assertEquals(light.messageWidth, restoredLight.messageWidth, 0f)
         assertEquals(1f, restoredLight.strokeWidth, 0f)

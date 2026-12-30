@@ -50,11 +50,11 @@ internal data class StudioTarget(
         "palette" -> Icons.Default.Palette
         "background" -> Icons.Default.Image
         "userMessage" -> Icons.Default.ChatBubbleOutline
-        "assistantMessage" -> Icons.Default.ChatBubble
+        "aiMessage" -> Icons.Default.ChatBubble
         "composer" -> Icons.Default.Keyboard
         ATTACHMENT_CHIP_ID -> Icons.Default.Description
         "userAvatar" -> Icons.Default.Person
-        "assistantAvatar" -> Icons.Default.SmartToy
+        "aiAvatar" -> Icons.Default.SmartToy
         "statusBar" -> Icons.Default.Smartphone
         "appBar" -> Icons.Default.ViewComfy
         "navigation" -> Icons.AutoMirrored.Filled.ViewSidebar
@@ -103,7 +103,7 @@ internal val ThemeStudioTargets: List<StudioTarget> = buildList {
     ThemeStudioSurfaceIds.forEach { id ->
         val group = if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) StudioGroup.Global else if (id in ThemeScriptContract.actionButtonIds) StudioGroup.Buttons else when (id) {
             "background" -> StudioGroup.Global
-            "userMessage", "assistantMessage", "userAvatar", "assistantAvatar", "status", "toolCard" -> StudioGroup.Messages
+            "userMessage", "aiMessage", "userAvatar", "aiAvatar", "status", "toolCard" -> StudioGroup.Messages
             "composer", "input", ATTACHMENT_CHIP_ID -> StudioGroup.Input
             "statusBar", "appBar", "navigation", "navigationItem" -> StudioGroup.Navigation
             "button", "iconButton" -> StudioGroup.Buttons
