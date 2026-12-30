@@ -76,7 +76,7 @@ fun AiMessageComposable(
 ) {
     val slice = LocalChatMessageSlice.current
     val waifuLayout = com.ai.assistance.operit.ui.features.conversation.chat.waifu.LocalWaifuMessageLayout.current
-    val themedTextColor = themeScriptContentColor("assistantMessage", textColor)
+    val themedTextColor = themeScriptContentColor("aiMessage", textColor)
     val context = LocalContext.current
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }
     val themeSnapshot = LocalThemePreferenceSnapshot.current
@@ -84,7 +84,7 @@ fun AiMessageComposable(
     val backgroundOpacity = themeSnapshot.values
         .float(ThemeTransparencyPreferences.CURSOR_AI)?.coerceIn(0f, 1f)
     val messageDecorationOpacity = backgroundOpacity ?: 0f
-    val containerBackground = themeScriptFill("assistantMessage", backgroundColor, messageDecorationOpacity)
+    val containerBackground = themeScriptFill("aiMessage", backgroundColor, messageDecorationOpacity)
     val showThinkingProcess = themeSnapshot.showThinkingProcess
     val showStatusTags = themeSnapshot.showStatusTags
     val effectiveShowThinkingProcess = if (forceShowThinkingProcess) true else showThinkingProcess
@@ -149,15 +149,15 @@ fun AiMessageComposable(
         }
     }
 
-    ThemeTypographyScope("assistantMessage") {
+    ThemeTypographyScope("aiMessage") {
     ProvideAiMarkdownTextLayoutSettings {
         MessageAnchor(message, AdornmentTarget.AiMessage) {
             Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth(themeScriptMessageFraction("assistantMessage"))
-                        .background(containerBackground, themeScriptShape("assistantMessage", RoundedCornerShape(8.dp)))
-                        .themeScriptDecoration("assistantMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
+                        .fillMaxWidth(themeScriptMessageFraction("aiMessage"))
+                        .background(containerBackground, themeScriptShape("aiMessage", RoundedCornerShape(8.dp)))
+                        .themeScriptDecoration("aiMessage", messageDecorationOpacity, drawFill = false, originalShape = RoundedCornerShape(8.dp))
                         .padding(top = if (slice?.first != false) 2.dp else 0.dp, bottom = if (slice?.last != false) 2.dp else 0.dp)
                         .onSizeChanged { size ->
                             heightMemory?.updateMeasured(message.timestamp, size.height)

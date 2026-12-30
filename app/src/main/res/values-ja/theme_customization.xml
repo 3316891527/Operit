@@ -125,7 +125,7 @@
     <string name="studio_popup_position_hint">メニュー全体を移動します。内側の余白は別に調整してください。上下の移動は同時に設定できません。使用中の方向を 0 に戻すと反対方向を設定できます。ウィンドウの端では移動が止まります。</string>
     <string name="studio_popup_up">上に移動</string>
     <string name="studio_preview">リアルタイムプレビュー</string>
-    <string name="studio_preview_assistant_message">*もちろん。* “まず一番大切なことを済ませて、休む時間も取っておこう。”</string>
+    <string name="studio_preview_ai_message">*もちろん。* “まず一番大切なことを済ませて、休む時間も取っておこう。”</string>
     <string name="studio_preview_complete">完了</string>
     <string name="studio_preview_input">メッセージを入力…</string>
     <string name="studio_preview_scene">プレビューする場面</string>
@@ -229,8 +229,8 @@
     <string name="theme_appearance_agent">エージェント入力欄</string>
     <string name="theme_appearance_area">コンポーネント</string>
     <string name="theme_appearance_assets_tab">素材</string>
-    <string name="theme_appearance_assistant_opacity">AI メッセージ背景の不透明度</string>
-    <string name="theme_appearance_assistant_style">AI メッセージのスタイル</string>
+    <string name="theme_appearance_ai_opacity">AI メッセージ背景の不透明度</string>
+    <string name="theme_appearance_ai_style">AI メッセージのスタイル</string>
     <string name="theme_appearance_avatar_size">アバターのサイズ</string>
     <string name="theme_appearance_background_opacity">背景装飾の不透明度</string>
     <string name="theme_appearance_basic">テーマのパラメーター</string>
@@ -299,8 +299,8 @@
     <string name="theme_appearance_user_style">ユーザーメッセージのスタイル</string>
     <string name="theme_appearance_visual">ビジュアルエディター</string>
     <string name="theme_area_app_bar">アプリとチャットのヘッダー</string>
-    <string name="theme_area_assistant_avatar">AI のアバター</string>
-    <string name="theme_area_assistant_message">AI メッセージ</string>
+    <string name="theme_area_ai_avatar">AI のアバター</string>
+    <string name="theme_area_ai_message">AI メッセージ</string>
     <string name="theme_area_attachment_menu">添付ファイルのポップアップ</string>
     <string name="theme_area_background">背景</string>
     <string name="theme_area_button">共通ボタン</string>

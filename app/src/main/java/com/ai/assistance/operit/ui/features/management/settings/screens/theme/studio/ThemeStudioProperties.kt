@@ -261,7 +261,7 @@ private fun StudioTextProperties(state: ThemeStudioState, onColor: (String, Stri
 @Composable
 private fun StudioSurfaceProperties(state: ThemeStudioState, onColor: (String, String, String?) -> Unit, onFont: () -> Unit) {
     val target = state.target
-    val message = target.id in setOf("userMessage", "assistantMessage")
+    val message = target.id in setOf("userMessage", "aiMessage")
     if (target.supports(StudioSurfaceControl.SystemBarIcons)) StudioStatusBarIconProperties(state)
     if (target.id == "input") StudioSection(stringResource(R.string.studio_input_placeholder)) {
         val light = state.surface(forMode = "light").placeholder
@@ -315,8 +315,8 @@ private fun StudioSurfaceAppearance(state: ThemeStudioState, onColor: (String, S
     StudioSection(stringResource(R.string.studio_colors)) {
         StudioColorHead()
         StudioColorRow(state, stringResource(surfaceColorLabel(target, "fillColor")), "fillColor", onColor)
-        if (target.id in setOf("userMessage", "assistantMessage")) StudioHint(stringResource(R.string.studio_message_color_hint))
-        if (target.id in setOf("userAvatar", "assistantAvatar")) StudioHint(stringResource(R.string.studio_avatar_fill_hint))
+        if (target.id in setOf("userMessage", "aiMessage")) StudioHint(stringResource(R.string.studio_message_color_hint))
+        if (target.id in setOf("userAvatar", "aiAvatar")) StudioHint(stringResource(R.string.studio_avatar_fill_hint))
         StudioSlider(state, stringResource(R.string.studio_opacity), s.opacity, 0f..1f) { value -> state.updateSurface { it.copy(opacity = value) } }
     }
     if (target.isBackground) StudioBackgroundBlurProperties(state)
@@ -381,8 +381,8 @@ private fun StudioAdvancedGradient(state: ThemeStudioState) {
 
 /** 标题对应实际绘制对象，消息背景和正文不再共用含糊的颜色名称。 */
 private fun surfaceColorLabel(target: StudioTarget, field: String): Int = when (field) {
-    "fillColor" -> if (target.id in setOf("userMessage", "assistantMessage")) R.string.studio_message_background_color else R.string.studio_fill_color
-    "contentColor" -> if (target.id in setOf("userMessage", "assistantMessage")) R.string.studio_message_text_color else R.string.studio_content_color
+    "fillColor" -> if (target.id in setOf("userMessage", "aiMessage")) R.string.studio_message_background_color else R.string.studio_fill_color
+    "contentColor" -> if (target.id in setOf("userMessage", "aiMessage")) R.string.studio_message_text_color else R.string.studio_content_color
     "strokeColor" -> R.string.studio_stroke_color
     "textColor" -> R.string.studio_text_color
     else -> error("Unknown color field: $field")

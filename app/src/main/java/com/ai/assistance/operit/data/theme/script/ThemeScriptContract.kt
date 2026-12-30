@@ -27,7 +27,7 @@ object ThemeScriptContract {
     // 旧余额页面保留样式读取及背景字段校验，不再对应运行时页面。
     private val pageBackgroundIds = ThemeStyleTargets.pageIds + setOf("page.tokenConfig")
     val surfaceIds = setOf(
-        "background", "userMessage", "assistantMessage", "composer", "userAvatar", "assistantAvatar",
+        "background", "userMessage", "aiMessage", "composer", "userAvatar", "aiAvatar",
         "statusBar", "appBar", "navigation", "navigationItem", "button", "iconButton", "input",
         "settingsCard", "dialog", "sheet", "menu", "listItem", "status", "toolCard",
     ) + popupSurfaceIds + actionButtonIds + pageBackgroundIds
@@ -131,8 +131,8 @@ object ThemeScriptContract {
             surface.fillGradient?.let { validateGradient(it, p + "fillGradient") }
             ensure(p + "fillGradient", surface.fillGradient == null || surface.fillColor == null, "fillColor and fillGradient are mutually exclusive")
             ensure(p + "backgroundBlur", surface.backgroundBlur == 0f || id == "background" || id in pageBackgroundIds, "Background blur requires a global or page background")
-            ensure(p + "size", surface.size == null || id in setOf("userAvatar", "assistantAvatar"), "Size belongs to userAvatar or assistantAvatar")
-            ensure(p + "messageWidth", id in setOf("userMessage", "assistantMessage") || surface.messageWidth == 1f, "Width fraction belongs to messages")
+            ensure(p + "size", surface.size == null || id in setOf("userAvatar", "aiAvatar"), "Size belongs to userAvatar or aiAvatar")
+            ensure(p + "messageWidth", id in setOf("userMessage", "aiMessage") || surface.messageWidth == 1f, "Width fraction belongs to messages")
             if (id !in popupSurfaceIds && surface.popupOffset != ThemeScriptPopupOffset()) {
                 throw ThemeContractException(p + "popupOffset", "Position offset belongs to chat popup menus: ${popupSurfaceIds.joinToString()}")
             }

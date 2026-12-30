@@ -14,10 +14,10 @@ internal val ThemeStudioSurfaceControls = ThemeStudioSurfaceIds.associateWith { 
     if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) emptySet() else if (id in ThemeScriptContract.actionButtonIds) geometryControls + StudioSurfaceControl.ContentColor else when (id) {
         "background" -> emptySet()
         "statusBar" -> setOf(StudioSurfaceControl.SystemBarIcons)
-        "userAvatar", "assistantAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
+        "userAvatar", "aiAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
         "iconButton" -> geometryControls + StudioSurfaceControl.ContentColor
         "appBar", "navigation", "navigationItem" -> geometryControls + textControls
-        "userMessage", "assistantMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
+        "userMessage", "aiMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
         "composer", "input", "settingsCard", "listItem", "status", "toolCard" -> geometryControls + textControls + StudioSurfaceControl.MinHeight
         "button", "dialog" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.Elevation)
         "menu", "sheet" -> geometryControls + StudioSurfaceControl.MinHeight

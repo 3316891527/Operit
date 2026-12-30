@@ -66,5 +66,5 @@ internal val Screen.themePageId: String
         is Screen.Logcat -> "page.logcat"
         is Screen.MarkdownDemo -> "page.markdownDemo"
         is Screen.SpeechToText -> "page.speechToText"
-        is Screen.DefaultAssistantGuide -> "page.defaultAssistantGuide"
+        is Screen.DefaultAssistantGuide -> "page.defaultAiGuide"
     }

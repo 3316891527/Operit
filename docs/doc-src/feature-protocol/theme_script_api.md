@@ -44,8 +44,8 @@ tsc --strict --target ES2020 --module commonjs --outDir dist plugins/examples/th
 ## 已接入的原生区域
 
 - `background`：主界面与草稿预览的装饰，位于媒体背景上方、业务界面下方；声明填色或图层后普通内容承载面透明，工作区保持独立实色底面
-- `userMessage`、`assistantMessage`：双方 Cursor/Bubble 消息正文、宽度比例、文字样式和原生容器形状；包括现有宽窄布局和图片气泡路径。已有消息分片仍逐片绘制
-- `userAvatar`、`assistantAvatar`：消息头像尺寸、外形和装饰；不修改头像身份数据
+- `userMessage`、`aiMessage`：双方 Cursor/Bubble 消息正文、宽度比例、文字样式和原生容器形状；包括现有宽窄布局和图片气泡路径。已有消息分片仍逐片绘制
+- `userAvatar`、`aiAvatar`：消息头像尺寸、外形和装饰；不修改头像身份数据
 - `composer`：Classic/Agent 输入容器，支持形状、填色、描边、尺寸、留白、图层和字体
 - `input`：Classic/Agent 真实输入外框的填色、形状、描边、留白与局部排版；其他业务表单与工作室自身表单不自动接入该部件
 - `statusBar`：手机时间、信号和电量所在的系统顶部栏；支持背景填色、渐变、图层及背景透明度，图标只支持跟随主题、深色或浅色。实际内容、字体和尺寸由系统控制，与消息 `status` 独立
@@ -202,7 +202,7 @@ module.exports = {
 ### 锚点、间距与样式
 
 - 同步返回最多 12 个根节点的数组。每个根节点必填 `id`、`type`、`target` 和 `position`。独立的 `type: "text"` 与嵌入容器的文字都需要 `text`。`id` 标识模板而非聊天记录，数组内唯一，以英文字母开头，仅含英文、数字、下划线和连字符，最多 64 个字符
-- `userAvatar`、`aiAvatar` 支持 `top`、`bottom`；`userMessage`、`aiMessage` 还支持 `innerSide`、`outerSide`。旧外观区域仍叫 `assistantMessage`、`assistantAvatar`。头像未显示时不创建头像，也不为它留位置
+- `userAvatar`、`aiAvatar` 支持 `top`、`bottom`；`userMessage`、`aiMessage` 还支持 `innerSide`、`outerSide`。这四个 `target` 与 `surfaces` 的区域名一致。头像未显示时不创建头像，也不为它留位置
 - 两侧都在气泡外。普通从左到右的布局中，`innerSide` 在用户气泡左侧、AI 气泡右侧，`outerSide` 正好相反。左右随布局方向镜像。两侧 `alignment` 可用 `top`、`center`、`bottom`，上下方可用 `start`、`center`、`end`，默认均为 `center`
 - `gap` 预留 0–32 dp，`offset: { x, y }` 各为 −24 至 24 dp，默认都是 0。正 x 向右、正 y 向下。局部偏移受可用空间限制，不是屏幕坐标。多个同侧组件按声明顺序排列，文字空间不足时单行省略；分片消息顶部跟首个气泡片段，底部和侧面跟末个气泡片段
 - 文字的 `style` 可选。`fontSize` 为 6–32 sp，默认 11；`weight` 为 1–1000 的整数，默认 400；`letterSpacing` 为 −2 至 8 sp，默认 0；`fontStyle` 为 `normal` 或 `italic`。`color` 用 `#RRGGBB` 或 `#AARRGGBB`，默认取主题次级前景色；`opacity` 为 0–1，默认 1

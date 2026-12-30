@@ -785,7 +785,7 @@ private fun MessageItem(
                 } else null,
             // 消息继续按原身份懒加载，主题外壳在独立卡片两侧分别闭合。
             LocalThemeSurfaceFragments provides (LocalThemeSurfaceFragments.current +
-                ("assistantMessage" to ThemeSurfaceFragment(messageSlice?.shellFirst != false, messageSlice?.shellLast != false))),
+                ("aiMessage" to ThemeSurfaceFragment(messageSlice?.shellFirst != false, messageSlice?.shellLast != false))),
             LocalAdornmentStatus provides adornmentStatus?.takeUnless {
                 isHidden || isHiddenUserMessage || message.isVariantPreview || !isActionable
             },
@@ -1353,7 +1353,7 @@ private fun MessageItem(
             MessageCopyPreviewBottomSheet(
                 content = previewContent,
                 clipboardScope = coroutineScope,
-                surfaceId = if (message.sender == "user") "userMessage" else "assistantMessage",
+                surfaceId = if (message.sender == "user") "userMessage" else "aiMessage",
                 onDismiss = { copyPreviewContent = null }
             )
         }

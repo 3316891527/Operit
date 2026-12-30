@@ -195,9 +195,9 @@ private fun SyntheticChat(input: StudioFrameInput) {
                 NativeMessageSample(true, stringResource(R.string.studio_preview_user_message), "Operit",
                     body = { content -> Box(Modifier.captureTarget("userMessage")) { content() } })
                 Spacer(Modifier.height(5.dp))
-                NativeMessageSample(false, stringResource(R.string.studio_preview_assistant_message), "Operit",
+                NativeMessageSample(false, stringResource(R.string.studio_preview_ai_message), "Operit",
                     expanded = options?.state == "expanded",
-                    body = { content -> Box(Modifier.captureTarget("assistantMessage")) { content() } })
+                    body = { content -> Box(Modifier.captureTarget("aiMessage")) { content() } })
             }
             val text = if (options?.state == "filled") stringResource(R.string.studio_preview_user_message) else ""
             NativeInputSample(TextFieldValue(text), options?.state == "processing") { content ->

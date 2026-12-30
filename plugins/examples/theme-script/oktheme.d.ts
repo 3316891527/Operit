@@ -1,6 +1,6 @@
 /** Android 原生主题外观协议；apiVersion 仅用于机器校验。 */
-export type SurfaceId = "background" | "userMessage" | "assistantMessage" | "composer" |
-    "userAvatar" | "assistantAvatar" | "statusBar" | "appBar" | "navigation" | "navigationItem" |
+export type SurfaceId = "background" | "userMessage" | "aiMessage" | "composer" |
+    "userAvatar" | "aiAvatar" | "statusBar" | "appBar" | "navigation" | "navigationItem" |
     "button" | "iconButton" | "input" | "settingsCard" | "dialog" | "sheet" | "menu" |
     "listItem" | "status" | "toolCard" | "attachmentMenu" | "modelMenu" | "chatSettingsMenu" | ActionButtonId | PageId;
 export type IconId = "composer.settings" | "composer.attachment" | "composer.microphone" |
@@ -378,7 +378,7 @@ export type PageId =
     | "page.logcat"
     | "page.markdownDemo"
     | "page.speechToText"
-    | "page.defaultAssistantGuide";
+    | "page.defaultAiGuide";
 
 export type TextTarget =
     "displayLarge"

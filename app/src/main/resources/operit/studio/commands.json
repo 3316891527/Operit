@@ -18,7 +18,7 @@
         "args": [
           "theme_studio",
           "inspect",
-          "{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"
+          "{\"topic\":\"fields\",\"file\":\"theme.json\",\"path\":[\"surfaces\",\"aiMessage\",\"shape\"]}"
         ]
       }
     },
@@ -187,7 +187,7 @@
         "args": [
           "theme_studio",
           "source_read",
-          "{\"project_id\":\"P1\",\"file\":\"theme.json\",\"view\":\"value\",\"path\":[\"surfaces\",\"assistantMessage\"]}"
+          "{\"project_id\":\"P1\",\"file\":\"theme.json\",\"view\":\"value\",\"path\":[\"surfaces\",\"aiMessage\"]}"
         ]
       }
     },
@@ -213,7 +213,7 @@
         "args": [
           "theme_studio",
           "source_patch",
-          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-16\",\"file\":\"theme.json\",\"edits\":[{\"op\":\"set\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\",\"radius\"],\"value\":24}]}"
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"request_id\":\"req-16\",\"file\":\"theme.json\",\"edits\":[{\"op\":\"set\",\"path\":[\"surfaces\",\"aiMessage\",\"shape\",\"radius\"],\"value\":24}]}"
         ]
       }
     },
@@ -369,7 +369,7 @@
         "args": [
           "theme_studio",
           "resolve",
-          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"mode\":\"dark\",\"path\":[\"surfaces\",\"assistantMessage\",\"shape\"]}"
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"mode\":\"dark\",\"path\":[\"surfaces\",\"aiMessage\",\"shape\"]}"
         ]
       }
     },
@@ -382,7 +382,7 @@
         "args": [
           "theme_studio",
           "preview",
-          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"scene\":\"chat\",\"modes\":[\"light\",\"dark\"],\"input_style\":\"agent\",\"focus\":\"assistantMessage\",\"compare_to\":\"R0\",\"delivery\":\"both\"}"
+          "{\"project_id\":\"P1\",\"expected_revision\":\"R1\",\"scene\":\"chat\",\"modes\":[\"light\",\"dark\"],\"input_style\":\"agent\",\"focus\":\"aiMessage\",\"compare_to\":\"R0\",\"delivery\":\"both\"}"
         ]
       }
     },

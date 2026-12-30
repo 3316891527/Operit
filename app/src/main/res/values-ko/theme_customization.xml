@@ -125,7 +125,7 @@
     <string name="studio_popup_position_hint">메뉴 전체를 이동합니다. 콘텐츠 여백은 별도로 조정하세요. 위아래 이동은 동시에 설정할 수 없습니다. 현재 방향을 0으로 되돌리면 반대 방향을 설정할 수 있습니다. 창 가장자리에서 이동이 멈춥니다.</string>
     <string name="studio_popup_up">위로 이동</string>
     <string name="studio_preview">실시간 미리보기</string>
-    <string name="studio_preview_assistant_message">*물론이죠.* “가장 중요한 일부터 시작하고 쉴 시간도 남겨 두세요.”</string>
+    <string name="studio_preview_ai_message">*물론이죠.* “가장 중요한 일부터 시작하고 쉴 시간도 남겨 두세요.”</string>
     <string name="studio_preview_complete">완료</string>
     <string name="studio_preview_input">메시지 입력…</string>
     <string name="studio_preview_scene">미리보기 장면</string>
@@ -229,8 +229,8 @@
     <string name="theme_appearance_agent">에이전트 입력란</string>
     <string name="theme_appearance_area">구성요소</string>
     <string name="theme_appearance_assets_tab">에셋</string>
-    <string name="theme_appearance_assistant_opacity">AI 메시지 배경 불투명도</string>
-    <string name="theme_appearance_assistant_style">AI 메시지 스타일</string>
+    <string name="theme_appearance_ai_opacity">AI 메시지 배경 불투명도</string>
+    <string name="theme_appearance_ai_style">AI 메시지 스타일</string>
     <string name="theme_appearance_avatar_size">아바타 크기</string>
     <string name="theme_appearance_background_opacity">배경 장식 불투명도</string>
     <string name="theme_appearance_basic">테마 매개변수</string>
@@ -299,8 +299,8 @@
     <string name="theme_appearance_user_style">사용자 메시지 스타일</string>
     <string name="theme_appearance_visual">시각적 편집기</string>
     <string name="theme_area_app_bar">앱 및 채팅 헤더</string>
-    <string name="theme_area_assistant_avatar">AI 아바타</string>
-    <string name="theme_area_assistant_message">AI 메시지</string>
+    <string name="theme_area_ai_avatar">AI 아바타</string>
+    <string name="theme_area_ai_message">AI 메시지</string>
     <string name="theme_area_attachment_menu">첨부파일 팝업 메뉴</string>
     <string name="theme_area_background">배경</string>
     <string name="theme_area_button">공통 버튼</string>

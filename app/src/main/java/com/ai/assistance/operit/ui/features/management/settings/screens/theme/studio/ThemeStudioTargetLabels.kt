@@ -69,7 +69,7 @@ internal fun studioPageLabel(id: String): String = stringResource(when (id) {
     "page.logcat" -> R.string.studio_page_logcat
     "page.markdownDemo" -> R.string.studio_page_markdowndemo
     "page.speechToText" -> R.string.studio_page_speechtotext
-    "page.defaultAssistantGuide" -> R.string.studio_page_defaultassistantguide
+    "page.defaultAiGuide" -> R.string.studio_page_defaultaiguide
     else -> error("Unknown page background: $id")
 })
 
