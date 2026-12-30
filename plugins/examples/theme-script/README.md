@@ -17,6 +17,7 @@
 | [foundation.js](foundation.js) | 页面渐变与独立文字样式，可作为 JS 入口导入 |
 | [interaction.ts](interaction.ts) | 原生状态过渡与涟漪，外部编译为 CommonJS JS |
 | [viewport.js](viewport.js) | 读取实际可用宽高 dp、宽度分类、density 和系统 fontScale，空输入框显示实测值 |
+| [message-adornment-layout.js](message-adornment-layout.js) | 星轨：行列容器、徽章、矢量路径、空心圆与随内容宽高变化的分割线 |
 | [message-adornments.js](message-adornments.js) | 在消息两侧和头像下展示时间、回复状态、输入状态与统计 |
 | [message-text-decorators.js](message-text-decorators.js) | 为聊天预览中的引号台词和 Markdown 旁白设置浅深色样式 |
 | [capabilities.js](capabilities.js) | 页面渐变、独立发送按钮、输入提示和语义文字的组合示例 |

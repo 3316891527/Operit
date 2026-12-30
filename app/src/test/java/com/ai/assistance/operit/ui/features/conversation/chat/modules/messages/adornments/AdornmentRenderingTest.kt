@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments
 
+import com.ai.assistance.operit.data.theme.script.AdornmentText
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
@@ -13,7 +14,7 @@ import org.junit.Test
 class AdornmentRenderingTest {
     private fun label(parts: String, target: String = "aiMessage") = ThemeMessageAdornments.decode(
         """[{"id":"label","target":"$target","type":"text","position":"bottom","text":[$parts]}]""",
-    ).nodes.single()
+    ).nodes.single().content as AdornmentText
 
     private val first = ChatMessage("user", timestamp = 1_000, sentAt = 2_000)
     private val second = ChatMessage(

@@ -53,7 +53,9 @@ internal sealed interface ThemeScriptState {
         val images: Map<String, ThemeScriptImage>,
         val textDecorators: ThemeTextDecorators,
         val adornments: ThemeMessageAdornments = ThemeMessageAdornments.Empty,
-    ) : ThemeScriptState
+    ) : ThemeScriptState {
+        val adornmentPaths = adornments.preparePaths()
+    }
     data class Failed(
         val message: String,
         val diagnostic: com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic? = null,
@@ -106,8 +108,12 @@ fun ThemeScriptHost(
                 colors = themeColorTokens(applyThemePalette(colors, base.palette, dark)),
             ))
             ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
+            // 把路径解析留在后台线程，长路径不会在滚动或切换状态时重新创建。
+            val ready = withContext(Dispatchers.Default) {
+                ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
+            }
             ensureActive()
-            state = ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
+            state = ready
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

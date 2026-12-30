@@ -228,16 +228,62 @@ export interface MessageBindings {
     aiState(values: Partial<Record<AiActivity, MessageLabel>>): MessageBinding;
     replyState(values: Partial<Record<"sent" | "read", MessageLabel>>): MessageBinding;
 }
-/** 位置相对于消息或头像。两侧均在气泡之外；innerSide 朝聊天中央，outerSide 朝头像或边缘。 */
-export type MessageAdornment = {
-    id: string;
+/** 根节点有锚点，子节点只参与父容器布局。同级 id 唯一。 */
+export interface AdornmentText {
     type: "text";
     text: MessageLabel;
+    style?: { fontSize?: number; weight?: number; letterSpacing?: number; fontStyle?: "normal" | "italic"; color?: Color; opacity?: number };
+}
+interface AdornmentStroke {
+    strokeColor?: Color;
+    strokeWidth?: number;
+    opacity?: number;
+}
+export type AdornmentContainerStyle = AdornmentStroke & { radius?: number } & (
+    { fillColor?: Color; fillGradient?: never } | { fillGradient: Gradient; fillColor?: never }
+);
+export type AdornmentShapeStyle = AdornmentStroke & (
+    { color?: Color; gradient?: never } | { gradient: Gradient; color?: never }
+);
+export interface AdornmentContainer {
+    spacing?: number;
+    padding?: Insets;
+    style?: AdornmentContainerStyle;
+}
+export interface AdornmentRow extends AdornmentContainer {
+    type: "row";
+    alignItems?: "top" | "center" | "bottom";
+    children: readonly AdornmentChild<"row">[];
+}
+export interface AdornmentColumn extends AdornmentContainer {
+    type: "column";
+    alignItems?: "start" | "center" | "end";
+    children: readonly AdornmentChild<"column">[];
+}
+/** matchParent 只匹配直接父容器的内容交叉轴，不含内边距。圆形始终使用固定直径。 */
+type AdornmentDimensions<P> = {
+    width: number | (P extends "column" ? "matchParent" : never);
+    height: number | (P extends "row" ? "matchParent" : never);
+};
+export type AdornmentShape<P extends "root" | "row" | "column" = "root"> = { type: "shape" } & (
+    { shape: "circle"; size: number; style: AdornmentShapeStyle } |
+    (AdornmentDimensions<P> & (
+        { shape: "rect"; style: AdornmentShapeStyle & { radius?: number } } |
+        { shape: "ellipse"; style: AdornmentShapeStyle } |
+        { shape: "path"; pathData: string; viewport?: { width: number; height: number }; style: AdornmentShapeStyle }
+    ))
+);
+export type AdornmentChild<P extends "row" | "column"> = {
+    id: string;
+    target?: never; position?: never; alignment?: never; gap?: never; offset?: never;
+} & (AdornmentText | AdornmentRow | AdornmentColumn | AdornmentShape<P> | { type: "spacer"; size: number });
+/** 两侧均在气泡之外；innerSide 朝聊天中央，outerSide 朝头像或边缘。 */
+export type MessageAdornment = {
+    id: string;
     /** 正常间距 0..32 dp，局部坐标各 −24..24 dp。 */
     gap?: number;
     offset?: { x?: number; y?: number };
-    style?: { fontSize?: number; weight?: number; letterSpacing?: number; fontStyle?: "normal" | "italic"; color?: Color; opacity?: number };
-} & (
+} & (AdornmentText | AdornmentRow | AdornmentColumn | AdornmentShape) & (
     { target: "userMessage" | "aiMessage" | "userAvatar" | "aiAvatar"; position: "top" | "bottom"; alignment?: "start" | "center" | "end" }
     | { target: "userMessage" | "aiMessage"; position: "innerSide" | "outerSide"; alignment?: "top" | "center" | "bottom" }
 );

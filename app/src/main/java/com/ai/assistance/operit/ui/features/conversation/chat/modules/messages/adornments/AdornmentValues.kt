@@ -3,7 +3,7 @@ package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.theme.script.AdornmentPart
 import com.ai.assistance.operit.data.theme.script.AdornmentSource
-import com.ai.assistance.operit.data.theme.script.MessageAdornment
+import com.ai.assistance.operit.data.theme.script.AdornmentText
 import com.ai.assistance.operit.ui.common.format.formatElapsedDuration
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.format.formatCacheHitRate
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.details.calculateMessageTokenSpeed
@@ -40,7 +40,7 @@ private fun ChatMessage.field(source: AdornmentSource): String? {
 }
 
 /** 缺少任何必需值时隐藏整行，避免孤立的单位、前缀或分隔符。时间源仅在选中的分支读取。 */
-internal fun MessageAdornment.resolveText(
+internal fun AdornmentText<List<AdornmentPart>>.resolveText(
     message: ChatMessage,
     status: AdornmentStatus,
     now: (Long) -> Long,
@@ -81,5 +81,5 @@ internal fun MessageAdornment.resolveText(
         }
         return true
     }
-    return if (appendParts(parts) && result.isNotBlank()) result.toString() else null
+    return if (appendParts(value) && result.isNotBlank()) result.toString() else null
 }

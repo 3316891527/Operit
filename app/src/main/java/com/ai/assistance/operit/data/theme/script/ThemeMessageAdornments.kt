@@ -52,15 +52,24 @@ internal data class AdornmentStyle(
 )
 
 internal data class MessageAdornment(
-    val id: String, val target: AdornmentTarget, val position: String, val alignment: String,
-    val gap: Float, val x: Float, val y: Float, val style: AdornmentStyle, val parts: List<AdornmentPart>,
-)
+    val target: AdornmentTarget, val position: String, val alignment: String,
+    val gap: Float, val x: Float, val y: Float, val content: AdornmentTemplate,
+) {
+    val id: String get() = content.id
+}
 
 internal class ThemeMessageAdornments private constructor(val nodes: List<MessageAdornment>) {
     private val targets = nodes.groupBy { it.target }
     operator fun get(target: AdornmentTarget) = targets[target].orEmpty()
-    private val bindings = nodes.flatMap { it.parts }.flatMap { part ->
-        if (part is AdornmentPart.Select) listOf(part) + part.values.values.flatten() else listOf(part)
+
+    // 按模板收集嵌套文本的订阅需求，聊天列表只读已求值的声明。
+    private val bindings = buildList<AdornmentPart> {
+        for (root in nodes) root.content.walk { item ->
+            if (item is AdornmentText) for (part in item.value) {
+                add(part)
+                if (part is AdornmentPart.Select) part.values.values.forEach { addAll(it) }
+            }
+        }
     }
     private val selectors = bindings.filterIsInstance<AdornmentPart.Select>().map { it.source }.toSet()
     val needsReply = AdornmentSource.ReplyState in selectors
@@ -73,11 +82,12 @@ internal class ThemeMessageAdornments private constructor(val nodes: List<Messag
 
     companion object {
         const val MAX_NODES = 12
+        const val MAX_TREE_NODES = 48
+        const val MAX_CHILDREN = 12
+        const val MAX_GROUP_DEPTH = 3
         const val MAX_PARTS = 33
         val Empty = ThemeMessageAdornments(emptyList())
         val formats = setOf("HH:mm", "HH:mm:ss", "hh:mm a", "MM-dd HH:mm", "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "iso")
-        private val idPattern = Regex("[A-Za-z][A-Za-z0-9_-]{0,63}")
-        private val colorPattern = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
         private val zones by lazy { ZoneId.getAvailableZoneIds() + "UTC" }
 
         fun decode(json: String): ThemeMessageAdornments {
@@ -86,40 +96,24 @@ internal class ThemeMessageAdornments private constructor(val nodes: List<Messag
                 ?: throw ThemeContractException(emptyList(), "Expected an array of message adornments")
             if (items.isEmpty()) return Empty
             if (items.size > MAX_NODES) throw ThemeContractException(emptyList(), "At most $MAX_NODES message adornments")
-            val ids = mutableSetOf<String>()
-            return ThemeMessageAdornments(items.mapIndexed { index, item ->
-                val at = Fields(item, listOf(index.toString()))
-                val id = at.string("id")
-                if (!idPattern.matches(id) || !ids.add(id)) at.fail("id", "Expected a unique id matching ${idPattern.pattern}")
-                node(id, Fields(item, listOf(id)))
-            })
+            return ThemeMessageAdornments(AdornmentTreeReader().roots(items))
         }
 
-        private fun node(id: String, f: Fields): MessageAdornment {
-            f.only("id", "type", "target", "position", "alignment", "gap", "offset", "style", "text")
-            f.choice("type", setOf("text"))
-            val targetName = f.string("target")
-            val target = AdornmentTarget.entries.firstOrNull { it.wire == targetName }
-                ?: f.fail("target", "Expected userAvatar, aiAvatar, userMessage or aiMessage")
-            val pos = f.choice("position", if (target.avatar) setOf("top", "bottom") else setOf("top", "bottom", "innerSide", "outerSide"))
-            val align = f.choice("alignment", if (pos == "innerSide" || pos == "outerSide") setOf("top", "center", "bottom") else setOf("start", "center", "end"), "center")
-            val offset = f.child("offset").apply { only("x", "y") }
+        internal fun text(id: String, target: AdornmentTarget, f: AdornmentFields): AdornmentText<List<AdornmentPart>> {
             val style = f.child("style").run {
                 only("fontSize", "weight", "letterSpacing", "fontStyle", "color", "opacity")
-                val color = if ("color" in obj) string("color") else null
-                if (color != null && !colorPattern.matches(color)) fail("color", "Expected #RRGGBB or #AARRGGBB")
+                val color = color("color")
                 val weight = if ("weight" in obj) number("weight").intOrNull ?: fail("weight", "Expected integer weight") else 400
                 if (weight !in 1..1000) fail("weight", "Expected 1..1000")
                 AdornmentStyle(float("fontSize", 11f, 6, 32), weight, float("letterSpacing", 0f, -2, 8),
                     choice("fontStyle", setOf("normal", "italic"), "normal") == "italic", color, float("opacity", 1f, 0, 1))
             }
-            val decoded = TextReader(target, f).parts(f.obj["text"], listOf(id, "text"), branch = false)
-            return MessageAdornment(id, target, pos, align, f.float("gap", 0f, 0, 32),
-                offset.float("x", 0f, -24, 24), offset.float("y", 0f, -24, 24), style, decoded)
+            val decoded = TextReader(target, f).parts(f.obj["text"], f.path + "text", branch = false)
+            return AdornmentText(id, style, decoded)
         }
 
         /** 每个节点的所有分支共同计入预算。状态分支允许普通绑定和模板，不允许再嵌一层选择器。 */
-        private class TextReader(val target: AdornmentTarget, val node: Fields) {
+        private class TextReader(val target: AdornmentTarget, val node: AdornmentFields) {
             private var remaining = 96
             private var characters = 256
 
@@ -134,14 +128,15 @@ internal class ThemeMessageAdornments private constructor(val nodes: List<Messag
                         AdornmentPart.Literal(part.content)
                     } else {
                         val here = path + index.toString()
-                        val f = Fields(part, here)
+                        val f = AdornmentFields(part, here)
                         val key = f.string("source")
                         val source = AdornmentSource.entries.firstOrNull { it.wire == key }
                             ?: f.fail("source", "Unknown message source")
                         if (source.states.isEmpty()) binding(f, source) else {
                             f.only("source", "values")
                             if (branch) f.fail("source", "Cannot nest state selectors")
-                            if ((source == AdornmentSource.AiState) == target.user) f.fail("source", "Wrong message side for $key")
+                            val userOnly = source == AdornmentSource.UserState || source == AdornmentSource.ReplyState
+                            if (target.user != userOnly) f.fail("source", "Wrong message side for $key")
                             val values = f.child("values")
                             if (values.obj.isEmpty()) f.fail("values", "Expected at least one state")
                             AdornmentPart.Select(source, values.obj.mapValues { (state, text) ->
@@ -154,7 +149,7 @@ internal class ThemeMessageAdornments private constructor(val nodes: List<Messag
             }
         }
 
-        private fun binding(f: Fields, source: AdornmentSource): AdornmentPart {
+        private fun binding(f: AdornmentFields, source: AdornmentSource): AdornmentPart {
             if (source.time) {
                 f.only("source", "format", "timeZone")
                 val format = f.choice("format", formats, "HH:mm")
@@ -171,11 +166,11 @@ internal class ThemeMessageAdornments private constructor(val nodes: List<Messag
 }
 
 /** 解码声明时保留节点名与嵌套字段路径，不猜测用户源码行号。 */
-private class Fields(value: JsonElement, private val path: List<String>) {
+internal class AdornmentFields(value: JsonElement, val path: List<String>) {
     val obj = value as? JsonObject ?: throw ThemeContractException(path, "Expected an object")
     fun fail(key: String, reason: String): Nothing = throw ThemeContractException(path + key, reason)
     fun only(vararg names: String) { obj.keys.firstOrNull { it !in names }?.let { fail(it, "Unknown field '$it'") } }
-    fun child(key: String) = Fields(obj[key] ?: JsonObject(emptyMap()), path + key)
+    fun child(key: String) = AdornmentFields(obj[key] ?: JsonObject(emptyMap()), path + key)
     fun string(key: String, default: String? = null): String {
         if (key !in obj && default != null) return default
         return (obj[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: fail(key, "Expected a string")
@@ -183,10 +178,19 @@ private class Fields(value: JsonElement, private val path: List<String>) {
     fun choice(key: String, values: Set<String>, default: String? = null): String =
         string(key, default).takeIf { it in values } ?: fail(key, "Expected ${values.joinToString()}")
     fun number(key: String) = (obj[key] as? JsonPrimitive)?.takeUnless { it.isString } ?: fail(key, "Expected a number")
-    fun float(key: String, default: Float, min: Int, max: Int): Float {
-        if (key !in obj) return default
+    fun color(key: String): String? {
+        if (key !in obj) return null
+        return string(key).also { if (!colorPattern.matches(it)) fail(key, "Expected #RRGGBB or #AARRGGBB") }
+    }
+    fun dimension(key: String, min: Float, max: Float): Float {
         val value = number(key).floatOrNull ?: fail(key, "Expected a number")
-        if (!value.isFinite() || value < min || value > max) fail(key, "Expected $min..$max")
+        if (!value.isFinite() || value !in min..max) fail(key, "Expected $min..$max")
         return value
+    }
+    private companion object {
+        val colorPattern = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
+    }
+    fun float(key: String, default: Float, min: Int, max: Int): Float {
+        return if (key in obj) dimension(key, min.toFloat(), max.toFloat()) else default
     }
 }

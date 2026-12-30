@@ -170,6 +170,20 @@ class ThemeStudioJavaScriptCompletionTest {
         assertTrue(items("module.exports = { message: { textDec|: helper } };").none { it.label == "textDecorators" })
     }
 
+    @Test fun adornmentContainerAndShapeKeysRespectTheirPosition() {
+        fun labels(node: String) = items("module.exports = {message:{adornments(c, b) {return [$node];}}};").map { it.label }
+        assertTrue(labels("{type:'row',chi|}").contains("children"))
+        assertFalse(labels("{type:'row',children:[],chi|}").contains("children"))
+        assertTrue(labels("{type:'column',style:{fi|}}").containsAll(listOf("fillColor", "fillGradient")))
+        assertTrue(labels("{type:'shape',shape:'path',pa|}").contains("pathData"))
+        assertFalse(labels("{type:'text',chi|}").contains("children"))
+        val nested = labels("{type:'row',children:[{type:'shape',shape:'circle',|}]}")
+        assertTrue("size" in nested)
+        assertTrue(nested.none { it in setOf("target", "offset", "width", "children", "pathData") })
+        assertFalse(labels("{type:'row',children:[{type:'spacer',st|}]}").contains("style"))
+        assertFalse(items("function render(c){return [{type:'row',chi|}]}").any { it.label == "children" })
+    }
+
     @Test fun adornmentBindingsAreScopedAndOnlyExposeDeclaredSources() {
         val entry = items("module.exports = {message:{textDecorators(){}, ador|}};").single { it.label == "adornments" }
         assertEquals("adornments(context, msg) { return []; }", entry.insertText)

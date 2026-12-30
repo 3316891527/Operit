@@ -42,7 +42,8 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 Candidate(it.name, if (it.parameter) "函数参数" else "当前作用域声明", it.kind)
             }
             val shadowed = visible.map { it.name }.toSet()
-            exportEntries(index, previous, current) + locals +
+            val nodes = if (visible.any { it.messageBindings }) nodeKeys(index, previous, current) else emptyList()
+            nodes + exportEntries(index, previous, current) + locals +
                 keywords.filter { it !in shadowed }.map { Candidate(it, "JavaScript 关键字", CompletionItemKind.KEYWORD) } +
                 globals.filter { it !in shadowed }.map { Candidate(it, "主题脚本可用的 JavaScript 对象", CompletionItemKind.VARIABLE) }
         }
@@ -54,6 +55,98 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 CompletionItem(candidate.name, candidate.insertion, candidate.detail, candidate.kind,
                     CompletionTextEdit(source, start, end, selection, selection))
             }.toList()
+    }
+
+    /** 只在附加组件返回数组或 children 数组的对象键位置补全，不把绑定当成普通 JS 对象。 */
+    private fun nodeKeys(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): List<Candidate> {
+        val tokens = index.tokens
+        fun token(at: Int) = tokens.getOrNull(at)?.text
+        if (token(previous) !in setOf("{", ",") || token(previous + if (current == null) 1 else 2) !in setOf(null, "}", ",")) {
+            return emptyList()
+        }
+        fun enclosing(from: Int): Int? {
+            var at = from
+            while (at >= 0) {
+                when (token(at)) {
+                    "}", "]", ")" -> at = index.pairs[at] ?: return null
+                    "{", "[", "(" -> return at
+                }
+                at--
+            }
+            return null
+        }
+        val open = enclosing(previous) ?: return emptyList()
+        if (token(open) != "{") return emptyList()
+        val style = token(open - 1) == ":" && token(open - 2) == "style"
+        val node = if (style) enclosing(open - 1) ?: return emptyList() else open
+        val array = enclosing(node - 1) ?: return emptyList()
+        if (token(node) != "{" || token(array) != "[") return emptyList()
+        val child = token(array - 1) == ":" && token(array - 2) == "children"
+        if (!child && token(array - 1) !in setOf("return", "=>")) return emptyList()
+        val fields = literalMembers(node, index)
+        val declared = if (style) literalMembers(open, index) else fields
+        fun literal(key: String) = fields[key]?.let { tokens.getOrNull(it) }
+            ?.takeIf { it.kind == JsTokenKind.STRING }?.text?.drop(1)?.dropLast(1)
+        val kind = literal("type")
+        val shape = literal("shape")
+        return buildList {
+            fun field(name: String, hint: String, value: String = "") {
+                if (name !in declared) add(Candidate(name, hint, CompletionItemKind.PROPERTY, "$name: $value"))
+            }
+            if (style) {
+                when (kind) {
+                    "row", "column" -> {
+                        if ("fillGradient" !in declared) field("fillColor", "容器填充色")
+                        if ("fillColor" !in declared) field("fillGradient", "容器渐变")
+                    }
+                    "shape" -> {
+                        if ("gradient" !in declared) field("color", "图形填充色")
+                        if ("color" !in declared) field("gradient", "图形渐变")
+                    }
+                    "text" -> {
+                        for (key in listOf("color", "weight", "fontSize", "letterSpacing", "fontStyle", "opacity")) field(key, "文字样式")
+                        return@buildList
+                    }
+                    else -> return@buildList
+                }
+                if (kind != "shape" || shape == "rect") field("radius", "圆角半径 dp")
+                field("strokeColor", "描边颜色")
+                field("strokeWidth", "描边宽度 dp")
+                field("opacity", "不透明度 0..1")
+                return@buildList
+            }
+            field("id", "同级唯一的组件标识")
+            field("type", if (child) "text、shape、row、column、spacer" else "text、shape、row、column")
+            if (!child) {
+                field("target", "userMessage、aiMessage、userAvatar、aiAvatar")
+                field("position", "头像上下，消息还支持 innerSide、outerSide")
+                field("alignment", "整个节点相对锚点的对齐方式")
+                field("gap", "与锚点的间距 dp")
+                field("offset", "整体偏移 dp", "{ x: 0, y: 0 }")
+            }
+            if (kind != "spacer") field("style", "组件样式", "{}")
+            when (kind) {
+                "row", "column" -> {
+                    field("children", "同级组件数组", "[]")
+                    field("alignItems", if (kind == "row") "top、center、bottom" else "start、center、end")
+                    field("spacing", "可见子节点的间距 dp")
+                    field("padding", "内边距 start、top、end、bottom", "{}")
+                }
+                "text" -> field("text", "文字、绑定或标签模板")
+                "spacer" -> if (child) field("size", "沿排列方向占位 dp")
+                "shape" -> {
+                    field("shape", "rect、ellipse、circle、path")
+                    if (shape == "circle") field("size", "直径 dp") else {
+                        field("width", "宽度 dp；在 column 内可用 matchParent")
+                        field("height", "高度 dp；在 row 内可用 matchParent")
+                    }
+                    if (shape == "path") {
+                        field("pathData", "SVG 路径数据")
+                        field("viewport", "局部坐标系", "{ width: 24, height: 24 }")
+                    }
+                }
+            }
+        }
     }
 
     private fun exportEntries(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): List<Candidate> {
@@ -80,7 +173,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
         return buildList {
             if ("textDecorators" !in declared) add(Candidate("textDecorators", "同步返回聊天正文装饰规则", CompletionItemKind.METHOD,
                 "textDecorators(context) { return []; }"))
-            if ("adornments" !in declared) add(Candidate("adornments", "同步返回消息附加文字模板", CompletionItemKind.METHOD,
+            if ("adornments" !in declared) add(Candidate("adornments", "同步返回消息附加组件树", CompletionItemKind.METHOD,
                 "adornments(context, msg) { return []; }"))
         }
     }

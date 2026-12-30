@@ -13,11 +13,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
@@ -30,18 +28,17 @@ import com.ai.assistance.operit.data.theme.script.AdornmentTarget
 import com.ai.assistance.operit.data.theme.script.MessageAdornment
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.timeline.LocalChatMessageSlice
 import com.ai.assistance.operit.ui.theme.script.LocalAdornmentClock
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText
 import com.ai.assistance.operit.ui.theme.script.themeColor
 
-private data class Label(val node: MessageAdornment, val text: String, val style: TextStyle)
+private data class AnchoredItem(val node: MessageAdornment, val content: VisibleAdornment)
 
 @Composable
-private fun labels(
+private fun anchoredItems(
     message: ChatMessage,
     target: AdornmentTarget,
     first: Boolean = true,
     last: Boolean = true,
-): List<Label> {
+): List<AnchoredItem> {
     val status = LocalAdornmentStatus.current ?: return emptyList()
     val nodes = messageTemplate()?.get(target) ?: return emptyList()
     if (nodes.isEmpty()) return emptyList()
@@ -51,16 +48,20 @@ private fun labels(
     return nodes.mapNotNull { node ->
         // 侧边在续段只参与宽度测量；顶部和底部不为无关分片解析或订阅时钟。
         if ((!first && node.position == "top") || (!last && node.position == "bottom")) return@mapNotNull null
-        val text = node.resolveText(message, status, { precision -> checkNotNull(clock).read(precision) }, { checkNotNull(clock).zone.value })
-            ?: return@mapNotNull null
-        val style = node.style
-        val color = style.color?.let(::themeColor) ?: muted
-        Label(node, text, typography.copy(
-            fontSize = style.fontSize.sp, lineHeight = (style.fontSize * 1.3f).sp,
-            color = color.copy(alpha = color.alpha * style.opacity),
-            fontWeight = FontWeight(style.weight), letterSpacing = style.letterSpacing.sp,
-            fontStyle = if (style.italic) FontStyle.Italic else FontStyle.Normal,
-        ))
+        val content = node.content.bindVisible { label ->
+            val text = label.resolveText(
+                message, status, { precision -> checkNotNull(clock).read(precision) }, { checkNotNull(clock).zone.value },
+            ) ?: return@bindVisible null
+            val style = label.style
+            val color = style.color?.let(::themeColor) ?: muted
+            LabelValue(text, typography.copy(
+                fontSize = style.fontSize.sp, lineHeight = (style.fontSize * 1.3f).sp,
+                color = color.copy(alpha = color.alpha * style.opacity),
+                fontWeight = FontWeight(style.weight), letterSpacing = style.letterSpacing.sp,
+                fontStyle = if (style.italic) FontStyle.Italic else FontStyle.Normal,
+            ))
+        } ?: return@mapNotNull null
+        AnchoredItem(node, content)
     }
 }
 
@@ -68,13 +69,13 @@ private fun labels(
 @Composable
 internal fun avatarColumnWidth(message: ChatMessage, size: Dp): Dp {
     val target = if (message.sender == "user") AdornmentTarget.UserAvatar else AdornmentTarget.AiAvatar
-    val labels = labels(message, target)
+    val labels = anchoredItems(message, target)
     if (labels.isEmpty()) return size
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(measurer, labels, density, size) {
         with(density) {
-            val widest = labels.maxOf { measurer.measure(it.text, it.style, maxLines = 1, softWrap = false).size.width }
+            val widest = labels.maxOf { adornmentWidth(it.content, measurer) }
             maxOf(size, minOf(96.dp, widest.toDp()))
         }
     }
@@ -86,7 +87,7 @@ internal fun AdornedAvatar(message: ChatMessage, content: @Composable () -> Unit
     MessageAnchor(message, target, content = content)
 }
 
-/** 先测量侧边标签，再把实际剩余宽度交还气泡原有的宽度、九宫格和玻璃布局。 */
+/** 先测量侧边组件，再把实际剩余宽度交还气泡原有的宽度、九宫格和玻璃布局。 */
 @Composable
 internal fun AdornedBubbleBox(
     message: ChatMessage,
@@ -108,7 +109,7 @@ private data class Measured(val node: MessageAdornment, val child: Placeable, va
     val width get() = child.width + gap
 }
 
-/** 各侧文字只占自己的槽位，局部偏移在槽内裁定，不可覆盖正文和头像。 */
+/** 各侧组件只占自己的槽位，局部偏移在槽内裁定，不可覆盖正文和头像。 */
 @Composable
 internal fun MessageAnchor(
     message: ChatMessage,
@@ -123,19 +124,14 @@ internal fun MessageAnchor(
     val slice = LocalChatMessageSlice.current
     val first = target.avatar || slice?.firstFramed != false
     val last = target.avatar || slice?.lastFramed != false
-    val labels = labels(message, target, first, last)
+    val labels = anchoredItems(message, target, first, last)
     Layout(
         modifier = modifier,
         content = {
             Box { content() }
             for (label in labels) key(label.node.id) {
                 Box(Modifier.clipToBounds()) {
-                    DisableSelection {
-                        ThemeText(
-                            text = label.text, style = label.style, color = label.style.color,
-                            softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    DisableSelection { AdornmentContent(label.content) }
                 }
             }
         },

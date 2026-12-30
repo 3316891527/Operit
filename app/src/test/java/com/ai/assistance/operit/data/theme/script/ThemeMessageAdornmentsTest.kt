@@ -48,7 +48,7 @@ class ThemeMessageAdornmentsTest {
         invalid("id", node(id = "a".repeat(65)))
         val accepted = decode(node(extra = """, "gap":32, "offset":{"x":-24,"y":24}, "style":{"color":"#80334455","weight":1000,"fontSize":6,"fontStyle":"italic","opacity":0.25}"""))
         val label = accepted.nodes.single()
-        assertTrue(label.style.italic)
+        assertTrue((label.content as AdornmentText).style.italic)
         assertEquals(-24f, label.x, 0f)
         assertEquals(24f, label.y, 0f)
         invalid("gap", node(extra = ",\"gap\":33"))
@@ -65,7 +65,7 @@ class ThemeMessageAdornmentsTest {
         fun parts(count: Int) = List(count) { "\"x\"" }.joinToString(",", "[", "]")
         assertEquals(12, decode(*nodes(12)).nodes.size)
         assertThrows(ThemeContractException::class.java) { decode(*nodes(13)) }
-        assertEquals(33, decode(node(text = parts(33))).nodes.single().parts.size)
+        assertEquals(33, (decode(node(text = parts(33))).nodes.single().content as AdornmentText).value.size)
         invalid("text", node(text = parts(34)))
         invalid("text", node(text = """[{"source":"aiState","values":{"idle":${parts(33)},"thinking":${parts(33)},"writing":${parts(33)}}}]"""))
         invalid("text", node(text = """[{"source":"aiState","values":{"idle":["${"a".repeat(256)}"],"writing":["x"]}}]"""))

@@ -69,12 +69,32 @@ internal object ThemeAdornmentBindings {
           if (!isArray(nodes) || nodes.length > ${ThemeMessageAdornments.MAX_NODES}) {
             throw new Error("Expected a synchronous array of at most ${ThemeMessageAdornments.MAX_NODES} adornments");
           }
-          const result = [];
-          for (const node of nodes) {
-            const text = partsOf(node?.text, node?.id + ".text");
-            result.push({...node, text});
+          // 递归完成绑定转换，按输出位置计数；重复引用模板合法，循环引用由深度检查阻断。
+          let remaining = ${ThemeMessageAdornments.MAX_TREE_NODES};
+          function encode(items, depth, parent) {
+            const result = [];
+            for (let i = 0; i < items.length; ++i) {
+              const node = items[i];
+              if (!node || typeof node !== "object" || isArray(node)) {
+                throw new TypeError("Expected a node at " + parent + i);
+              }
+              const item = { ...node };
+              const path = parent + (typeof item.id === "string" ? item.id : i);
+              if (--remaining < 0) throw new RangeError("Too many adornment nodes at " + path);
+              if (item.type === "text") {
+                item.text = partsOf(item.text, path + ".text");
+              } else if (item.type === "row" || item.type === "column") {
+                if (depth >= ${ThemeMessageAdornments.MAX_GROUP_DEPTH}) throw new RangeError("Too many containers at " + path);
+                if (!isArray(item.children) || item.children.length > ${ThemeMessageAdornments.MAX_CHILDREN}) {
+                  throw new TypeError("Expected an array of at most ${ThemeMessageAdornments.MAX_CHILDREN} children at " + path);
+                }
+                item.children = encode(item.children, depth + 1, path + ".children.");
+              }
+              result.push(item);
+            }
+            return result;
           }
-          return result;
+          return encode(nodes, 0, "");
         };
     """.trimIndent()
 }

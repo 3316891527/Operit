@@ -60,7 +60,7 @@ class ThemeMessageAdornmentsAndroidTest {
                 text:msg.aiState({idle: msg.text`${'$'}{msg.roleName} · ${'$'}{msg.totalTokens}`, writing:"输入中"})}];
         """)
         assertSame(ThemeTextDecorators.Empty, result.textDecorators)
-        val label = result.adornments.nodes.single()
+        val label = result.adornments.nodes.single().content as AdornmentText
         fun text(name: String, count: Long, state: String) = label.resolveText(
             ChatMessage("ai", timestamp = 1L, roleName = name, outputTokens = count),
             AdornmentStatus(ai = state), { 0L }, { ZoneId.of("UTC") },

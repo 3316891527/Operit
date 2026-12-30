@@ -174,7 +174,7 @@ Markdown 选择器在 `aiMessage` 的可见文字上匹配。`{ markdown: "empha
 
 ## 消息附加文字
 
-`message.adornments(context, msg)` 声明新的原生文字，`message.textDecorators(context)` 修饰已有正文，两者可单独使用，也可同时导出。工作室在源码页编辑，聊天场景用样例消息预览，不读取聊天记录。可直接导入 [message-adornments.js](../../../plugins/examples/theme-script/message-adornments.js)。
+`message.adornments(context, msg)` 声明非交互式的原生文字、容器和形状，`message.textDecorators(context)` 修饰已有正文，两者可单独使用，也可同时导出。工作室在源码页编辑，聊天场景用样例消息预览，不读取聊天记录。可直接导入 [message-adornments.js](../../../plugins/examples/theme-script/message-adornments.js)。
 
 ```js
 module.exports = {
@@ -201,12 +201,12 @@ module.exports = {
 
 ### 锚点、间距与样式
 
-- 同步返回最多 12 个节点的数组。每个节点必填 `type: "text"`、`id`、`target`、`position` 和 `text`。`id` 标识模板而非聊天记录，数组内唯一，以英文字母开头，仅含英文、数字、下划线和连字符，最多 64 个字符
+- 同步返回最多 12 个根节点的数组。每个根节点必填 `id`、`type`、`target` 和 `position`。独立的 `type: "text"` 与嵌入容器的文字都需要 `text`。`id` 标识模板而非聊天记录，数组内唯一，以英文字母开头，仅含英文、数字、下划线和连字符，最多 64 个字符
 - `userAvatar`、`aiAvatar` 支持 `top`、`bottom`；`userMessage`、`aiMessage` 还支持 `innerSide`、`outerSide`。旧外观区域仍叫 `assistantMessage`、`assistantAvatar`。头像未显示时不创建头像，也不为它留位置
 - 两侧都在气泡外。普通从左到右的布局中，`innerSide` 在用户气泡左侧、AI 气泡右侧，`outerSide` 正好相反。左右随布局方向镜像。两侧 `alignment` 可用 `top`、`center`、`bottom`，上下方可用 `start`、`center`、`end`，默认均为 `center`
-- `gap` 预留 0–32 dp，`offset: { x, y }` 各为 −24 至 24 dp，默认都是 0。正 x 向右、正 y 向下。局部偏移受可用空间限制，不是屏幕坐标。多个同侧文字按声明顺序排列，空间不足时单行省略；分片消息顶部跟首个气泡片段，底部和侧面跟末个气泡片段
-- `style` 可选。`fontSize` 为 6–32 sp，默认 11；`weight` 为 1–1000 的整数，默认 400；`letterSpacing` 为 −2 至 8 sp，默认 0；`fontStyle` 为 `normal` 或 `italic`。`color` 用 `#RRGGBB` 或 `#AARRGGBB`，默认取主题次级前景色；`opacity` 为 0–1，默认 1
-- 每个表达式最多 33 段，每个节点连同状态分支合计最多 96 段、256 个字面 UTF-16 代码单元，解析后的显示上限为 1024 个。文字不响应点击，不参与正文选择
+- `gap` 预留 0–32 dp，`offset: { x, y }` 各为 −24 至 24 dp，默认都是 0。正 x 向右、正 y 向下。局部偏移受可用空间限制，不是屏幕坐标。多个同侧组件按声明顺序排列，文字空间不足时单行省略；分片消息顶部跟首个气泡片段，底部和侧面跟末个气泡片段
+- 文字的 `style` 可选。`fontSize` 为 6–32 sp，默认 11；`weight` 为 1–1000 的整数，默认 400；`letterSpacing` 为 −2 至 8 sp，默认 0；`fontStyle` 为 `normal` 或 `italic`。`color` 用 `#RRGGBB` 或 `#AARRGGBB`，默认取主题次级前景色；`opacity` 为 0–1，默认 1
+- 每个表达式最多 33 段，每个文字节点连同状态分支合计最多 96 段、256 个字面 UTF-16 代码单元，解析后的显示上限为 1024 个。文字不响应点击，不参与正文选择
 
 ### 只读时间和统计
 
@@ -223,6 +223,58 @@ module.exports = {
 - 用户消息和头像：`msg.userState({ idle, draft, queued, sending })`。`draft` 表示有未发送的文字或附件，不等于正在打字。只有当前会话最新用户消息使用实时状态；同时满足时依次显示发送、草稿、队列、空闲
 - AI 消息和头像：`msg.aiState({ idle, processing, connecting, thinking, writing, executingTool, processingToolResult, summarizing, executingPlan })`。只标记当前活跃回复，按宿主处理阶段和流式结构判断，不用提示语猜测。历史消息使用 `idle`。没有对应消息或头像时不凭空新增锚点
 - 用户消息和头像：`msg.replyState({ sent: "已发送", read: "已读" })`。`read` 只是同一请求已观察到 AI 开始回复的视觉提示，不表示实际送达、阅读或生成成功。历史按同会话已有请求时间关联，不凭相邻位置或完成时间判断。无法关联时不显示
+
+### 容器、形状与占位
+
+同一个 `text` 可以直接挂在头像下，也可以成为 `row` 或 `column` 的子节点。只有最外层声明 `target`、`position`、`alignment`、`gap`、`offset`。下面的状态行由头像下方的一个 `column` 挂载，星形路径和文字水平排列，渐变线与上一行等宽。完整示例见[星轨](../../../plugins/examples/theme-script/message-adornment-layout.js)。
+
+```js
+module.exports = {
+  apiVersion: 1,
+  render: context => context.appearance,
+  message: {
+    adornments(context, msg) {
+      const ink = context.colors.onSurface;
+      return [{
+        id: "badge", type: "column", target: "aiAvatar", position: "bottom",
+        gap: 4, spacing: 3, alignItems: "center",
+        style: { radius: 6, fillColor: "#187A99B0" },
+        padding: { start: 5, end: 5, top: 3, bottom: 3 },
+        children: [
+          { id: "info", type: "row", spacing: 3, children: [
+            { id: "star", type: "shape", shape: "path", width: 10, height: 10,
+              pathData: "M12 1 Q13 11 23 12 Q13 13 12 23 Q11 13 1 12 Q11 11 12 1 Z",
+              style: { color: ink } },
+            { id: "state", type: "text", text: msg.aiState({
+              idle: msg.messageTime(), thinking: "思考中", writing: "输入中"
+            }) }
+          ] },
+          { id: "rule", type: "shape", shape: "rect", width: "matchParent", height: 1,
+            style: { gradient: { stops: [{ offset: 0, color: ink }, { offset: 1, color: "#00000000" }] } } }
+        ]
+      }];
+    }
+  }
+};
+```
+
+**排列。** 只有 `row` 和 `column` 接受必填的 `children` 数组。两者按内容收紧，不会占满聊天宽度。`alignItems` 决定内部交叉轴对齐，默认 `center`。`row` 按阅读方向横排，支持 `top`、`center`、`bottom`；`column` 竖排，支持 `start`、`center`、`end`。它与根节点相对锚点的 `alignment` 相互独立。
+
+- `spacing` 为相邻可见子节点之间的统一间距，0–32 dp，默认 0。`padding` 复用 `Insets`，四边分别是 `start`、`top`、`end`、`bottom`，各 0–48 dp，默认 0
+- `{ id: "space", type: "spacer", size: 6 }` 只能出现在容器内，不接受样式。`size` 为 0–64 dp，横排占宽，竖排占高。占位也是子节点，两旁仍会分别计算 `spacing`
+- 容器 `style` 支持 `fillColor` 或 `fillGradient`、`radius`、`strokeColor`、`strokeWidth`、`opacity`。整体透明度作用于背景和内部内容。未设置背景时容器透明
+- `id` 只需同级唯一。一次 `adornments` 求值最多返回 12 个根节点，所有根和后代合计最多 48 个节点，单个容器最多 12 个直接子节点，容器最多嵌套 3 层。这不是整个 JS 文件的对象数，也不按聊天记录重复计数。函数、绑定、状态分支和路径指令不计入节点数
+
+**图形。** `type: "shape"` 的 `shape` 为 `rect`、`ellipse`、`circle` 或 `path`。`circle` 只用 `size` 指定直径，0.5–128 dp。其余三种使用 `width` 和 `height`，分别为 0.5–256 dp 和 0.5–128 dp，绘制时受实际槽位约束。`rect` 可用 `style.radius` 做圆角，细矩形即可用作横线或竖线。
+
+- 图形的 `style.color` 与 `style.gradient` 互斥，容器的 `fillColor` 与 `fillGradient` 互斥。两者复用主题的线性和径向渐变。`radius` 为 0–64 dp，`opacity` 为 0–1。描边宽 `strokeWidth` 为 0–16 dp，声明 `strokeColor` 时默认 1 dp
+- 图形至少需要填充或有效描边。例如 `style: { color: "#22C55E" }` 是实心，`style: { strokeColor: "#22C55E", strokeWidth: 1 }` 是空心。两者也可同时使用
+- 图形为 `column` 的直接子节点时可指定 `width: "matchParent"`，为 `row` 的直接子节点时可指定 `height: "matchParent"`。它只匹配其他可见内容决定的交叉轴尺寸，不含父容器内边距；另一轴仍用数字。不能用于根节点、圆形、文字或容器
+- 未匹配的文字和空容器不占间距。没有能独立确定尺寸的可见内容时，单靠 `spacer` 和 `matchParent` 图形不会撑起背景、内边距或外部间距。独立尺寸的图形不跟随相邻文字隐藏，例如示例中的星形；需要整组随状态隐藏时，使用状态文字和自适应分割线组合
+
+**局部路径。** `shape: "path"` 使用 `pathData` 描述 SVG 路径数据，不是 SVG 文档或 JS 绘制回调。以 `M` 或 `m` 起笔，支持 `M L H V C S Q T A Z` 及其小写形式。`viewport` 默认为 `{ width: 24, height: 24 }`，显式指定时两项均为正数。路径等比缩放并居中，越界部分裁剪，描边宽度使用 dp。宿主在主题加载时复用相同路径，不对每条消息重新解析。
+
+不另设路径字符数、指令数或所有路径指令总量的上限，仍适用脚本、求值结果和执行资源的通用限制。复杂矢量在长列表中仍有绘制成本，可在工作室预览后用实际聊天滚动检查流畅度。
 
 ## 文件与分享码
 

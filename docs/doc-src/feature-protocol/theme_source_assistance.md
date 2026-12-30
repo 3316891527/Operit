@@ -39,7 +39,7 @@ render 返回对象不合法时，会显示 assets/main.js → render(context) �
 
 主题求值时发现文字装饰规则错误，会标注 `assets/main.js → message.textDecorators(context)` 并列出规则名和字段路径。入口、样式及匹配预算见[聊天正文文字装饰器](theme_script_api.md#聊天正文文字装饰器)。
 
-附加文字的声明校验标注 `assets/main.js → message.adornments(context, msg)`，并给出数组序号或模板 ID 及字段路径。参见[消息附加文字](theme_script_api.md#消息附加文字)。
+附加组件的声明校验标注 `assets/main.js → message.adornments(context, msg)`，并给出数组序号或模板 ID 及字段路径。参见[消息附加文字](theme_script_api.md#消息附加文字)。
 
 ## 自动补全
 
@@ -61,6 +61,8 @@ render 返回对象不合法时，会显示 assets/main.js → render(context) �
 在 `module.exports` 对象的键位置补全 `message`，可插入装饰器入口。在已有的 `message` 对象里可分别补全 `textDecorators` 和 `adornments` 方法。`adornments(context, msg)` 的第二个参数支持时间、状态和统计绑定补全。补全提供入口模板和上下文成员，规则数组由宿主在主题求值时校验。
 
 新服务只由主题工作室使用，普通工作区继续使用原补全提供器。当前实现不是完整 LSP 或 JavaScript 类型检查器：不分析跨模块、解构绑定、调用返回值、计算属性或完整控制流；模板字符串整体不触发补全，正则采用基础词法识别。字符串和注释内不提供代码候选。可配合 [CommonJS 示例](../../../plugins/examples/theme-script/starter/assets/main.js)和[类型声明](../../../plugins/examples/theme-script/oktheme.d.ts)使用。
+
+在 `adornments` 的直接返回数组和 `children` 的对象字面量中，可按已声明的 `type`、`shape` 提示容器、形状和样式字段。子节点不提示外部锚点；动态生成的组件仍由运行时按最终树校验。参见[容器、形状与占位](theme_script_api.md#容器形状与占位)。
 
 ## JSON 格式化
 
