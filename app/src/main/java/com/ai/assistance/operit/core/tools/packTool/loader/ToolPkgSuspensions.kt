@@ -16,9 +16,10 @@ internal fun resolveToolPkgSuspensions(
     qualified: List<ToolPkgContainerRuntime>,
     dependents: Map<String, Set<String>>,
     nativeIds: Set<String>,
+    installedTargets: Set<String> = emptySet(),
 ): Map<String, ToolPkgSuspension> {
     if (qualified.none { it.suspends.isNotEmpty() }) return emptyMap()
-    val eligible = qualified.mapTo(hashSetOf()) { it.packageName } + nativeIds
+    val eligible = qualified.mapTo(hashSetOf()) { it.packageName } + nativeIds + installedTargets
     val direct = linkedMapOf<String, MutableSet<String>>()
     val blocked = linkedMapOf<String, MutableSet<String>>()
     for (source in qualified) {

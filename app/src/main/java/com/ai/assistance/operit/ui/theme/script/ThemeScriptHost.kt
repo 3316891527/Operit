@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
@@ -51,7 +52,10 @@ internal sealed interface ThemeScriptState {
         val appearance: ThemeScriptAppearance,
         val images: Map<String, ThemeScriptImage>,
         val textDecorators: ThemeTextDecorators,
-    ) : ThemeScriptState
+        val adornments: ThemeMessageAdornments = ThemeMessageAdornments.Empty,
+    ) : ThemeScriptState {
+        val adornmentPaths = adornments.preparePaths()
+    }
     data class Failed(
         val message: String,
         val diagnostic: com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic? = null,
@@ -104,8 +108,12 @@ fun ThemeScriptHost(
                 colors = themeColorTokens(applyThemePalette(colors, base.palette, dark)),
             ))
             ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
+            // 把路径解析留在后台线程，长路径不会在滚动或切换状态时重新创建。
+            val ready = withContext(Dispatchers.Default) {
+                ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
+            }
             ensureActive()
-            state = ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators)
+            state = ready
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -119,6 +127,7 @@ fun ThemeScriptHost(
     val typography = if (ready == null) MaterialTheme.typography else applyThemeTypography(MaterialTheme.typography, ready.appearance.typography, ready.images)
     val textColor = ready?.appearance?.typography?.color?.let(::themeColor)
     CompositionLocalProvider(
+        LocalAdornmentClock provides rememberAdornmentClock(ready?.adornments),
         LocalThemeScriptState provides state,
         LocalThemeTextStroke provides ready?.appearance?.typography?.stroke?.takeIf { it.width > 0f }?.resolved(),
         // 主题根不继承窗口默认黑色；生效色板已包含脚本声明的全局文字色。

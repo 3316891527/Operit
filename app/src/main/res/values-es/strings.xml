@@ -11,7 +11,6 @@
     <string name="nav_packages">Gestión de paquetes</string>
     <string name="nav_terminal">Terminal</string>
     <string name="nav_item_agreement">Acuerdo de usuario</string>
-    <string name="nav_help">Centro de ayuda</string>
     <string name="menu">Menú</string>
 
     <!-- Tool Test Names -->
@@ -82,9 +81,6 @@
     <string name="about_title">Acerca de Operit AI</string>
     <string name="about_version">Versión: %1$s</string>
     <string name="about_description">Operit AI es una aplicación de asistente inteligente que ayuda a los usuarios a utilizar sus dispositivos de manera más eficiente, proporcionando funciones como análisis de interfaz y chat.</string>
-    <string name="about_developer">Desarrollador: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contáctenos: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Todos los derechos reservados.</string>
 
     <!-- AI Chat Screen -->
@@ -1516,7 +1512,8 @@
     <string name="main_github_get_user_failed">Error al obtener información del usuario: %1$s</string>
     <string name="main_github_login_failed">Error al iniciar sesión: %1$s</string>
     <string name="main_github_login_error">Error durante el inicio de sesión: %1$s</string>
-    <string name="main_update_available_toast">Nueva versión %1$s encontrada, vaya a la página "Acerca de" para más detalles</string>
+    <string name="startup_update_available">Nueva versión disponible: %1$s</string>
+    <string name="startup_update_view">Ver</string>
     <string name="beta_plan_enabled">Plan Beta activado</string>
     <string name="beta_plan_disabled">Plan Beta desactivado</string>
     <string name="beta_plan_join">Unirse</string>
@@ -3711,6 +3708,18 @@
     <string name="downloading">Descargando</string>
     <string name="download_script">Descargar script</string>
     <string name="download_package">Descargar paquete de herramientas</string>
+    <string name="market_filter_title">Filtrar mercado</string>
+    <string name="market_filter_sort">Ordenar por</string>
+    <string name="market_filter_popular">Más populares</string>
+    <string name="market_filter_downloads">Más descargas</string>
+    <string name="market_filter_time">Período</string>
+    <string name="market_filter_week">Última semana</string>
+    <string name="market_filter_month">Último mes</string>
+    <string name="market_filter_all_time">Todo el tiempo</string>
+    <string name="market_filter_updated_hint">Filtra por fecha de la última actualización.</string>
+    <string name="market_filter_published_hint">Filtra por fecha de publicación inicial. La clasificación usa totales acumulados.</string>
+    <string name="market_filter_api">Versión de API</string>
+    <string name="market_filter_apply">Aplicar filtros</string>
     <string name="market_sort_updated">Actualizado recientemente</string>
     <string name="market_sort_downloads">Descargas</string>
     <string name="market_sort_likes">Me gusta</string>
@@ -4739,7 +4748,6 @@
     <string name="backup_memory_import_strategy_create_new_desc">Crear un nuevo recuerdo incluso si el UUID es el mismo (puede causar duplicados)</string>
     <string name="backup_confirm">Confirmar</string>
     <string name="backup_cancel">Cancelar</string>
-    <string name="help_loading_message">Cargando manual de uso...</string>
     <string name="vd_overlay_a11y_minimize">Minimizar</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Salir de pantalla completa</string>
     <string name="vd_overlay_a11y_close">Cerrar</string>
@@ -7048,8 +7056,6 @@
     <string name="github_login_method_external">Iniciar sesión con navegador externo</string>
     <string name="github_login_starting">Preparando autorización de GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">La versión de publicación de ToolPkg proviene del manifiesto del paquete y no se puede modificar manualmente antes de publicar</string>
-    <string name="market_toolpkg_api_incompatible_title">No se puede instalar: API de ToolPkg no compatible</string>
-    <string name="market_toolpkg_api_incompatible_message">Este complemento declara la API de ToolPkg %1$s. Este dispositivo admite %2$s, por lo que no se puede instalar.</string>
     <string name="search_group_title">Buscar</string>
     <string name="thinking_search_group_title">Pensar y buscar</string>
     <string name="thinking_search_tools_group_title_with_count">Pensar, buscar y usar herramientas (%1$d)</string>
@@ -7478,7 +7484,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Finalizado</string>
-    <string name="settings_about_subtitle">Versión, manual de usuario e información de código abierto</string>
+    <string name="settings_about_subtitle">Actualizaciones, enlace al proyecto y licencias de código abierto</string>
     <string name="folder_root">Raíz</string>
     <string name="folder_drop_root">Mover a la raíz</string>
     <string name="folder_actions">Más acciones</string>
@@ -8309,11 +8315,8 @@
     <string name="packager_template_missing_detail">Haga clic para descargar o importar una plantilla para esta plataforma</string>
     <string name="function_thinking_title">modelo de pensamiento</string>
     <string name="function_thinking_required">Este modelo siempre permite pensar</string>
-    <string name="about_current_project">Proyecto actual</string>
-    <string name="about_original_project">proyecto original</string>
-    <string name="about_original_developer">Desarrollador del proyecto original</string>
-    <string name="about_distribution_maintainer">Mantenedor de la versión actual</string>
-    <string name="about_distribution_feedback">Comentarios sobre la versión actual</string>
+    <string name="about_afdian_support">Apoya a Kong en Afdian</string>
+    <string name="about_afdian_description">Si te gusta esta aplicación, puedes apoyar aquí el trabajo del autor.</string>
     <string name="resource_catalog_title">Directorio de recursos</string>
     <string name="resource_catalog_speech">Reconocimiento de voz</string>
     <string name="resource_catalog_environment">Entorno operativo</string>
@@ -8517,9 +8520,9 @@
     <string name="extension_detail_path">Ruta</string>
     <string name="extension_detail_market_entry">Entrada del mercado</string>
     <string name="extension_detail_suspended">Suspendido</string>
-    <string name="extension_suspended_by">Suspendido por: %1$s</string>
-    <string name="extension_blocked_by">Dependencias obligatorias suspendidas: %1$s</string>
-    <string name="extension_suspends">Objetivos de suspensión declarados: %1$s</string>
+    <string name="extension_suspended_by">Dependencia: suspendido por %1$s</string>
+    <string name="extension_enable_blocked_by">No se puede activar: bloqueado por %1$s</string>
+    <string name="extension_blocked_by">Dependencia bloqueada: %1$s</string>
     <string name="extension_native_version">Proveedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Activado</string>
     <string name="extension_detail_disabled">Desactivado</string>
@@ -8812,4 +8815,6 @@
     <string name="data_recovery_stop_main_process_action">Detener app principal</string>
     <string name="data_recovery_main_process_stopping">Deteniendo la app principal para volver a comprobar la configuración y las bases de datos…</string>
     <string name="data_recovery_database_summary_incomplete">Comprobación incompleta. Detén la app principal y vuelve a comprobar.</string>
+    <string name="a2ui_wait_channel">Formulario pendiente</string>
+    <string name="a2ui_wait_message">Hay un formulario pendiente. Toca para volver al chat.</string>
 </resources>

@@ -72,7 +72,6 @@
     <string name="floating_thinking_2">Pensamento...</string>
     <string name="floating_didnt_hear_clearly">Não ouvi claramente</string>
     <string name="floating_hello">Olá</string>
-    <string name="nav_help">Manual do usuário</string>
     <string name="colorpicker_select_primary">Escolha a cor principal</string>
     <string name="colorpicker_select_secondary">Escolha a cor secundária</string>
     <string name="colorpicker_select_cursor_user_bubble">Selecione a cor da caixa de mensagem do usuário do comando</string>
@@ -414,9 +413,6 @@
     <string name="about_title">Sobre a Operit AI</string>
     <string name="about_version">Versão: %1$s</string>
     <string name="about_description">Operit AI é um aplicativo assistente inteligente que pode ajudar os usuários a usar os dispositivos com mais eficiência, fornecendo análise de interface, diálogo de chat e outras funções.</string>
-    <string name="about_developer">Desenvolvedor: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contate-nos: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Todos os direitos reservados.</string>
     <string name="star_on_github">Clique em uma estrela no GitHub</string>
     <string name="update_log">Registro de alterações</string>
@@ -1128,7 +1124,8 @@
     <string name="main_github_get_user_failed">Falha ao obter informações do usuário: %1$s</string>
     <string name="main_github_login_failed">Falha no login: %1$s</string>
     <string name="main_github_login_error">Ocorreu um erro durante o login: %1$s</string>
-    <string name="main_update_available_toast">Nova versão %1$s encontrada, vá para a página "Sobre" para ver os detalhes</string>
+    <string name="startup_update_available">Nova versão disponível: %1$s</string>
+    <string name="startup_update_view">Ver</string>
     <string name="beta_plan_enabled">Já aderiu ao programa beta</string>
     <string name="beta_plan_disabled">Não está no programa beta</string>
     <string name="beta_plan_join">junte-se</string>
@@ -4224,7 +4221,6 @@
     <string name="backup_cancel">Cancelar</string>
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
-    <string name="help_loading_message">Carregando manual...</string>
     <string name="vd_overlay_a11y_minimize">minimizar</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Sair da tela inteira</string>
     <string name="vd_overlay_a11y_close">encerramento</string>
@@ -5986,6 +5982,18 @@
     <string name="downloading">Baixando</string>
     <string name="download_script">Baixar script</string>
     <string name="download_package">Baixar pacote</string>
+    <string name="market_filter_title">Filtrar mercado</string>
+    <string name="market_filter_sort">Ordenar por</string>
+    <string name="market_filter_popular">Mais populares</string>
+    <string name="market_filter_downloads">Mais baixados</string>
+    <string name="market_filter_time">Período</string>
+    <string name="market_filter_week">Última semana</string>
+    <string name="market_filter_month">Último mês</string>
+    <string name="market_filter_all_time">Todo o período</string>
+    <string name="market_filter_updated_hint">Filtrar pela data da última atualização.</string>
+    <string name="market_filter_published_hint">Filtrar pela primeira publicação. A classificação usa totais acumulados.</string>
+    <string name="market_filter_api">Versão da API</string>
+    <string name="market_filter_apply">Aplicar filtros</string>
     <string name="market_sort_updated">Atualizados recentemente</string>
     <string name="market_sort_downloads">Downloads</string>
     <string name="market_sort_likes">Curtidas</string>
@@ -6821,8 +6829,6 @@
     <string name="github_login_method_external">Entrar com navegador externo</string>
     <string name="github_login_starting">Preparando autorização do GitHub...</string>
     <string name="artifact_publish_toolpkg_version_readonly">A versão de publicação do ToolPkg vem do manifesto do pacote e não pode ser alterada manualmente antes da publicação</string>
-    <string name="market_toolpkg_api_incompatible_title">Não é possível instalar: API do ToolPkg não suportada</string>
-    <string name="market_toolpkg_api_incompatible_message">Este plugin declara a API do ToolPkg %1$s. Este dispositivo suporta %2$s, portanto o plugin não pode ser instalado.</string>
     <string name="search_group_title">Pesquisa</string>
     <string name="thinking_search_group_title">Pensar e pesquisar</string>
     <string name="thinking_search_tools_group_title_with_count">Pensar, pesquisar e usar ferramentas (%1$d)</string>
@@ -7171,7 +7177,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Concluído em</string>
-    <string name="settings_about_subtitle">Versão, manual do usuário e informações de código aberto</string>
+    <string name="settings_about_subtitle">Atualizações, link do projeto e licenças de código aberto</string>
     <string name="folder_root">Raiz</string>
     <string name="folder_drop_root">Mover para a raiz</string>
     <string name="folder_actions">Mais ações</string>
@@ -8078,11 +8084,8 @@
     <string name="packager_template_missing_detail">Clique para baixar ou importar um modelo para esta plataforma</string>
     <string name="function_thinking_title">Modelo de pensamento</string>
     <string name="function_thinking_required">Este modelo sempre permite pensar</string>
-    <string name="about_current_project">Projeto atual</string>
-    <string name="about_original_project">projeto original</string>
-    <string name="about_original_developer">Desenvolvedor do projeto original</string>
-    <string name="about_distribution_maintainer">Mantenedor da versão atual</string>
-    <string name="about_distribution_feedback">Feedback da versão atual</string>
+    <string name="about_afdian_support">Apoie o Kong no Afdian</string>
+    <string name="about_afdian_description">Se você gosta deste aplicativo, pode apoiar o trabalho do desenvolvedor aqui.</string>
     <string name="resource_catalog_title">Diretório de recursos</string>
     <string name="resource_catalog_speech">Reconhecimento de voz</string>
     <string name="resource_catalog_environment">Ambiente operacional</string>
@@ -8286,9 +8289,9 @@
     <string name="extension_detail_path">Caminho</string>
     <string name="extension_detail_market_entry">Item do mercado</string>
     <string name="extension_detail_suspended">Suspenso</string>
-    <string name="extension_suspended_by">Suspenso por: %1$s</string>
-    <string name="extension_blocked_by">Dependências obrigatórias suspensas: %1$s</string>
-    <string name="extension_suspends">Alvos de suspensão declarados: %1$s</string>
+    <string name="extension_suspended_by">Problema de dependência: suspenso por %1$s</string>
+    <string name="extension_enable_blocked_by">Não é possível ativar: bloqueado por %1$s</string>
+    <string name="extension_blocked_by">Dependência bloqueada: %1$s</string>
     <string name="extension_native_version">Provedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Ativado</string>
     <string name="extension_detail_disabled">Desativado</string>
@@ -8584,4 +8587,6 @@
     <string name="data_recovery_stop_main_process_action">Parar app principal</string>
     <string name="data_recovery_main_process_stopping">Parando o app principal para verificar novamente a configuração e os bancos de dados…</string>
     <string name="data_recovery_database_summary_incomplete">Verificação incompleta. Pare o app principal e verifique novamente.</string>
+    <string name="a2ui_wait_channel">Formulário pendente</string>
+    <string name="a2ui_wait_message">Um formulário aguarda envio. Toque para voltar à conversa.</string>
 </resources>

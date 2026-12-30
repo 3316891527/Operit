@@ -59,13 +59,13 @@ class StudioProjectsTest {
         val initial = run("project_open", open)
         val changed = run("source_patch", write(initial, "edit") {
             put("file", "theme.json")
-            put("edits", Json.parseToJsonElement("""[{"op":"set","path":["surfaces","assistantMessage","shape","radius"],"value":24}]"""))
+            put("edits", Json.parseToJsonElement("""[{"op":"set","path":["surfaces","aiMessage","shape","radius"],"value":24}]"""))
         })
         val saved = run("project_save", write(changed, "save"))
         assertTrue(saved.flag("saved")); assertFalse(saved.flag("applied")); assertFalse(saved.flag("dirty"))
         val read = run("source_read", buildJsonObject {
             put("project_id", saved.getValue("project_id")); put("file", "manifest.json"); put("view", "value")
-            put("path", listOf("appearance", "surfaces", "assistantMessage", "shape", "radius").strings())
+            put("path", listOf("appearance", "surfaces", "aiMessage", "shape", "radius").strings())
         })
         assertEquals(24f, read.getValue("value").jsonPrimitive.float)
         assertEquals(changed["revision"], read["revision"])

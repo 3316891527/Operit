@@ -134,7 +134,7 @@
         },
         "messageWidth": 0.9
       },
-      "assistantMessage": {
+      "aiMessage": {
         "shape": {
           "type": "rounded",
           "radius": 18
@@ -166,7 +166,7 @@
         },
         "size": 36
       },
-      "assistantAvatar": {
+      "aiAvatar": {
         "shape": {
           "type": "circle",
           "radius": 0

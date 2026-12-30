@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Sahkan arkib</string>
     <string name="workspace_archive_stage_publish">Terbitkan arkib</string>
     <string name="workspace_archive_create_failed_detail">Tidak dapat mencipta %1$s\nLangkah: %2$s\nDestinasi: %3$s\nSebab: %4$s</string>
+    <string name="workspace_archive_write_back">Simpan “%1$s” ke dalam arkib asal “%2$s”?</string>
+    <string name="workspace_archive_changed">Arkib telah berubah dan tidak ditulis ganti. Simpan suntingan dan buka semula arkib.</string>
 </resources>

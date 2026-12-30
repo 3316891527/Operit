@@ -4,4 +4,9 @@
     <string name="studio_button_icons_hint">Each row is one button. Choose light or dark to edit its fill, icon color, shape, border, padding, background and foreground layers, interaction states and icon asset independently.</string>
     <string name="studio_button_style_hint">This button has its own appearance. Unconfigured buttons inherit the shared icon button style. Restoring inheritance affects only this button and mode, and keeps its icon asset.</string>
     <string name="studio_button_style_inherit">Restore shared button style</string>
+    <string name="studio_file_attachment">File attachment</string>
+    <string name="studio_menu_effect">Menu opening effects</string>
+    <string name="studio_menu_effect_hint">Expand to preview the selected button. Set the angle to 0 to disable rotation.</string>
+    <string name="studio_menu_angle">Icon rotation</string>
+    <string name="studio_menu_ring">Show ring when open</string>
 </resources>

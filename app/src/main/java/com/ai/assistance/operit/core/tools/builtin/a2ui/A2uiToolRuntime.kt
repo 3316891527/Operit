@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardWaitReminder
+
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager.ToolRuntimeContext
 import com.ai.assistance.operit.core.chat.a2ui.runtime.CardDelivery
 import com.ai.assistance.operit.core.chat.a2ui.protocol.CardExpress
@@ -67,7 +69,7 @@ internal object A2uiToolRuntime {
         }
     }
 
-    suspend fun awaitSubmission(context: ToolRuntimeContext?, reference: String): JsonObject {
+    suspend fun awaitSubmission(context: ToolRuntimeContext?, reference: String, reminder: CardWaitReminder? = null): JsonObject {
         val run = activeRun(context) ?: return inactive()
         val publish = context?.publishA2ui ?: return failure("stream_required", "Waiting cards require an active streaming chat.")
         val id = CardDelivery.canonical(run, reference)
@@ -75,7 +77,7 @@ internal object A2uiToolRuntime {
         return try {
             val document = CardDelivery.resolve(run, reference) ?: error("Card could not be published.")
             publish(document)
-            val outcome = CardSubmissionStore.current.await(run, id)
+            val outcome = CardSubmissionStore.current.await(run, id, reminder)
             buildJsonObject {
                 put("valid", true)
                 put("reference", reference)

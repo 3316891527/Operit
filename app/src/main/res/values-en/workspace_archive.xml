@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Verify archive</string>
     <string name="workspace_archive_stage_publish">Publish archive</string>
     <string name="workspace_archive_create_failed_detail">Cannot create %1$s\nStep: %2$s\nDestination: %3$s\nReason: %4$s</string>
+    <string name="workspace_archive_write_back">Save “%1$s” back to the original archive “%2$s”?</string>
+    <string name="workspace_archive_changed">The archive changed. Nothing was overwritten. Keep your edits and reopen the archive.</string>
 </resources>

@@ -19,6 +19,33 @@ class WorkspaceArchiveDeviceTest {
     private val root = File(context.cacheDir, "archive-test-${UUID.randomUUID()}").apply { check(mkdir()) }
     private val engine = WorkspaceArchiveEngine()
     @After fun clean() { root.deleteRecursively() }
+    @Test fun editorWriteBackSurvivesBrowserCloseAndRefusesStaleSource() = runBlocking<Unit> {
+        val store = WorkspaceArchiveStore(context)
+        val archive = File(root, "source.toolpkg")
+        val entryFile = File(root, "manifest.json").apply { writeText("{}") }
+        val sibling = File(root, "main.js").apply { writeText("42") }
+        engine.create(archive, WorkspaceArchiveKind.ZIP, engine.inputs(listOf(entryFile, sibling)), "", 1)
+        val source = WorkspaceLocation(archive.path)
+        val opened = store.open(source, "")
+        val entry = opened.entries.single { it.path == entryFile.name }
+        val cache = store.openEntry(opened, entry)
+        try {
+            assertNull(store.textTarget(opened, entry, cache, false, false) {}.write)
+            val edit = checkNotNull(store.textTarget(opened, entry, cache, true, false) {}.write)
+            val stale = checkNotNull(store.textTarget(opened, entry, cache, true, false) {}.write)
+            store.close(opened)
+            edit("[1]", "UTF8")
+            edit("[2]", "UTF8_BOM")
+            val saved = archive.readBytes()
+            assertTrue(runCatching { stale("[]", "UTF8") }.exceptionOrNull() is IllegalStateException)
+            assertArrayEquals(saved, archive.readBytes())
+            val result = File(root, "result")
+            engine.extract(archive, WorkspaceArchiveKind.ZIP, "", emptySet(), result)
+            assertEquals("\uFEFF[2]", File(result, entry.path).readText())
+            assertEquals("42", File(result, sibling.name).readText())
+        } finally { cache.delete() }
+    }
+
     private suspend fun roundTrip(kind: WorkspaceArchiveKind) {
         val source = File(root, "中文.txt").apply { writeText("hello 中文\n") }
         val output = File(root, "archive")

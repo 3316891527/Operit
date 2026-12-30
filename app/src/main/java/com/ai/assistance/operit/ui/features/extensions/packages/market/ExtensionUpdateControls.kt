@@ -178,6 +178,7 @@ fun ExtensionUpdateAction(packageName: String, checked: Boolean, enabled: Boolea
     val checking by ExtensionUpdates.checking.collectAsState()
     val update = updates[packageName]
     val busy = packageName in updating
+    val enableBlocks by manager.toolPkgEnableBlocks.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 更新与启用是独立操作，只有安装和重载中的包暂停切换。
         if (update != null || busy) {
@@ -210,7 +211,7 @@ fun ExtensionUpdateAction(packageName: String, checked: Boolean, enabled: Boolea
                     color = if (busy) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
             }
         }
-        ExtensionSwitch(checked = checked, enabled = enabled && !busy, onCheckedChange = {
+        ExtensionSwitch(checked = checked, enabled = enabled && !busy && (checked || packageName !in enableBlocks), onCheckedChange = {
             if (!PackageUpdateState.contains(packageName)) onToggle(it)
         })
     }

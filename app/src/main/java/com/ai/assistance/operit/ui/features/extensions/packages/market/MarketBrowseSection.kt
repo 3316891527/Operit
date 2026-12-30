@@ -18,13 +18,13 @@ data class MarketBrowseEntry(
 )
 
 @Composable
-fun <T> MarketBrowseSection(
+internal fun <T> MarketBrowseSection(
     items: List<T>,
     isLoading: Boolean,
     isLoadingMore: Boolean,
     hasMore: Boolean,
     searchQuery: String,
-    sortOption: MarketSortOption,
+    filters: MarketFilters,
     featuredOnly: Boolean,
     header: @Composable () -> Unit,
     onRefresh: () -> Unit,
@@ -45,7 +45,7 @@ fun <T> MarketBrowseSection(
         isLoadingMore = isLoadingMore,
         hasMore = hasMore,
         searchQuery = searchQuery,
-        sortOption = sortOption,
+        filters = filters,
         featuredOnly = featuredOnly,
         onRefresh = onRefresh,
         onLoadMore = onLoadMore,

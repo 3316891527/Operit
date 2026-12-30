@@ -83,7 +83,6 @@
     <string name="floating_thinking_2">Mă gândesc...</string>
     <string name="floating_didnt_hear_clearly">Nu am auzit bine</string>
     <string name="floating_hello">Bună ziua</string>
-    <string name="nav_help">Manual de utilizare</string>
 
     <!-- Color Picker -->
     <string name="colorpicker_select_primary">Alege culoarea principală</string>
@@ -471,9 +470,6 @@
     <string name="about_title">Despre Operit AI</string>
     <string name="about_version">Versiune: %1$s</string>
     <string name="about_description">Operit AIEste o aplicație de asistență inteligentă, care ajută utilizatorii să-și folosească dispozitivele mai eficient, oferind funcții precum analiza interfeței și conversații prin chat.</string>
-    <string name="about_developer">Dezvoltator: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Contactați-ne: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Toate drepturile rezervate.</string>
     <string name="star_on_github">în GitHub Dă un clic pe Star</string>
     <string name="update_log">Jurnalul de actualizări</string>
@@ -1367,7 +1363,8 @@
     <string name="main_github_get_user_failed">Eroare la preluarea informațiilor utilizatorului: %1$s</string>
     <string name="main_github_login_failed">Autentificare eșuată: %1$s</string>
     <string name="main_github_login_error">A apărut o eroare în timpul procesului de autentificare: %1$s</string>
-    <string name="main_update_available_toast">Descoperă noua versiune %1$s, accesați pagina „Despre” pentru detalii</string>
+    <string name="startup_update_available">Versiunea %1$s este disponibilă</string>
+    <string name="startup_update_view">Vezi</string>
     <string name="beta_plan_enabled">S-a alăturat Beta Plan</string>
     <string name="beta_plan_disabled">Nu s-a alăturat Beta Plan</string>
     <string name="beta_plan_join">Alătură-te</string>
@@ -4230,6 +4227,18 @@
     <string name="downloading">Se descarcă</string>
     <string name="download_script">Descărcați scriptul</string>
     <string name="download_package">Descărcați pachetul de instrumente</string>
+    <string name="market_filter_title">Filtrează piața</string>
+    <string name="market_filter_sort">Sortare</string>
+    <string name="market_filter_popular">Cele mai populare</string>
+    <string name="market_filter_downloads">Cele mai descărcate</string>
+    <string name="market_filter_time">Perioadă</string>
+    <string name="market_filter_week">Ultima săptămână</string>
+    <string name="market_filter_month">Ultima lună</string>
+    <string name="market_filter_all_time">Oricând</string>
+    <string name="market_filter_updated_hint">Filtrare după data ultimei actualizări.</string>
+    <string name="market_filter_published_hint">Filtrare după prima publicare. Clasamentul folosește totalurile cumulate.</string>
+    <string name="market_filter_api">Versiune API</string>
+    <string name="market_filter_apply">Aplică filtrele</string>
     <string name="market_sort_updated">Ultimele actualizări</string>
     <string name="market_sort_downloads">Numărul de descărcări</string>
     <string name="market_sort_likes">Numărul de aprecieri</string>
@@ -5407,8 +5416,6 @@
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
 
-    <!-- Help Screen - Mirror Selection Dialog -->
-    <string name="help_loading_message">Se încarcă manualul de utilizare...</string>
 
     <string name="vd_overlay_a11y_minimize">Minimizare</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Ieșire din modul ecran complet</string>
@@ -7572,8 +7579,6 @@
     <string name="github_login_method_external">Autentificați-vă cu browserul extern</string>
     <string name="github_login_starting">Se pregătește autorizarea GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versiunea de publicare ToolPkg provine din manifestul pachetului și nu poate fi modificată manual înainte de publicare</string>
-    <string name="market_toolpkg_api_incompatible_title">Nu se poate instala: API ToolPkg nu este acceptată</string>
-    <string name="market_toolpkg_api_incompatible_message">Acest plugin declară API ToolPkg %1$s. Acest dispozitiv acceptă %2$s, deci pluginul nu poate fi instalat.</string>
     <string name="search_group_title">Căutare</string>
     <string name="thinking_search_group_title">Gândiți și căutați</string>
     <string name="thinking_search_tools_group_title_with_count">Gândiți, căutați și apelați instrumente (%1$d)</string>
@@ -8002,7 +8007,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Finalizat la</string>
-    <string name="settings_about_subtitle">Versiune, manual de utilizare și informații despre sursa deschisă</string>
+    <string name="settings_about_subtitle">Actualizări, linkul proiectului și licențe open-source</string>
     <string name="folder_root">Rădăcină</string>
     <string name="folder_drop_root">Mută în rădăcină</string>
     <string name="folder_actions">Mai multe acțiuni</string>
@@ -8833,11 +8838,8 @@
     <string name="packager_template_missing_detail">Faceți clic pentru a descărca sau a importa un șablon pentru această platformă</string>
     <string name="function_thinking_title">Model de gândire</string>
     <string name="function_thinking_required">Acest model permite întotdeauna gândirea</string>
-    <string name="about_current_project">Proiect curent</string>
-    <string name="about_original_project">proiect original</string>
-    <string name="about_original_developer">Dezvoltator de proiect original</string>
-    <string name="about_distribution_maintainer">Menținătorul ediției curente</string>
-    <string name="about_distribution_feedback">Feedback despre lansarea curentă</string>
+    <string name="about_afdian_support">Susține Kong pe Afdian</string>
+    <string name="about_afdian_description">Dacă îți place aplicația, poți susține aici munca autorului.</string>
     <string name="resource_catalog_title">Director de resurse</string>
     <string name="resource_catalog_speech">Recunoaștere vocală</string>
     <string name="resource_catalog_environment">Mediul de operare</string>
@@ -9041,9 +9043,9 @@
     <string name="extension_detail_path">Cale</string>
     <string name="extension_detail_market_entry">Element din piață</string>
     <string name="extension_detail_suspended">Suspendat</string>
-    <string name="extension_suspended_by">Suspendat de: %1$s</string>
-    <string name="extension_blocked_by">Dependențe obligatorii suspendate: %1$s</string>
-    <string name="extension_suspends">Ținte declarate pentru suspendare: %1$s</string>
+    <string name="extension_suspended_by">Problemă de dependență: suspendat de %1$s</string>
+    <string name="extension_enable_blocked_by">Activare blocată de %1$s</string>
+    <string name="extension_blocked_by">Dependență blocată: %1$s</string>
     <string name="extension_native_version">Furnizor nativ · %1$s</string>
     <string name="extension_detail_enabled">Activat</string>
     <string name="extension_detail_disabled">Dezactivat</string>
@@ -9336,4 +9338,6 @@
     <string name="data_recovery_stop_main_process_action">Oprește aplicația principală</string>
     <string name="data_recovery_main_process_stopping">Se oprește aplicația principală, apoi se verifică din nou configurația și bazele de date…</string>
     <string name="data_recovery_database_summary_incomplete">Verificare incompletă. Oprește aplicația principală și verifică din nou.</string>
+    <string name="a2ui_wait_channel">Formular în așteptare</string>
+    <string name="a2ui_wait_message">Un formular așteaptă trimiterea. Atinge pentru a reveni la conversație.</string>
 </resources>

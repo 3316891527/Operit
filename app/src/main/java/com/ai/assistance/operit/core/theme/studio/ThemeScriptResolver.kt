@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.theme.studio
 
+import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
 import com.ai.assistance.operit.core.tools.javascript.QuickJsNativeRuntime
 import com.ai.assistance.operit.data.theme.script.forMode
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
@@ -14,7 +15,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 
-internal data class ThemeScriptEvaluation(val appearance: ThemeScriptAppearance, val textDecorators: ThemeTextDecorators)
+internal data class ThemeScriptEvaluation(
+    val appearance: ThemeScriptAppearance,
+    val textDecorators: ThemeTextDecorators,
+    val adornments: ThemeMessageAdornments,
+)
 
 /** 独立实例计算外观和消息装饰规则，消息正文由原生渲染器持有。 */
 object ThemeScriptResolver {
@@ -68,6 +73,7 @@ object ThemeScriptResolver {
                       if (!theme || theme.apiVersion !== 1 || typeof theme.render !== "function") {
                         throw new Error("Expected module.exports = { apiVersion: 1, render(context) }");
                       }
+                      ${ThemeAdornmentBindings.program}
                       globalThis.__okthemeTextDecorators = function () {
                         const message = theme.message;
                         const textDecorators = message?.textDecorators;
@@ -130,7 +136,14 @@ object ThemeScriptResolver {
                 } catch (failure: ThemeContractException) {
                     throw ThemeScriptFailure(ThemeSourceDiagnostic("${bundle.manifest.entry} → message.textDecorators(context)", failure.reason, failure.path))
                 }
-                ThemeScriptEvaluation(appearance, textDecorators)
+                val nodes = runtime.callFunction("__okthemeAdornments", "[]", "oktheme.message.adornments")
+                program.requireSuccess(nodes)
+                val adornments = try {
+                    ThemeMessageAdornments.decode(requireNotNull(nodes.valueJson))
+                } catch (failure: ThemeContractException) {
+                    throw ThemeScriptFailure(ThemeSourceDiagnostic("${bundle.manifest.entry} → message.adornments(context, msg)", failure.reason, failure.path))
+                }
+                ThemeScriptEvaluation(appearance, textDecorators, adornments)
             }
         }
 }

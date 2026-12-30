@@ -360,9 +360,16 @@ internal class WorkspaceArchiveEngine(
     }
     /** 原包只读，完整重建到另一个文件后由来源层提交，取消不会改写原包。 */
     suspend fun rewriteZip(source: File, output: File, password: String, remove: Set<String> = emptySet(),
-        rename: Pair<String, String>? = null, additions: List<WorkspaceArchiveInput> = emptyList(), prefix: String = "") {
+        rename: Pair<String, String>? = null, additions: List<WorkspaceArchiveInput> = emptyList(), prefix: String = "",
+        replacement: Pair<String, File>? = null) {
         require(source.canonicalFile != output.canonicalFile) { "Archive rewrite requires a separate output file" }
         val entries = list(source, WorkspaceArchiveKind.ZIP, password)
+        if (replacement != null) {
+            require(remove.isEmpty() && rename == null && additions.isEmpty() && prefix.isEmpty())
+            val target = entries.single { it.path == replacement.first }
+            require(!target.directory && !target.symbolicLink)
+            require(Files.isRegularFile(replacement.second.toPath(), LinkOption.NOFOLLOW_LINKS))
+        }
         remove.forEach { require(workspaceArchivePath(it) == it && it.isNotEmpty()) }
         if (rename != null) {
             val (from, to) = rename
@@ -391,12 +398,16 @@ internal class WorkspaceArchiveEngine(
                     val name = workspaceArchivePath(header.fileName)
                     if (name.isEmpty() || removed(name)) continue
                     val path = renamed(name)
+                    // 原位替换正文，保留原条目顺序、加密方式、权限和注释。
+                    val changed = replacement?.takeIf { it.first == name }?.second
                     progress(path)
                     zip.putNextEntry(parameters(path, header.isDirectory, if (header.isEncrypted) password else "", 1).apply {
-                        lastModifiedFileTime = header.lastModifiedTimeEpoch
+                        lastModifiedFileTime = changed?.lastModified() ?: header.lastModifiedTimeEpoch
                         if (header.isEncrypted) encryptionMethod = header.encryptionMethod
                     })
-                    if (!header.isDirectory) original.getInputStream(header).use { copy(it, zip, path) }
+                    if (changed != null) {
+                        Files.newInputStream(changed.toPath(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { copy(it, zip, path) }
+                    } else if (!header.isDirectory) original.getInputStream(header).use { copy(it, zip, path) }
                     zip.closeEntry().apply {
                         externalFileAttributes = header.externalFileAttributes.copyOf()
                         internalFileAttributes = header.internalFileAttributes.copyOf()

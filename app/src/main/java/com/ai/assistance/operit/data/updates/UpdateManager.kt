@@ -99,7 +99,7 @@ class UpdateManager private constructor(private val context: Context) {
             return p1.patchIndex.compareTo(p2.patchIndex)
         }
 
-        /** 检查更新，返回更新状态 用于从MainActivity直接检查更新 */
+        /** 仅返回本次检查结果，不触发关于页的更新对话框。 */
         suspend fun checkForUpdates(context: Context, currentVersion: String): UpdateStatus {
             val manager = getInstance(context)
             return manager.checkForUpdatesInternal(currentVersion)
@@ -110,19 +110,10 @@ class UpdateManager private constructor(private val context: Context) {
         _updateStatus.value = UpdateStatus.Initial
     }
 
-    suspend fun checkForUpdatesSilently(currentVersion: String) {
-        AppLogger.d(TAG, "checkForUpdatesSilently() start: currentVersion=$currentVersion")
-        try {
-            val result = checkForUpdatesInternal(currentVersion)
-            AppLogger.d(TAG, "checkForUpdatesSilently() done: status=${result::class.java.simpleName}")
-            if (result is UpdateStatus.Available || result is UpdateStatus.PatchAvailable) {
-                _updateStatus.postValue(result)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "checkForUpdatesSilently() failed", e)
-        }
+    // 只在用户选择查看且导航已通过离页确认后交给关于页，不重复请求版本信息。
+    internal fun acceptStartupUpdate(result: UpdateStatus) {
+        require(result is UpdateStatus.Available || result is UpdateStatus.PatchAvailable)
+        _updateStatus.value = result
     }
 
     /** 开始更新检查流程 */

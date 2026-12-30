@@ -82,7 +82,6 @@
     <string name="floating_thinking_2">思考中...</string>
     <string name="floating_didnt_hear_clearly">没有听清</string>
     <string name="floating_hello">你好</string>
-    <string name="nav_help">使用手册</string>
 
     <!-- Color Picker -->
     <string name="colorpicker_select_primary">选择主色</string>
@@ -471,9 +470,6 @@
     <string name="about_title">关于 Operit AI</string>
     <string name="about_version">版本: %1$s</string>
     <string name="about_description">Operit AI是一个智能助手应用，能够帮助用户更高效地使用设备，提供界面分析、聊天对话等功能。</string>
-    <string name="about_developer">开发者: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">联系我们: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. 保留所有权利。</string>
     <string name="star_on_github">在 GitHub 点个 Star</string>
     <string name="update_log">更新日志</string>
@@ -1569,7 +1565,8 @@
     <string name="main_github_get_user_failed">获取用户信息失败: %1$s</string>
     <string name="main_github_login_failed">登录失败: %1$s</string>
     <string name="main_github_login_error">登录过程中发生错误: %1$s</string>
-    <string name="main_update_available_toast">发现新版本 %1$s，请前往「关于」页面查看详情</string>
+    <string name="startup_update_available">发现新版本 %1$s</string>
+    <string name="startup_update_view">查看</string>
     <string name="beta_plan_enabled">已加入 Beta 计划</string>
     <string name="beta_plan_disabled">未加入 Beta 计划</string>
     <string name="beta_plan_join">加入</string>
@@ -4620,14 +4617,24 @@
     <string name="unsupported_artifact_version_title">当前软件版本可能不兼容</string>
     <string name="unsupported_artifact_version_message">「%1$s」声明支持的软件版本为 %3$s，当前软件版本是 %2$s。继续下载仍可能失败或不可用。</string>
     <string name="continue_download_anyway">仍然继续下载</string>
-    <string name="market_toolpkg_api_incompatible_title">无法安装：ToolPkg API 不受支持</string>
-    <string name="market_toolpkg_api_incompatible_message">该插件声明的 ToolPkg API 版本为 %1$s，本机支持的版本为 %2$s，无法安装此插件。</string>
     <string name="publisher_colon">发布者: %1$s</string>
     <string name="market_registrar_colon">登记者 %1$s</string>
     <string name="downloaded_already">已下载</string>
     <string name="downloading">下载中</string>
     <string name="download_script">下载脚本</string>
     <string name="download_package">下载工具包</string>
+    <string name="market_filter_title">筛选市场</string>
+    <string name="market_filter_sort">排序方式</string>
+    <string name="market_filter_popular">最受欢迎</string>
+    <string name="market_filter_downloads">下载最多</string>
+    <string name="market_filter_time">时间范围</string>
+    <string name="market_filter_week">最近一周</string>
+    <string name="market_filter_month">最近一个月</string>
+    <string name="market_filter_all_time">全部时间</string>
+    <string name="market_filter_updated_hint">按最近更新时间筛选内容。</string>
+    <string name="market_filter_published_hint">按首次发布时间筛选，排名使用累计数据。</string>
+    <string name="market_filter_api">API 版本</string>
+    <string name="market_filter_apply">应用筛选</string>
     <string name="market_sort_updated">最近更新</string>
     <string name="market_sort_downloads">下载量</string>
     <string name="market_sort_likes">点赞量</string>
@@ -5843,8 +5850,6 @@
     <string name="provider_doubao">豆包（火山引擎）</string>
     <string name="provider_nvidia">NIM（NVIDIA）</string>
 
-    <!-- Help Screen - Mirror Selection Dialog -->
-    <string name="help_loading_message">正在加载使用手册...</string>
 
     <string name="vd_overlay_a11y_minimize">最小化</string>
     <string name="vd_overlay_a11y_exit_fullscreen">退出全屏</string>
@@ -8307,7 +8312,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">完成时间</string>
-    <string name="settings_about_subtitle">版本信息、使用手册与开源信息</string>
+    <string name="settings_about_subtitle">版本更新、项目地址与开源许可</string>
     <string name="folder_root">根目录</string>
     <string name="folder_drop_root">移到根目录</string>
     <string name="folder_actions">更多操作</string>
@@ -8612,11 +8617,8 @@
 
     <string name="function_thinking_title">思考模式</string>
     <string name="function_thinking_required">此模型始终启用思考</string>
-    <string name="about_current_project">当前项目</string>
-    <string name="about_original_project">原项目</string>
-    <string name="about_original_developer">原项目开发者</string>
-    <string name="about_distribution_maintainer">当前发行版维护者</string>
-    <string name="about_distribution_feedback">当前发行版反馈</string>
+    <string name="about_afdian_support">在爱发电赞助 Kong</string>
+    <string name="about_afdian_description">如果你喜欢这个应用，可以在这里支持作者的工作。</string>
     <string name="resource_catalog_title">资源目录</string>
     <string name="resource_catalog_speech">语音识别</string>
     <string name="resource_catalog_environment">运行环境</string>
@@ -9109,22 +9111,22 @@
     <string name="theme_appearance_source_hint">默认脚本直接返回可视化外观。自定义 render 时请保留 context.appearance 中需要的配置。</string>
     <string name="theme_appearance_basic">原有主题参数</string>
     <string name="theme_appearance_user_style">用户消息样式</string>
-    <string name="theme_appearance_assistant_style">AI消息样式</string>
+    <string name="theme_appearance_ai_style">AI消息样式</string>
     <string name="theme_appearance_input_style">输入框样式</string>
     <string name="theme_appearance_bubble">气泡</string>
     <string name="theme_appearance_cursor">简洁</string>
     <string name="theme_appearance_agent">Agent 输入框</string>
     <string name="theme_appearance_classic">Classic 输入框</string>
     <string name="theme_appearance_user_opacity">用户消息背景不透明度</string>
-    <string name="theme_appearance_assistant_opacity">AI消息背景不透明度</string>
+    <string name="theme_appearance_ai_opacity">AI消息背景不透明度</string>
     <string name="theme_appearance_input_opacity">输入背景不透明度</string>
     <string name="theme_appearance_background_opacity">背景装饰不透明度</string>
     <string name="theme_area_background">背景</string>
     <string name="theme_area_user_message">用户消息</string>
-    <string name="theme_area_assistant_message">AI消息</string>
+    <string name="theme_area_ai_message">AI消息</string>
     <string name="theme_area_composer">输入框</string>
     <string name="theme_area_user_avatar">用户头像</string>
-    <string name="theme_area_assistant_avatar">AI头像</string>
+    <string name="theme_area_ai_avatar">AI头像</string>
     <string name="theme_area_app_bar">顶栏与聊天标题栏</string>
     <string name="theme_area_navigation">侧边栏背景</string>
     <string name="theme_area_navigation_item">导航项</string>
@@ -9188,9 +9190,9 @@
     <string name="extension_detail_path">路径</string>
     <string name="extension_detail_market_entry">市场条目</string>
     <string name="extension_detail_suspended">已挂起</string>
-    <string name="extension_suspended_by">挂起来源：%1$s</string>
-    <string name="extension_blocked_by">以下强依赖已挂起：%1$s</string>
-    <string name="extension_suspends">声明挂起：%1$s</string>
+    <string name="extension_suspended_by">依赖异常：被「%1$s」挂起</string>
+    <string name="extension_enable_blocked_by">无法启用：受「%1$s」限制</string>
+    <string name="extension_blocked_by">依赖异常：强依赖「%1$s」受阻</string>
     <string name="extension_native_version">原生提供 · %1$s</string>
     <string name="extension_detail_enabled">已启用</string>
     <string name="extension_detail_disabled">已停用</string>
@@ -9282,7 +9284,6 @@
     <string name="studio_page_shizukucommands">Shizuku 命令</string>
     <string name="studio_page_settings">设置</string>
     <string name="studio_page_githubaccount">GitHub 账户</string>
-    <string name="studio_page_help">帮助</string>
     <string name="studio_page_about">关于</string>
     <string name="studio_page_agreement">用户协议</string>
     <string name="studio_page_updatehistory">更新记录</string>
@@ -9324,7 +9325,7 @@
     <string name="studio_page_logcat">日志</string>
     <string name="studio_page_markdowndemo">Markdown 示例</string>
     <string name="studio_page_speechtotext">语音转文字</string>
-    <string name="studio_page_defaultassistantguide">默认助手设置</string>
+    <string name="studio_page_defaultaiguide">默认助手设置</string>
     <string name="studio_text_displaylarge">展示大字</string>
     <string name="studio_text_displaymedium">展示中字</string>
     <string name="studio_text_displaysmall">展示小字</string>
@@ -9729,4 +9730,6 @@
     <string name="data_recovery_stop_main_process_action">停止主应用</string>
     <string name="data_recovery_main_process_stopping">正在停止主应用，随后重新检查配置和数据库…</string>
     <string name="data_recovery_database_summary_incomplete">检查未完成，请先停止主应用后重新检查</string>
+    <string name="a2ui_wait_channel">待填写表单</string>
+    <string name="a2ui_wait_message">有一份表单正在等待提交，点按返回会话。</string>
 </resources>

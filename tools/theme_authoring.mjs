@@ -73,7 +73,7 @@ async function inventory() {
     sameSet("SurfaceId", typeUnion(declaration, "SurfaceId"), commonSurfaces);
     sameSet("PageId", typeUnion(declaration, "PageId"), pages);
     sameSet("IconId", typeUnion(declaration, "IconId"), icons);
-    sameSet("ActionButtonId", icons.filter(id => id !== "navigation.item"), actions);
+    sameSet("ActionButtonId", icons.filter(id => id !== "navigation.item" && id !== "composer.attachment.chip.file"), actions);
     sameSet("ColorToken", typeUnion(declaration, "ColorToken"), colorTokens);
     sameSet("TextTarget", typeUnion(declaration, "TextTarget"), [...textRoles, ...semanticText]);
     const settings = Object.fromEntries(["string", "boolean", "int", "float"].map(type => [type, kotlinSet(schema, type + "Keys")]));

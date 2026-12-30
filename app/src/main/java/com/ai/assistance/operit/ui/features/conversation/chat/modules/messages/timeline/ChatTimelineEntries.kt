@@ -113,6 +113,8 @@ internal data class ChatMessageSlice(
     val waifuReplyStart: Boolean = first,
     val waifuAvatarAfterStandalone: Boolean = false,
     val waifuHeaderStart: Boolean = waifuReplyStart,
+    val firstFramed: Boolean = first,
+    val lastFramed: Boolean = last,
 )
 
 internal val LocalChatMessageSlice = staticCompositionLocalOf<ChatMessageSlice?> { null }
@@ -323,6 +325,10 @@ internal fun rememberChatTimelineEntries(
                         }
                         // 标题归最先显示的过程或回复片段，头像仍属于回复。
                         val headerBlock = fragments.indices.firstOrNull { it == replyBlock || processRows[it] } ?: -1
+                        // 过程和独立卡片没有气泡。附加文字只跟随真正有外壳的首块、末块。
+                        fun framed(i: Int) = !processRows[i] && !standaloneAt(i)
+                        val firstFramed = fragments.indices.firstOrNull(::framed)
+                        val lastFramed = fragments.indices.lastOrNull(::framed)
                         var awaitingReplyAvatar = false
                         fragments.mapIndexed { blockIndex, fragment ->
                             val standaloneContent = standaloneAt(blockIndex)
@@ -354,6 +360,8 @@ internal fun rememberChatTimelineEntries(
                                     waifuReplyStart = blockIndex == replyBlock,
                                     waifuAvatarAfterStandalone = avatarAfterStandalone,
                                     waifuHeaderStart = blockIndex == headerBlock,
+                                    firstFramed = blockIndex == firstFramed,
+                                    lastFramed = blockIndex == lastFramed,
                                     // 过程和独立卡片两侧的正文分别闭合外壳，消息身份与原始内容不变。
                                     shellFirst = blockIndex == 0 || standaloneAt(blockIndex - 1) ||
                                         processRows[blockIndex - 1],

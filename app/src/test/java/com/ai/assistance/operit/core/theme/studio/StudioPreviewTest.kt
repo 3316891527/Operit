@@ -13,7 +13,7 @@ class StudioPreviewTest {
     private val sample = ThemeStudioDraft(ThemeScriptBundle(ThemeScriptManifest(1, "assets/example.js"), ThemeScriptDefaults.SOURCE, emptyMap()))
     private val env = StudioRenderEnvironment("T", ThemePreferenceValues(), ThemeScriptViewport(360f, 720f, 2f, 1f), "agent")
     private fun scene(text: String) = StudioScene.from(Json.parseToJsonElement(text).jsonObject)
-    private val plan = StudioPreviewPlan("owner", "P", env, scene("""{"scene":"chat","focus":"assistantMessage","time_ms":800}"""),
+    private val plan = StudioPreviewPlan("owner", "P", env, scene("""{"scene":"chat","focus":"aiMessage","time_ms":800}"""),
         listOf("light", "dark"), listOf(StudioPreviewSide("R0", "before", sample), StudioPreviewSide("R1", "after", sample)), "both")
 
     @Test fun beforeAndAfterUseIdenticalConditions() {
@@ -23,6 +23,18 @@ class StudioPreviewTest {
         assertEquals(listOf("R0", "R1", "R0", "R1"), frames.map { it.second.revision })
         assertTrue(frames.all { it.second.options?.time == 800 && it.second.environmentId == env.id })
     }
+    @Test fun aiMessageFocusMatchesTheAdvertisedExpandedState() {
+        for (id in listOf("chat", "pages")) {
+            val description = StudioScene.describe(id)
+            assertTrue(JsonPrimitive("aiMessage") in description.getValue("focus").jsonArray)
+            assertEquals(listOf(JsonPrimitive("expanded")), description.getValue("states").jsonObject.getValue("aiMessage").jsonArray)
+            val page = if (id == "pages") ",\"page_id\":\"page.aiChat\"" else ""
+            assertTrue(scene("""{"scene":"$id"$page,"focus":"aiMessage","state":"expanded","crop":"focus"}""").crop)
+        }
+        for (id in listOf("assistantMessage", "aiAvatar")) {
+            assertThrows(StudioFailure::class.java) { scene("""{"scene":"chat","focus":"$id"}""") }
+        }
+    }
     @Test fun pendingComparisonRejectsEntireGroup() {
         val pending = sample.copy(sources = mapOf("theme.json" to ThemeStudioSourceBuffer("", "{", true)))
         val bad = plan.copy(sides = listOf(plan.sides.first().copy(draft = pending), plan.sides.last()))
@@ -31,7 +43,7 @@ class StudioPreviewTest {
     }
     @Test fun noRealObjectsOrSilentlyIgnoredOptions() {
         for (args in listOf("""{"scene":"pages","page_id":"page.memorySpaceDetail"}""", """{"scene":"navigation","popup":"modelMenu"}""",
-            """{"scene":"components","focus":"assistantMessage"}""", """{"scene":"chat","crop":"focus"}""",
+            """{"scene":"components","focus":"aiMessage"}""", """{"scene":"chat","crop":"focus"}""",
             """{"scene":"chat","focus":"composer","state":"unknown"}""", """{"scene":"chat","max_edge_px":1600}""")) {
             assertThrows(StudioFailure::class.java) { scene(args) }
         }

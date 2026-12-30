@@ -22,7 +22,7 @@ internal fun StudioTargetThumbnail(state: ThemeStudioState, target: StudioTarget
     val globalAvatar by display.globalUserAvatarUri.collectAsState(initial = null)
     val avatar = when (target.id) {
         "userAvatar" -> values.string("custom_user_avatar_uri") ?: globalAvatar
-        "assistantAvatar" -> values.string("custom_ai_avatar_uri")
+        "aiAvatar" -> values.string("custom_ai_avatar_uri")
         else -> null
     }
     val icon = if (target.kind == StudioKind.Icon) state.bundle.manifest.appearance.forMode(state.mode).icons[target.id] else null

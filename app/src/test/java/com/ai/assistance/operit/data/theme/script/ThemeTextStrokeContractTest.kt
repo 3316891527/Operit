@@ -117,14 +117,14 @@ class ThemeTextStrokeContractTest {
             val project = ThemeScriptAppearance(
                 1, typography = ThemeAppearanceText(stroke = ThemeTextStroke(width = width)),
                 modes = mapOf("dark" to ThemeAppearanceMode(surfaces = mapOf(
-                    "assistantMessage" to ThemeScriptSurface(textStyle = ThemeAppearanceText(stroke = ThemeTextStroke(width = width))),
+                    "aiMessage" to ThemeScriptSurface(textStyle = ThemeAppearanceText(stroke = ThemeTextStroke(width = width))),
                 ))),
             )
             ThemeScriptContract.validate(project, manifest)
             val json = ThemeScriptContract.json.encodeToString(ThemeScriptAppearance.serializer(), project)
             val restored = ThemeScriptContract.json.decodeFromString(ThemeScriptAppearance.serializer(), json)
             assertEquals(width, requireNotNull(restored.typography.stroke).width, 0f)
-            assertEquals(width, requireNotNull(restored.forMode("dark").surfaces.getValue("assistantMessage").textStyle.stroke).width, 0f)
+            assertEquals(width, requireNotNull(restored.forMode("dark").surfaces.getValue("aiMessage").textStyle.stroke).width, 0f)
         }
     }
 

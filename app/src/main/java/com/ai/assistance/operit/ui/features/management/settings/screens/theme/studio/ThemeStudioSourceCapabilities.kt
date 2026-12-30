@@ -42,7 +42,11 @@ internal fun StudioSourceCapabilities(viewport: ThemeScriptViewport, onDismiss: 
                     StudioSurfaceControl.MessageWidth -> listOf("messageWidth")
                     StudioSurfaceControl.PopupOffset -> listOf("popupOffset")
                     StudioSurfaceControl.SystemBarIcons -> listOf("contentColor")
-                } }
+                } } + when (id) {
+                    ATTACHMENT_CHIP_ID -> listOf("chip.labelMaxWidth")
+                    in composerMenuButtons.values -> listOf("menuIndicator.rotationDegrees", "menuIndicator.ring")
+                    else -> emptyList()
+                }
                 add(ThemeSourceCapability("surfaces[\"$id\"]", listOf(surfaceLabel, if (properties.isEmpty()) "" else "$controlsLabel ${properties.joinToString()}").filter(String::isNotEmpty).joinToString(" · ")))
             }
             ThemeScriptContract.iconIds.forEach { add(ThemeSourceCapability("icons[\"$it\"]", iconLabel)) }

@@ -17,7 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 
-internal data class HubCounts(val total: Int, val enabled: Int, val builtIn: Int? = null)
+internal data class HubCounts(val total: Int, val enabled: Int, val builtIn: Int? = null, val suspended: Int? = null)
 
 @Composable
 internal fun HubFilter(counts: HubCounts, filter: PluginFilter, onSelect: (PluginFilter) -> Unit) {
@@ -29,12 +29,14 @@ internal fun HubFilter(counts: HubCounts, filter: PluginFilter, onSelect: (Plugi
                 PluginFilter.ALL -> counts.total
                 PluginFilter.ENABLED -> counts.enabled
                 PluginFilter.DISABLED -> counts.total - counts.enabled
+                PluginFilter.SUSPENDED -> counts.suspended ?: return@forEach
                 PluginFilter.BUILT_IN -> counts.builtIn ?: return@forEach
             }
             val icon = when (option) {
                 PluginFilter.ALL -> hubIcon("layout-grid")
                 PluginFilter.ENABLED -> Icons.Default.ToggleOn
                 PluginFilter.DISABLED -> Icons.Default.ToggleOff
+                PluginFilter.SUSPENDED -> Icons.Default.Warning
                 PluginFilter.BUILT_IN -> hubIcon("package")
             }
             HubChoice("${stringResource(filterLabel(option))} · $count", icon, filter == option) {
@@ -49,6 +51,7 @@ private fun filterLabel(filter: PluginFilter): Int = when (filter) {
     PluginFilter.ALL -> R.string.hub_all
     PluginFilter.ENABLED -> R.string.extension_detail_enabled
     PluginFilter.DISABLED -> R.string.model_v51_disabled
+    PluginFilter.SUSPENDED -> R.string.extension_detail_suspended
     PluginFilter.BUILT_IN -> R.string.hub_filter_builtin
 }
 

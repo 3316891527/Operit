@@ -297,7 +297,7 @@ class MessageProcessingDelegate(
         var streamCollectionJob: Job? = null,
         var stateCollectionJob: Job? = null,
         var currentTurnOptions: ChatTurnOptions = ChatTurnOptions(),
-        var requestSentAt: Long = 0L,
+        @Volatile var requestSentAt: Long = 0L,
         var requestStartElapsed: Long = 0L,
         var firstResponseElapsed: Long? = null,
         val turnSequence: AtomicLong = AtomicLong(0L),
@@ -309,6 +309,12 @@ class MessageProcessingDelegate(
     )
 
     private val chatRuntimes = ConcurrentHashMap<String, ChatRuntime>()
+
+    /** 分段发布的回复不一定持有流，只按所属会话报告仍在处理的请求时间。 */
+    internal fun activeRequestSentAt(chatId: String): Long? {
+        val runtime = chatRuntimes[chatKey(chatId)] ?: return null
+        return runtime.requestSentAt.takeIf { it > 0L && runtime.isLoading.value }
+    }
 
     internal suspend fun liveWaifuTimingSnapshot(chatId: String): List<ChatMessage> = withContext(Dispatchers.Main) {
         // 分段只在主线程增删，跨会话加载也在这里取得一致快照，不创建新的运行态。

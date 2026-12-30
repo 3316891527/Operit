@@ -1,14 +1,14 @@
 /** Android 原生主题外观协议；apiVersion 仅用于机器校验。 */
-export type SurfaceId = "background" | "userMessage" | "assistantMessage" | "composer" |
-    "userAvatar" | "assistantAvatar" | "statusBar" | "appBar" | "navigation" | "navigationItem" |
-    "button" | "iconButton" | "input" | "settingsCard" | "dialog" | "sheet" | "menu" |
+export type SurfaceId = "background" | "userMessage" | "aiMessage" | "composer" |
+    "userAvatar" | "aiAvatar" | "statusBar" | "appBar" | "navigation" | "navigationItem" |
+    "button" | "iconButton" | "input" | "composer.attachment.chip" | "settingsCard" | "dialog" | "sheet" | "menu" |
     "listItem" | "status" | "toolCard" | "attachmentMenu" | "modelMenu" | "chatSettingsMenu" | ActionButtonId | PageId;
 export type IconId = "composer.settings" | "composer.attachment" | "composer.microphone" |
     "composer.send" | "composer.stop" | "composer.fullscreen" | "composer.queue" |
     "composer.expand" | "appBar.back" | "appBar.menu" | "appBar.workspace" |
-    "appBar.floating" | "navigation.item";
+    "appBar.floating" | "navigation.item" | "composer.attachment.chip.file";
 /** 动作按钮容器与图标素材分别声明，未声明容器时继承共用 iconButton。 */
-export type ActionButtonId = Exclude<IconId, "navigation.item">;
+export type ActionButtonId = Exclude<IconId, "navigation.item" | "composer.attachment.chip.file">;
 /** 六位是 RGB，八位是 ARGB。 */
 export type Color = `#${string}`;
 export type ColorToken = "primary" | "onPrimary" | "primaryContainer" | "onPrimaryContainer" |
@@ -79,7 +79,17 @@ export interface PopupOffset { up?: number; down?: number; left?: number; }
 export interface StateTransition { durationMillis?: number; }
 /** 原生按钮和导航项的点击反馈；未声明时继承应用默认设置。 */
 export interface Ripple { enabled?: boolean; color?: Color | null; }
+/** 输入区与已发送消息共用的主题文件标签；文件名的最大宽度为 48..240 dp，默认 80。 */
+export interface AttachmentChipStyle { labelMaxWidth?: number; }
+/** 宽度为 0..4 dp，零关闭光圈。只写起点为纯色；终点必须配合起点。 */
+export interface MenuIndicatorRing { width: number; startColor?: Color | null; endColor?: Color | null; }
+/** 图标展开角度为 -180..180 度；添加附件默认 45，输入设置默认 0。 */
+export interface MenuIndicator { rotationDegrees?: number | null; ring?: MenuIndicatorRing | null; }
 export interface Surface {
+    /** 仅 composer.attachment.chip，使用常驻背景图层。 */
+    chip?: AttachmentChipStyle | null;
+    /** 仅 composer.attachment 与 composer.settings，颜色仍由 states.selected 管理。 */
+    menuIndicator?: MenuIndicator | null;
     transition?: StateTransition | null;
     ripple?: Ripple | null;
     /** 整个弹起菜单的物理位置偏移，窗口边缘限制与实际命中区域同步生效。 */
@@ -121,6 +131,8 @@ export interface AppearanceMode {
     surfaces?: Partial<Record<SurfaceId, Surface>> & {
         /** @deprecated 仅兼容旧主题数据，页面已移除。 */
         "page.tokenConfig"?: Surface;
+        /** @deprecated 仅兼容旧主题数据，使用手册页已移除。 */
+        "page.help"?: Surface;
     };
     icons?: Partial<Record<IconId, IconAsset>>;
     typography?: Typography | null;
@@ -131,6 +143,8 @@ export interface Appearance {
     surfaces?: Partial<Record<SurfaceId, Surface>> & {
         /** @deprecated 仅兼容旧主题数据，页面已移除。 */
         "page.tokenConfig"?: Surface;
+        /** @deprecated 仅兼容旧主题数据，使用手册页已移除。 */
+        "page.help"?: Surface;
     };
     icons?: Partial<Record<IconId, IconAsset>>;
     palette?: Palette;
@@ -198,11 +212,101 @@ export interface ThemeTextDecoratorRule {
     /** 32 位整数，默认 0，同值时后声明的规则优先。 */
     priority?: number;
 }
+/** 仅作延迟展示的标记，不能读取真实消息，也不能直接转成字符串。 */
+declare const adornmentValue: unique symbol;
+export interface MessageBinding { readonly [adornmentValue]: true; }
+export type MessageTimeFormat = "HH:mm" | "HH:mm:ss" | "hh:mm a" | "MM-dd HH:mm" | "yyyy-MM-dd" | "yyyy-MM-dd HH:mm:ss" | "iso";
+export type MessageTimeBinding = (format?: MessageTimeFormat, timeZone?: string) => MessageBinding;
+export type UserActivity = "idle" | "draft" | "queued" | "sending";
+export type AiActivity = "idle" | "processing" | "connecting" | "thinking" | "writing" | "executingTool" | "processingToolResult" | "summarizing" | "executingPlan";
+export type MessageLabel = string | MessageBinding;
+/** 只在 adornments 内构造绑定。缺少的分支不显示，状态选择器不可嵌套。 */
+export interface MessageBindings {
+    text(strings: TemplateStringsArray, ...values: readonly (MessageLabel | number | boolean)[]): MessageBinding;
+    readonly messageTime: MessageTimeBinding;
+    readonly sentAt: MessageTimeBinding;
+    readonly completedAt: MessageTimeBinding;
+    readonly currentTime: MessageTimeBinding;
+    readonly roleName: MessageBinding;
+    readonly modelName: MessageBinding;
+    readonly provider: MessageBinding;
+    readonly inputTokens: MessageBinding;
+    readonly outputTokens: MessageBinding;
+    readonly cachedInputTokens: MessageBinding;
+    readonly totalTokens: MessageBinding;
+    readonly cacheHitRate: MessageBinding;
+    readonly tps: MessageBinding;
+    readonly waitDuration: MessageBinding;
+    readonly outputDuration: MessageBinding;
+    userState(values: Partial<Record<UserActivity, MessageLabel>>): MessageBinding;
+    aiState(values: Partial<Record<AiActivity, MessageLabel>>): MessageBinding;
+    replyState(values: Partial<Record<"sent" | "read", MessageLabel>>): MessageBinding;
+}
+/** 根节点有锚点，子节点只参与父容器布局。同级 id 唯一。 */
+export interface AdornmentText {
+    type: "text";
+    text: MessageLabel;
+    style?: { fontSize?: number; weight?: number; letterSpacing?: number; fontStyle?: "normal" | "italic"; color?: Color; opacity?: number };
+}
+interface AdornmentStroke {
+    strokeColor?: Color;
+    strokeWidth?: number;
+    opacity?: number;
+}
+export type AdornmentContainerStyle = AdornmentStroke & { radius?: number } & (
+    { fillColor?: Color; fillGradient?: never } | { fillGradient: Gradient; fillColor?: never }
+);
+export type AdornmentShapeStyle = AdornmentStroke & (
+    { color?: Color; gradient?: never } | { gradient: Gradient; color?: never }
+);
+export interface AdornmentContainer {
+    spacing?: number;
+    padding?: Insets;
+    style?: AdornmentContainerStyle;
+}
+export interface AdornmentRow extends AdornmentContainer {
+    type: "row";
+    alignItems?: "top" | "center" | "bottom";
+    children: readonly AdornmentChild<"row">[];
+}
+export interface AdornmentColumn extends AdornmentContainer {
+    type: "column";
+    alignItems?: "start" | "center" | "end";
+    children: readonly AdornmentChild<"column">[];
+}
+/** matchParent 只匹配直接父容器的内容交叉轴，不含内边距。圆形始终使用固定直径。 */
+type AdornmentDimensions<P> = {
+    width: number | (P extends "column" ? "matchParent" : never);
+    height: number | (P extends "row" ? "matchParent" : never);
+};
+export type AdornmentShape<P extends "root" | "row" | "column" = "root"> = { type: "shape" } & (
+    { shape: "circle"; size: number; style: AdornmentShapeStyle } |
+    (AdornmentDimensions<P> & (
+        { shape: "rect"; style: AdornmentShapeStyle & { radius?: number } } |
+        { shape: "ellipse"; style: AdornmentShapeStyle } |
+        { shape: "path"; pathData: string; viewport?: { width: number; height: number }; style: AdornmentShapeStyle }
+    ))
+);
+export type AdornmentChild<P extends "row" | "column"> = {
+    id: string;
+    target?: never; position?: never; alignment?: never; gap?: never; offset?: never;
+} & (AdornmentText | AdornmentRow | AdornmentColumn | AdornmentShape<P> | { type: "spacer"; size: number });
+/** 两侧均在气泡之外；innerSide 朝聊天中央，outerSide 朝头像或边缘。 */
+export type MessageAdornment = {
+    id: string;
+    /** 正常间距 0..32 dp，局部坐标各 −24..24 dp。 */
+    gap?: number;
+    offset?: { x?: number; y?: number };
+} & (AdornmentText | AdornmentRow | AdornmentColumn | AdornmentShape) & (
+    { target: "userMessage" | "aiMessage" | "userAvatar" | "aiAvatar"; position: "top" | "bottom"; alignment?: "start" | "center" | "end" }
+    | { target: "userMessage" | "aiMessage"; position: "innerSide" | "outerSide"; alignment?: "top" | "center" | "bottom" }
+);
 export interface ThemeScript {
     apiVersion: 1;
     render(context: ThemeContext): Appearance;
     message?: {
-        textDecorators(context: ThemeContext): readonly ThemeTextDecoratorRule[];
+        textDecorators?(context: ThemeContext): readonly ThemeTextDecoratorRule[];
+        adornments?(context: ThemeContext, msg: MessageBindings): readonly MessageAdornment[];
     };
 }
 /** 制作信息与相对 assets/ 空目录随完整主题包保留。 */
@@ -246,7 +350,6 @@ export type PageId =
     | "page.shizukuCommands"
     | "page.settings"
     | "page.gitHubAccount"
-    | "page.help"
     | "page.about"
     | "page.agreement"
     | "page.updateHistory"
@@ -288,7 +391,7 @@ export type PageId =
     | "page.logcat"
     | "page.markdownDemo"
     | "page.speechToText"
-    | "page.defaultAssistantGuide";
+    | "page.defaultAiGuide";
 
 export type TextTarget =
     "displayLarge"

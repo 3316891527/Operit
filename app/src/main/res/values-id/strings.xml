@@ -185,7 +185,6 @@
     <string name="floating_thinking_2">Sedang berpikir...</string>
     <string name="floating_didnt_hear_clearly">Tidak terdengar jelas</string>
     <string name="floating_hello">Halo</string>
-    <string name="nav_help">Panduan Penggunaan</string>
     <string name="colorpicker_select_primary">Pilih warna utama</string>
     <string name="colorpicker_select_secondary">Pilih warna sekunder</string>
 
@@ -407,9 +406,6 @@
     <string name="about_title">Tentang Operit AI</string>
     <string name="about_version">Versi: %1$s</string>
     <string name="about_description">Operit AI adalah aplikasi asisten cerdas yang membantu pengguna menggunakan perangkat dengan lebih efisien, menyediakan analisis antarmuka, percakapan obrolan, dan fungsi lainnya.</string>
-    <string name="about_developer">Pengembang: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Hubungi kami: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Hak cipta dilindungi undang-undang.</string>
     <string name="star_on_github">Beri Bintang di GitHub</string>
     <string name="update_log">Catatan Pembaruan</string>
@@ -963,7 +959,8 @@
     <string name="main_github_get_user_failed">Gagal mendapatkan informasi pengguna: %1$s</string>
     <string name="main_github_login_failed">Login gagal: %1$s</string>
     <string name="main_github_login_error">Terjadi kesalahan selama proses login: %1$s</string>
-    <string name="main_update_available_toast">Versi baru %1$s ditemukan, silakan buka halaman "Tentang" untuk detail</string>
+    <string name="startup_update_available">Versi baru %1$s tersedia</string>
+    <string name="startup_update_view">Lihat</string>
     <string name="beta_plan_enabled">Telah bergabung dengan Rencana Beta</string>
     <string name="beta_plan_disabled">Belum bergabung dengan Rencana Beta</string>
 
@@ -4556,7 +4553,6 @@
     <string name="backup_cancel">Batal</string>
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
-    <string name="help_loading_message">Sedang memuat panduan penggunaan...</string>
     <string name="vd_overlay_a11y_minimize">Minimalkan</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Keluar dari Layar Penuh</string>
     <string name="vd_overlay_a11y_close">Tutup</string>
@@ -6290,6 +6286,18 @@
     <string name="market_publish_mcp">Publikasi MCP</string>
     <string name="market_login_required_hint">Login GitHub untuk mengelola dan mempublikasikan konten pasar</string>
     <string name="screen_title_market">Pasar</string>
+    <string name="market_filter_title">Filter pasar</string>
+    <string name="market_filter_sort">Urutkan menurut</string>
+    <string name="market_filter_popular">Terpopuler</string>
+    <string name="market_filter_downloads">Paling banyak diunduh</string>
+    <string name="market_filter_time">Rentang waktu</string>
+    <string name="market_filter_week">Seminggu terakhir</string>
+    <string name="market_filter_month">Sebulan terakhir</string>
+    <string name="market_filter_all_time">Semua waktu</string>
+    <string name="market_filter_updated_hint">Filter berdasarkan pembaruan terakhir.</string>
+    <string name="market_filter_published_hint">Filter berdasarkan tanggal rilis pertama. Peringkat memakai total kumulatif.</string>
+    <string name="market_filter_api">Versi API</string>
+    <string name="market_filter_apply">Terapkan filter</string>
     <string name="market_sort_updated">Terbaru diperbarui</string>
     <string name="market_sort_downloads">Unduhan</string>
     <string name="market_sort_likes">Suka</string>
@@ -6981,8 +6989,6 @@
     <string name="github_login_method_external">Masuk dengan browser eksternal</string>
     <string name="github_login_starting">Menyiapkan otorisasi GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versi rilis ToolPkg berasal dari manifest dalam paket, tidak dapat dimodifikasi secara manual sebelum rilis</string>
-    <string name="market_toolpkg_api_incompatible_title">Tidak dapat menginstal: API ToolPkg tidak didukung</string>
-    <string name="market_toolpkg_api_incompatible_message">Plugin ini mendeklarasikan API ToolPkg %1$s. Perangkat ini mendukung %2$s, sehingga plugin ini tidak dapat diinstal.</string>
     <string name="search_group_title">Cari</string>
     <string name="thinking_search_group_title">Berpikir dan cari</string>
     <string name="thinking_search_tools_group_title_with_count">Berpikir, cari, dan panggil alat (%1$d)</string>
@@ -7331,7 +7337,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Waktu selesai</string>
-    <string name="settings_about_subtitle">Versi, panduan pengguna, dan informasi sumber terbuka</string>
+    <string name="settings_about_subtitle">Pembaruan, tautan proyek, dan lisensi sumber terbuka</string>
     <string name="folder_root">Akar</string>
     <string name="folder_drop_root">Pindahkan ke akar</string>
     <string name="folder_actions">Tindakan lainnya</string>
@@ -8238,11 +8244,8 @@
     <string name="packager_template_missing_detail">Klik untuk mengunduh atau mengimpor templat untuk platform ini</string>
     <string name="function_thinking_title">Model berpikir</string>
     <string name="function_thinking_required">Model ini selalu memungkinkan pemikiran</string>
-    <string name="about_current_project">Proyek saat ini</string>
-    <string name="about_original_project">proyek asli</string>
-    <string name="about_original_developer">Pengembang proyek asli</string>
-    <string name="about_distribution_maintainer">Pemelihara rilis saat ini</string>
-    <string name="about_distribution_feedback">Umpan balik rilis saat ini</string>
+    <string name="about_afdian_support">Dukung Kong di Afdian</string>
+    <string name="about_afdian_description">Jika kamu menyukai aplikasi ini, kamu bisa mendukung pengembangnya di sini.</string>
     <string name="resource_catalog_title">Direktori sumber daya</string>
     <string name="resource_catalog_speech">Pengenalan ucapan</string>
     <string name="resource_catalog_environment">Lingkungan pengoperasian</string>
@@ -8446,9 +8449,9 @@
     <string name="extension_detail_path">Jalur</string>
     <string name="extension_detail_market_entry">Entri pasar</string>
     <string name="extension_detail_suspended">Ditangguhkan</string>
-    <string name="extension_suspended_by">Ditangguhkan oleh: %1$s</string>
-    <string name="extension_blocked_by">Dependensi wajib ditangguhkan: %1$s</string>
-    <string name="extension_suspends">Target penangguhan: %1$s</string>
+    <string name="extension_suspended_by">Masalah dependensi: ditangguhkan oleh %1$s</string>
+    <string name="extension_enable_blocked_by">Tidak dapat diaktifkan: diblokir oleh %1$s</string>
+    <string name="extension_blocked_by">Dependensi terblokir: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Diaktifkan</string>
     <string name="extension_detail_disabled">Dinonaktifkan</string>
@@ -8744,4 +8747,6 @@
     <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
     <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, lalu memeriksa ulang konfigurasi dan database…</string>
     <string name="data_recovery_database_summary_incomplete">Pemeriksaan belum selesai. Hentikan aplikasi utama dan periksa lagi.</string>
+    <string name="a2ui_wait_channel">Formulir tertunda</string>
+    <string name="a2ui_wait_message">Formulir menunggu kiriman. Ketuk untuk kembali ke obrolan.</string>
 </resources>

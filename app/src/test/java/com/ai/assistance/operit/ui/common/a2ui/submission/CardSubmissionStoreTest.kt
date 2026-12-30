@@ -35,6 +35,32 @@ class CardSubmissionStoreTest {
     private val answer = buildJsonObject { put("answer", "继续"); put("number", 3) }
     private fun Fixture.submit(data: JsonObject = answer) = store.submit(owner, document, surface, "ai_submit", data)
 
+    @Test fun remindersFollowIndividualWaitsAndSkipEarlyOrExpiredSubmissions() = runBlocking {
+        val visible = mutableSetOf<String>()
+        val reminder = com.ai.assistance.operit.core.chat.a2ui.runtime.CardWaitReminder { chat, duration ->
+            assertTrue(duration > 0)
+            assertTrue(visible.add(chat))
+            val dismiss: () -> Unit = { assertTrue(visible.remove(chat)) }
+            dismiss
+        }
+        val f = fixture()
+        f.store.register("run", "two", "second", document("await_" + "b".repeat(32)), 60_000)
+        val first = async(start = CoroutineStart.UNDISPATCHED) { f.store.await("run", "ref", reminder) }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { f.store.await("run", "two", reminder) }
+        assertEquals(setOf("chat", "second"), visible)
+        assertTrue(f.submit())
+        assertEquals(CardSubmissionStore.Status.Submitted, first.await().status)
+        assertEquals(setOf("second"), visible)
+        second.cancelAndJoin()
+        assertTrue(visible.isEmpty())
+        val silent = com.ai.assistance.operit.core.chat.a2ui.runtime.CardWaitReminder { _, _ -> error("unexpected") }
+        f.store.await("run", "ref", silent)
+        var clock = 0L
+        val expired = fixture(1) { clock }
+        clock = 1_000_000L
+        assertEquals(CardSubmissionStore.Status.TimedOut, expired.store.await("run", "ref", silent).status)
+    }
+
     @Test fun submissionBeforeAwaitIsPreservedAndConsumedOnce() = runBlocking {
         val f = fixture()
         assertTrue(f.submit())

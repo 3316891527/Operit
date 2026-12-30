@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
+import com.ai.assistance.operit.data.theme.script.composerMenuButtons
 import com.ai.assistance.operit.ui.components.textfield.OKTextField
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import kotlin.math.roundToInt
@@ -141,7 +143,9 @@ internal fun StudioProperties(state: ThemeStudioState) {
                                 TextButton(onClick = { state.moveLayer(index, 1) }, enabled = index < surface.layers.lastIndex) { Text(stringResource(R.string.studio_layer_up)) }
                                 TextButton(onClick = { state.deleteLayer(index) }) { Text(stringResource(R.string.studio_delete)) }
                             }
-                            StudioChoices(layer.placement, listOf("background" to stringResource(R.string.studio_background_layer), "foreground" to stringResource(R.string.studio_foreground_layer))) { value -> state.updateLayer(index) { it.copy(placement = value) } }
+                            if (state.target.id != ATTACHMENT_CHIP_ID) {
+                                StudioChoices(layer.placement, listOf("background" to stringResource(R.string.studio_background_layer), "foreground" to stringResource(R.string.studio_foreground_layer))) { value -> state.updateLayer(index) { it.copy(placement = value) } }
+                            }
                             StudioSlider(state, stringResource(R.string.studio_opacity), layer.opacity, 0f..1f) { value -> state.updateLayer(index) { it.copy(opacity = value) } }
                             if (layer.type in setOf("image", "nineSlice")) {
                                 StudioAssetThumbnail(state.images.getValue(requireNotNull(layer.asset)), Modifier.fillMaxWidth().height(86.dp))
@@ -209,6 +213,7 @@ internal fun StudioProperties(state: ThemeStudioState) {
                 if (state.target.id in ThemeScriptContract.actionButtonIds) StudioActionIconProperties(state, ::color) { bindIcon = true }
                 else StudioButtonIcons(state)
             }
+            if (state.target.id in composerMenuButtons.values) StudioMenuIndicatorProperties(state)
             StudioAdvancedGradient(state)
         }
     }
@@ -261,7 +266,7 @@ private fun StudioTextProperties(state: ThemeStudioState, onColor: (String, Stri
 @Composable
 private fun StudioSurfaceProperties(state: ThemeStudioState, onColor: (String, String, String?) -> Unit, onFont: () -> Unit) {
     val target = state.target
-    val message = target.id in setOf("userMessage", "assistantMessage")
+    val message = target.id in setOf("userMessage", "aiMessage")
     if (target.supports(StudioSurfaceControl.SystemBarIcons)) StudioStatusBarIconProperties(state)
     if (target.id == "input") StudioSection(stringResource(R.string.studio_input_placeholder)) {
         val light = state.surface(forMode = "light").placeholder
@@ -315,14 +320,21 @@ private fun StudioSurfaceAppearance(state: ThemeStudioState, onColor: (String, S
     StudioSection(stringResource(R.string.studio_colors)) {
         StudioColorHead()
         StudioColorRow(state, stringResource(surfaceColorLabel(target, "fillColor")), "fillColor", onColor)
-        if (target.id in setOf("userMessage", "assistantMessage")) StudioHint(stringResource(R.string.studio_message_color_hint))
-        if (target.id in setOf("userAvatar", "assistantAvatar")) StudioHint(stringResource(R.string.studio_avatar_fill_hint))
+        if (target.id in setOf("userMessage", "aiMessage")) StudioHint(stringResource(R.string.studio_message_color_hint))
+        if (target.id in setOf("userAvatar", "aiAvatar")) StudioHint(stringResource(R.string.studio_avatar_fill_hint))
         StudioSlider(state, stringResource(R.string.studio_opacity), s.opacity, 0f..1f) { value -> state.updateSurface { it.copy(opacity = value) } }
     }
     if (target.isBackground) StudioBackgroundBlurProperties(state)
     if (target.supports(StudioSurfaceControl.Shape)) StudioSection(stringResource(R.string.studio_shape_border)) {
         val shape = when { s.shape == null -> "inherit"; s.shape.type == "rounded" && s.shape.radius == 0f -> "rect"; else -> s.shape.type }
-        StudioChoices(shape, listOf("inherit" to stringResource(R.string.studio_inherit), "rounded" to stringResource(R.string.studio_rounded), "rect" to stringResource(R.string.studio_square), "cut" to stringResource(R.string.studio_cut), "circle" to stringResource(R.string.studio_circle))) { value ->
+        val shapes = buildList {
+            add("inherit" to stringResource(R.string.studio_inherit))
+            add("rounded" to stringResource(R.string.studio_rounded))
+            add("rect" to stringResource(R.string.studio_square))
+            add("cut" to stringResource(R.string.studio_cut))
+            if (target.id != ATTACHMENT_CHIP_ID) add("circle" to stringResource(R.string.studio_circle))
+        }
+        StudioChoices(shape, shapes) { value ->
             state.updateSurface { it.copy(shape = when (value) { "inherit" -> null; "rect" -> ThemeAppearanceShape("rounded", 0f); else -> ThemeAppearanceShape(value, it.shape?.radius?.takeIf { radius -> radius > 0f } ?: 16f) }) }
         }
         val configuredShape = s.shape
@@ -381,8 +393,8 @@ private fun StudioAdvancedGradient(state: ThemeStudioState) {
 
 /** 标题对应实际绘制对象，消息背景和正文不再共用含糊的颜色名称。 */
 private fun surfaceColorLabel(target: StudioTarget, field: String): Int = when (field) {
-    "fillColor" -> if (target.id in setOf("userMessage", "assistantMessage")) R.string.studio_message_background_color else R.string.studio_fill_color
-    "contentColor" -> if (target.id in setOf("userMessage", "assistantMessage")) R.string.studio_message_text_color else R.string.studio_content_color
+    "fillColor" -> if (target.id in setOf("userMessage", "aiMessage")) R.string.studio_message_background_color else R.string.studio_fill_color
+    "contentColor" -> if (target.id in setOf("userMessage", "aiMessage")) R.string.studio_message_text_color else R.string.studio_content_color
     "strokeColor" -> R.string.studio_stroke_color
     "textColor" -> R.string.studio_text_color
     else -> error("Unknown color field: $field")
