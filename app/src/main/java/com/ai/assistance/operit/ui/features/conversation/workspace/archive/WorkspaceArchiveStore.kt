@@ -1,9 +1,14 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.archive
 
+import com.ai.assistance.operit.core.workspace.files.ArchiveTextTarget
+
 import com.ai.assistance.operit.core.workspace.files.WorkspaceArchiveKind
 import com.ai.assistance.operit.core.workspace.files.WorkspacePropertyAccess
 import com.ai.assistance.operit.core.workspace.files.workspaceArchiveKind
 
+import com.ai.assistance.operit.core.workspace.files.isWorkspaceThemeArchive
+import com.ai.assistance.operit.ui.features.conversation.workspace.text.WorkspaceEncoding
+import com.ai.assistance.operit.ui.features.conversation.workspace.text.writeEncodedText
 import android.content.Context
 import android.os.Build
 import android.system.Os
@@ -62,6 +67,10 @@ internal data class WorkspaceArchiveOpenedEntry(
 
 /** 每个归档会话独立缓存，提交前核对来源；共享传输层覆盖本机、授权目录和远程来源。 */
 internal class WorkspaceArchiveStore(context: Context) {
+    private companion object {
+        // 不同浏览窗口、编辑器可并行准备，仅串行执行来源复核和提交。
+        val commitLock = Mutex()
+    }
     private val context = context.applicationContext
     private val operations = FileBrowserOperations(this.context)
     private val mutex = Mutex()
@@ -316,6 +325,53 @@ internal class WorkspaceArchiveStore(context: Context) {
             } catch (failure: Exception) { root.deleteRecursively(); throw failure }
         }
     }
+    suspend fun textTarget(
+        session: WorkspaceArchiveSession, entry: WorkspaceArchiveEntry, cache: File,
+        editable: Boolean, signed: Boolean, onSaved: () -> Unit,
+    ): ArchiveTextTarget = withContext(Dispatchers.IO) {
+        val source = session.source
+        val path = entry.path
+        require(!entry.directory && !entry.symbolicLink && session.reader.entriesByPath[path] == entry)
+        require(session.openedEntries[path]?.file == cache)
+        if (!editable || session.kind != WorkspaceArchiveKind.ZIP || isWorkspaceThemeArchive(source.path) ||
+            session.entries.any { it.symbolicLink }) {
+            return@withContext ArchiveTextTarget(cache.path, source.path, path, signed, null)
+        }
+        // 本机保留打开时的版本；远程会话的临时副本关闭后不再可用，只保留摘要。
+        val password = session.password
+        var version = session.localVersion
+        var expected = if (version == null) digest(session.file) else session.legacyDigest
+        requireUnchanged(session)
+        val saveLock = Mutex()
+        ArchiveTextTarget(cache.path, source.path, path, signed) { content, encoding ->
+            saveLock.withLock {
+                withContext(Dispatchers.IO) {
+                    val current = open(source, password)
+                    try {
+                        check(version == null || current.localVersion == version) { context.getString(R.string.workspace_archive_changed) }
+                        val staged = File.createTempFile("entry-", ".tmp", current.directory)
+                        val execution = currentCoroutineContext()
+                        val charset = WorkspaceEncoding.valueOf(encoding)
+                        try {
+                            staged.outputStream().use { writeEncodedText(it, content, charset) { execution.ensureActive() } }
+                        } catch (failure: java.nio.charset.CharacterCodingException) {
+                            throw IOException(context.getString(R.string.workspace_encoding_unrepresentable, charset.charsetName), failure)
+                        }
+                        expected = checkNotNull(rewrite(current, replacement = path to staged, expected = expected))
+                        version = null
+                        // 原包已提交，编辑器缓存仅用于后续重载和预览，不能反过来决定事务结果。
+                        try {
+                            Files.move(staged.toPath(), cache.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                        } catch (failure: IOException) {
+                            AppLogger.w("WorkspaceArchive", "原包已保存，更新预览缓存失败", failure)
+                        }
+                    } finally { close(current) }
+                }
+                onSaved()
+            }
+        }
+    }
+
     private suspend fun digest(file: File): ByteArray {
         val hash = MessageDigest.getInstance("SHA-256")
         val bytes = ByteArray(256 * 1024)
@@ -380,7 +436,15 @@ internal class WorkspaceArchiveStore(context: Context) {
         }
     }
     suspend fun modify(session: WorkspaceArchiveSession, remove: Set<String> = emptySet(), rename: Pair<String, String>? = null,
-        additions: List<FileBrowserClipboardItem> = emptyList(), directory: String = "") = withContext(Dispatchers.IO) {
+        additions: List<FileBrowserClipboardItem> = emptyList(), directory: String = "") {
+        rewrite(session, remove, rename, additions, directory)
+    }
+
+    private suspend fun rewrite(
+        session: WorkspaceArchiveSession, remove: Set<String> = emptySet(), rename: Pair<String, String>? = null,
+        additions: List<FileBrowserClipboardItem> = emptyList(), directory: String = "",
+        replacement: Pair<String, File>? = null, expected: ByteArray? = null,
+    ): ByteArray? = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(session.kind == WorkspaceArchiveKind.ZIP)
             val root = File(session.directory, "edit-${UUID.randomUUID()}").also { check(it.mkdir()) }
@@ -395,9 +459,13 @@ internal class WorkspaceArchiveStore(context: Context) {
                         requireUnchanged(session)
                     }
                 } else session.file
-                engine().rewriteZip(baseline, output, session.password, remove, rename, inputs, directory.takeIf(String::isNotEmpty)?.plus("/").orEmpty())
+                if (expected != null) check(digest(baseline).contentEquals(expected)) { context.getString(R.string.workspace_archive_changed) }
+                engine().rewriteZip(baseline, output, session.password, remove, rename, inputs,
+                    directory.takeIf(String::isNotEmpty)?.plus("/").orEmpty(), replacement)
+                val next = if (replacement != null) digest(output) else null
                 state.value = WorkspaceArchiveProgress(session.file.name, stage = WorkspaceArchiveStage.PUBLISHING)
-                commit(session, output, baseline)
+                commitLock.withLock { commit(session, output, baseline) }
+                next
             } finally { root.deleteRecursively() }
         }
     }

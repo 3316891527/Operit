@@ -1,7 +1,6 @@
 package com.ai.assistance.operit.ui.features.extensions.packages.market
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import com.ai.assistance.operit.ui.features.extensions.packages.screens.marketCategoryLabel
@@ -27,9 +26,8 @@ import com.ai.assistance.operit.R
 
 @Composable
 internal fun MarketBrowseControls(
-    sortOption: MarketSortOption,
-    onSortOptionChanged: (MarketSortOption) -> Unit,
-    sortOptions: List<MarketSortOption>,
+    filtersActive: Boolean,
+    onOpenFilters: () -> Unit,
     featuredOnly: Boolean,
     onFeaturedOnlyChanged: (Boolean) -> Unit,
     showBuiltIn: Boolean,
@@ -42,12 +40,12 @@ internal fun MarketBrowseControls(
     onRefresh: () -> Unit,
     loading: Boolean,
 ) {
-    var showSort by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!builtInSelected) {
-                HubButton(stringResource(sortOption.labelRes), "arrow-up-down", dropdown = true) { showSort = true }
+                HubButton(stringResource(R.string.market_filter_title), "sliders-horizontal",
+                    active = filtersActive, dropdown = true, onClick = onOpenFilters)
                 if (category != null) HubButton(stringResource(R.string.market_tab_categories), "layout-grid",
                     active = category.isNotBlank(), dropdown = true, onClick = onChooseCategory)
             }
@@ -74,14 +72,6 @@ internal fun MarketBrowseControls(
             TextButton(onClick = onClearCategory) {
                 Text(stringResource(R.string.clear))
                 Icon(hubIcon("x"), null, Modifier.size(14.dp))
-            }
-        }
-    }
-    if (showSort) HubDialog(stringResource(R.string.character_card_sort), { showSort = false }) {
-        sortOptions.forEach { option ->
-            HubChoice(stringResource(option.labelRes), hubIcon("arrow-up-down"), checked = option == sortOption) {
-                showSort = false
-                onSortOptionChanged(option)
             }
         }
     }

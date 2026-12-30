@@ -253,8 +253,6 @@
     <string name="market_manage_submit_revision">修正版を新しいバージョンとして提出</string>
     <string name="market_manage_loading_request_title">リクエストを読み込み中</string>
     <string name="market_manage_loading_request_message">リクエストを処理しています。しばらくお待ちください…</string>
-    <string name="market_toolpkg_api_incompatible_title">インストールできません：ToolPkg API がサポートされていません</string>
-    <string name="market_toolpkg_api_incompatible_message">このプラグインは ToolPkg API %1$s を宣言しています。この端末がサポートするバージョンは %2$s のため、インストールできません。</string>
     <string name="test_media_image_understood">このモデルは画像を理解できます</string>
     <string name="test_media_audio_understood">このモデルは音声を理解できます</string>
     <string name="test_media_video_understood">このモデルは動画を理解できます</string>
@@ -3912,7 +3910,19 @@
     <string name="closed">無効</string>
     <string name="version_colon">バージョン：%1$s</string>
     <string name="artifact_type_script">スクリプト</string>
-    <string name="market_sort_updated">Recently updated</string>
+    <string name="market_filter_title">マーケットの絞り込み</string>
+    <string name="market_filter_sort">並び順</string>
+    <string name="market_filter_popular">人気順</string>
+    <string name="market_filter_downloads">ダウンロード数順</string>
+    <string name="market_filter_time">期間</string>
+    <string name="market_filter_week">過去 1 週間</string>
+    <string name="market_filter_month">過去 1 か月</string>
+    <string name="market_filter_all_time">全期間</string>
+    <string name="market_filter_updated_hint">最終更新日時で絞り込みます。</string>
+    <string name="market_filter_published_hint">初回公開日時で絞り込み、累計数で順位を付けます。</string>
+    <string name="market_filter_api">API バージョン</string>
+    <string name="market_filter_apply">適用</string>
+    <string name="market_sort_updated">最近の更新</string>
     <string name="market_detail_status_available">利用可</string>
     <string name="market_detail_status_closed">無効</string>
     <string name="market_install_downloading_percent">Downloading %1$d%%</string>
@@ -8286,9 +8296,9 @@
     <string name="extension_detail_path">パス</string>
     <string name="extension_detail_market_entry">マーケット項目</string>
     <string name="extension_detail_suspended">一時停止中</string>
-    <string name="extension_suspended_by">停止元：%1$s</string>
-    <string name="extension_blocked_by">必須の依存先が停止中：%1$s</string>
-    <string name="extension_suspends">停止対象の指定：%1$s</string>
+    <string name="extension_suspended_by">依存関係の問題：%1$s により一時停止</string>
+    <string name="extension_enable_blocked_by">%1$s により有効化できません</string>
+    <string name="extension_blocked_by">必須の依存先がブロックされています：%1$s</string>
     <string name="extension_native_version">ネイティブ提供 · %1$s</string>
     <string name="extension_detail_enabled">有効</string>
     <string name="extension_detail_disabled">無効</string>
@@ -8581,4 +8591,6 @@
     <string name="data_recovery_stop_main_process_action">メインアプリを停止</string>
     <string name="data_recovery_main_process_stopping">メインアプリを停止してから、設定とデータベースを再確認しています…</string>
     <string name="data_recovery_database_summary_incomplete">確認が完了していません。メインアプリを停止して再確認してください。</string>
+    <string name="a2ui_wait_channel">入力待ちのフォーム</string>
+    <string name="a2ui_wait_message">送信待ちのフォームがあります。タップしてチャットに戻ります。</string>
 </resources>

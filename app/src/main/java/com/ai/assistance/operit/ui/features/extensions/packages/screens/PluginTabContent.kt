@@ -79,6 +79,7 @@ fun PluginTabContent(
     sort: PluginSortSelection = PluginSortSelection(),
     showReorder: Boolean = false,
     dismissReorder: () -> Unit = {},
+    pluginLabel: (String) -> String = { it },
     activities: Map<String, PluginActivity> = emptyMap()
 ) {
     val glassEnabled = rememberGlassAppearance().packageCards
@@ -160,11 +161,8 @@ fun PluginTabContent(
                         dragHandle = Modifier.longPressDraggableHandle(),
                         onClick = { onPluginClick(packageName) },
                         version = {
+                            PluginBlockReason(details.suspendedBy, details.blockedBy, isEnabled, pluginLabel)
                             ExtensionListVersion(packageName, details.version, details.isBuiltIn)
-                            if (isEnabled && (details.suspendedBy.isNotEmpty() || details.blockedBy.isNotEmpty())) {
-                                Text(stringResource(R.string.extension_detail_suspended),
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
-                            }
                         },
                         actions = { ExtensionUpdateAction(packageName, isEnabled) { onTogglePlugin(details, it) } },
                     )
@@ -253,5 +251,20 @@ internal fun PluginListRow(
             }
             actions()
         }
+    }
+}
+
+@Composable
+internal fun PluginBlockReason(
+    direct: Set<String>, required: Set<String>, enabled: Boolean, label: (String) -> String,
+) {
+    if (direct.isNotEmpty()) {
+        val reason = if (enabled) R.string.extension_suspended_by else R.string.extension_enable_blocked_by
+        Text(stringResource(reason, direct.joinToString(transform = label)),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    if (required.isNotEmpty()) {
+        Text(stringResource(R.string.extension_blocked_by, required.joinToString(transform = label)),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }

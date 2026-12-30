@@ -3711,6 +3711,18 @@
     <string name="downloading">Descargando</string>
     <string name="download_script">Descargar script</string>
     <string name="download_package">Descargar paquete de herramientas</string>
+    <string name="market_filter_title">Filtrar mercado</string>
+    <string name="market_filter_sort">Ordenar por</string>
+    <string name="market_filter_popular">Más populares</string>
+    <string name="market_filter_downloads">Más descargas</string>
+    <string name="market_filter_time">Período</string>
+    <string name="market_filter_week">Última semana</string>
+    <string name="market_filter_month">Último mes</string>
+    <string name="market_filter_all_time">Todo el tiempo</string>
+    <string name="market_filter_updated_hint">Filtra por fecha de la última actualización.</string>
+    <string name="market_filter_published_hint">Filtra por fecha de publicación inicial. La clasificación usa totales acumulados.</string>
+    <string name="market_filter_api">Versión de API</string>
+    <string name="market_filter_apply">Aplicar filtros</string>
     <string name="market_sort_updated">Actualizado recientemente</string>
     <string name="market_sort_downloads">Descargas</string>
     <string name="market_sort_likes">Me gusta</string>
@@ -7048,8 +7060,6 @@
     <string name="github_login_method_external">Iniciar sesión con navegador externo</string>
     <string name="github_login_starting">Preparando autorización de GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">La versión de publicación de ToolPkg proviene del manifiesto del paquete y no se puede modificar manualmente antes de publicar</string>
-    <string name="market_toolpkg_api_incompatible_title">No se puede instalar: API de ToolPkg no compatible</string>
-    <string name="market_toolpkg_api_incompatible_message">Este complemento declara la API de ToolPkg %1$s. Este dispositivo admite %2$s, por lo que no se puede instalar.</string>
     <string name="search_group_title">Buscar</string>
     <string name="thinking_search_group_title">Pensar y buscar</string>
     <string name="thinking_search_tools_group_title_with_count">Pensar, buscar y usar herramientas (%1$d)</string>
@@ -8517,9 +8527,9 @@
     <string name="extension_detail_path">Ruta</string>
     <string name="extension_detail_market_entry">Entrada del mercado</string>
     <string name="extension_detail_suspended">Suspendido</string>
-    <string name="extension_suspended_by">Suspendido por: %1$s</string>
-    <string name="extension_blocked_by">Dependencias obligatorias suspendidas: %1$s</string>
-    <string name="extension_suspends">Objetivos de suspensión declarados: %1$s</string>
+    <string name="extension_suspended_by">Dependencia: suspendido por %1$s</string>
+    <string name="extension_enable_blocked_by">No se puede activar: bloqueado por %1$s</string>
+    <string name="extension_blocked_by">Dependencia bloqueada: %1$s</string>
     <string name="extension_native_version">Proveedor nativo · %1$s</string>
     <string name="extension_detail_enabled">Activado</string>
     <string name="extension_detail_disabled">Desactivado</string>
@@ -8812,4 +8822,6 @@
     <string name="data_recovery_stop_main_process_action">Detener app principal</string>
     <string name="data_recovery_main_process_stopping">Deteniendo la app principal para volver a comprobar la configuración y las bases de datos…</string>
     <string name="data_recovery_database_summary_incomplete">Comprobación incompleta. Detén la app principal y vuelve a comprobar.</string>
+    <string name="a2ui_wait_channel">Formulario pendiente</string>
+    <string name="a2ui_wait_message">Hay un formulario pendiente. Toca para volver al chat.</string>
 </resources>

@@ -55,7 +55,9 @@ class A2uiAwaitToolsTest {
                 assertTrue(CardSubmissionStore.isAwaitable(surface))
                 assertTrue(CardSubmissionStore.current.submit(owner, document, surface, "ai_submit", answer))
             })
-            val result = A2uiTools.executeStreaming(tool(), temporary.root, runtime)
+            val result = A2uiTools.executeStreaming(tool(), temporary.root, runtime) { _, _ ->
+                error("发布时已提交，不应再提醒")
+            }
             assertTrue(result.success)
             val report = payload(result)
             assertEquals("submitted", report.getValue("status").jsonPrimitive.content)
@@ -124,7 +126,9 @@ class A2uiAwaitToolsTest {
                 surface = A2uiProtocol.parse(value, true).surfaceIds.single()
                 throw IllegalStateException("Publication failed")
             })
-            assertFalse(A2uiTools.executeStreaming(tool(), temporary.root, runtime).success)
+            assertFalse(A2uiTools.executeStreaming(tool(), temporary.root, runtime) { _, _ ->
+                throw AssertionError("发布失败不应发送提醒")
+            }.success)
             assertEquals(CardSubmissionStore.Status.Cancelled, CardSubmissionStore.current.observe(owner, document, surface)!!.value)
             assertFalse(CardSubmissionStore.current.submit(owner, document, surface, "ai_submit", answer))
         }
@@ -152,7 +156,14 @@ class A2uiAwaitToolsTest {
     @Test fun toolTimeoutReportsAStatusWithoutInventingAnAnswer() = runBlocking {
         withRun { context ->
             val runtime = context.copy(publishA2ui = {})
-            val result = A2uiTools.executeStreaming(tool("1"), temporary.root, runtime)
+            val notices = mutableListOf<String>()
+            val result = A2uiTools.executeStreaming(tool("1"), temporary.root, runtime) { chat, remaining ->
+                assertTrue(remaining in 1L..1_000L)
+                notices.add(chat)
+                val dismiss: () -> Unit = { notices.add("dismiss") }
+                dismiss
+            }
+            assertEquals(listOf("chat", "dismiss"), notices)
             assertTrue(result.success)
             val report = payload(result)
             assertEquals("timed_out", report.getValue("status").jsonPrimitive.content)
@@ -164,7 +175,9 @@ class A2uiAwaitToolsTest {
         withRun { context ->
             val publications = mutableListOf<String>()
             val runtime = context.copy(publishA2uiAfterToolResult = { document -> publications.add(document); Unit })
-            val result = A2uiTools.executeStreaming(tool("0"), temporary.root, runtime)
+            val result = A2uiTools.executeStreaming(tool("0"), temporary.root, runtime) { _, _ ->
+                throw AssertionError("普通卡片不应发送提醒")
+            }
             assertTrue(result.success)
             val report = payload(result)
             assertEquals(1, publications.size)

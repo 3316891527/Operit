@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">アーカイブを検証</string>
     <string name="workspace_archive_stage_publish">アーカイブを保存先に配置</string>
     <string name="workspace_archive_create_failed_detail">%1$s を作成できません\n手順：%2$s\n保存先：%3$s\n原因：%4$s</string>
+    <string name="workspace_archive_write_back">「%1$s」を元のアーカイブ「%2$s」に書き戻しますか？</string>
+    <string name="workspace_archive_changed">アーカイブが変更されたため上書きしませんでした。編集内容を保持して開き直してください。</string>
 </resources>

@@ -150,6 +150,12 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
     private val toolSelections = ToolPkgToolSelections()
     private val suspensionState = MutableStateFlow<Map<String, ToolPkgSuspension>>(emptyMap())
     internal val toolPkgSuspensions = suspensionState.asStateFlow()
+    private val enableBlockState = MutableStateFlow<Map<String, ToolPkgSuspension>>(emptyMap())
+    internal val toolPkgEnableBlocks = enableBlockState.asStateFlow()
+
+    internal fun pluginLabel(id: String): String =
+        toolPkgContainers[id]?.displayName?.resolve(context)?.takeIf { it.isNotBlank() } ?: id
+
     private val toolPkgManager = ToolPkgManager(context)
     private val toolPkgContainers: MutableMap<String, ToolPkgContainerRuntime>
         get() = toolPkgManager.containersInternal
@@ -575,6 +581,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             activation = next
             runtimeCachesReady = true
             suspensionState.value = next.suspensions
+            enableBlockState.value = next.enableBlocks
             reconcileSuspendedTools(next)
             engines to leaving
         }
@@ -1779,6 +1786,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
 
     fun setToolPkgSubpackageEnabled(subpackagePackageName: String, enabled: Boolean): Boolean {
         if (PackageUpdateState.contains(updateRootName(subpackagePackageName))) return false
+        if (enabled && updateRootName(subpackagePackageName) in toolPkgActivation().enableBlocks) return false
         return toolPkgFacade.setToolPkgSubpackageEnabled(subpackagePackageName, enabled)
     }
 
@@ -3468,6 +3476,13 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         val enabledPackageNames = LinkedHashSet(getEnabledPackageNames())
         val subpackageStates = getToolPkgSubpackageStatesInternal().toMutableMap()
 
+        // 在自动启用依赖、写入子包选择及禁用名单之前一次性拒绝。
+        val root = updateRootName(normalizedPackageName)
+        toolPkgActivation().enableBlocks[root]?.let { block ->
+            val cause = if (block.suspendedBy.isNotEmpty()) "suspended by ${block.suspendedBy.joinToString()}"
+                else "blocked by ${block.blockedBy.joinToString()}"
+            return "package $root is $cause"
+        }
         val requiredPackages =
             try {
                 collectRequiredToolPkgPackages(normalizedPackageName)
