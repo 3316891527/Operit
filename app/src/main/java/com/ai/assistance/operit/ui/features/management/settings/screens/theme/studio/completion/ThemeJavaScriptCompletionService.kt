@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.completion
 
+import com.ai.assistance.operit.data.theme.script.AdornmentSource
 import com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceCapability
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.completion.CompletionItem
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.completion.CompletionItemKind
@@ -10,6 +11,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
     private data class Candidate(val name: String, val detail: String, val kind: CompletionItemKind, val insertion: String = name)
     private sealed class Shape {
         data class Contract(val path: String) : Shape()
+        object MessageBindings : Shape()
         data class Builtin(val name: String) : Shape()
         data class Literal(val index: Int) : Shape()
     }
@@ -40,7 +42,8 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 Candidate(it.name, if (it.parameter) "函数参数" else "当前作用域声明", it.kind)
             }
             val shadowed = visible.map { it.name }.toSet()
-            listOfNotNull(exportEntry(index, previous, current)) + locals +
+            val nodes = if (visible.any { it.messageBindings }) nodeKeys(index, previous, current) else emptyList()
+            nodes + exportEntries(index, previous, current) + locals +
                 keywords.filter { it !in shadowed }.map { Candidate(it, "JavaScript 关键字", CompletionItemKind.KEYWORD) } +
                 globals.filter { it !in shadowed }.map { Candidate(it, "主题脚本可用的 JavaScript 对象", CompletionItemKind.VARIABLE) }
         }
@@ -54,11 +57,103 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
             }.toList()
     }
 
-    private fun exportEntry(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): Candidate? {
+    /** 只在附加组件返回数组或 children 数组的对象键位置补全，不把绑定当成普通 JS 对象。 */
+    private fun nodeKeys(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): List<Candidate> {
         val tokens = index.tokens
-        if (tokens.getOrNull(previous)?.text !in setOf("{", ",")) return null
+        fun token(at: Int) = tokens.getOrNull(at)?.text
+        if (token(previous) !in setOf("{", ",") || token(previous + if (current == null) 1 else 2) !in setOf(null, "}", ",")) {
+            return emptyList()
+        }
+        fun enclosing(from: Int): Int? {
+            var at = from
+            while (at >= 0) {
+                when (token(at)) {
+                    "}", "]", ")" -> at = index.pairs[at] ?: return null
+                    "{", "[", "(" -> return at
+                }
+                at--
+            }
+            return null
+        }
+        val open = enclosing(previous) ?: return emptyList()
+        if (token(open) != "{") return emptyList()
+        val style = token(open - 1) == ":" && token(open - 2) == "style"
+        val node = if (style) enclosing(open - 1) ?: return emptyList() else open
+        val array = enclosing(node - 1) ?: return emptyList()
+        if (token(node) != "{" || token(array) != "[") return emptyList()
+        val child = token(array - 1) == ":" && token(array - 2) == "children"
+        if (!child && token(array - 1) !in setOf("return", "=>")) return emptyList()
+        val fields = literalMembers(node, index)
+        val declared = if (style) literalMembers(open, index) else fields
+        fun literal(key: String) = fields[key]?.let { tokens.getOrNull(it) }
+            ?.takeIf { it.kind == JsTokenKind.STRING }?.text?.drop(1)?.dropLast(1)
+        val kind = literal("type")
+        val shape = literal("shape")
+        return buildList {
+            fun field(name: String, hint: String, value: String = "") {
+                if (name !in declared) add(Candidate(name, hint, CompletionItemKind.PROPERTY, "$name: $value"))
+            }
+            if (style) {
+                when (kind) {
+                    "row", "column" -> {
+                        if ("fillGradient" !in declared) field("fillColor", "容器填充色")
+                        if ("fillColor" !in declared) field("fillGradient", "容器渐变")
+                    }
+                    "shape" -> {
+                        if ("gradient" !in declared) field("color", "图形填充色")
+                        if ("color" !in declared) field("gradient", "图形渐变")
+                    }
+                    "text" -> {
+                        for (key in listOf("color", "weight", "fontSize", "letterSpacing", "fontStyle", "opacity")) field(key, "文字样式")
+                        return@buildList
+                    }
+                    else -> return@buildList
+                }
+                if (kind != "shape" || shape == "rect") field("radius", "圆角半径 dp")
+                field("strokeColor", "描边颜色")
+                field("strokeWidth", "描边宽度 dp")
+                field("opacity", "不透明度 0..1")
+                return@buildList
+            }
+            field("id", "同级唯一的组件标识")
+            field("type", if (child) "text、shape、row、column、spacer" else "text、shape、row、column")
+            if (!child) {
+                field("target", "userMessage、aiMessage、userAvatar、aiAvatar")
+                field("position", "头像上下，消息还支持 innerSide、outerSide")
+                field("alignment", "整个节点相对锚点的对齐方式")
+                field("gap", "与锚点的间距 dp")
+                field("offset", "整体偏移 dp", "{ x: 0, y: 0 }")
+            }
+            if (kind != "spacer") field("style", "组件样式", "{}")
+            when (kind) {
+                "row", "column" -> {
+                    field("children", "同级组件数组", "[]")
+                    field("alignItems", if (kind == "row") "top、center、bottom" else "start、center、end")
+                    field("spacing", "可见子节点的间距 dp")
+                    field("padding", "内边距 start、top、end、bottom", "{}")
+                }
+                "text" -> field("text", "文字、绑定或标签模板")
+                "spacer" -> if (child) field("size", "沿排列方向占位 dp")
+                "shape" -> {
+                    field("shape", "rect、ellipse、circle、path")
+                    if (shape == "circle") field("size", "直径 dp") else {
+                        field("width", "宽度 dp；在 column 内可用 matchParent")
+                        field("height", "高度 dp；在 row 内可用 matchParent")
+                    }
+                    if (shape == "path") {
+                        field("pathData", "SVG 路径数据")
+                        field("viewport", "局部坐标系", "{ width: 24, height: 24 }")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun exportEntries(index: ThemeJavaScriptSymbols, previous: Int, current: JsToken?): List<Candidate> {
+        val tokens = index.tokens
+        if (tokens.getOrNull(previous)?.text !in setOf("{", ",")) return emptyList()
         val next = tokens.getOrNull(previous + if (current == null) 1 else 2)?.text
-        if (next !in setOf(null, "}", ",")) return null
+        if (next !in setOf(null, "}", ",")) return emptyList()
         val open = tokens.indices.firstOrNull { at ->
             at <= previous && tokens.getOrNull(at - 4)?.text == "module" &&
                 tokens.getOrNull(at - 5)?.text !in setOf(".", "?.") &&
@@ -66,20 +161,21 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 tokens.getOrNull(at - 1)?.text == "=" && tokens[at].text == "{" &&
                 index.visible(tokens[at - 4].start).none { it.name == "module" } &&
                 previous < (index.pairs[at] ?: tokens.size)
-        } ?: return null
+        } ?: return emptyList()
         val exports = literalMembers(open, index)
         if (isPropertyStart(index, open, previous) && "message" !in exports) {
-            return Candidate("message", "聊天正文装饰规则入口", CompletionItemKind.PROPERTY,
-                "message: { textDecorators(context) { return []; } }")
+            return listOf(Candidate("message", "消息正文与附加文字规则入口", CompletionItemKind.PROPERTY,
+                "message: { textDecorators(context) { return []; } }"))
         }
-        val message = exports["message"] ?: return null
-        if (tokens.getOrNull(message)?.text == "{" && isPropertyStart(index, message, previous) &&
-            "textDecorators" !in literalMembers(message, index)
-        ) {
-            return Candidate("textDecorators", "同步返回聊天正文装饰规则", CompletionItemKind.METHOD,
-                "textDecorators(context) { return []; }")
+        val message = exports["message"] ?: return emptyList()
+        if (tokens.getOrNull(message)?.text != "{" || !isPropertyStart(index, message, previous)) return emptyList()
+        val declared = literalMembers(message, index)
+        return buildList {
+            if ("textDecorators" !in declared) add(Candidate("textDecorators", "同步返回聊天正文装饰规则", CompletionItemKind.METHOD,
+                "textDecorators(context) { return []; }"))
+            if ("adornments" !in declared) add(Candidate("adornments", "同步返回消息附加组件树", CompletionItemKind.METHOD,
+                "adornments(context, msg) { return []; }"))
         }
-        return null
     }
 
     private fun isPropertyStart(index: ThemeJavaScriptSymbols, open: Int, previous: Int): Boolean {
@@ -113,6 +209,7 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
             symbol != null && !index.isAvailable(symbol, position) -> null
             pathWritten(root, symbol, path.drop(1), index, position) -> null
             symbol?.initializer != null -> if (initializedBefore(symbol, index, position)) infer(symbol.initializer, index, depth + 1) else null
+            symbol?.messageBindings == true -> Shape.MessageBindings
             symbol != null -> if (symbol.themeContext) Shape.Contract("context") else null
             root == "context" -> Shape.Contract("context")
             root in staticObjects -> Shape.Builtin(root)
@@ -218,6 +315,15 @@ internal class ThemeJavaScriptCompletionService(private val capabilities: () -> 
                 }
             }.map { Candidate(it.id.removePrefix(parent), it.detail, CompletionItemKind.PROPERTY) }
         }
+        Shape.MessageBindings -> listOf(Candidate("text", "消息文字标签模板", CompletionItemKind.METHOD)) +
+            AdornmentSource.entries.map { source ->
+                val info = when {
+                    source.time -> "时间绑定 (format, timeZone)"
+                    source.states.isNotEmpty() -> "状态分支：" + source.states.joinToString()
+                    else -> "只读消息展示绑定"
+                }
+                Candidate(source.wire, info, if (source.time || source.states.isNotEmpty()) CompletionItemKind.METHOD else CompletionItemKind.PROPERTY)
+            }
         is Shape.Builtin -> builtinMembers.getValue(shape.name).map {
             Candidate(it, "JavaScript " + shape.name, if (it in valueProperties) CompletionItemKind.PROPERTY else CompletionItemKind.METHOD)
         }

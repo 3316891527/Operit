@@ -75,7 +75,6 @@
     <string name="floating_thinking_2">생각 중...</string>
     <string name="floating_didnt_hear_clearly">잘 들리지 않음</string>
     <string name="floating_hello">안녕하세요</string>
-    <string name="nav_help">사용 설명서</string>
     <string name="colorpicker_select_primary">기본 색상 선택</string>
     <string name="colorpicker_select_secondary">보조 색상 선택</string>
     <string name="colorpicker_select_cursor_user_bubble">명령 스타일 사용자 풍선 색상 선택</string>
@@ -423,9 +422,6 @@
     <string name="about_title">Operit AI 소개</string>
     <string name="about_version">버전: %1$s</string>
     <string name="about_description">Operit AI는 인터페이스 분석, 채팅 대화 등을 제공하여 사용자가 장치를 보다 효율적으로 사용할 수 있도록 돕는 지능형 보조 애플리케이션입니다.</string>
-    <string name="about_developer">개발자: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">연락처: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. 모든 권리 보유.</string>
     <string name="star_on_github">GitHub에 스타 추가</string>
     <string name="update_log">업데이트 로그</string>
@@ -1200,7 +1196,8 @@
     <string name="main_github_get_user_failed">사용자 정보 가져오기 실패: %1$s</string>
     <string name="main_github_login_failed">로그인 실패: %1$s</string>
     <string name="main_github_login_error">로그인 중 오류: %1$s</string>
-    <string name="main_update_available_toast">새 버전 %1$s가 발견되었습니다. 자세한 내용은 "정보" 페이지에서 확인하시기 바랍니다.</string>
+    <string name="startup_update_available">새 버전 %1$s을(를) 사용할 수 있습니다</string>
+    <string name="startup_update_view">보기</string>
     <string name="beta_plan_enabled">베타 프로그램 가입</string>
     <string name="beta_plan_disabled">베타 프로그램에 포함되지 않음</string>
     <string name="beta_plan_join">가입</string>
@@ -3656,6 +3653,18 @@
     <string name="downloading">다운로드 중</string>
     <string name="download_script">스크립트 다운로드</string>
     <string name="download_package">패키지 다운로드</string>
+    <string name="market_filter_title">마켓 필터</string>
+    <string name="market_filter_sort">정렬 기준</string>
+    <string name="market_filter_popular">인기순</string>
+    <string name="market_filter_downloads">다운로드순</string>
+    <string name="market_filter_time">기간</string>
+    <string name="market_filter_week">최근 일주일</string>
+    <string name="market_filter_month">최근 한 달</string>
+    <string name="market_filter_all_time">전체 기간</string>
+    <string name="market_filter_updated_hint">최근 업데이트 날짜로 필터링합니다.</string>
+    <string name="market_filter_published_hint">최초 게시 날짜로 필터링하고 누적 수치로 순위를 매깁니다.</string>
+    <string name="market_filter_api">API 버전</string>
+    <string name="market_filter_apply">필터 적용</string>
     <string name="market_sort_updated">최근 업데이트됨</string>
     <string name="market_sort_downloads">다운로드</string>
     <string name="market_sort_likes">좋아요</string>
@@ -4679,7 +4688,6 @@
     <string name="backup_cancel">취소</string>
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
-    <string name="help_loading_message">사용자 가이드 로드 중...</string>
     <string name="vd_overlay_a11y_minimize">최소화</string>
     <string name="vd_overlay_a11y_exit_fullscreen">전체 화면 종료</string>
     <string name="vd_overlay_a11y_close">닫기</string>
@@ -6828,8 +6836,6 @@
     <string name="github_login_method_external">외부 브라우저로 로그인</string>
     <string name="github_login_starting">GitHub 인증 준비 중...</string>
     <string name="artifact_publish_toolpkg_version_readonly">ToolPkg 릴리스 버전은 패키지 내 매니페스트에서 가져오므로 게시 전에 수동으로 수정할 수 없습니다</string>
-    <string name="market_toolpkg_api_incompatible_title">설치 불가: ToolPkg API가 지원되지 않음</string>
-    <string name="market_toolpkg_api_incompatible_message">이 플러그인은 ToolPkg API %1$s을(를) 선언합니다. 이 기기에서 지원하는 버전은 %2$s이므로 설치할 수 없습니다.</string>
     <string name="search_group_title">검색</string>
     <string name="thinking_search_group_title">생각하고 검색</string>
     <string name="thinking_search_tools_group_title_with_count">생각, 검색 및 도구 호출(%1$d)</string>
@@ -7178,7 +7184,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">완료 시각</string>
-    <string name="settings_about_subtitle">버전, 사용 설명서 및 오픈소스 정보</string>
+    <string name="settings_about_subtitle">업데이트, 프로젝트 링크 및 오픈소스 라이선스</string>
     <string name="folder_root">루트</string>
     <string name="folder_drop_root">루트로 이동</string>
     <string name="folder_actions">추가 작업</string>
@@ -8085,11 +8091,8 @@
     <string name="packager_template_missing_detail">이 플랫폼에 대한 템플릿을 다운로드하거나 가져오려면 클릭하세요.</string>
     <string name="function_thinking_title">사고 모델</string>
     <string name="function_thinking_required">이 모델은 항상 사고를 가능하게 합니다.</string>
-    <string name="about_current_project">현재 프로젝트</string>
-    <string name="about_original_project">원본 프로젝트</string>
-    <string name="about_original_developer">원래 프로젝트 개발자</string>
-    <string name="about_distribution_maintainer">현재 릴리스 관리자</string>
-    <string name="about_distribution_feedback">현재 릴리스 피드백</string>
+    <string name="about_afdian_support">Afdian에서 Kong 후원하기</string>
+    <string name="about_afdian_description">이 앱이 마음에 드신다면 여기에서 개발자를 후원할 수 있어요.</string>
     <string name="resource_catalog_title">리소스 디렉토리</string>
     <string name="resource_catalog_speech">음성 인식</string>
     <string name="resource_catalog_environment">운영 환경</string>
@@ -8293,9 +8296,9 @@
     <string name="extension_detail_path">경로</string>
     <string name="extension_detail_market_entry">마켓 항목</string>
     <string name="extension_detail_suspended">일시 중지됨</string>
-    <string name="extension_suspended_by">중지한 플러그인: %1$s</string>
-    <string name="extension_blocked_by">중지된 필수 의존성: %1$s</string>
-    <string name="extension_suspends">중지 대상 선언: %1$s</string>
+    <string name="extension_suspended_by">의존성 문제: %1$s에 의해 중단됨</string>
+    <string name="extension_enable_blocked_by">%1$s에 의해 활성화가 차단됨</string>
+    <string name="extension_blocked_by">차단된 필수 의존성: %1$s</string>
     <string name="extension_native_version">네이티브 제공 · %1$s</string>
     <string name="extension_detail_enabled">활성화됨</string>
     <string name="extension_detail_disabled">비활성화됨</string>
@@ -8591,4 +8594,6 @@
     <string name="data_recovery_stop_main_process_action">기본 앱 중지</string>
     <string name="data_recovery_main_process_stopping">기본 앱을 중지한 후 설정과 데이터베이스를 다시 확인하는 중…</string>
     <string name="data_recovery_database_summary_incomplete">검사가 완료되지 않았습니다. 기본 앱을 중지하고 다시 검사하세요.</string>
+    <string name="a2ui_wait_channel">작성 대기 중인 양식</string>
+    <string name="a2ui_wait_message">양식 제출을 기다리고 있습니다. 탭하여 채팅으로 돌아가세요.</string>
 </resources>

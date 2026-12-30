@@ -7,7 +7,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
+
+/** 展示后返回仅撤销本次提醒的操作；不向通知层传递表单内容。 */
+internal fun interface CardWaitReminder {
+    fun show(chat: String, remainingMillis: Long): (() -> Unit)?
+}
 
 /** 等待能力仅存活于当前请求；历史卡片不能恢复或替换已经结束的等待。 */
 internal class CardSubmissionStore(private val nowNanos: () -> Long = System::nanoTime) {
@@ -64,15 +70,21 @@ internal class CardSubmissionStore(private val nowNanos: () -> Long = System::na
         return finish(entry, Outcome(Status.Cancelled))
     }
 
-    suspend fun await(run: String, reference: String): Outcome {
+    suspend fun await(run: String, reference: String, reminder: CardWaitReminder? = null): Outcome {
         val entry = synchronized(this) {
             entries.values.singleOrNull { it.run == run && it.reference == reference }
                 ?: error("No waiting card in this active turn.")
         }
+        fun remainingMillis() = ((entry.deadline - nowNanos()).coerceAtLeast(0) + 999_999) / 1_000_000
+        var dismiss: (() -> Unit)? = null
         return try {
-            val remainingNanos = (entry.deadline - nowNanos()).coerceAtLeast(0)
-            val remainingMillis = (remainingNanos + 999_999) / 1_000_000
-            withTimeoutOrNull(remainingMillis) { entry.completion.await() } ?: kotlin.run {
+            val remaining = remainingMillis()
+            // 发布回调可以同步提交。不要持有条目锁调用系统服务，也不要延长原截止时间。
+            if (remaining > 0 && entry.state.value == Status.Waiting) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                dismiss = reminder?.show(entry.chat, remaining)
+            }
+            withTimeoutOrNull(remainingMillis()) { entry.completion.await() } ?: kotlin.run {
                 synchronized(this) { finish(entry, Outcome(Status.TimedOut)) }
                 // 超时与提交竞争时，读取真正获得终态的结果，不能覆盖已接受的提交。
                 entry.completion.await()
@@ -80,6 +92,8 @@ internal class CardSubmissionStore(private val nowNanos: () -> Long = System::na
         } catch (cancelled: CancellationException) {
             synchronized(this) { finish(entry, Outcome(Status.Cancelled)) }
             throw cancelled
+        } finally {
+            dismiss?.invoke()
         }
     }
 

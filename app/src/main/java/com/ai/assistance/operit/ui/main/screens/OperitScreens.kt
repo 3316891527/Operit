@@ -29,7 +29,6 @@ import com.ai.assistance.operit.ui.features.conversation.chat.screens.AIChatScre
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.LocalMainChatViewModel
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.sidebar.LocalRunMainChatAction
 import com.ai.assistance.operit.ui.features.support.demo.screens.PermissionGrantScreen
-import com.ai.assistance.operit.ui.features.support.help.screens.HelpScreen
 import com.ai.assistance.operit.ui.features.conversation.memory.screens.MemoryScreen
 import com.ai.assistance.operit.ui.features.conversation.memory.screens.MemoryOverviewScreen
 
@@ -648,21 +647,6 @@ sealed class Screen(
         }
     }
 
-    data object Help : Screen(navItem = NavItem.Settings, titleRes = R.string.nav_help) {
-        @Composable
-        override fun Content(
-                navController: NavController,
-                navigateTo: ScreenNavigationHandler,
-                onGoBack: () -> Unit,
-                hasBackgroundImage: Boolean,
-                onLoading: (Boolean) -> Unit,
-                onError: (String) -> Unit,
-                onGestureConsumed: (Boolean) -> Unit
-        ) {
-            HelpScreen(onBackPressed = onGoBack)
-        }
-    }
-
     data object About : Screen(navItem = NavItem.Settings, titleRes = R.string.nav_about) {
         @Composable
         override fun Content(
@@ -678,7 +662,6 @@ sealed class Screen(
                 navigateToUpdateHistory = {
                     navigateTo(UpdateHistory)
                 },
-                navigateToHelp = { navigateTo(Help) },
                 navigateToAgreement = { navigateTo(Agreement) }
             )
         }

@@ -37,7 +37,6 @@ internal val ThemeStudioPagePreviewTargets: Map<String, StudioPagePreviewTarget>
     "page.shizukuCommands" to StudioPagePreviewTarget.Page(Screen.ShizukuCommands),
     "page.settings" to StudioPagePreviewTarget.Page(Screen.Settings),
     "page.gitHubAccount" to StudioPagePreviewTarget.Page(Screen.GitHubAccount),
-    "page.help" to StudioPagePreviewTarget.Page(Screen.Help),
     "page.about" to StudioPagePreviewTarget.Page(Screen.About),
     "page.agreement" to StudioPagePreviewTarget.Page(Screen.Agreement),
     "page.updateHistory" to StudioPagePreviewTarget.Page(Screen.UpdateHistory),
@@ -79,7 +78,7 @@ internal val ThemeStudioPagePreviewTargets: Map<String, StudioPagePreviewTarget>
     "page.logcat" to StudioPagePreviewTarget.Page(Screen.Logcat),
     "page.markdownDemo" to StudioPagePreviewTarget.Page(Screen.MarkdownDemo),
     "page.speechToText" to StudioPagePreviewTarget.Page(Screen.SpeechToText),
-    "page.defaultAssistantGuide" to StudioPagePreviewTarget.Page(Screen.DefaultAssistantGuide),
+    "page.defaultAiGuide" to StudioPagePreviewTarget.Page(Screen.DefaultAssistantGuide),
 )
 
 /** 页面对象仅在本次工作室会话中使用，不进入主题工程、脚本上下文或导出文件。 */

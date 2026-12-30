@@ -11,6 +11,7 @@ internal data class ToolPkgLoadOrderResult(
     val failures: Map<String, String>,
     val suspensions: Map<String, ToolPkgSuspension>,
     val effectiveNames: Set<String>,
+    val enableBlocks: Map<String, ToolPkgSuspension>,
 ) {
     val orderedContainers = qualifiedContainers.filter { it.packageName in effectiveNames }
     val active = orderedContainers.associateBy { it.packageName }
@@ -251,6 +252,20 @@ internal object ToolPkgLoadOrderResolver {
         val containersByName = selectedContainers.associateBy { it.packageName }
         val qualified = orderedNames.map(containersByName::getValue)
         val suspensions = resolveToolPkgSuspensions(qualified, edges + nativeEdges, native.ids)
+        // 准入图允许未启用的目标和强依赖，但声明来源仍只取当前合格集合。
+        // 不能把它们加入实际挂起集合，否则会影响运行身份与自动恢复。
+        val enableBlocks = if (qualified.any { it.suspends.isNotEmpty() }) {
+            val targets = containers.mapTo(hashSetOf()) { it.packageName }
+            val requiredBy = mutableMapOf<String, MutableSet<String>>()
+            for (consumer in containers) {
+                for (requirement in consumer.requires) {
+                    val provider = if (native.reserves(requirement.id)) requirement.id
+                        else resolveReference(requirement)?.containerPackageName ?: continue
+                    requiredBy.getOrPut(provider) { linkedSetOf() }.add(consumer.packageName)
+                }
+            }
+            resolveToolPkgSuspensions(qualified, requiredBy, native.ids, targets)
+        } else emptyMap()
         val effective = enabledPackageNames.filterNotTo(linkedSetOf()) { it in updating || native.reserves(it) }
         val excluded = hashSetOf<String>()
         // 保留普通脚本的启用状态。容器失去资格时，其已选中的子包也必须立即退出运行集。
@@ -264,6 +279,6 @@ internal object ToolPkgLoadOrderResolver {
             }
         }
         effective.removeAll { it.trim().lowercase() in excluded }
-        return ToolPkgLoadOrderResult(qualified, failures, suspensions, effective.toSet())
+        return ToolPkgLoadOrderResult(qualified, failures, suspensions, effective.toSet(), enableBlocks)
     }
 }

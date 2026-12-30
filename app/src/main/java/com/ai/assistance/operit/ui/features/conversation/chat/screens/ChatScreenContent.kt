@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.screens
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.LocalAdornmentInput
 import android.content.ClipData
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptTextButton as TextButton
@@ -257,6 +258,7 @@ fun ChatScreenContent(
         Column(modifier = Modifier.fillMaxSize()) {
             controls()
             androidx.compose.runtime.CompositionLocalProvider(
+                LocalAdornmentInput provides themeAdornmentInput(actualViewModel, currentChatId, chatHistory.lastOrNull()?.sentAt),
                 com.ai.assistance.operit.ui.common.a2ui.LocalA2uiSubmit provides
                     if (enableMessageDialogs && !isMultiSelectMode) actualViewModel::submitA2ui else null,
             ) {

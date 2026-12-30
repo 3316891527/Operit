@@ -14,8 +14,8 @@ enum class MarketSortOption(
     @StringRes val labelRes: Int
 ) {
     UPDATED(R.string.market_sort_updated),
-    DOWNLOADS(R.string.market_sort_downloads),
-    LIKES(R.string.market_sort_likes),
+    DOWNLOADS(R.string.market_filter_downloads),
+    LIKES(R.string.market_filter_popular),
 }
 
 fun MarketSortOption.toRankMetric(): String {

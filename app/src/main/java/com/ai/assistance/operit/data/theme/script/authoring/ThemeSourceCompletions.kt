@@ -45,6 +45,7 @@ object ThemeSourceCompletions {
             val used = doc.keys.filter { it.parent == key.parent && it !== key }.mapNotNull { it.name }.toSet()
             val names = when (parent.kind) {
                 StructureKind.CLASS -> (0 until parent.elementsCount).map(parent::getElementName)
+                    .filter { ThemeSourceSchema.offersField(key.parent, it) }
                 StructureKind.MAP -> ThemeSourceSchema.allowedKeys(key.parent).orEmpty()
                 else -> emptyList()
             }

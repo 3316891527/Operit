@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
 
 /** 只列出实际接入的属性；固定尺寸、位图和原生浮层不展示没有消费入口的控件。 */
@@ -13,11 +14,12 @@ private val textControls = setOf(StudioSurfaceControl.ContentColor, StudioSurfac
 internal val ThemeStudioSurfaceControls = ThemeStudioSurfaceIds.associateWith { id ->
     if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) emptySet() else if (id in ThemeScriptContract.actionButtonIds) geometryControls + StudioSurfaceControl.ContentColor else when (id) {
         "background" -> emptySet()
+        ATTACHMENT_CHIP_ID -> geometryControls + textControls + StudioSurfaceControl.MinHeight
         "statusBar" -> setOf(StudioSurfaceControl.SystemBarIcons)
-        "userAvatar", "assistantAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
+        "userAvatar", "aiAvatar" -> geometryControls + StudioSurfaceControl.AvatarSize
         "iconButton" -> geometryControls + StudioSurfaceControl.ContentColor
         "appBar", "navigation", "navigationItem" -> geometryControls + textControls
-        "userMessage", "assistantMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
+        "userMessage", "aiMessage" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.MessageWidth)
         "composer", "input", "settingsCard", "listItem", "status", "toolCard" -> geometryControls + textControls + StudioSurfaceControl.MinHeight
         "button", "dialog" -> geometryControls + textControls + setOf(StudioSurfaceControl.MinHeight, StudioSurfaceControl.Elevation)
         "menu", "sheet" -> geometryControls + StudioSurfaceControl.MinHeight

@@ -30,9 +30,9 @@ class StudioSourcesTest {
         assertEquals("""{"icons":{"composer.send":{"asset":"paper"}},"items":[null,3]}""", result)
     }
     @Test fun onlyKnownMissingParentsAreCreated() {
-        val valid = patch("""{"apiVersion":1}""", """[{"op":"set","path":["surfaces","assistantMessage","shape","radius"],"value":24}]""")
+        val valid = patch("""{"apiVersion":1}""", """[{"op":"set","path":["surfaces","aiMessage","shape","radius"],"value":24}]""")
         val result = edit(valid)
-        assertEquals(24f, result.draft.bundle.manifest.appearance.surfaces.getValue("assistantMessage").shape!!.radius)
+        assertEquals(24f, result.draft.bundle.manifest.appearance.surfaces.getValue("aiMessage").shape!!.radius)
         assertEquals(setOf("theme.json", "manifest.json"), result.output.getValue("changed_files").jsonArray.map { it.jsonPrimitive.content }.toSet())
         for (source in listOf("{}", """{"unknown":null}""")) assertThrows(StudioFailure::class.java) {
             patch(source, """[{"op":"set","path":["unknown","x"],"value":1}]""")

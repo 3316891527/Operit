@@ -78,7 +78,7 @@ class ThemeScriptAndroidTest {
         val bitmap = ThemeScriptImage.Bitmap(androidx.compose.ui.graphics.ImageBitmap(16, 16))
         val vector = ThemeScriptImage.Vector(android.graphics.Picture())
         fun appearance(edge: Float) = com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance(
-            1, mapOf("assistantMessage" to com.ai.assistance.operit.data.theme.script.ThemeScriptSurface(
+            1, mapOf("aiMessage" to com.ai.assistance.operit.data.theme.script.ThemeScriptSurface(
                 layers = listOf(com.ai.assistance.operit.data.theme.script.ThemeScriptLayer(
                     "nineSlice", asset = "badge",
                     slices = com.ai.assistance.operit.data.theme.script.ThemeScriptInsets(edge, edge, edge, edge),
@@ -94,7 +94,7 @@ class ThemeScriptAndroidTest {
             ThemeScriptAssets.validateAppearance(appearance(4f), mapOf("badge" to vector))
             fail("九宫格必须使用位图")
         } catch (failure: com.ai.assistance.operit.data.theme.script.authoring.ThemeContractException) {
-            assertEquals(listOf("surfaces", "assistantMessage", "layers", "0", "asset"), failure.path)
+            assertEquals(listOf("surfaces", "aiMessage", "layers", "0", "asset"), failure.path)
         }
     }
 
@@ -229,10 +229,10 @@ class ThemeScriptAndroidTest {
                 shape = shapes[index % shapes.size], contentColor = colors[index % colors.size],
                 textStyle = ThemeAppearanceText(color = colors[(index + 1) % colors.size]),
             )
-            val appearance = input.appearance.copy(surfaces = mapOf("assistantMessage" to surface))
+            val appearance = input.appearance.copy(surfaces = mapOf("aiMessage" to surface))
             val project = bundle(ThemeScriptDefaults.SOURCE).copy(manifest = manifest.copy(appearance = appearance))
             val resolved = ThemeScriptResolver.resolve(project, input.copy(appearance = appearance, settings = settings)).appearance
-            assertEquals(surface, resolved.surfaces["assistantMessage"])
+            assertEquals(surface, resolved.surfaces["aiMessage"])
         }
     }
 

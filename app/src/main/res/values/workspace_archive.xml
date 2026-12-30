@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">校验归档</string>
     <string name="workspace_archive_stage_publish">发布归档</string>
     <string name="workspace_archive_create_failed_detail">无法创建 %1$s\n步骤：%2$s\n目标：%3$s\n原因：%4$s</string>
+    <string name="workspace_archive_write_back">将「%1$s」写回原压缩包「%2$s」？</string>
+    <string name="workspace_archive_changed">原压缩包已更改，未覆盖。请保留编辑内容并重新打开压缩包。</string>
 </resources>

@@ -24,7 +24,6 @@ object ThemeStyleTargets {
         "page.shizukuCommands",
         "page.settings",
         "page.gitHubAccount",
-        "page.help",
         "page.about",
         "page.agreement",
         "page.updateHistory",
@@ -66,7 +65,7 @@ object ThemeStyleTargets {
         "page.logcat",
         "page.markdownDemo",
         "page.speechToText",
-        "page.defaultAssistantGuide",
+        "page.defaultAiGuide",
     )
     val textRoles = setOf(
         "displayLarge",

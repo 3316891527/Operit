@@ -81,7 +81,7 @@
           "radius": 12
         }
       },
-      "assistantAvatar": {
+      "aiAvatar": {
         "size": 36,
         "shape": {
           "type": "rounded",

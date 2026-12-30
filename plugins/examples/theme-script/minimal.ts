@@ -17,7 +17,7 @@ const theme: ThemeScript = {
             surfaces: {
                 ...context.appearance.surfaces,
                 userMessage: { ...context.appearance.surfaces?.userMessage, padding: { start: 2, end: 2 }, layers: [border] },
-                assistantMessage: { ...context.appearance.surfaces?.assistantMessage, layers: [border] },
+                aiMessage: { ...context.appearance.surfaces?.aiMessage, layers: [border] },
                 composer: { ...context.appearance.surfaces?.composer, layers: [border, { ...border, state: "focused", strokeWidth: 2 }] },
             },
         };

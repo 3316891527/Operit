@@ -4,4 +4,9 @@
     <string name="studio_button_icons_hint">Cada linha corresponde a um botão. Escolha claro ou escuro para editar separadamente preenchimento, cor do ícone, forma, borda, espaçamento interno, camadas, estados e recurso do ícone.</string>
     <string name="studio_button_style_hint">A aparência é salva por botão. Sem configuração própria, o botão herda o estilo comum. Restaurar a herança afeta apenas este botão e modo e preserva seu ícone.</string>
     <string name="studio_button_style_inherit">Restaurar estilo comum</string>
+    <string name="studio_file_attachment">Arquivo anexado</string>
+    <string name="studio_menu_effect">Efeitos ao abrir o menu</string>
+    <string name="studio_menu_effect_hint">Expanda para visualizar o botão selecionado. Use 0 para desativar a rotação.</string>
+    <string name="studio_menu_angle">Rotação do ícone</string>
+    <string name="studio_menu_ring">Mostrar anel ao abrir</string>
 </resources>

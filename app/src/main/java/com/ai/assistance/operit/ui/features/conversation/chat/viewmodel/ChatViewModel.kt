@@ -70,6 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -448,6 +449,12 @@ class ChatViewModel(context: Context) : ViewModel() {
             initialValue = false
         )
     }
+    internal fun activeRequestSentAt(chatId: String) = messageProcessingDelegate.activeRequestSentAt(chatId)
+
+    // 按传入的会话取状态，避免切换界面时短暂读到上一个会话的处理阶段。
+    internal fun processingStateForChat(chatId: String) =
+        messageProcessingDelegate.inputProcessingStateByChatId.map { states -> states[chatId] ?: InputProcessingState.Idle }
+
     val currentChatInputProcessingState: StateFlow<InputProcessingState> by lazy {
         kotlinx.coroutines.flow.combine(
             chatHistoryDelegate.currentChatId,

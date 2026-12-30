@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Verificar archivo comprimido</string>
     <string name="workspace_archive_stage_publish">Publicar archivo comprimido</string>
     <string name="workspace_archive_create_failed_detail">No se puede crear %1$s\nPaso: %2$s\nDestino: %3$s\nMotivo: %4$s</string>
+    <string name="workspace_archive_write_back">¿Guardar «%1$s» en el archivo comprimido original «%2$s»?</string>
+    <string name="workspace_archive_changed">El archivo cambió y no se sobrescribió. Conserva los cambios y vuelve a abrirlo.</string>
 </resources>

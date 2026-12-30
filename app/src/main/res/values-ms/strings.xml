@@ -74,7 +74,6 @@
     <string name="floating_thinking_2">Berfikir...</string>
     <string name="floating_didnt_hear_clearly">Tidak mendengar dengan jelas</string>
     <string name="floating_hello">Helo</string>
-    <string name="nav_help">Panduan Penggunaan</string>
     <string name="colorpicker_select_primary">Pilih warna utama</string>
     <string name="colorpicker_select_secondary">Pilih warna sekunder</string>
     <string name="colorpicker_select_cursor_user_bubble">Pilih warna gelembung mesej pengguna arahan</string>
@@ -426,9 +425,6 @@
     <string name="about_title">Perihal Operit AI</string>
     <string name="about_version">Versi: %1$s</string>
     <string name="about_description">Operit AI ialah aplikasi pembantu pintar yang membantu pengguna menggunakan peranti dengan lebih cekap, menyediakan analisis antara muka, perbualan sembang dan fungsi lain.</string>
-    <string name="about_developer">Pembangun: &lt;a href="https://github.com/AAswordman"&gt;AAswordman&lt;/a&gt;</string>
-    <string name="about_contact">Hubungi kami: aaswordsman@foxmail.com</string>
-    <string name="about_website">&lt;a href="https://github.com/AAswordman/Operit"&gt;GitHub: https://github.com/AAswordman/Operit&lt;/a&gt;</string>
     <string name="about_copyright">© 2025 - 2026 Operit. Hak cipta terpelihara.</string>
     <string name="star_on_github">Beri Bintang di GitHub</string>
     <string name="update_log">Log kemas kini</string>
@@ -1037,7 +1033,8 @@
     <string name="main_github_get_user_failed">Gagal mendapatkan maklumat pengguna: %1$s</string>
     <string name="main_github_login_failed">Log masuk gagal: %1$s</string>
     <string name="main_github_login_error">Ralat berlaku semasa log masuk: %1$s</string>
-    <string name="main_update_available_toast">Versi baru %1$s ditemui, sila pergi ke halaman "Tentang" untuk butiran</string>
+    <string name="startup_update_available">Versi baharu %1$s tersedia</string>
+    <string name="startup_update_view">Lihat</string>
     <string name="beta_plan_enabled">Telah menyertai Pelan Beta</string>
     <string name="beta_plan_disabled">Belum menyertai Pelan Beta</string>
     <string name="beta_plan_join">Sertai</string>
@@ -4516,7 +4513,6 @@
     <string name="backup_cancel">Batal</string>
     <string name="provider_doubao">Doubao (Volcengine)</string>
     <string name="provider_nvidia">NIM (NVIDIA)</string>
-    <string name="help_loading_message">Sedang memuatkan manual penggunaan...</string>
     <string name="vd_overlay_a11y_minimize">Minimakan</string>
     <string name="vd_overlay_a11y_exit_fullscreen">Keluar skrin penuh</string>
     <string name="vd_overlay_a11y_close">Tutup</string>
@@ -6288,6 +6284,18 @@
     <string name="market_publish_mcp">Terbit MCP</string>
     <string name="market_login_required_hint">Log masuk GitHub untuk mengurus dan menerbitkan kandungan pasaran</string>
     <string name="screen_title_market">Pasaran</string>
+    <string name="market_filter_title">Tapis pasaran</string>
+    <string name="market_filter_sort">Isih mengikut</string>
+    <string name="market_filter_popular">Paling popular</string>
+    <string name="market_filter_downloads">Muat turun terbanyak</string>
+    <string name="market_filter_time">Tempoh</string>
+    <string name="market_filter_week">Minggu lepas</string>
+    <string name="market_filter_month">Bulan lepas</string>
+    <string name="market_filter_all_time">Sepanjang masa</string>
+    <string name="market_filter_updated_hint">Tapis mengikut tarikh kemas kini terakhir.</string>
+    <string name="market_filter_published_hint">Tapis mengikut tarikh terbitan pertama. Kedudukan berdasarkan jumlah terkumpul.</string>
+    <string name="market_filter_api">Versi API</string>
+    <string name="market_filter_apply">Gunakan penapis</string>
     <string name="market_sort_updated">Kemas Kini Terkini</string>
     <string name="market_sort_downloads">Muat Turun</string>
     <string name="market_sort_likes">Suka</string>
@@ -6979,8 +6987,6 @@
     <string name="github_login_method_external">Log masuk dengan penyemak imbas luaran</string>
     <string name="github_login_starting">Menyediakan kebenaran GitHub…</string>
     <string name="artifact_publish_toolpkg_version_readonly">Versi keluaran ToolPkg berasal daripada manifest dalam pakej, tidak boleh diubah suai secara manual sebelum penerbitan</string>
-    <string name="market_toolpkg_api_incompatible_title">Tidak dapat memasang: API ToolPkg tidak disokong</string>
-    <string name="market_toolpkg_api_incompatible_message">Pemalam ini mengisytiharkan API ToolPkg %1$s. Peranti ini menyokong %2$s, jadi pemalam ini tidak dapat dipasang.</string>
     <string name="search_group_title">Carian</string>
     <string name="thinking_search_group_title">Berfikir dan cari</string>
     <string name="thinking_search_tools_group_title_with_count">Berfikir, cari dan gunakan alat (%1$d)</string>
@@ -7409,7 +7415,7 @@
     <string name="message_info_token_speed">Speed</string>
     <string name="message_info_token_speed_value">%1$s tokens/s</string>
     <string name="message_info_completed_at">Masa selesai</string>
-    <string name="settings_about_subtitle">Versi, manual pengguna dan maklumat sumber terbuka</string>
+    <string name="settings_about_subtitle">Kemas kini, pautan projek dan lesen sumber terbuka</string>
     <string name="folder_root">Akar</string>
     <string name="folder_drop_root">Alih ke akar</string>
     <string name="folder_actions">Tindakan lain</string>
@@ -8240,11 +8246,8 @@
     <string name="packager_template_missing_detail">Klik untuk memuat turun atau mengimport templat untuk platform ini</string>
     <string name="function_thinking_title">Model berfikir</string>
     <string name="function_thinking_required">Model ini sentiasa membolehkan pemikiran</string>
-    <string name="about_current_project">Projek semasa</string>
-    <string name="about_original_project">projek asal</string>
-    <string name="about_original_developer">Pemaju projek asal</string>
-    <string name="about_distribution_maintainer">Penyelenggara keluaran semasa</string>
-    <string name="about_distribution_feedback">Maklum balas keluaran semasa</string>
+    <string name="about_afdian_support">Sokong Kong di Afdian</string>
+    <string name="about_afdian_description">Jika anda menyukai aplikasi ini, anda boleh menyokong pembangunnya di sini.</string>
     <string name="resource_catalog_title">Direktori sumber</string>
     <string name="resource_catalog_speech">Pengecaman pertuturan</string>
     <string name="resource_catalog_environment">Persekitaran operasi</string>
@@ -8448,9 +8451,9 @@
     <string name="extension_detail_path">Laluan</string>
     <string name="extension_detail_market_entry">Entri pasaran</string>
     <string name="extension_detail_suspended">Digantung</string>
-    <string name="extension_suspended_by">Digantung oleh: %1$s</string>
-    <string name="extension_blocked_by">Kebergantungan wajib digantung: %1$s</string>
-    <string name="extension_suspends">Sasaran penggantungan: %1$s</string>
+    <string name="extension_suspended_by">Masalah kebergantungan: digantung oleh %1$s</string>
+    <string name="extension_enable_blocked_by">Tidak dapat didayakan: disekat oleh %1$s</string>
+    <string name="extension_blocked_by">Kebergantungan disekat: %1$s</string>
     <string name="extension_native_version">Penyedia asli · %1$s</string>
     <string name="extension_detail_enabled">Didayakan</string>
     <string name="extension_detail_disabled">Dilumpuhkan</string>
@@ -8743,4 +8746,6 @@
     <string name="data_recovery_stop_main_process_action">Hentikan aplikasi utama</string>
     <string name="data_recovery_main_process_stopping">Menghentikan aplikasi utama, kemudian menyemak semula konfigurasi dan pangkalan data…</string>
     <string name="data_recovery_database_summary_incomplete">Semakan belum lengkap. Hentikan aplikasi utama dan semak semula.</string>
+    <string name="a2ui_wait_channel">Borang menunggu</string>
+    <string name="a2ui_wait_message">Borang menunggu penyerahan. Ketik untuk kembali ke sembang.</string>
 </resources>

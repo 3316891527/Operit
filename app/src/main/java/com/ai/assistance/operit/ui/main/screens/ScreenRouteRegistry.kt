@@ -142,13 +142,6 @@ object ScreenRouteRegistry {
                 order = 10
             ),
             hostEntryDefinition(
-                entryId = "main.help",
-                screen = Screen.Help,
-                launchNavItem = NavItem.Help,
-                icon = NavItem.Help.icon,
-                order = 20
-            ),
-            hostEntryDefinition(
                 entryId = "main.about",
                 screen = Screen.About,
                 launchNavItem = NavItem.About,

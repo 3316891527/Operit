@@ -4,4 +4,9 @@
     <string name="studio_button_icons_hint">Setiap baris mewakili satu butang. Pilih mod cerah atau gelap untuk menyunting isian, warna ikon, bentuk, bingkai, ruang dalaman, lapisan, keadaan interaksi dan aset ikon secara berasingan.</string>
     <string name="studio_button_style_hint">Rupa butang ini disimpan berasingan. Butang tanpa tetapan mewarisi gaya umum. Pemulihan hanya mempengaruhi butang dan mod ini serta mengekalkan aset ikonnya.</string>
     <string name="studio_button_style_inherit">Pulihkan gaya butang umum</string>
+    <string name="studio_file_attachment">Lampiran fail</string>
+    <string name="studio_menu_effect">Kesan pembukaan menu</string>
+    <string name="studio_menu_effect_hint">Kembangkan untuk pratonton butang yang dipilih. Tetapkan sudut kepada 0 untuk mematikan putaran.</string>
+    <string name="studio_menu_angle">Putaran ikon</string>
+    <string name="studio_menu_ring">Tunjukkan gelang apabila dibuka</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.core.tools.builtin.a2ui
 
+import com.ai.assistance.operit.core.chat.a2ui.runtime.CardWaitReminder
+
 import android.content.Context
 import com.ai.assistance.operit.core.chat.tools.ToolExecutionManager
 import com.ai.assistance.operit.core.tools.runtime.AIToolHandler
@@ -21,6 +23,7 @@ internal object A2uiTools {
     private val definitions = A2uiToolDefinitions.category(useEnglish = true).tools.associateBy { it.name }
 
     fun register(handler: AIToolHandler, context: Context) {
+        val reminder = A2uiWaitNotification(context.applicationContext)
         val localized = A2uiToolDefinitions.category(useEnglish = !LocaleUtils.usesChineseContent(context))
         localized.tools.forEach { definition ->
             handler.registerTool(
@@ -31,7 +34,7 @@ internal object A2uiTools {
                         execute(tool, context.filesDir, ToolExecutionManager.currentToolRuntimeContext())
 
                     override fun invokeAndStream(tool: AITool): Flow<ToolResult> = flow {
-                        emit(executeStreaming(tool, context.filesDir, ToolExecutionManager.currentToolRuntimeContext()))
+                        emit(executeStreaming(tool, context.filesDir, ToolExecutionManager.currentToolRuntimeContext(), reminder))
                     }
                 },
             )
@@ -111,6 +114,7 @@ internal object A2uiTools {
         tool: AITool,
         filesDirectory: File,
         runtimeContext: ToolExecutionManager.ToolRuntimeContext?,
+        reminder: CardWaitReminder? = null,
     ): ToolResult {
         val prepared = execute(
             tool, filesDirectory, runtimeContext, allowWait = true, requireStreamingOutput = true,
@@ -119,7 +123,7 @@ internal object A2uiTools {
         val report = Json.parseToJsonElement((prepared.result as StringResultData).value).jsonObject
         val reference = report.getValue("reference").jsonPrimitive.content
         if (tool.name == "a2ui_prepare" && (report["wait_timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 0) > 0) {
-            val completed = A2uiToolRuntime.awaitSubmission(runtimeContext, reference)
+            val completed = A2uiToolRuntime.awaitSubmission(runtimeContext, reference, reminder)
             return result(tool.name, JsonObject(report + completed))
         }
         val run = runtimeContext?.a2uiRunId

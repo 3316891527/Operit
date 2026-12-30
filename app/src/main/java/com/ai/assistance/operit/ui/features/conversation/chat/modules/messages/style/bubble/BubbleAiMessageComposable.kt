@@ -1,5 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.style.bubble
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedBubbleBox
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.avatarColumnWidth
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornedAvatar
 import com.ai.assistance.operit.ui.theme.previewTarget
 import com.ai.assistance.operit.ui.theme.LocalIsThemePagePreview
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
@@ -118,7 +121,7 @@ fun BubbleAiMessageComposable(
 ) {
     val slice = LocalChatMessageSlice.current
     val waifuLayout = com.ai.assistance.operit.ui.features.conversation.chat.waifu.LocalWaifuMessageLayout.current
-    val themedTextColor = themeScriptContentColor("assistantMessage", textColor)
+    val themedTextColor = themeScriptContentColor("aiMessage", textColor)
     val context = LocalContext.current
     val preferencesManager = remember { UserPreferencesManager.getInstance(context) }
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }
@@ -127,7 +130,7 @@ fun BubbleAiMessageComposable(
     val backgroundOpacity = themeSnapshot.values
         .float(ThemeTransparencyPreferences.BUBBLE_AI)?.coerceIn(0f, 1f)
     val messageDecorationOpacity = backgroundOpacity ?: backgroundColor.alpha
-    val effectiveBackgroundColor = themeScriptFill("assistantMessage", backgroundColor, messageDecorationOpacity)
+    val effectiveBackgroundColor = themeScriptFill("aiMessage", backgroundColor, messageDecorationOpacity)
     val bubbleShowAvatar = waifuLayout == null && themeSnapshot.bubbleAiShowAvatar
     // Waifu 外层只接管头像和标题，正文仍按气泡主题选择宽布局。
     val bubbleWideLayoutEnabled = themeSnapshot.bubbleAiWideLayoutEnabled
@@ -318,8 +321,8 @@ fun BubbleAiMessageComposable(
         if (bubbleWideLayoutEnabled) {
         val headerVisible = bubbleShowAvatar || roleNameText.isNotEmpty() || metadataText.isNotEmpty()
         val avatarModifier = Modifier
-            .size(themeScriptAvatarSize("assistantAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
-            .clip(themeScriptShape("assistantAvatar", avatarShape)).themeScriptDecoration("assistantAvatar", originalShape = avatarShape)
+            .size(themeScriptAvatarSize("aiAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
+            .clip(themeScriptShape("aiAvatar", avatarShape)).themeScriptDecoration("aiAvatar", originalShape = avatarShape)
             .combinedClickable(
                 onClick = {},
                 onLongClick = {
@@ -346,23 +349,25 @@ fun BubbleAiMessageComposable(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (bubbleShowAvatar) {
-                        if (!aiAvatarUri.isNullOrEmpty()) {
-                            Image(
-                                painter = rememberAsyncImagePainter(
-                                    model = Uri.parse(aiAvatarUri),
-                                    imageLoader = currentAppImageLoader(),
-                                ),
-                                contentDescription = "AI Avatar",
-                                modifier = avatarModifier,
-                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Assistant,
-                                contentDescription = "AI Avatar",
-                                modifier = avatarModifier,
-                                tint = MaterialTheme.colorScheme.secondary,
-                            )
+                        AdornedAvatar(message) {
+                            if (!aiAvatarUri.isNullOrEmpty()) {
+                                Image(
+                                    painter = rememberAsyncImagePainter(
+                                        model = Uri.parse(aiAvatarUri),
+                                        imageLoader = currentAppImageLoader(),
+                                    ),
+                                    contentDescription = "AI Avatar",
+                                    modifier = avatarModifier,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Assistant,
+                                    contentDescription = "AI Avatar",
+                                    modifier = avatarModifier,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -397,8 +402,8 @@ fun BubbleAiMessageComposable(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val maxBubbleWidth = themeScriptMessageWidth("assistantMessage", maxWidth)
+            AdornedBubbleBox(message, Modifier.fillMaxWidth()) {
+                val maxBubbleWidth = themeScriptMessageWidth("aiMessage", maxWidth)
                 if (imageUrl != null) {
                     AsyncImage(
                         model = Uri.parse(imageUrl),
@@ -482,11 +487,11 @@ fun BubbleAiMessageComposable(
                     if (effectiveBubbleImageStyle != null) {
                         BubbleImageBackgroundSurface(
                             imageStyle = effectiveBubbleImageStyle.copy(backgroundOpacity = backgroundOpacity ?: 1f),
-                            shape = themeScriptShape("assistantMessage", bubbleShape),
+                            shape = themeScriptShape("aiMessage", bubbleShape),
                             modifier = bubbleModifier,
                             contentPadding = PaddingValues(0.dp),
                         ) {
-                            ThemeScriptSurface("assistantMessage", messageDecorationOpacity, drawFill = true, originalShape = bubbleShape) {
+                            ThemeScriptSurface("aiMessage", messageDecorationOpacity, drawFill = true, originalShape = bubbleShape) {
                                 renderContent()
                             }
                         }
@@ -496,20 +501,20 @@ fun BubbleAiMessageComposable(
                                 bubbleModifier
                                     .waterGlass(
                                         enabled = waterGlassEnabled,
-                                        shape = themeScriptShape("assistantMessage", bubbleShape),
+                                        shape = themeScriptShape("aiMessage", bubbleShape),
                                         containerColor = effectiveBackgroundColor,
                                         backgroundOpacity = backgroundOpacity,
                                         region = GlassRegion.AI_MESSAGE,
                                     )
                                     .liquidGlass(
                                         enabled = liquidGlassEnabled,
-                                        shape = themeScriptShape("assistantMessage", bubbleShape),
+                                        shape = themeScriptShape("aiMessage", bubbleShape),
                                         containerColor = effectiveBackgroundColor,
                                         backgroundOpacity = backgroundOpacity,
                                         enableLens = false,
                                         region = GlassRegion.AI_MESSAGE,
                                     ),
-                            shape = themeScriptShape("assistantMessage", bubbleShape),
+                            shape = themeScriptShape("aiMessage", bubbleShape),
                             color =
                                 if (liquidGlassEnabled || waterGlassEnabled) {
                                     Color.Transparent
@@ -523,7 +528,7 @@ fun BubbleAiMessageComposable(
                                     2.dp
                                 },
                         ) {
-                            ThemeScriptSurface("assistantMessage", messageDecorationOpacity, drawFill = false, originalShape = bubbleShape) {
+                            ThemeScriptSurface("aiMessage", messageDecorationOpacity, drawFill = false, originalShape = bubbleShape) {
                                 renderContent()
                             }
                         }
@@ -543,8 +548,8 @@ fun BubbleAiMessageComposable(
         if (bubbleShowAvatar) {
             if (slice?.first != false) {
             val avatarModifier = Modifier
-                .size(themeScriptAvatarSize("assistantAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
-                .clip(themeScriptShape("assistantAvatar", avatarShape)).themeScriptDecoration("assistantAvatar", originalShape = avatarShape)
+                .size(themeScriptAvatarSize("aiAvatar", 32.dp)).previewTarget("custom_ai_avatar_uri")
+                .clip(themeScriptShape("aiAvatar", avatarShape)).themeScriptDecoration("aiAvatar", originalShape = avatarShape)
                 .combinedClickable(
                     onClick = {},
                     onLongClick = {
@@ -555,27 +560,29 @@ fun BubbleAiMessageComposable(
                     }
                 )
             // Avatar
-            if (!aiAvatarUri.isNullOrEmpty()) {
-                Image(
-                    painter = rememberAsyncImagePainter(
-                        model = Uri.parse(aiAvatarUri),
-                        imageLoader = currentAppImageLoader(),
-                    ),
-                    contentDescription = "AI Avatar",
-                    modifier = avatarModifier,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Assistant,
-                    contentDescription = "AI Avatar",
-                    modifier = avatarModifier,
-                    tint = MaterialTheme.colorScheme.secondary
-                )
+            AdornedAvatar(message) {
+                if (!aiAvatarUri.isNullOrEmpty()) {
+                    Image(
+                        painter = rememberAsyncImagePainter(
+                            model = Uri.parse(aiAvatarUri),
+                            imageLoader = currentAppImageLoader(),
+                        ),
+                        contentDescription = "AI Avatar",
+                        modifier = avatarModifier,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Assistant,
+                        contentDescription = "AI Avatar",
+                        modifier = avatarModifier,
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
             } else {
                 // 续段与首段使用同一头像占位，避免自定义头像尺寸使气泡左右跳动。
-                Spacer(modifier = Modifier.width(themeScriptAvatarSize("assistantAvatar", 32.dp)))
+                Spacer(modifier = Modifier.width(avatarColumnWidth(message, themeScriptAvatarSize("aiAvatar", 32.dp))))
             }
             Spacer(modifier = Modifier.width(8.dp))
         }
@@ -626,8 +633,8 @@ fun BubbleAiMessageComposable(
                 )
             }
 
-            BoxWithConstraints {
-                val maxBubbleWidth = themeScriptMessageWidth("assistantMessage", maxWidth) * if (waifuLayout != null) 1f else 0.85f
+            AdornedBubbleBox(message) {
+                val maxBubbleWidth = themeScriptMessageWidth("aiMessage", maxWidth) * if (waifuLayout != null) 1f else 0.85f
                 if (imageUrl != null) {
                     AsyncImage(
                         model = Uri.parse(imageUrl),
@@ -717,11 +724,11 @@ fun BubbleAiMessageComposable(
                     if (effectiveBubbleImageStyle != null) {
                         BubbleImageBackgroundSurface(
                             imageStyle = effectiveBubbleImageStyle.copy(backgroundOpacity = backgroundOpacity ?: 1f),
-                            shape = themeScriptShape("assistantMessage", bubbleShape),
+                            shape = themeScriptShape("aiMessage", bubbleShape),
                             modifier = bubbleModifier,
                             contentPadding = PaddingValues(0.dp),
                         ) {
-                            ThemeScriptSurface("assistantMessage", messageDecorationOpacity, drawFill = true, originalShape = bubbleShape) {
+                            ThemeScriptSurface("aiMessage", messageDecorationOpacity, drawFill = true, originalShape = bubbleShape) {
                                 renderContent()
                             }
                         }
@@ -731,20 +738,20 @@ fun BubbleAiMessageComposable(
                                 bubbleModifier
                                     .waterGlass(
                                         enabled = waterGlassEnabled,
-                                        shape = themeScriptShape("assistantMessage", bubbleShape),
+                                        shape = themeScriptShape("aiMessage", bubbleShape),
                                         containerColor = effectiveBackgroundColor,
                                         backgroundOpacity = backgroundOpacity,
                                         region = GlassRegion.AI_MESSAGE,
                                     )
                                     .liquidGlass(
                                         enabled = liquidGlassEnabled,
-                                        shape = themeScriptShape("assistantMessage", bubbleShape),
+                                        shape = themeScriptShape("aiMessage", bubbleShape),
                                         containerColor = effectiveBackgroundColor,
                                         backgroundOpacity = backgroundOpacity,
                                         enableLens = false,
                                         region = GlassRegion.AI_MESSAGE,
                                     ),
-                            shape = themeScriptShape("assistantMessage", bubbleShape),
+                            shape = themeScriptShape("aiMessage", bubbleShape),
                             color =
                                 if (liquidGlassEnabled || waterGlassEnabled) {
                                     Color.Transparent
@@ -758,7 +765,7 @@ fun BubbleAiMessageComposable(
                                     2.dp
                                 }
                         ) {
-                            ThemeScriptSurface("assistantMessage", messageDecorationOpacity, drawFill = false, originalShape = bubbleShape) {
+                            ThemeScriptSurface("aiMessage", messageDecorationOpacity, drawFill = false, originalShape = bubbleShape) {
                                 renderContent()
                             }
                         }

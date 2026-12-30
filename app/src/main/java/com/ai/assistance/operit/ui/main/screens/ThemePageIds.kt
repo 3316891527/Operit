@@ -24,7 +24,6 @@ internal val Screen.themePageId: String
         is Screen.ShizukuCommands -> "page.shizukuCommands"
         is Screen.Settings -> "page.settings"
         is Screen.GitHubAccount -> "page.gitHubAccount"
-        is Screen.Help -> "page.help"
         is Screen.About -> "page.about"
         is Screen.Agreement -> "page.agreement"
         is Screen.UpdateHistory -> "page.updateHistory"
@@ -66,5 +65,5 @@ internal val Screen.themePageId: String
         is Screen.Logcat -> "page.logcat"
         is Screen.MarkdownDemo -> "page.markdownDemo"
         is Screen.SpeechToText -> "page.speechToText"
-        is Screen.DefaultAssistantGuide -> "page.defaultAssistantGuide"
+        is Screen.DefaultAssistantGuide -> "page.defaultAiGuide"
     }

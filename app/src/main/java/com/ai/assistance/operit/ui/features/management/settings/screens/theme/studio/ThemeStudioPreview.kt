@@ -2,6 +2,7 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
+import com.ai.assistance.operit.data.theme.script.composerMenuButtons
 import com.ai.assistance.operit.ui.theme.script.text.themeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.background
@@ -51,7 +52,7 @@ internal fun StudioPreview(state: ThemeStudioState, viewport: IntSize, modifier:
     val values by state.session.values.collectAsState()
     val userName by state.session.globalUserNameFlow.collectAsState()
     val current = LocalThemePreferenceSnapshot.current
-    val inputStyle = if (state.target.id in ThemeScriptContract.popupSurfaceIds) "agent" else state.previewInputStyle
+    val inputStyle = if (state.target.requiresAgentPreview) "agent" else state.previewInputStyle
     val snapshot = remember(current, values, state.mode, inputStyle) { current.copy(values = values.withBoolean("use_system_theme", false).withString("theme_mode", state.mode).withString("input_style", inputStyle)) }
     val colors = remember(context, snapshot) { resolveThemeColorScheme(context, snapshot) }
     val typography = remember(context, values) {
@@ -66,7 +67,11 @@ internal fun StudioPreview(state: ThemeStudioState, viewport: IntSize, modifier:
                     val previewStates = if (state.target.kind == StudioKind.Surface && state.property == StudioProperty.States) {
                         val ids = if (state.target.id == "iconButton") ThemeScriptContract.actionButtonIds + "iconButton" else setOf(state.target.id)
                         ids.associateWith { state.previewState }
-                    } else emptyMap()
+                    } else {
+                        val button = composerMenuButtons[state.target.id]
+                            ?: state.previewMenuButton?.takeIf { it == state.target.id && state.property == StudioProperty.Appearance }
+                        if (button == null) emptyMap() else mapOf(button to "selected")
+                    }
                     // 预览主题与编辑器独立，默认前景色必须随预览色板一起切换。
                     CompositionLocalProvider(
                         LocalThemeSurfaceStates provides previewStates,
@@ -149,8 +154,8 @@ internal fun StudioChatPreview(state: ThemeStudioState) {
                     StudioPick(state, if (state.target.id == "userAvatar") "userAvatar" else "userMessage", Modifier.fillMaxWidth()) {
                         StudioNativeMessage(state, true, stringResource(R.string.studio_preview_user_message))
                     }
-                    StudioPick(state, when (state.target.id) { "assistantAvatar" -> "assistantAvatar"; "status" -> "status"; else -> "assistantMessage" }, Modifier.fillMaxWidth()) {
-                        StudioNativeMessage(state, false, stringResource(R.string.studio_preview_assistant_message))
+                    StudioPick(state, when (state.target.id) { "aiAvatar" -> "aiAvatar"; "status" -> "status"; else -> "aiMessage" }, Modifier.fillMaxWidth()) {
+                        StudioNativeMessage(state, false, stringResource(R.string.studio_preview_ai_message))
                     }
                 }
             }

@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Verificar arquivo compactado</string>
     <string name="workspace_archive_stage_publish">Publicar arquivo compactado</string>
     <string name="workspace_archive_create_failed_detail">Não foi possível criar %1$s\nEtapa: %2$s\nDestino: %3$s\nMotivo: %4$s</string>
+    <string name="workspace_archive_write_back">Salvar “%1$s” no arquivo compactado original “%2$s”?</string>
+    <string name="workspace_archive_changed">O arquivo mudou e não foi sobrescrito. Guarde as alterações e abra o arquivo novamente.</string>
 </resources>

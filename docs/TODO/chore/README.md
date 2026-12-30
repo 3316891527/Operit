@@ -11,6 +11,7 @@
 - [语音实现目录分层](speech-layout/index.md)
 
 - [工作台滑条通用化](shared-workbench-slider/index.md)
+- [2.0.0+17 发行准备](release-2.0.0-plus17/index.md)
 - [2.0.0+16 发行准备](release-2.0.0-plus16/index.md)
 - [2.0.0+15 发行准备](release-2.0.0-plus15/index.md)
 - [2.0.0+14 发行准备](release-2.0.0-plus14/index.md)

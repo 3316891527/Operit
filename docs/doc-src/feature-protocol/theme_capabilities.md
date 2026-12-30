@@ -1,27 +1,29 @@
 # 主题能力与接口索引
 
-本页按 `dev@0a7e31d849375f6620f26798824be1e030e3094b` 的模型、校验器与工作室接入核对。机器协议仍为 `apiVersion: 1`；已有字段保持原义。PR #304 候选另加入[工作室源码辅助](theme_source_assistance.md)，需要安装对应新构建。具体效果是否已在某台设备通过，以对应构建的验收记录为准。
+具体目标以当前安装包的工作室能力查询为准。机器协议仍为 `apiVersion: 1`；已有字段保持原义。PR #304 候选另加入[工作室源码辅助](theme_source_assistance.md)，需要安装对应新构建。具体效果是否已在某台设备通过，以对应构建的验收记录为准。
 
 ## 当前可用范围
 
 | 目标或能力 | 现有范围 | 制作入口 |
 | --- | --- | --- |
-| 通用区域 | 23 个，含背景、消息、输入、系统状态栏和三个聊天弹起菜单 | `surfaces`，见[区域字段](theme_authoring_guide.md#surfaces) |
+| 通用区域 | 24 个，含背景、消息、输入、文件附件、系统状态栏和三个聊天弹起菜单 | `surfaces`，见[区域字段](theme_authoring_guide.md#surfaces) |
 | 独立动作按钮 | 12 个，每个容器分别设置形状、颜色、图层及状态 | `surfaces["composer.send"]` 等，图像仍由 `icons` 管理 |
-| 页面背景 | 65 个稳定页面目标，不携带会话 ID 或路由参数 | `surfaces["page.packages"]` 等，见[完整目标列表](theme_foundation_extensions.md) |
-| 图标素材 | 13 个槽位，保留原有按钮业务和无障碍语义 | `icons` |
+| 页面背景 | 当前版本的稳定页面目标，不携带会话 ID 或路由参数 | `surfaces["page.packages"]` 等，见[完整目标列表](theme_foundation_extensions.md) |
+| 图标素材 | 14 个槽位，保留原有按钮业务和无障碍语义 | `icons` |
 | 配色 | 36 个原生 Material token，可分别配置浅深 | `palette.light/dark` |
 | 文字样式 | 全局、区域以及 15 个文字角色和 9 个语义位置 | `typography`、`surfaces[id].textStyle`、`textStyles[id]` |
 | 文字轮廓 | 独立颜色与 0–8 dp 宽度；0 关闭，省略继承 | `stroke`，与部件边框分开 |
 | 渐变 | 线性和径向，2–16 个停点；部件填充与绘图层 | `fillGradient`、`gradient`，与同位置纯色互斥 |
 | 图层 | 矩形、椭圆、线、图片、九宫格；前后景和原生状态条件 | `layers`，所有区域合计最多 128 层 |
+| 文件附件 | 主题工作室编辑卡片和文字；源码设置文件名宽度、替换文件图标 | `composer.attachment.chip`、`composer.attachment.chip.file` |
+| 菜单展开效果 | 添加附件和输入设置分别定义图标旋转与光圈 | `menuIndicator`，见[按钮与附件](theme_authoring_guide.md#composer-attachments) |
 | 原生反馈 | 按下等状态的过渡及涟漪配置，保持原点击处理 | `transition`、`ripple`，仅交互部件 |
 | 聊天弹起菜单 | 附件、模型、聊天设置分别定制，整体位置可向上、下、左调整 | `popupOffset`，各方向 0–256 dp |
 | 输入提示 | 自定义占位文字、空字符串隐藏或恢复默认 | `surfaces.input.placeholder` |
 | 模糊 | 单图层 0–8 dp，全局或页面背景整体 0–30 dp | 非零要求 Android 12/API 31 以上 |
 | 素材 | PNG、JPEG、GIF、WebP、静态 SVG、TTF、OTF，共 96 个资源 ID；GIF 用于图标和普通图层，不用于九宫格 | 工作室“资源”；素材、源码与清单分别受预算限制 |
 
-`surfaces` 共接受 100 个合法标识，但它们有不同用途；页面背景只提供背景外观，图标槽只替换图像。不能将这些数量理解为任意创建 100 类业务控件。每个接入位置实际消费的字段见手册。
+`surfaces` 仅接受当前版本声明的标识和兼容键，各自有不同用途；页面背景只提供背景外观，图标槽只替换图像。不能将这些数量理解为任意创建业务控件。每个接入位置实际消费的字段见手册。
 
 ## 从效果找到文件
 

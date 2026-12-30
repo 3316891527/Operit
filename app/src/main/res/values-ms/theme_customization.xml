@@ -125,7 +125,7 @@
     <string name="studio_popup_position_hint">Mengalihkan seluruh menu; laraskan ruang kandungan secara berasingan. Atas dan bawah saling eksklusif. Tetapkan arah aktif kepada sifar untuk membuka arah lain. Pergerakan berhenti di tepi tetingkap.</string>
     <string name="studio_popup_up">Alih ke atas</string>
     <string name="studio_preview">Pratonton langsung</string>
-    <string name="studio_preview_assistant_message">*Sudah tentu.* “Mulakan dengan perkara terpenting dan luangkan masa untuk berehat.”</string>
+    <string name="studio_preview_ai_message">*Sudah tentu.* “Mulakan dengan perkara terpenting dan luangkan masa untuk berehat.”</string>
     <string name="studio_preview_complete">Selesai</string>
     <string name="studio_preview_input">Tulis mesej…</string>
     <string name="studio_preview_scene">Adegan pratonton</string>
@@ -229,8 +229,8 @@
     <string name="theme_appearance_agent">Input ejen</string>
     <string name="theme_appearance_area">Komponen</string>
     <string name="theme_appearance_assets_tab">Aset</string>
-    <string name="theme_appearance_assistant_opacity">Kelegapan latar mesej AI</string>
-    <string name="theme_appearance_assistant_style">Gaya mesej AI</string>
+    <string name="theme_appearance_ai_opacity">Kelegapan latar mesej AI</string>
+    <string name="theme_appearance_ai_style">Gaya mesej AI</string>
     <string name="theme_appearance_avatar_size">Saiz avatar</string>
     <string name="theme_appearance_background_opacity">Kelegapan hiasan latar</string>
     <string name="theme_appearance_basic">Parameter tema</string>
@@ -299,8 +299,8 @@
     <string name="theme_appearance_user_style">Gaya mesej pengguna</string>
     <string name="theme_appearance_visual">Penyunting visual</string>
     <string name="theme_area_app_bar">Pengepala aplikasi dan sembang</string>
-    <string name="theme_area_assistant_avatar">Avatar AI</string>
-    <string name="theme_area_assistant_message">Mesej AI</string>
+    <string name="theme_area_ai_avatar">Avatar AI</string>
+    <string name="theme_area_ai_message">Mesej AI</string>
     <string name="theme_area_attachment_menu">Menu timbul lampiran</string>
     <string name="theme_area_background">Latar belakang</string>
     <string name="theme_area_button">Butang umum</string>

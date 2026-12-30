@@ -40,7 +40,7 @@ class StudioCommandsTest {
         assertFalse(body.flag("changed")); assertFalse(body.containsKey("__type"))
     }
     @Test fun discoverActualDescriptorAndBindCursor() {
-        val out = run("theme_studio", "inspect", """{"topic":"fields","path":["surfaces","assistantMessage","shape"]}""")
+        val out = run("theme_studio", "inspect", """{"topic":"fields","path":["surfaces","aiMessage","shape"]}""")
         assertTrue(out.success); assertTrue(out.result.toString().contains("radius"))
         val request = buildJsonObject { put("topic", "targets"); put("limit", 1) }
         val first = StudioInspector.inspect(request, env)

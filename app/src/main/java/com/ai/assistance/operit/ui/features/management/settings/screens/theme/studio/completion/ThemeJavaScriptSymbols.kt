@@ -7,6 +7,7 @@ internal data class JsSymbol(
     val name: String, val scope: JsScope, val declared: Int,
     val kind: CompletionItemKind, val initializer: Int? = null, val parameter: Boolean = false, val themeContext: Boolean = false,
     val declarationStart: Int = declared,
+    val messageBindings: Boolean = false,
 )
 
 /** 使用词法括号和声明建立当前文件的有限作用域索引，不把正文里出现过的词全部当变量。 */
@@ -18,7 +19,7 @@ internal class ThemeJavaScriptSymbols(val tokens: List<JsToken>, val source: Str
     private val braceScopes = mutableMapOf<Int, JsScope>()
     private val symbols = mutableListOf<JsSymbol>()
     private val controls = setOf("if", "for", "while", "switch", "with", "catch")
-    private val themeEntryPoints = setOf("render", "textDecorators")
+    private val themeEntryPoints = setOf("render", "textDecorators", "adornments")
 
     init {
         val stack = mutableListOf<Int>()
@@ -80,7 +81,10 @@ internal class ThemeJavaScriptSymbols(val tokens: List<JsToken>, val source: Str
             if (name.kind != JsTokenKind.IDENTIFIER && !(name.text == "*" && tokens.getOrNull(nameIndex - 1)?.text == "function")) continue
             scope.start = tokens[open].start
             scope.function = true
-            addParameters(open + 1, body - 1, scope, name.text in themeEntryPoints)
+            val entry = if (name.text == "function" && tokens.getOrNull(nameIndex - 1)?.text == ":") {
+                tokens.getOrNull(nameIndex - 2)?.text
+            } else name.text
+            addParameters(open + 1, body - 1, scope, entry in themeEntryPoints, entry == "adornments")
             val functionIndex = when {
                 name.text == "function" -> nameIndex
                 tokens.getOrNull(nameIndex - 1)?.text == "function" -> nameIndex - 1
@@ -104,7 +108,7 @@ internal class ThemeJavaScriptSymbols(val tokens: List<JsToken>, val source: Str
             val header = open ?: (arrow - 1)
             val themeContext = tokens.getOrNull(header - 1)?.text in setOf("=", ":") &&
                 tokens.getOrNull(header - 2)?.text in themeEntryPoints
-            addParameters(first, end, scope, themeContext)
+            addParameters(first, end, scope, themeContext, themeContext && tokens.getOrNull(header - 2)?.text == "adornments")
         }
     }
 
@@ -120,14 +124,15 @@ internal class ThemeJavaScriptSymbols(val tokens: List<JsToken>, val source: Str
         }
     }
 
-    private fun addParameters(start: Int, end: Int, scope: JsScope, themeContext: Boolean = false) {
+    private fun addParameters(start: Int, end: Int, scope: JsScope, themeContext: Boolean = false, adornments: Boolean = false) {
         var index = start
         var expectName = true
         while (index < end) {
             val token = tokens[index]
             if (expectName && token.text == "...") { index++; continue }
             if (expectName && token.kind == JsTokenKind.IDENTIFIER) {
-                symbols += JsSymbol(token.text, scope, 0, CompletionItemKind.VARIABLE, parameter = true, themeContext = themeContext && index == start)
+                symbols += JsSymbol(token.text, scope, 0, CompletionItemKind.VARIABLE, parameter = true, themeContext = themeContext && index == start,
+                    messageBindings = adornments && index == start + 2)
             }
             expectName = token.text == ","
             index = pairs[index]?.takeIf { it > index }?.plus(1) ?: (index + 1)

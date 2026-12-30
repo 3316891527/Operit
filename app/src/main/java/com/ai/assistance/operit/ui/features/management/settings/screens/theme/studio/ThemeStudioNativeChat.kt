@@ -1,10 +1,14 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.LocalAdornmentStatus
+import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.adornments.AdornmentStatus
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.preferences.transparency.ThemeTransparencyPreferences
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.input.agent.AgentChatInputContent
@@ -44,7 +48,7 @@ internal fun NativeMessageSample(
     val model = stringResource(R.string.theme_workbench_example_model)
     val message = remember(user, content, role, variants, sampleTime, model) {
         ChatMessage(
-            sender = if (user) "user" else "ai", content = content, timestamp = if (user) 1L else 2L,
+            sender = if (user) "user" else "ai", content = content, timestamp = if (user) sampleTime - 2000L else sampleTime,
             roleName = if (user) "" else role,
             modelName = if (user) "" else model,
             provider = if (user) "" else "Operit",
@@ -56,46 +60,48 @@ internal fun NativeMessageSample(
     }
     Column {
         body {
-            with(chatMessageAppearance()) {
-                if (values.requiredString(if (user) "user_chat_style" else "ai_chat_style") == "cursor") {
-                    CursorStyleChatMessage(
-                        message = message,
-                        userMessageColor = userMessageColor,
-                        aiMessageColor = aiMessageColor,
-                        userTextColor = userTextColor,
-                        aiTextColor = aiTextColor,
-                        systemMessageColor = systemMessageColor,
-                        systemTextColor = systemTextColor,
-                        thinkingBackgroundColor = thinkingBackgroundColor,
-                        thinkingTextColor = thinkingTextColor,
-                        userMessageLiquidGlassEnabled = values.requiredBoolean("cursor_user_bubble_liquid_glass"),
-                        userMessageWaterGlassEnabled = values.requiredBoolean("cursor_user_bubble_water_glass"),
-                        enableDialogs = false,
-                    )
-                } else {
-                    BubbleStyleChatMessage(
-                        message = message,
-                        userMessageColor = userMessageColor,
-                        aiMessageColor = aiMessageColor,
-                        userTextColor = userTextColor,
-                        aiTextColor = aiTextColor,
-                        systemMessageColor = systemMessageColor,
-                        systemTextColor = systemTextColor,
-                        userMessageLiquidGlassEnabled = values.requiredBoolean("bubble_user_bubble_liquid_glass"),
-                        userMessageWaterGlassEnabled = values.requiredBoolean("bubble_user_bubble_water_glass"),
-                        aiMessageLiquidGlassEnabled = values.requiredBoolean("bubble_ai_bubble_liquid_glass"),
-                        aiMessageWaterGlassEnabled = values.requiredBoolean("bubble_ai_bubble_water_glass"),
-                        userBubbleImageStyle = bubbleUserImageStyle,
-                        aiBubbleImageStyle = bubbleAiImageStyle,
-                        bubbleUserRoundedCornersEnabled = values.requiredBoolean("bubble_rounded_corners_enabled"),
-                        bubbleAiRoundedCornersEnabled = values.requiredBoolean("bubble_ai_rounded_corners_enabled"),
-                        // 与正式消息共用类型化偏好；用户气泡的历史键名不带 user 前缀。
-                        bubbleUserContentPaddingLeft = snapshot.bubbleUserContentPaddingLeft,
-                        bubbleUserContentPaddingRight = snapshot.bubbleUserContentPaddingRight,
-                        bubbleAiContentPaddingLeft = snapshot.bubbleAiContentPaddingLeft,
-                        bubbleAiContentPaddingRight = snapshot.bubbleAiContentPaddingRight,
-                        enableDialogs = false,
-                    )
+            CompositionLocalProvider(LocalAdornmentStatus provides AdornmentStatus(reply = if (user) "read" else null)) {
+                with(chatMessageAppearance()) {
+                    if (values.requiredString(if (user) "user_chat_style" else "ai_chat_style") == "cursor") {
+                        CursorStyleChatMessage(
+                            message = message,
+                            userMessageColor = userMessageColor,
+                            aiMessageColor = aiMessageColor,
+                            userTextColor = userTextColor,
+                            aiTextColor = aiTextColor,
+                            systemMessageColor = systemMessageColor,
+                            systemTextColor = systemTextColor,
+                            thinkingBackgroundColor = thinkingBackgroundColor,
+                            thinkingTextColor = thinkingTextColor,
+                            userMessageLiquidGlassEnabled = values.requiredBoolean("cursor_user_bubble_liquid_glass"),
+                            userMessageWaterGlassEnabled = values.requiredBoolean("cursor_user_bubble_water_glass"),
+                            enableDialogs = false,
+                        )
+                    } else {
+                        BubbleStyleChatMessage(
+                            message = message,
+                            userMessageColor = userMessageColor,
+                            aiMessageColor = aiMessageColor,
+                            userTextColor = userTextColor,
+                            aiTextColor = aiTextColor,
+                            systemMessageColor = systemMessageColor,
+                            systemTextColor = systemTextColor,
+                            userMessageLiquidGlassEnabled = values.requiredBoolean("bubble_user_bubble_liquid_glass"),
+                            userMessageWaterGlassEnabled = values.requiredBoolean("bubble_user_bubble_water_glass"),
+                            aiMessageLiquidGlassEnabled = values.requiredBoolean("bubble_ai_bubble_liquid_glass"),
+                            aiMessageWaterGlassEnabled = values.requiredBoolean("bubble_ai_bubble_water_glass"),
+                            userBubbleImageStyle = bubbleUserImageStyle,
+                            aiBubbleImageStyle = bubbleAiImageStyle,
+                            bubbleUserRoundedCornersEnabled = values.requiredBoolean("bubble_rounded_corners_enabled"),
+                            bubbleAiRoundedCornersEnabled = values.requiredBoolean("bubble_ai_rounded_corners_enabled"),
+                            // 与正式消息共用类型化偏好；用户气泡的历史键名不带 user 前缀。
+                            bubbleUserContentPaddingLeft = snapshot.bubbleUserContentPaddingLeft,
+                            bubbleUserContentPaddingRight = snapshot.bubbleUserContentPaddingRight,
+                            bubbleAiContentPaddingLeft = snapshot.bubbleAiContentPaddingLeft,
+                            bubbleAiContentPaddingRight = snapshot.bubbleAiContentPaddingRight,
+                            enableDialogs = false,
+                        )
+                    }
                 }
             }
         }
@@ -123,13 +129,20 @@ internal fun StudioNativeInput(state: ThemeStudioState) {
         }
     )
     val processing = state.target.id in setOf("composer.stop", "composer.queue")
-    NativeInputSample(text, processing)
+    val attachments = if (state.target.id == ATTACHMENT_CHIP_ID) remember {
+        listOf(
+            AttachmentInfo("README.md", "README.md", "text/markdown", 0L),
+            AttachmentInfo("Kong-Theme-Reference.pdf", "Kong-Theme-Reference.pdf", "application/pdf", 0L),
+        )
+    } else emptyList()
+    NativeInputSample(text, processing, attachments = attachments)
 }
 
 @Composable
 internal fun NativeInputSample(
     text: TextFieldValue,
     processing: Boolean,
+    attachments: List<AttachmentInfo> = emptyList(),
     input: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val snapshot = LocalThemePreferenceSnapshot.current
@@ -145,7 +158,7 @@ internal fun NativeInputSample(
         input {
             AgentChatInputContent(
                 inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
-                runtime = runtime, userMessage = text, onUserMessageChange = {},
+                runtime = runtime, userMessage = text, onUserMessageChange = {}, attachments = attachments,
                 onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
                 onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {}, currentChatId = null,
                 inputMenuRuntime = "theme-preview",
@@ -163,7 +176,7 @@ internal fun NativeInputSample(
         input {
             ClassicChatInputContent(
                 inputState = inputState, showInputProcessingStatus = snapshot.showInputProcessingStatus,
-                runtime = runtime, userMessage = text, onUserMessageChange = {},
+                runtime = runtime, userMessage = text, onUserMessageChange = {}, attachments = attachments,
                 onSendMessage = {}, onRecordVoiceMessage = {}, onContinueGeneration = {}, continueGenerationEnabled = false,
                 onQueueMessage = {}, onCancelMessage = {}, isLoading = processing, onTakePhoto = {},
                 hasBackgroundImage = values.requiredBoolean("use_background_image"),

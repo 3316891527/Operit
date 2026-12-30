@@ -13,6 +13,22 @@ class ThemeStudioCatalogTest {
     }
 
     @Test
+    fun fileChipHasOneEditorWithoutAnIndependentActionOrFileIconEntry() {
+        val file = ThemeStudioTargets.single { it.id == "composer.attachment.chip" }
+        assertEquals(StudioGroup.Input, file.group)
+        assertEquals(StudioScene.Chat, file.scene)
+        assertEquals(listOf(StudioProperty.Appearance, StudioProperty.Layers), file.properties)
+        assertTrue(file.supports(StudioSurfaceControl.Typography))
+        assertTrue(file.supports(StudioSurfaceControl.Padding))
+        assertTrue(file.supports(StudioSurfaceControl.Shape))
+        assertFalse(ThemeStudioTargets.any { it.id == "composer.attachment.chip.file" })
+        assertEquals(12, ThemeStudioButtonIcons.size)
+        assertFalse(file.requiresAgentPreview)
+        assertTrue(ThemeStudioTargets.single { it.id == "composer.settings" }.requiresAgentPreview)
+        assertFalse(ThemeStudioTargets.single { it.id == "composer.attachment" }.requiresAgentPreview)
+    }
+
+    @Test
     fun onlyChatPopupMenusOfferPositionEditing() {
         val surfaces = ThemeStudioTargets.filter { it.kind == StudioKind.Surface }
         assertEquals(ThemeScriptContract.popupSurfaceIds, surfaces.filter { it.supports(StudioSurfaceControl.PopupOffset) }.map { it.id }.toSet())
@@ -26,10 +42,10 @@ class ThemeStudioCatalogTest {
 
     @Test
     fun catalogCoversActiveSurfacesAndOnlyInteractiveTargetsOfferStateEditing() {
-        assertEquals(ThemeScriptContract.surfaceIds - "page.tokenConfig", ThemeStudioSurfaceIds)
+        assertEquals(ThemeScriptContract.surfaceIds - setOf("page.tokenConfig", "page.help"), ThemeStudioSurfaceIds)
         assertEquals(ThemeStudioSurfaceIds, ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.map { it.id }.toSet())
         assertEquals(ThemeStudioSurfaceIds, ThemeStudioSurfaceControls.keys)
-        assertEquals(ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { it.kind == StudioKind.Icon }.map { it.id }.toSet())
+        assertEquals(ThemeScriptContract.iconIds - ThemeScriptContract.actionButtonIds - "composer.attachment.chip.file", ThemeStudioTargets.filter { it.kind == StudioKind.Icon }.map { it.id }.toSet())
         ThemeStudioTargets.filter { it.kind == StudioKind.Surface }.forEach { assertTrue(it.id, StudioProperty.Layers in it.properties) }
         assertEquals(setOf("button", "iconButton", "navigationItem") + ThemeScriptContract.actionButtonIds, ThemeStudioTargets.filter { StudioProperty.States in it.properties }.map { it.id }.toSet())
         assertEquals(listOf("pressed", "focused", "disabled"), ThemeStudioTargets.first { it.id == "button" }.states)
@@ -64,10 +80,11 @@ class ThemeStudioCatalogTest {
     fun rootPickerKeepsOneBackgroundEntryWithoutLosingPageEditors() {
         val pages = com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds
         // 已移除的页面不再进入工作室目录和预览。
-        assertEquals(64, pages.size)
+        assertEquals(63, pages.size)
         assertFalse("已移除的 HTML 打包页不应继续注册", "page.htmlPackager" in pages)
         assertFalse("已移除的余额页不应继续注册", "page.tokenConfig" in pages)
-        assertFalse(ThemeStudioTargets.any { it.id == "page.tokenConfig" })
+        assertFalse("已移除的手册页不应继续注册", "page.help" in pages)
+        assertFalse(ThemeStudioTargets.any { it.id in ThemeScriptContract.retiredPageIds })
         assertTrue(ThemeStudioRootTargets.none { it.id in pages })
         assertEquals(listOf("background"), ThemeStudioRootTargets.filter { it.isBackground }.map { it.id })
         ThemeStudioTargets.filter { it.id in pages }.forEach {

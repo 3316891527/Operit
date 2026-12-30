@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace
 
+import com.ai.assistance.operit.core.workspace.files.ArchiveTextTarget
+
 import com.ai.assistance.operit.core.workspace.files.OpenFileInfo
 import com.ai.assistance.operit.core.workspace.files.key
 import com.ai.assistance.operit.core.workspace.files.reopenAs
@@ -214,7 +216,9 @@ fun WorkspaceManager(
             val execution = currentCoroutineContext()
             EditorDocument(content) { execution.ensureActive() }
         }
-        return EditorSession(document, backend)
+        return EditorSession(document, backend).also { session ->
+            if (file.archiveTarget != null && file.archiveTarget?.write == null) session.readOnly = true
+        }
     }
     // 只发布完整会话；离开标签时取消尚未发布的索引，已经编辑过的会话仍留在标签中。
     LaunchedEffect(workspacePath, workspaceEnv, editorFile?.key) {
@@ -371,12 +375,28 @@ fun WorkspaceManager(
         val document = editorSessions[key]?.document ?: return
         unsavedFiles = if (document.hasUnsavedChanges) unsavedFiles + key else unsavedFiles - key
     }
-    fun saveFile(fileInfo: OpenFileInfo, afterSave: (() -> Unit)? = null) {
+    var pendingArchiveSave by remember(workspacePath, workspaceEnv) { mutableStateOf<OpenFileInfo?>(null) }
+    fun archivePrompt(target: ArchiveTextTarget): String = buildString {
+        append(context.getString(R.string.workspace_archive_write_back, target.entryPath, target.archivePath))
+        if (target.signed) append("\n").append(context.getString(R.string.workspace_archive_signed))
+    }
+    fun saveFile(fileInfo: OpenFileInfo, confirmed: Boolean = false, afterSave: (() -> Unit)? = null) {
         if (fileInfo.isReadOnlyPreview || saving) return
         val session = editorSessions[fileInfo.key] ?: return
         updateUnsavedFile(fileInfo.key)
         if (session.readOnly) return
         if (!session.document.hasUnsavedChanges) { afterSave?.invoke(); return }
+        val archive = fileInfo.archiveTarget
+        if (archive != null) {
+            if (archive.write == null) {
+                saveError = context.getString(R.string.workspace_archive_read_only)
+                return
+            }
+            if (!confirmed) {
+                pendingArchiveSave = fileInfo
+                return
+            }
+        }
         reloadJobs.remove(fileInfo.key)?.cancel()
         val snapshot = session.document.snapshot()
         saving = true
@@ -385,7 +405,11 @@ fun WorkspaceManager(
                 val content = withContext(Dispatchers.Default) {
                     snapshot.toString()
                 }
-                writeWorkspaceTextFile(context.applicationContext, fileInfo.path, fileInfo.environment, content, fileInfo.textEncoding)
+                if (archive == null) {
+                    writeWorkspaceTextFile(context.applicationContext, fileInfo.path, fileInfo.environment, content, fileInfo.textEncoding)
+                } else {
+                    checkNotNull(archive.write).invoke(content, fileInfo.textEncoding)
+                }
                 if (editorSessions[fileInfo.key] === session) {
                     diskContents[fileInfo.key] = EditorDiskContent(true, content, fileInfo.textEncoding)
                     // 保存期间仍可继续编辑，磁盘基线必须对应点击保存时的快照。
@@ -532,7 +556,7 @@ fun WorkspaceManager(
             // 已打开的文件保留内存内容，仅更新显式定位和活动标签。
             if (fileInfo.initialLine != null) {
                 openFiles = openFiles.toMutableList().apply {
-                    this[existingIndex] = this[existingIndex].copy(initialLine = fileInfo.initialLine)
+                    this[existingIndex] = existing.copy(initialLine = fileInfo.initialLine).also { it.archiveTarget = existing.archiveTarget }
                 }
                 fileLineNavigationRequests = fileLineNavigationRequests +
                     (fileInfo.key to ((fileLineNavigationRequests[fileInfo.key] ?: 0) + 1))
@@ -600,7 +624,11 @@ fun WorkspaceManager(
         if (index >= 0) {
             editorSessions[file.key] = ready.also { it.readOnly = editorSessions[file.key]?.readOnly == true }
             diskContents[file.key] = disk
-            openFiles = openFiles.toMutableList().also { it[index] = it[index].copy(content = disk.content, textEncoding = disk.encoding, lastModified = System.currentTimeMillis()) }
+            openFiles = openFiles.toMutableList().apply {
+                this[index] = this[index].copy(
+                    content = disk.content, textEncoding = disk.encoding, lastModified = System.currentTimeMillis(),
+                ).also { it.archiveTarget = file.archiveTarget }
+            }
             unsavedFiles = unsavedFiles - file.key
             saveError = null
         }
@@ -1107,6 +1135,18 @@ fun WorkspaceManager(
             )
         }
         
+        pendingArchiveSave?.takeIf { isVisible }?.let { file ->
+            AlertDialog(
+                onDismissRequest = { pendingArchiveSave = null },
+                title = { Text(context.getString(R.string.save_changes_question)) },
+                text = { Text(archivePrompt(checkNotNull(file.archiveTarget))) },
+                confirmButton = { TextButton(onClick = {
+                    pendingArchiveSave = null
+                    saveFile(file, confirmed = true)
+                }) { Text(context.getString(R.string.save)) } },
+                dismissButton = { TextButton(onClick = { pendingArchiveSave = null }) { Text(context.getString(R.string.cancel)) } },
+            )
+        }
         // 关闭文件确认对话框
         if (isVisible && fileToCloseIndex != -1) {
             val file = openFiles.getOrNull(fileToCloseIndex)
@@ -1114,12 +1154,13 @@ fun WorkspaceManager(
                 AlertDialog(
                     onDismissRequest = { fileToCloseIndex = -1 },
                     title = { Text(context.getString(R.string.save_changes_question)) },
-                    text = { Text(context.getString(R.string.file_modified_save_prompt, file.name)) },
+                    text = { Text(file.archiveTarget?.let(::archivePrompt) ?: context.getString(R.string.file_modified_save_prompt, file.name)) },
                     confirmButton = {
                         TextButton(
                             onClick = {
                                 val closingKey = file.key
-                                saveFile(file) {
+                                if (file.archiveTarget != null) fileToCloseIndex = -1
+                                saveFile(file, confirmed = true) {
                                     confirmCloseFile(openFiles.indexOfFirst { it.key == closingKey })
                                 }
                             }

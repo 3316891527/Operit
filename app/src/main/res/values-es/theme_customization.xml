@@ -125,7 +125,7 @@
     <string name="studio_popup_position_hint">Mueve todo el menú; ajusta el margen interno por separado. Arriba y abajo son excluyentes. Restablece la dirección activa a cero para habilitar la otra. El movimiento se detiene en el borde de la ventana.</string>
     <string name="studio_popup_up">Mover arriba</string>
     <string name="studio_preview">Vista previa en tiempo real</string>
-    <string name="studio_preview_assistant_message">*Claro.* “Empieza por lo más importante y deja un poco de tiempo para descansar.”</string>
+    <string name="studio_preview_ai_message">*Claro.* “Empieza por lo más importante y deja un poco de tiempo para descansar.”</string>
     <string name="studio_preview_complete">Completado</string>
     <string name="studio_preview_input">Escribe un mensaje…</string>
     <string name="studio_preview_scene">Escena de vista previa</string>
@@ -229,8 +229,8 @@
     <string name="theme_appearance_agent">Redactor de agente</string>
     <string name="theme_appearance_area">Componente</string>
     <string name="theme_appearance_assets_tab">Recursos</string>
-    <string name="theme_appearance_assistant_opacity">Opacidad del fondo de mensajes de IA</string>
-    <string name="theme_appearance_assistant_style">Estilo de mensajes de IA</string>
+    <string name="theme_appearance_ai_opacity">Opacidad del fondo de mensajes de IA</string>
+    <string name="theme_appearance_ai_style">Estilo de mensajes de IA</string>
     <string name="theme_appearance_avatar_size">Tamaño del avatar</string>
     <string name="theme_appearance_background_opacity">Opacidad de la decoración del fondo</string>
     <string name="theme_appearance_basic">Parámetros del tema</string>
@@ -299,8 +299,8 @@
     <string name="theme_appearance_user_style">Estilo de mensajes del usuario</string>
     <string name="theme_appearance_visual">Editor visual</string>
     <string name="theme_area_app_bar">Encabezado de la aplicación y del chat</string>
-    <string name="theme_area_assistant_avatar">Avatar de IA</string>
-    <string name="theme_area_assistant_message">Mensajes de IA</string>
+    <string name="theme_area_ai_avatar">Avatar de IA</string>
+    <string name="theme_area_ai_message">Mensajes de IA</string>
     <string name="theme_area_attachment_menu">Menú emergente de adjuntos</string>
     <string name="theme_area_background">Fondo</string>
     <string name="theme_area_button">Botones comunes</string>

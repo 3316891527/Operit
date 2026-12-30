@@ -35,6 +35,20 @@ class ThemeScriptContractTest {
     }
 
     @Test
+    fun aiTargetsHaveOneNameInScriptsAndManifests() {
+        val surfaces = mapOf(
+            "aiMessage" to ThemeScriptSurface(messageWidth = 0.8f),
+            "aiAvatar" to ThemeScriptSurface(size = 36f),
+            "page.defaultAiGuide" to ThemeScriptSurface(backgroundBlur = 6f),
+        )
+        ThemeScriptContract.validate(ThemeScriptAppearance(1, surfaces), manifest)
+        for (id in listOf("assistantMessage", "assistantAvatar", "page.defaultAssistantGuide")) {
+            val result = """{"apiVersion":1,"surfaces":{"$id":{}}}"""
+            rejects { ThemeScriptContract.decodeResult(result, manifest) }
+            rejects { ThemeScriptContract.decodeManifest("""{"apiVersion":1,"entry":"assets/main.js","appearance":$result}""") }
+        }
+    }
+    @Test
     fun rejectsUnsafePathsVersionsAndExcessiveAssets() {
         listOf("../main.js", "assets/../main.js", "https://example.invalid/main.js", "assets/main.ts").forEach {
             rejects { ThemeScriptContract.validate(manifest.copy(entry = it)) }
@@ -102,8 +116,8 @@ class ThemeScriptContractTest {
             1,
             surfaces = mapOf(
                 "button" to ThemeScriptSurface(shape = ThemeAppearanceShape("cut", 12f), strokeColor = "#445566", strokeWidth = 2f),
-                "assistantAvatar" to ThemeScriptSurface(size = 48f, shape = ThemeAppearanceShape("circle")),
-                "assistantMessage" to ThemeScriptSurface(messageWidth = 0.8f, textStyle = ThemeAppearanceText(family = "serif", scale = 1.1f)),
+                "aiAvatar" to ThemeScriptSurface(size = 48f, shape = ThemeAppearanceShape("circle")),
+                "aiMessage" to ThemeScriptSurface(messageWidth = 0.8f, textStyle = ThemeAppearanceText(family = "serif", scale = 1.1f)),
             ),
             icons = mapOf("composer.send" to ThemeAppearanceIcon("badge", 32f, useContentTint = true)),
             palette = ThemeAppearancePalette(light = mapOf("surfaceContainerHighest" to "#112233"), dark = mapOf("onSurface" to "#FFEEDD")),
@@ -147,7 +161,7 @@ class ThemeScriptContractTest {
         val base = ThemeScriptAppearance(
             1,
             typography = ThemeAppearanceText(color = "#80112233"),
-            surfaces = mapOf("assistantMessage" to ThemeScriptSurface(textStyle = ThemeAppearanceText(color = "#445566"))),
+            surfaces = mapOf("aiMessage" to ThemeScriptSurface(textStyle = ThemeAppearanceText(color = "#445566"))),
             modes = mapOf("dark" to ThemeAppearanceMode(typography = ThemeAppearanceText(color = "#FFEEDD"))),
         )
         val full = manifest.copy(appearance = base)

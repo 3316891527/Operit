@@ -2,16 +2,17 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.ai.assistance.operit.data.theme.script.ATTACHMENT_CHIP_ID
 import com.ai.assistance.operit.R
 
 @Composable
 internal fun themeAppearanceAreaLabel(id: String): String = if (id in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.pageIds) com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio.studioPageLabel(id) else if (id in com.ai.assistance.operit.data.theme.script.ThemeScriptContract.actionButtonIds) themeAppearanceIconLabel(id) else stringResource(when (id) {
     "background" -> R.string.studio_global_background
     "userMessage" -> R.string.theme_area_user_message
-    "assistantMessage" -> R.string.theme_area_assistant_message
+    "aiMessage" -> R.string.theme_area_ai_message
     "composer" -> R.string.theme_area_composer
     "userAvatar" -> R.string.theme_area_user_avatar
-    "assistantAvatar" -> R.string.theme_area_assistant_avatar
+    "aiAvatar" -> R.string.theme_area_ai_avatar
     "statusBar" -> R.string.theme_area_system_status_bar
     "appBar" -> R.string.theme_area_app_bar
     "navigation" -> R.string.theme_area_navigation
@@ -19,6 +20,7 @@ internal fun themeAppearanceAreaLabel(id: String): String = if (id in com.ai.ass
     "button" -> R.string.theme_area_button
     "iconButton" -> R.string.theme_area_icon_button
     "input" -> R.string.theme_area_input
+    ATTACHMENT_CHIP_ID -> R.string.studio_file_attachment
     "settingsCard" -> R.string.theme_area_settings_card
     "dialog" -> R.string.theme_area_dialog
     "sheet" -> R.string.theme_area_sheet

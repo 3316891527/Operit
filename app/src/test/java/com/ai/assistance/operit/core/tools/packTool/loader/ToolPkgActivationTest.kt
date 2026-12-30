@@ -57,6 +57,19 @@ class ToolPkgActivationTest {
         updating: Set<String> = emptySet(),
     ) = ToolPkgLoadOrderResolver.resolve(packages, emptyMap(), enabled, emptyList(), native, updating)
 
+    @Test fun disabledTargetsBlockActivationWithoutBecomingSuspended() {
+        val packages = listOf(pkg("mode", suspends = listOf("base")), pkg("base"),
+            pkg("child", requires = listOf("base")), pkg("leaf", requires = listOf("child")),
+            pkg("optional", optional = listOf("base")), pkg("other", suspends = listOf("optional")))
+        val state = resolve(packages, listOf("mode"))
+        assertTrue(state.suspensions.isEmpty())
+        assertEquals(setOf("base", "child", "leaf"), state.enableBlocks.keys)
+        assertEquals(setOf("mode"), state.enableBlocks.getValue("base").suspendedBy)
+        assertEquals(setOf("child"), state.enableBlocks.getValue("leaf").blockedBy)
+        assertTrue(resolve(packages, emptyList()).enableBlocks.isEmpty())
+        assertEquals(setOf("base"), resolve(packages, listOf("mode", "base")).suspensions.keys)
+    }
+
     @Test fun codingSuspendsStrongChainButLeavesOptionalAndPreferencesAlone() {
         val child = ToolPkgSubpackageRuntime("child", "characters", "sub", "sub.js",
             LocalizedText.of("child"), LocalizedText.of("child"), true, 0)

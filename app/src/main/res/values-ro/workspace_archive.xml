@@ -34,4 +34,6 @@
     <string name="workspace_archive_stage_verify">Verifică arhiva</string>
     <string name="workspace_archive_stage_publish">Publică arhiva</string>
     <string name="workspace_archive_create_failed_detail">Nu se poate crea %1$s\nPas: %2$s\nDestinație: %3$s\nMotiv: %4$s</string>
+    <string name="workspace_archive_write_back">Salvezi „%1$s” în arhiva originală „%2$s”?</string>
+    <string name="workspace_archive_changed">Arhiva s-a schimbat și nu a fost suprascrisă. Păstrează modificările și redeschide arhiva.</string>
 </resources>
