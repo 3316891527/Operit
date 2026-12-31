@@ -8,6 +8,7 @@ import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -18,11 +19,17 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
 
-internal val LocalFrameCounter = compositionLocalOf<FpsCounter?> { null }
+private val LocalFrameCounter = compositionLocalOf<FpsCounter?> { null }
+
+/** 各个 Activity 共用显示偏好，但采样和显示层只跟随各自的窗口及生命周期。 */
+@Composable
+internal fun FrameCounterHost(window: Window, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalFrameCounter provides rememberFrameCounter(window), content = content)
+}
 
 /** 一个主窗口只创建一条采样链。界面切换不会重置读数；停用或退到后台时释放所有帧监听。 */
 @Composable
-internal fun rememberFrameCounter(window: Window): FpsCounter? {
+private fun rememberFrameCounter(window: Window): FpsCounter? {
     val preferences = remember(window) { DisplayPreferencesManager.getInstance(window.context) }
     val enabled by preferences.showFpsCounter.collectAsState(initial = false)
     if (!enabled) return null
@@ -46,7 +53,7 @@ internal fun FrameCounterDialogWindow() {
     }
 }
 
-internal class FpsCounter(root: Window, private val detailed: Boolean) : Choreographer.FrameCallback {
+private class FpsCounter(root: Window, private val detailed: Boolean) : Choreographer.FrameCallback {
     private val windows = FrameWindowStack(root)
     private val clock = Choreographer.getInstance()
     private var sampler: FpsFrameSampler? = null
