@@ -2,6 +2,8 @@ package com.ai.assistance.operit.ui.theme.script
 
 import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
+import com.ai.assistance.operit.core.theme.studio.ThemeEvaluationSession
+import com.ai.assistance.operit.core.theme.studio.ThemeViewportReads
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
@@ -20,7 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContext
@@ -37,7 +39,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 internal sealed interface ThemeScriptState {
@@ -69,14 +70,14 @@ fun ThemeScriptHost(
     viewport: ThemeScriptViewport,
     content: @Composable () -> Unit,
 ) {
-    ThemeScriptSession(snapshot, draft, remember(viewport) { { viewport } }, content)
+    ThemeScriptSession(snapshot, draft, { viewport }, content)
 }
 
 @Composable
 internal fun ThemeScriptSession(
     snapshot: ThemePreferenceSnapshot,
     draft: ThemeScriptBundle?,
-    readViewport: () -> ThemeScriptViewport,
+    readViewport: ThemeViewportReader,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -94,11 +95,11 @@ internal fun ThemeScriptSession(
         val settings = remember(scriptValues) { scriptValues.scriptSettings() }
         val prepared = remember(uri, preview) { ScriptPreparation() }
         val captureTime = LocalCaptureGifTime.current
-        LaunchedEffect(uri, settings, colors, dark, draft, captureTime, readViewport) {
+        val viewportSource by rememberUpdatedState(readViewport)
+        LaunchedEffect(uri, settings, colors, dark, draft, captureTime) {
+            val session = ThemeEvaluationSession()
             var colorTokens: Map<String, String>? = null
-            snapshotFlow(readViewport).collectLatest { viewport ->
-                // 继续使用真实安全区，尺寸再变化时立即取消过期求值，仅处理稳定的视口。
-                kotlinx.coroutines.delay(75)
+            observeThemeViewport<ThemeScriptState>(read = { fields -> viewportSource(fields) }, evaluate = { viewport ->
                 try {
                     val loaded = withContext(Dispatchers.IO) {
                         if (draft == null) prepared.load(context.filesDir, File(context.cacheDir, "theme-transfer"), requireNotNull(uri))
@@ -120,23 +121,25 @@ internal fun ThemeScriptSession(
                         settings = settings,
                         viewport = viewport,
                     )
-                    val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input)
+                    val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input, session)
                     ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
                     // 把路径解析留在后台线程，长路径不会在滚动或切换状态时重新创建。
                     val ready = withContext(Dispatchers.Default) {
                         ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
                     }
                     currentCoroutineContext().ensureActive()
-                    state = ready
+                    ThemeViewportResult(ready, evaluated.viewportReads)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
                     AppLogger.e("ThemeScript", "主题脚本求值失败", error)
-                    state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
+                    val failure = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
                         (error as? com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure)?.diagnostic)
+                    // 失败的脚本没有完整的读取记录，下一次环境变化仍允许重新求值。
+                    ThemeViewportResult(failure, ThemeViewportReads.All)
                 }
-            }
+            }) { state = it }
         }
     }
     val ready = state as? ThemeScriptState.Ready

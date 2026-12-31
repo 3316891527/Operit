@@ -126,7 +126,7 @@ class ThemeScriptViewportLayoutAndroidTest {
         val reads = java.util.concurrent.atomic.AtomicInteger()
         val identity = AtomicReference<Any>()
         val observed = AtomicReference<ThemeScriptState>()
-        val readViewport = {
+        val readViewport: ThemeViewportReader = {
             reads.incrementAndGet()
             ThemeScriptViewport.fromPixels(360, height.intValue, 1f, 1f)
         }
