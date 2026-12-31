@@ -11,6 +11,7 @@ import com.ai.assistance.operit.ui.features.conversation.workspace.editor.foldin
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.folding.editorFoldsToReveal
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.folding.scanEditorFoldRegions
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.motion.EditorEdgeBounceController
+import com.ai.assistance.operit.ui.features.conversation.workspace.editor.motion.selectionEdgeSpeed
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.motion.EditorCaretBlinkController
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.overview.EditorDiagnosticOverviewMarker
 import com.ai.assistance.operit.ui.features.conversation.workspace.editor.overview.editorDiagnosticOverviewMarkers
@@ -306,6 +307,36 @@ class CanvasCodeEditorView @JvmOverloads constructor(
     private var selectionMenuVisible = false
     private var selectionMenuListener: ((EditorSelectionMenuState?) -> Unit)? = null
     private var activeDragHandle = DragHandle.NONE
+    private var selectionAnchor = 0
+    private var dragX = 0f
+    private var dragY = 0f
+    private var dragFrameTime = 0L
+    private val selectionScroll = object : Runnable {
+        override fun run() {
+            if (activeDragHandle == DragHandle.NONE || isReleased || !hostActive || !isAttachedToWindow ||
+                !isShown || isScaling || hadMultiTouch) {
+                endHandleDrag()
+                return
+            }
+            val now = SystemClock.uptimeMillis()
+            val elapsed = (now - dragFrameTime).coerceIn(8L, 40L)
+            dragFrameTime = now
+            val speed = dragEdgeSpeed()
+            if (speed == 0f) {
+                dragFrameTime = 0L
+                return
+            }
+            val before = scrollOffsetY
+            setScrollOffsets(scrollOffsetX, before + speed * elapsed / 1000f, request = false, indicateScroll = true)
+            if (before == scrollOffsetY) {
+                dragFrameTime = 0L
+                return
+            }
+            // 手指停在边缘时不会继续收到 MOVE，滚动后必须用新的文档坐标更新活动端。
+            updateSelectionFromHandle()
+            if (activeDragHandle != DragHandle.NONE) postOnAnimation(this)
+        }
+    }
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var hasMovedBeyondTouchSlop = false
@@ -382,7 +413,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
                 }
 
                 override fun onLongPress(e: MotionEvent) {
-                    if (isScaling) {
+                    if (isScaling || activeDragHandle != DragHandle.NONE || hadMultiTouch) {
                         return
                     }
                     longPressSelectionStarted = true
@@ -467,6 +498,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
             return
         }
         pressedModifierKeys.clear()
+        endHandleDrag()
         caretBlink.dispose()
         clearFolding()
         edgeBounce.dispose()
@@ -494,6 +526,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
 
     fun bindSession(session: EditorSession) {
         if (boundSession === session) return
+        endHandleDrag()
         pressedModifierKeys.clear()
         hideScrollIndicator()
         lastImeSelection = null
@@ -949,6 +982,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) endHandleDrag()
         if (isReleased) return
         // 配置重载与源码辅助共用窗口焦点回调，保留原有高亮刷新并避免重复覆写。
         if (hasWindowFocus) {
@@ -973,6 +1007,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        endHandleDrag()
         pressedModifierKeys.clear()
         hideScrollIndicator()
         edgeBounce.cancel()
@@ -995,6 +1030,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility != View.VISIBLE && isAttachedToWindow) {
+            endHandleDrag()
             pressedModifierKeys.clear()
             dismissSelectionMenu()
             hideCompletions()
@@ -1005,6 +1041,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        if (!gainFocus) endHandleDrag()
         if (gainFocus) { completionRequest = null; updateCompletion() } else {
             pressedModifierKeys.clear()
             completionEnterKeyCode = null
@@ -1101,7 +1138,11 @@ class CanvasCodeEditorView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         parent?.requestDisallowInterceptTouchEvent(true)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> edgeBounce.onTouchDown()
+            MotionEvent.ACTION_DOWN -> {
+                endHandleDrag()
+                edgeBounce.onTouchDown()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> endHandleDrag()
             MotionEvent.ACTION_UP -> edgeBounce.release()
             MotionEvent.ACTION_CANCEL -> edgeBounce.cancel()
         }
@@ -1122,7 +1163,13 @@ class CanvasCodeEditorView @JvmOverloads constructor(
                     requestFocus()
                 }
                 activeDragHandle = detectHandleHit(event.x, event.y)
-                if (activeDragHandle != DragHandle.NONE) dismissSelectionMenu()
+                if (activeDragHandle != DragHandle.NONE) {
+                    selectionAnchor = if (activeDragHandle == DragHandle.START) {
+                        max(document.selectionStart, document.selectionEnd)
+                    } else min(document.selectionStart, document.selectionEnd)
+                    dismissSelectionMenu()
+                    edgeBounce.cancel()
+                }
                 if (activeDragHandle != DragHandle.NONE && !scroller.isFinished) {
                     scroller.forceFinished(true)
                 }
@@ -1142,17 +1189,22 @@ class CanvasCodeEditorView @JvmOverloads constructor(
                     }
                 }
                 if (activeDragHandle != DragHandle.NONE) {
-                    updateSelectionFromHandle(activeDragHandle, event.x, event.y)
-                    notifySelectionChanged()
-                    dismissSelectionMenu()
-                    requestRender()
+                    dragX = event.x
+                    dragY = event.y
+                    updateSelectionFromHandle()
+                    if (dragEdgeSpeed() == 0f) {
+                        stopSelectionScroll()
+                    } else if (dragFrameTime == 0L) {
+                        dragFrameTime = SystemClock.uptimeMillis()
+                        postOnAnimation(selectionScroll)
+                    }
                     return true
                 }
             }
 
             MotionEvent.ACTION_UP -> {
                 if (activeDragHandle != DragHandle.NONE) {
-                    activeDragHandle = DragHandle.NONE
+                    endHandleDrag()
                     doubleTapSelectionStarted = false
                     showSelectionMenu()
                     notifySelectionChanged()
@@ -1182,7 +1234,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
                 } else if (document.hasSelection()) {
                     showSelectionMenu()
                 }
-                activeDragHandle = DragHandle.NONE
+                endHandleDrag()
                 hasMovedBeyondTouchSlop = false
                 hadMultiTouch = false
                 doubleTapSelectionStarted = false
@@ -1190,7 +1242,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                activeDragHandle = DragHandle.NONE
+                endHandleDrag()
                 hasMovedBeyondTouchSlop = false
                 hadMultiTouch = false
                 doubleTapSelectionStarted = false
@@ -2686,11 +2738,11 @@ class CanvasCodeEditorView @JvmOverloads constructor(
             point.x >= textRegionLeft() - tolerance && point.x <= viewportWidth - horizontalPaddingPx + tolerance
     }
 
-    private fun ensureCursorVisible() {
+    private fun ensureCursorVisible(offset: Int = document.selectionEnd, followVertical: Boolean = true) {
         edgeBounce.cancel()
         revealFoldedRange(document.selectionStart, document.selectionEnd)
-        val line = visualLayout().rowForOffset(document.selectionEnd)
-        val point = offsetToPoint(document.selectionEnd)
+        val line = visualLayout().rowForOffset(offset)
+        val point = offsetToPoint(offset)
         val lineTop = verticalPaddingPx + line * metrics.lineHeight - scrollOffsetY
         val lineBottom = lineTop + metrics.lineHeight
         val leftLimit = textRegionLeft() + metrics.charWidth * 2f
@@ -2717,7 +2769,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
             newScrollY += (lineBottom - bottomLimit)
         }
 
-        setScrollOffsets(newScrollX, newScrollY, request = false)
+        setScrollOffsets(newScrollX, if (followVertical) newScrollY else scrollOffsetY, request = false)
     }
 
     private fun detectHandleHit(x: Float, y: Float): DragHandle {
@@ -2735,19 +2787,35 @@ class CanvasCodeEditorView @JvmOverloads constructor(
         }
     }
 
-    private fun updateSelectionFromHandle(handle: DragHandle, x: Float, y: Float) {
-        if (!document.hasSelection()) {
-            return
+    private fun dragEdgeSpeed() = selectionEdgeSpeed(
+        dragY, verticalPaddingPx, height - verticalPaddingPx - viewportBottomPaddingPx, density,
+    )
+
+    private fun stopSelectionScroll() {
+        removeCallbacks(selectionScroll)
+        dragFrameTime = 0L
+    }
+
+    private fun endHandleDrag() {
+        if (activeDragHandle == DragHandle.NONE) return
+        activeDragHandle = DragHandle.NONE
+        stopSelectionScroll()
+    }
+
+    private fun updateSelectionFromHandle() {
+        // 拖动起点时终点是锚点，越过锚点也不能把上一次移动的位置当成新锚点。
+        val bottom = (height - verticalPaddingPx - viewportBottomPaddingPx - 1f).coerceAtLeast(verticalPaddingPx)
+        val y = (dragY - metrics.lineHeight * 0.5f).coerceIn(verticalPaddingPx, bottom)
+        val offset = screenToOffset(dragX, y)
+        val start = min(selectionAnchor, offset)
+        val end = max(selectionAnchor, offset)
+        if (document.selectionStart != start || document.selectionEnd != end) {
+            document.setSelection(start, end)
+            notifySelectionChanged()
         }
-        val otherStart = min(document.selectionStart, document.selectionEnd)
-        val otherEnd = max(document.selectionStart, document.selectionEnd)
-        val offset = screenToOffset(x, y)
-        when (handle) {
-            DragHandle.START -> document.setSelection(offset, otherEnd)
-            DragHandle.END -> document.setSelection(otherStart, offset)
-            DragHandle.NONE -> Unit
-        }
-        ensureCursorVisible()
+        // 水平跟随正在拖动的端点，垂直交给逐帧滚动，避免每个触摸事件额外跳一行。
+        ensureCursorVisible(offset, followVertical = false)
+        requestRender()
     }
 
     private fun selectionHandleCenters(layout: EditorVisualLayout = visualLayout()): HandleCenters? {
@@ -2768,6 +2836,7 @@ class CanvasCodeEditorView @JvmOverloads constructor(
         if (hostActive == active || isReleased) return
         hostActive = active
         if (!active) {
+            endHandleDrag()
             pressedModifierKeys.clear()
             completionEnterKeyCode = null
             dismissSelectionMenu()

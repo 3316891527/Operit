@@ -2,6 +2,9 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.core.view.doOnLayout
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeScriptViewport
 import com.ai.assistance.operit.data.theme.script.authoring.display
+import com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic
 import com.ai.assistance.operit.ui.components.ActionSheetItem
 import com.ai.assistance.operit.ui.components.menu.WorkbenchDropdownMenu
 import com.ai.assistance.operit.ui.features.conversation.workspace.browser.WorkspaceBrowserPreferences
@@ -67,13 +71,25 @@ internal fun StudioSource(
             } } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) { com.ai.assistance.operit.util.logging.AppLogger.e("ThemeStudio", "保存编辑器设置失败", failure) }
         }
     }
-    val provider = remember(file, state.bundle.manifest.assets) { ThemeStudioCompletionProvider(file, state.bundle.manifest.assets) }
+    val provider = remember(file, state.sourceAssets) { ThemeStudioCompletionProvider(file, state.sourceAssets) }
     val diagnostic = state.sourceDiagnostic
+    // 只消费打开工程或主动跳转产生的请求；后台检查不在用户输入时反复抢走光标。
+    val reveal = state.revealProblem
+    LaunchedEffect(editor, file, reveal) {
+        val view = editor ?: return@LaunchedEffect
+        val issue = reveal ?: return@LaunchedEffect
+        view.doOnLayout {
+            if (state.revealProblem === issue && state.sourceFile == file && editor === view) {
+                state.didRevealProblem(issue)
+                issue.start?.let { start -> view.revealRange(start, start) }
+            }
+        }
+    }
     val markers = remember(file, diagnostic, state.sourceText) {
-        if (diagnostic?.file == file && diagnostic.start != null) {
+        if (diagnostic != null && diagnostic.file.substringBefore(" → ") == file && diagnostic.start != null) {
             val start = diagnostic.start.coerceIn(0, state.sourceText.length)
             val end = (diagnostic.end ?: start).coerceIn(start, state.sourceText.length)
-            EditorDiagnosticSnapshot(state.sourceText, listOf(EditorDiagnostic(start, end, diagnostic.path.display() + "\n" + diagnostic.reason)))
+            EditorDiagnosticSnapshot(state.sourceText, listOf(EditorDiagnostic(start, end, diagnostic.shortMessage())))
         } else null
     }
     StudioSourceCheck(state, composing = session.status.composing)
@@ -137,12 +153,13 @@ internal fun StudioSource(
     Column(Modifier.fillMaxSize().testTag("theme-source-editor")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                TextButton(onClick = { editor?.finishComposingText(); filesOpen = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                TextButton(enabled = !state.busy,
+                    onClick = { editor?.finishComposingText(); filesOpen = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text(file.substringAfterLast('/') + if (state.sourceDirty) " *" else "", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Icon(Icons.Default.ArrowDropDown, null, Modifier.size(18.dp))
                 }
                 WorkbenchDropdownMenu(filesOpen, { filesOpen = false }) {
-                    listOf("theme.json", "manifest.json", state.bundle.manifest.entry).forEach { name ->
+                    state.sourceFiles.forEach { name ->
                         ActionSheetItem(label = name, icon = if (name.endsWith(".json")) Icons.Default.Description else Icons.Default.Code,
                             selected = file == name, onClick = { editor?.finishComposingText(); state.selectFile(name); filesOpen = false })
                     }
@@ -157,7 +174,7 @@ internal fun StudioSource(
                 path = file, environment = "android", saveLabel = R.string.studio_save_draft, fileActions = false,
                 editActions = listOf(
                     EditorContextAction(R.string.studio_capabilities, Icons.Default.Info) { capabilities = true },
-                    EditorContextAction(R.string.studio_sync, Icons.Default.Refresh, state.sourceDirty && !state.busy && !session.status.composing) { state.synchronizeSource() },
+                    EditorContextAction(R.string.studio_sync, Icons.Default.Refresh, state.sourceDirty && !state.busy && !session.status.composing && (!state.sourceOnly || state.sourceChecked && diagnostic == null)) { state.synchronizeSource() },
                     EditorContextAction(R.string.studio_source_problem, Icons.Default.ErrorOutline, diagnostic != null) { problemOpen = true },
                 ), projectOptions = projectOptions)
         }
@@ -196,14 +213,50 @@ internal fun StudioSource(
     }
     if (capabilities) StudioSourceCapabilities(viewport) { capabilities = false }
     if (settingsOpen) EditorSettingsScreen(settings, ::changeSettings) { settingsOpen = false }
-    if (problemOpen) AlertDialog(onDismissRequest = { problemOpen = false },
-        title = { Text(diagnostic?.let { problem ->
-            buildString { append(problem.file); problem.line?.let { append(':'); append(it) }; problem.column?.let { append(':'); append(it) } }
-        }.orEmpty()) }, text = { Text(diagnostic?.let { it.path.display() + "\n" + it.reason }.orEmpty()) },
-        confirmButton = { TextButton(onClick = {
+    LaunchedEffect(diagnostic) { if (diagnostic == null) problemOpen = false }
+    if (problemOpen && diagnostic != null) {
+        StudioProblemDialog(diagnostic, onClose = { problemOpen = false }) {
             problemOpen = false
-            if (diagnostic?.file == file && diagnostic.start != null) editor?.revealRange(diagnostic.start, diagnostic.end ?: diagnostic.start)
+            val start = diagnostic.start
+            if (diagnostic.file.substringBefore(" → ") == file && start != null) editor?.revealRange(start, diagnostic.end ?: start)
             else state.showSourceDiagnostic()
-        }, enabled = diagnostic != null) { Text(stringResource(R.string.studio_source_locate)) } },
-        dismissButton = { TextButton(onClick = { problemOpen = false }) { Text(stringResource(R.string.close)) } })
+        }
+    }
+}
+
+/** 保留校验器和工具端的完整信息，工作室只展示本次错误，不把可选列表当作出错项。 */
+internal fun ThemeSourceDiagnostic.shortMessage(): String =
+    reason.substringBefore(". Allowed: ")
+
+@Composable
+private fun StudioProblemDialog(issue: ThemeSourceDiagnostic, onClose: () -> Unit, onLocate: () -> Unit) {
+    val location = buildString {
+        append(issue.file)
+        issue.line?.let { append(':').append(it) }
+        issue.column?.let { append(':').append(it) }
+    }
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.error_title), color = colors.onSurface) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(issue.shortMessage(), color = colors.onSurface, style = MaterialTheme.typography.bodyLarge)
+                Text(location, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (issue.path.isNotEmpty()) {
+                    Text(issue.path.display(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onClose, modifier = Modifier.weight(1f, fill = false)) {
+                    Text(stringResource(R.string.close), color = colors.onSurface)
+                }
+                TextButton(onClick = onLocate, modifier = Modifier.weight(1f, fill = false), enabled = issue.start != null) {
+                    Text(stringResource(R.string.studio_source_locate), color = LocalContentColor.current)
+                }
+            }
+        },
+    )
 }

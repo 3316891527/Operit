@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.commands.studio
 
+import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import android.content.Context
 import com.ai.assistance.operit.core.theme.studio.*
 import com.ai.assistance.operit.core.tools.commands.PlatformSettingsTargets
@@ -109,7 +110,7 @@ internal class AndroidStudioProjects(
         }
         "applied" -> {
             val reference = applied ?: reject("SOURCE_UNAVAILABLE", "Target has no active script")
-            ThemeStudioDraft(ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, reference)))
+            ThemeStudioDraft(ThemeScriptBundleStore.read(LocalThemeUpgrade.appliedFile(context.filesDir, reference)))
         }
         "preset" -> {
             val preset = params.text("preset_id")?.takeIf { it in env.presets } ?: reject("SOURCE_UNAVAILABLE", "Unknown preset")
@@ -149,7 +150,7 @@ internal class AndroidStudioProjects(
         StudioDraftAccess.save(this.draft, expected, draft, target.key)
 
     override fun previous(): ThemeScriptBundle? = applied?.let {
-        ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, it))
+        ThemeScriptBundleStore.read(LocalThemeUpgrade.appliedFile(context.filesDir, it))
     }
 
     override suspend fun active(target: StudioBinding) = prompts.getActivePrompt() == prompt

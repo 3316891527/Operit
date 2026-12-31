@@ -19,17 +19,28 @@ internal class ThemeStudioLocationStore(context: Context, projectId: String) {
     private val preferences = context.applicationContext.getSharedPreferences("theme_studio_location", Context.MODE_PRIVATE)
     private val prefix = "$projectId."
 
-    fun read(initial: StudioLocation): StudioLocation = StudioLocation(
-        mode = requireNotNull(preferences.getString(prefix + "mode", initial.mode)),
-        targetId = requireNotNull(preferences.getString(prefix + "target", initial.targetId)),
-        workspace = StudioWorkspace.valueOf(requireNotNull(preferences.getString(prefix + "workspace", initial.workspace.name))),
-        scene = StudioScene.valueOf(requireNotNull(preferences.getString(prefix + "scene", initial.scene.name))),
-        property = StudioProperty.valueOf(requireNotNull(preferences.getString(prefix + "property", initial.property.name))),
-        previewState = requireNotNull(preferences.getString(prefix + "state", initial.previewState)),
-        inputStyle = requireNotNull(preferences.getString(prefix + "input_style", initial.inputStyle)),
-        previewCollapsed = preferences.getBoolean(prefix + "preview_collapsed", initial.previewCollapsed),
-        textTarget = requireNotNull(preferences.getString(prefix + "text_target", initial.textTarget)),
-    )
+    // 位置不是主题内容。只恢复当前目录仍然支持的选项，不把已删除的定位写回工程。
+    fun read(initial: StudioLocation): StudioLocation {
+        val targetId = preferences.getString(prefix + "target", null)
+        val target = ThemeStudioTargets.firstOrNull { it.id == targetId }
+        val workspace = preferences.getString(prefix + "workspace", null)
+        val property = preferences.getString(prefix + "property", null)
+        val state = preferences.getString(prefix + "state", null)
+        val text = preferences.getString(prefix + "text_target", null)
+        return initial.copy(
+            mode = preferences.getString(prefix + "mode", null)?.takeIf { it == "light" || it == "dark" } ?: initial.mode,
+            targetId = target?.id ?: initial.targetId,
+            workspace = StudioWorkspace.entries.firstOrNull { it.name == workspace } ?: initial.workspace,
+            scene = target?.scene ?: initial.scene,
+            property = target?.properties?.firstOrNull { it.name == property } ?: initial.property,
+            previewState = state?.takeIf { target != null && it in target.states } ?: initial.previewState,
+            inputStyle = preferences.getString(prefix + "input_style", null)?.takeIf { it == "classic" || it == "agent" }
+                ?: initial.inputStyle,
+            previewCollapsed = preferences.getBoolean(prefix + "preview_collapsed", initial.previewCollapsed),
+            textTarget = text?.takeIf { it in com.ai.assistance.operit.data.theme.script.ThemeStyleTargets.textIds }
+                ?: initial.textTarget,
+        )
+    }
 
     fun write(location: StudioLocation) {
         // 一次事务保存整组位置，避免模式与编辑对象来自不同次切换。

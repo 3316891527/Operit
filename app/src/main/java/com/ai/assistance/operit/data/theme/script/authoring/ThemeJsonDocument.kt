@@ -57,13 +57,21 @@ class ThemeJsonDocument private constructor(val text: String) {
         val exact = nodes.lastOrNull { it.path == path }
         val parent = nodes.filter { path.take(it.path.size) == it.path }.maxByOrNull { it.path.size }
         val key = keys.lastOrNull { it.parent + it.name.orEmpty() == path }
+        // 未知目标常指向整段对象，定位应选中键名而非从左括号一直选到对象末尾。
+        val keyProblem = problem is ThemeContractException && key != null &&
+            (problem.reason.startsWith("Unknown target '") || problem.reason.startsWith("Unknown field '"))
         val node = exact ?: parent
-        val offset = when (problem) {
+        val offset = if (keyProblem) key?.start else when (problem) {
             is ThemeJsonSyntaxException -> problem.offset
             is ThemeContractException -> exact?.start ?: key?.start ?: parent?.start
             else -> null
         }
-        val end = if (problem is ThemeJsonSyntaxException) offset?.plus(1)?.coerceAtMost(text.length) else if (problem is ThemeContractException) exact?.end ?: key?.end ?: node?.end else null
+        val end = when {
+            keyProblem -> key?.end
+            problem is ThemeJsonSyntaxException -> offset?.plus(1)?.coerceAtMost(text.length)
+            problem is ThemeContractException -> exact?.end ?: key?.end ?: node?.end
+            else -> null
+        }
         val lineStarts = listOf(0) + Regex("\\r\\n|[\\r\\n]").findAll(text).map { it.range.last + 1 }.toList()
         val lineIndex = offset?.let { position -> lineStarts.indexOfLast { it <= position } }
         val line = lineIndex?.plus(1)

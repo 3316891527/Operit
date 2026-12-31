@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.ui.features.conversation.workspace.editor
 
 import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -75,6 +77,49 @@ class WorkspaceEditorMotionTest {
             assertEquals(source, editor.getText())
             assertFalse(session.status.canUndo)
             assertFalse(session.status.canRedo)
+        }
+    }
+
+    @Test fun heldStartExtendsUpAndStopsOnCancellation() = holdHandle(start = true)
+    @Test fun heldEndExtendsDownAndStopsOnRelease() = holdHandle(start = false)
+
+    private fun holdHandle(start: Boolean) {
+        val line = "abcdefghij\n"
+        val source = line.repeat(400)
+        val session = show(source)
+        val first = line.length * 200 + 4
+        val last = first + 2 * line.length
+        fun active() = if (start) session.status.selectionStart else session.status.selectionEnd
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int) {
+            val canvas = editor.getChildAt(0) as CanvasCodeEditorView
+            val point = canvas.getCursorScreenPosition()
+            val y = if (action == MotionEvent.ACTION_DOWN) {
+                point.y.toFloat() - if (start) 2f * canvas.getCursorLineHeight() else 0f
+            } else if (start) 1f else canvas.height - 1f
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, point.x.toFloat(), y, 0)
+            try { canvas.onTouchEvent(event) } finally { event.recycle() }
+        }
+        val afterMove = compose.runOnIdle {
+            editor.revealRange(first, last)
+            touch(MotionEvent.ACTION_DOWN)
+            touch(MotionEvent.ACTION_MOVE)
+            active()
+        }
+        // 只发送一次 MOVE；随后的扩选必须由帧回调完成，不能依赖手指继续移动。
+        compose.waitUntil(5_000) { if (start) active() < afterMove else active() > afterMove }
+        val stopped = compose.runOnIdle {
+            touch(if (start) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP)
+            if (start) assertEquals(last, session.status.selectionEnd) else assertEquals(first, session.status.selectionStart)
+            active()
+        }
+        val frames = java.util.concurrent.CountDownLatch(1)
+        compose.runOnIdle { editor.postOnAnimation { editor.postOnAnimation { frames.countDown() } } }
+        assertTrue(frames.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        compose.runOnIdle {
+            assertEquals(stopped, active())
+            assertEquals(source, editor.getText())
+            assertFalse(session.status.canUndo)
         }
     }
 
