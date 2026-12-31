@@ -1,5 +1,7 @@
 # 缺陷、崩溃与性能修复
 
+- [主题工作室源码与选区修复](theme-source-and-selection/index.md)
+
 - [印尼语资源加载](indonesian-resources/index.md)
 
 - [工具结果分片与无外壳消息渲染](tool-result-render-boundary/index.md)

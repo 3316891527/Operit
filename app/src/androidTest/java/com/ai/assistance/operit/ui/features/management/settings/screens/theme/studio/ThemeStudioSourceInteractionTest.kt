@@ -115,6 +115,27 @@ class ThemeStudioSourceInteractionTest {
         }
     }
 
+    @Test fun errorDialogSeparatesLocationAndOmitsRootAndAllowedLists() {
+        val state = studio()
+        try {
+            fun openError(text: String) {
+                compose.runOnIdle { editor.replaceAllText(text); editor.revealRange(0, 0) }
+                compose.waitUntil(10_000) { state.sourceText == text && state.sourceDiagnostic != null }
+                compose.onNodeWithContentDescription(context.getString(R.string.studio_source_problem)).performClick()
+                compose.onNodeWithText(context.getString(R.string.error_title)).assertIsDisplayed()
+                compose.onNode(hasText("theme.json:", substring = true)).assertIsDisplayed()
+                compose.onAllNodesWithText("$").assertCountEquals(0)
+                compose.onAllNodes(hasText(". Allowed:", substring = true)).assertCountEquals(0)
+            }
+            openError("{")
+            compose.onNodeWithText(context.getString(R.string.close)).performClick()
+            openError("""{"apiVersion":1,"surfaces":{"typoTarget":{}}}""")
+            compose.onNodeWithText("Unknown target 'typoTarget'").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.studio_source_locate)).performClick()
+            compose.runOnIdle { assertEquals("\"typoTarget\"", input().getSelectedText(0)?.toString()) }
+        } finally { state.session.dispose() }
+    }
+
     @Test fun diagnosticAppearsAtTheCursorAndInvalidDraftNeverCommitsAppearance() {
         val state = studio()
         val original = state.bundle

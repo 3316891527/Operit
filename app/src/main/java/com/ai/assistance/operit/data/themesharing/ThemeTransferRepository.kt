@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.themesharing
 
+import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
@@ -81,7 +82,7 @@ internal class ThemeTransferRepository(private val context: Context) {
 
     fun createCode(source: ThemeTransferSource, name: String, author: String): String {
         val appearance = source.values.string(ThemePreferenceValues.SCRIPT_URI_KEY)?.let { reference ->
-            val file = ThemeScriptBundleStore.fileForReference(context.filesDir, reference)
+            val file = LocalThemeUpgrade.appliedFile(context.filesDir, reference)
             ThemeAppearanceParameters.export(ThemeScriptBundleStore.readManifest(file).appearance)
         }
         return ThemeShareCode.encode(
@@ -102,7 +103,7 @@ internal class ThemeTransferRepository(private val context: Context) {
         val bundle = if (reference == null) {
             ThemeScriptBundle(ThemeScriptManifest(1, "assets/main.js"), ThemeScriptDefaults.SOURCE, emptyMap())
         } else {
-            ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, reference))
+            ThemeScriptBundleStore.read(LocalThemeUpgrade.appliedFile(context.filesDir, reference))
         }
         return bundle.copy(manifest = bundle.manifest.copy(
             appearance = ThemeAppearanceParameters.merge(bundle.manifest.appearance, parameters),
@@ -129,7 +130,7 @@ internal class ThemeTransferRepository(private val context: Context) {
         val archive = File(cache, "${UUID.randomUUID()}.oktheme")
         try {
             val bundle = if (scriptBundle != null) scriptBundle else source.values.string(ThemePreferenceValues.SCRIPT_URI_KEY)?.let { reference ->
-                ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, reference))
+                ThemeScriptBundleStore.read(LocalThemeUpgrade.appliedFile(context.filesDir, reference))
             }
             bundle?.let { ThemeScriptContract.validate(it.manifest) }
             val scriptPaths = bundle?.let { it.manifest.assets.values.toSet() + it.manifest.entry }.orEmpty()
