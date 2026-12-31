@@ -5,9 +5,12 @@ import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
 import com.ai.assistance.operit.data.theme.script.authoring.ThemeContractException
 import com.ai.assistance.operit.data.theme.script.authoring.ThemeJsonDocument
+import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -19,6 +22,24 @@ class LocalThemeUpgradeTest {
     private val archive = ThemeScriptArchive(manifest, "assets/main.js", "// assistantAvatar\nmodule.exports = {};",
         mapOf("assets/font.ttf" to ByteArray(16).apply { this[1] = 1 }))
     private val file get() = File(folder.root, "draft.zip")
+
+    private var previousSystemLog = true
+    private var previousFileLogging = true
+
+    // 迁移拒绝写回时会记录异常。普通 JVM 没有 Android 日志实现，也不应写入应用日志。
+    @Before
+    fun isolateLogging() {
+        previousSystemLog = AppLogger.enableSystemLog
+        previousFileLogging = AppLogger.enableFileLogging
+        AppLogger.enableSystemLog = false
+        AppLogger.enableFileLogging = false
+    }
+
+    @After
+    fun restoreLogging() {
+        AppLogger.enableSystemLog = previousSystemLog
+        AppLogger.enableFileLogging = previousFileLogging
+    }
 
     @Test fun onlyLocalKeysChangeAndBackupIsByteExact() {
         val draft = StudioDocument(archive, archive.entry, mapOf(
