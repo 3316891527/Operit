@@ -60,6 +60,16 @@ PR workflow 只有 `contents: read` 权限，不读取仓库 secret，也不上�
 
 检查器在日志中按规则汇总错误，并通过 GitHub annotation 标记首批文件位置。Step summary 会记录 base、head、candidate、路径作用域及快速检查结果。历史问题只显示计数，不归责给未触碰它们的 PR。
 
+### Release 资源与中断定位
+
+`Build` 的 `:app:verifyCiPreviewRelease` 和 `:app:bundleRelease` 先单独执行 `:app:lintVitalRelease`，成功后在同一工作区重新启动 Gradle，执行原任务。保留任务依赖、增量结果与缓存，不跳过 Lint。正式发布的回归门禁仍在上传发行包之前运行，不再重复预执行 Lint。
+
+[发行执行脚本](distribution/run_release_gradle.sh)只用于上述构建和发布回归。每次调用使用进程内 Kotlin 编译、6 GiB Gradle 最大堆、2 个 Gradle Worker 和 2 个 JVM 可见处理器，关闭跨项目并行。堆上限不是整机内存上限。普通 Debug、Nightly、Clone、独立测试及本地构建保持原设置。
+
+排查时在完整作业日志搜索 `[release-resources]`，不要仅看最后一个 Gradle 步骤。每 10 秒记录内存、交换空间、工作区磁盘和 Java 进程 RSS，支持时附加内存压力、系统 OOM 计数和当前 cgroup v2 的内存峰值及事件。正常收尾时再采一次。RSS 合计可能重复计算共享页；cgroup 峰值可能早于当前步骤。`system_oom_kill` 是系统范围的累计值，`events_oom`、`events_oom_kill` 属于当前 cgroup，应比较相邻样本，不能据此认定被终止的是 Gradle。缺失的指标不视作零。进程退出或主机失联可能导致最后几次采样未送达，关闭信号本身不证明发生了 OOM。
+
+复现时选择 `:app:verifyCiPreviewRelease` 和 `publish_release=false`。该路径包含签名及 APK 校验，不创建公开版本。正式发布仍需单独授权。
+
 ## Android dependencies
 
 主工程的 Gradle 仓库由根目录 `settings.gradle.kts` 和 `build.gradle.kts` 统一声明。Maven Central 构件通过阿里云的 `https://maven.aliyun.com/repository/central` 获取，覆盖插件解析、普通依赖及 ObjectBox 构建插件的 classpath；Gradle 插件门户元数据通过 `https://maven.aliyun.com/repository/gradle-plugin` 获取。Google Maven、JitPack 等独立仓库沿用现有声明。

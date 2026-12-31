@@ -6,6 +6,8 @@
 
 ## 计划索引
 
+- [发行构建的资源预算和诊断](release-resource-budget/index.md)
+
 - [Compose 正文颜色增量检查](compose-content-color/index.md)
 
 - [工作区大文本回归和 CI 候选一致性](workspace-check-reliability/index.md)
