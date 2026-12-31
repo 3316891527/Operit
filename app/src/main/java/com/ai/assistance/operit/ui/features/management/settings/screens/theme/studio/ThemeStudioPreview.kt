@@ -64,6 +64,8 @@ internal fun StudioPreview(state: ThemeStudioState, viewport: IntSize, modifier:
         CompositionLocalProvider(LocalIsThemePagePreview provides true, LocalThemePreferenceSnapshot provides snapshot, LocalLiquidGlassBackdrop provides backdrop, LocalWaterGlassState provides water) {
             MaterialTheme(colorScheme = colors, typography = typography) {
                 ThemeScriptHost(snapshot, draft = state.bundle, viewport = scriptViewport) {
+                    val failure = LocalThemeScriptState.current as? ThemeScriptState.Failed
+                    if (failure != null) LaunchedEffect(failure, state.busy) { state.previewFailed(failure) }
                     val previewStates = if (state.target.kind == StudioKind.Surface && state.property == StudioProperty.States) {
                         val ids = if (state.target.id == "iconButton") ThemeScriptContract.actionButtonIds + "iconButton" else setOf(state.target.id)
                         ids.associateWith { state.previewState }

@@ -3,6 +3,12 @@ package com.ai.assistance.operit.ui.features.management.settings.screens.theme.s
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.data.resources.theme.ThemeScriptArchive
+import com.ai.assistance.operit.data.theme.script.ThemeScriptDefaults
+import com.ai.assistance.operit.data.theme.script.authoring.ThemeSourceDiagnostic
+import com.ai.assistance.operit.data.theme.studio.StudioDocument
+import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.preferences.layout.ChatLayoutSettings
@@ -30,18 +36,95 @@ class ThemeStudioDraftStateTest {
     private fun withProject(
         key: String = "source-draft-${UUID.randomUUID()}",
         onSourceBlocked: (String) -> Unit = {},
+        allowRecovery: Boolean = false,
         action: (ThemeStudioState, () -> ThemeStudioState) -> Unit,
     ) {
         val role = ThemeEditorSession(UserPreferencesManager.getInstance(context),
             ThemePreferenceValues.defaultVisual().withString("input_style", "classic"), "", ChatLayoutSettings())
         fun reopen(): ThemeStudioState = ThemeStudioState(context, role, key, "草稿测试", onSourceBlocked).also {
             runBlocking { it.load() }
-            assertNotNull(it.error, it.project)
+            if (!allowRecovery || !it.sourceOnly) assertNotNull(it.error, it.project)
         }
         try { action(reopen(), ::reopen) }
         finally {
             role.dispose()
             draftFile(key).delete()
+        }
+    }
+
+    @Test fun badManifestOpensAsTextAndOnlyExplicitChangesReachStorage() {
+        val key = "broken-${UUID.randomUUID()}"
+        val file = draftFile(key)
+        val invalid = """{"apiVersion":1,"entry":"assets/main.js","appearance":{"apiVersion":1,"surfaces":{"mistyped":{}}}}"""
+        val fixed = invalid.replace("mistyped", "aiMessage")
+        val archive = ThemeScriptArchive(invalid, "assets/main.js", ThemeScriptDefaults.SOURCE, emptyMap())
+        ThemeStudioDraftStore.writeDocument(file, StudioDocument(archive))
+        val initial = file.readBytes()
+        withProject(key, allowRecovery = true) { state, reopen ->
+            assertEquals(StudioWorkspace.Source, state.workspace)
+            assertTrue(state.sourceOnly)
+            assertNull(state.project)
+            assertFalse(state.hasChanges)
+            assertEquals("manifest.json", state.sourceFile)
+            assertEquals(invalid, state.sourceText)
+            val issue = requireNotNull(state.revealProblem)
+            assertTrue(issue.shortMessage().contains("mistyped"))
+            assertFalse(issue.shortMessage().contains("Allowed:"))
+            state.didRevealProblem(issue)
+            assertNull(state.revealProblem)
+            assertFalse(state.prepareProjectAction())
+            state.setSource(state.sourceFile, fixed)
+            assertTrue(state.hasChanges)
+            assertEquals(invalid, reopen().sourceText)
+            assertArrayEquals(initial, file.readBytes())
+            state.setSource(state.sourceFile, "{")
+            runBlocking { state.checkSource(); assertTrue(state.saveProjectDraft()) }
+            assertFalse(state.hasChanges)
+            val editing = reopen()
+            assertEquals("{", editing.sourceText)
+            assertTrue(editing.selectFile(archive.entry))
+            assertEquals(archive.source, editing.sourceText)
+            assertTrue(editing.selectFile("manifest.json"))
+            editing.setSource(editing.sourceFile, fixed)
+            runBlocking { editing.checkSource() }
+            assertNull(editing.sourceDiagnostic)
+            editing.enterWorkspace(StudioWorkspace.Design)
+            assertEquals(StudioWorkspace.Design, editing.workspace)
+            assertEquals(setOf("aiMessage"), editing.bundle.manifest.appearance.surfaces.keys)
+            assertTrue(editing.hasChanges)
+            assertEquals("{", reopen().sourceText)
+            assertTrue(runBlocking { editing.saveProjectDraft() })
+            assertEquals(fixed, reopen().sourceText)
+            assertEquals(archive.source, ThemeStudioDraftStore.read(file).bundle.source)
+        }
+    }
+
+    @Test fun previewFailureRevealsScriptOnceAndEditingClearsIt() = withProject { state, _ ->
+        val entry = state.bundle.manifest.entry
+        val issue = ThemeSourceDiagnostic("$entry → render(context)", "invalid output")
+        state.previewFailed(ThemeScriptState.Failed(issue.reason, issue))
+        assertEquals(StudioWorkspace.Source, state.workspace)
+        assertEquals(entry, state.sourceFile)
+        assertSame(issue, state.revealProblem)
+        assertFalse(state.hasChanges)
+        state.setSource(entry, state.sourceText + "\n")
+        assertNull(state.revealProblem)
+        assertNull(state.sourceDiagnostic)
+    }
+
+    @Test fun repairingManifestRevealsInvalidScriptAndKeepsItsBytes() {
+        val key = "script-${UUID.randomUUID()}"
+        val bad = ThemeScriptArchive("{", "assets/main.js", "module.exports = { render(", emptyMap())
+        ThemeStudioDraftStore.writeDocument(draftFile(key), StudioDocument(bad))
+        withProject(key, allowRecovery = true) { state, _ ->
+            state.setSource("manifest.json", """{"apiVersion":1,"entry":"assets/main.js"}""")
+            runBlocking { state.checkSource() }
+            state.enterWorkspace(StudioWorkspace.Design)
+            assertEquals(StudioWorkspace.Source, state.workspace)
+            assertEquals(bad.entry, state.sourceFile)
+            assertEquals(bad.source, state.sourceText)
+            assertEquals(bad.entry, state.sourceDiagnostic?.file)
+            assertEquals(bad.source, ThemeStudioDraftStore.readDocument(draftFile(key)).archive.source)
         }
     }
 
@@ -276,7 +359,10 @@ class ThemeStudioDraftStateTest {
         assertEquals(ThemeStudioDraftSaveResult.SavedWithSourceIssue, runBlocking { state.saveProjectDraftWithFeedback() })
 
         val restored = reopen()
-        assertEquals("manifest.json", restored.sourceFile)
+        // 上次停在没有错误的清单。重新进入时应直接定位待修的外观原文。
+        assertEquals(StudioWorkspace.Source, restored.workspace)
+        assertEquals(appearance, restored.sourceFile)
+        assertEquals(appearance, restored.sourceDiagnostic?.file)
         assertFalse(restored.hasChanges)
         assertTrue(restored.selectFile(appearance))
         assertEquals(jsonDraft, restored.sourceText)

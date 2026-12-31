@@ -138,6 +138,10 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
         if (state.hasChanges) leaving = true else onClose()
     }
     LaunchedEffect(state) { state.load() }
+    // 全屏预览中的求值错误也要露出源码页，不能留一个预览窗口挡在编辑器上面。
+    LaunchedEffect(state.workspace) {
+        if (state.workspace == StudioWorkspace.Source) expandedPreview = false
+    }
     // 工程菜单可在设计或资源页导入脚本，重开的草稿也可能在这些页面恢复待同步原文。
     if (state.workspace != StudioWorkspace.Source && state.sourceDirty) {
         StudioSourceCheck(state, composing = false)
@@ -175,26 +179,31 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
         if (uri != null) scope.launch { if (state.exportProject(uri, snapshot, scriptViewport)) notice = R.string.studio_exported }
     }
     val projectOptions: @Composable (() -> Unit) -> Unit = { dismiss ->
-        ActionSheetItem(label = stringResource(R.string.studio_project_info), icon = Icons.Default.Settings, onClick = {
-            dismiss()
-            finishEditing()
-            if (state.prepareProjectAction()) info = true
-        })
-        ActionSheetItem(label = stringResource(R.string.studio_save_draft), icon = Icons.Default.Save, enabled = !state.busy && state.hasChanges, onClick = { dismiss(); saveDraft() })
-        ActionSheetItem(label = stringResource(R.string.studio_import_project), icon = Icons.Default.Upload, onClick = { dismiss(); finishEditing(); if (state.prepareProjectAction()) importProject.launch(arrayOf("*/*")) })
-        ActionSheetItem(label = stringResource(R.string.studio_export_project), icon = Icons.Default.Download, onClick = {
-            dismiss()
-            finishEditing()
-            if (state.prepareProjectAction()) exportProject.launch("theme.oktheme")
-        })
-        HorizontalDivider()
-        ActionSheetItem(label = stringResource(R.string.theme_appearance_forest), icon = Icons.Default.Palette, onClick = { dismiss(); preset = "forest" })
-        ActionSheetItem(label = stringResource(R.string.theme_appearance_paper), icon = Icons.Default.Palette, onClick = { dismiss(); preset = "paper" })
-        HorizontalDivider()
-        ActionSheetItem(label = stringResource(R.string.studio_import_script), icon = Icons.Default.Code, onClick = { dismiss(); finishEditing(); importSource.launch(arrayOf("*/*")) })
-        ActionSheetItem(label = stringResource(R.string.studio_apply_to_role), icon = Icons.Default.Check, onClick = {
-            dismiss(); finishEditing(); scope.launch { if (state.applyToRole(snapshot, scriptViewport)) onClose() }
-        })
+        if (state.sourceOnly) {
+            ActionSheetItem(label = stringResource(R.string.studio_save_draft), icon = Icons.Default.Save,
+                enabled = !state.busy && state.hasChanges, onClick = { dismiss(); saveDraft() })
+        } else {
+            ActionSheetItem(label = stringResource(R.string.studio_project_info), icon = Icons.Default.Settings, onClick = {
+                dismiss()
+                finishEditing()
+                if (state.prepareProjectAction()) info = true
+            })
+            ActionSheetItem(label = stringResource(R.string.studio_save_draft), icon = Icons.Default.Save, enabled = !state.busy && state.hasChanges, onClick = { dismiss(); saveDraft() })
+            ActionSheetItem(label = stringResource(R.string.studio_import_project), icon = Icons.Default.Upload, onClick = { dismiss(); finishEditing(); if (state.prepareProjectAction()) importProject.launch(arrayOf("*/*")) })
+            ActionSheetItem(label = stringResource(R.string.studio_export_project), icon = Icons.Default.Download, onClick = {
+                dismiss()
+                finishEditing()
+                if (state.prepareProjectAction()) exportProject.launch("theme.oktheme")
+            })
+            HorizontalDivider()
+            ActionSheetItem(label = stringResource(R.string.theme_appearance_forest), icon = Icons.Default.Palette, onClick = { dismiss(); preset = "forest" })
+            ActionSheetItem(label = stringResource(R.string.theme_appearance_paper), icon = Icons.Default.Palette, onClick = { dismiss(); preset = "paper" })
+            HorizontalDivider()
+            ActionSheetItem(label = stringResource(R.string.studio_import_script), icon = Icons.Default.Code, onClick = { dismiss(); finishEditing(); importSource.launch(arrayOf("*/*")) })
+            ActionSheetItem(label = stringResource(R.string.studio_apply_to_role), icon = Icons.Default.Check, onClick = {
+                dismiss(); finishEditing(); scope.launch { if (state.applyToRole(snapshot, scriptViewport)) onClose() }
+            })
+        }
     }
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val toastView = LocalView.current
@@ -232,9 +241,15 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
                     }
                     }
                     HorizontalDivider(color = StudioLine)
-                    if (state.project != null) {
+                    if (state.project != null || state.sourceOnly) {
                         SecondaryTabRow(selectedTabIndex = state.workspace.ordinal, containerColor = StudioBackground, contentColor = TabRowDefaults.primaryContentColor) {
-                            StudioWorkspace.entries.forEach { workspace -> Tab(selected = workspace == state.workspace, onClick = { finishEditing(); state.enterWorkspace(workspace) }, text = { Text(stringResource(workspace.label)) }) }
+                            StudioWorkspace.entries.forEach { workspace ->
+                                Tab(selected = workspace == state.workspace,
+                                    enabled = !state.busy && (workspace == StudioWorkspace.Source || !state.sourceOnly ||
+                                        (state.sourceChecked && state.sourceDiagnostic == null)),
+                                    onClick = { finishEditing(); state.enterWorkspace(workspace) },
+                                    text = { Text(stringResource(workspace.label)) })
+                            }
                         }
                         state.error?.takeUnless { state.workspace == StudioWorkspace.Source && state.sourceDiagnostic != null }?.let { message ->
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -278,7 +293,8 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
                         }
                     } else if (!state.busy) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                            Text(state.error.orEmpty(),
+                                color = MaterialTheme.colorScheme.error, maxLines = 5, overflow = TextOverflow.Ellipsis)
                             Button(onClick = { scope.launch { state.load() } }) { Text(stringResource(R.string.studio_retry)) }
                         }
                     }
@@ -288,7 +304,7 @@ private fun ThemeStudioScreen(session: ThemeEditorSession, projectKey: String, t
             if (picker) StudioTargetPicker(state) { picker = false }
             if (info) StudioProjectInfo(state) { info = false }
             if (expandedPreview && state.pagePreview.selectingPage == null) StudioFullSheet(stringResource(R.string.studio_preview), { expandedPreview = false }) { StudioPreview(state, viewport, Modifier.fillMaxWidth().weight(1f), fullScreen = true) }
-            StudioPagePreviewObjectPicker(state)
+            if (state.project != null) StudioPagePreviewObjectPicker(state)
             if (leaving) AlertDialog(
                 onDismissRequest = { leaving = false },
                 title = { Text(stringResource(R.string.studio_unsaved_title)) },

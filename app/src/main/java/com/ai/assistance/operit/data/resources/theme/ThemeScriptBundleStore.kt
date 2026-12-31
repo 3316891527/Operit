@@ -8,6 +8,7 @@ import com.ai.assistance.operit.data.theme.script.ThemeResourceLimit
 import com.ai.assistance.operit.data.theme.script.ThemeResourceLimitException
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
 import com.ai.assistance.operit.data.theme.script.ThemeScriptManifest
+import com.ai.assistance.operit.data.theme.script.authoring.ThemeContractException
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.EOFException
@@ -29,6 +30,23 @@ data class ThemeScriptBundle(
     val source: String,
     val assets: Map<String, ByteArray>,
 )
+
+/** 只供本机工作室读取的原文。持有归档不代表可以执行、应用或导出。 */
+internal data class ThemeScriptArchive(
+    val manifestText: String,
+    val entry: String,
+    val source: String,
+    val assets: Map<String, ByteArray>,
+) {
+    fun checkedBundle(): ThemeScriptBundle {
+        val manifest = ThemeScriptContract.decodeManifest(manifestText)
+        if (manifest.entry != entry) throw ThemeContractException(listOf("entry"), "Script entry does not match the archive")
+        if (manifest.assets.values.toSet() != assets.keys) {
+            throw ThemeContractException(listOf("assets"), "Resource paths do not match the archive")
+        }
+        return ThemeScriptBundle(manifest, source, assets).also(ThemeScriptBundleStore::validate)
+    }
+}
 
 object ThemeScriptBundleStore {
     val presetIds = setOf("forest", "paper")
@@ -96,6 +114,11 @@ object ThemeScriptBundleStore {
 
     fun create(directory: File, bundle: ThemeScriptBundle): File {
         validate(bundle)
+        return createArchive(directory, ThemeScriptArchive(ThemeScriptContract.json.encodeToString(bundle.manifest),
+            bundle.manifest.entry, bundle.source, bundle.assets))
+    }
+
+    internal fun createArchive(directory: File, archive: ThemeScriptArchive): File {
         require(directory.isDirectory || directory.mkdirs()) { "Cannot create theme script storage" }
         val file = File(directory, "theme_script_${UUID.randomUUID()}.zip")
         try {
@@ -105,9 +128,9 @@ object ThemeScriptBundleStore {
                     output.write(bytes)
                     output.closeEntry()
                 }
-                put("manifest.json", ThemeScriptContract.json.encodeToString(bundle.manifest).toByteArray())
-                put(bundle.manifest.entry, bundle.source.toByteArray(Charsets.UTF_8))
-                bundle.assets.toSortedMap().forEach { (path, bytes) -> put(path, bytes) }
+                put("manifest.json", archive.manifestText.toByteArray(Charsets.UTF_8))
+                put(archive.entry, archive.source.toByteArray(Charsets.UTF_8))
+                archive.assets.toSortedMap().forEach { (path, bytes) -> put(path, bytes) }
             }
             return file
         } catch (error: Exception) {
@@ -117,13 +140,33 @@ object ThemeScriptBundleStore {
     }
 
     /** Parameter sharing reads configuration only, without loading the media payload. */
-    fun readManifest(file: File): ThemeScriptManifest {
+    fun readManifest(file: File): ThemeScriptManifest = ThemeScriptContract.decodeManifest(readManifestText(file))
+
+    internal fun readManifestText(file: File): String {
         require(file.isFile) { "Invalid theme script bundle" }
         ThemeResourceLimit.ArchiveBytes.check(file.length(), resource = file.name)
-        return ZipFile(file).use { it.readArchiveManifest() }
+        return ZipFile(file).use { it.manifestText() }
     }
 
-    fun read(file: File): ThemeScriptBundle {
+    fun read(file: File): ThemeScriptBundle = readArchive(file) { zip, entries ->
+        val manifest = zip.readArchiveManifest()
+        val expected = ThemeScriptContract.references(manifest) + "manifest.json"
+        require(entries.keys == expected) { "Unexpected theme script file" }
+        val (source, assets) = zip.payload(entries, manifest.entry)
+        ThemeScriptBundle(manifest, source, assets).also(::validate)
+    }
+
+    /** 本地制作工程由一个入口和素材组成。先验证容器、路径和预算，不用清单中的未知字段决定是否允许编辑。 */
+    internal fun readForEditing(file: File): ThemeScriptArchive = readArchive(file) { zip, entries ->
+        val paths = entries.keys - "manifest.json"
+        require(paths.all(ThemeScriptContract::isAssetPath)) { "Invalid theme project path" }
+        val entry = requireNotNull(paths.singleOrNull { it.endsWith(".js") }) { "Expected one theme script" }
+        val manifest = zip.manifestText()
+        val (source, assets) = zip.payload(entries, entry)
+        ThemeScriptArchive(manifest, entry, source, assets)
+    }
+
+    private fun <T> readArchive(file: File, read: (ZipFile, Map<String, ZipEntry>) -> T): T {
         require(file.isFile) { "Invalid theme script bundle" }
         ThemeResourceLimit.ArchiveBytes.check(file.length(), resource = file.name)
         return ZipFile(file).use { zip ->
@@ -131,30 +174,27 @@ object ThemeScriptBundleStore {
             val entries = zip.entries().toList()
             val entriesByName = entries.associateBy { it.name }
             require(entriesByName.size == entries.size) { "Duplicate theme script entries" }
-            val manifest = zip.readArchiveManifest()
-            val expected = ThemeScriptContract.references(manifest) + "manifest.json"
-            require(entriesByName.keys == expected && entries.none { it.isDirectory }) { "Unexpected theme script file" }
-
-            val sourceEntry = entriesByName.getValue(manifest.entry)
-            val sourceSize = sourceEntry.checkedSize(ThemeResourceLimit.SourceBytes)
-            var used = sourceSize.toLong()
-            // 先校验整包声明的解压大小，超预算时不必加载前面的素材。
-            val assetSizes = manifest.assets.values.toSet().associateWith { path ->
-                val entry = entriesByName.getValue(path)
-                val budget = ThemeResourceLimit.AssetBytes
-                val size = if (ThemeResourceLimit.BundleBytes.maximum - used < budget.maximum) {
-                    entry.checkedSize(ThemeResourceLimit.BundleBytes, used)
-                } else {
-                    entry.checkedSize(budget)
-                }
-                used += size
-                size
-            }
-
-            val source = decodeUtf8(zip.readEntry(sourceEntry, sourceSize))
-            val assets = assetSizes.mapValues { (path, size) -> zip.readEntry(entriesByName.getValue(path), size) }
-            ThemeScriptBundle(manifest, source, assets).also(::validate)
+            require(entries.none { it.isDirectory }) { "Unexpected theme script file" }
+            read(zip, entriesByName)
         }
+    }
+
+    private fun ZipFile.payload(entries: Map<String, ZipEntry>, entry: String): Pair<String, Map<String, ByteArray>> {
+        val sourceEntry = entries.getValue(entry)
+        val sourceSize = sourceEntry.checkedSize(ThemeResourceLimit.SourceBytes)
+        var used = sourceSize.toLong()
+        // 必须先检查所有声明大小，再分配解压缓冲；编辑和运行共用同一组限制。
+        val assetSizes = (entries.keys - entry - "manifest.json").associateWith { path ->
+            val item = entries.getValue(path)
+            val budget = ThemeResourceLimit.AssetBytes
+            val size = if (ThemeResourceLimit.BundleBytes.maximum - used < budget.maximum) {
+                item.checkedSize(ThemeResourceLimit.BundleBytes, used)
+            } else item.checkedSize(budget)
+            used += size
+            size
+        }
+        val source = decodeUtf8(readEntry(sourceEntry, sourceSize))
+        return source to assetSizes.mapValues { (path, size) -> readEntry(entries.getValue(path), size) }
     }
 
     /** 制作页路径直接写入归档，重命名和移动只改变清单路径，不改素材标识。 */
@@ -175,10 +215,12 @@ object ThemeScriptBundleStore {
         return bundle.manifest to files
     }
 
-    private fun ZipFile.readArchiveManifest(): ThemeScriptManifest {
+    private fun ZipFile.readArchiveManifest() = ThemeScriptContract.decodeManifest(manifestText())
+
+    private fun ZipFile.manifestText(): String {
         val entry = requireNotNull(getEntry("manifest.json")) { "Theme script manifest is missing" }
         val size = entry.checkedSize(ThemeResourceLimit.ManifestBytes)
-        return ThemeScriptContract.decodeManifest(decodeUtf8(readEntry(entry, size)))
+        return decodeUtf8(readEntry(entry, size))
     }
 
     private fun ZipEntry.checkedSize(budget: ThemeResourceLimit, used: Long = 0L): Int {

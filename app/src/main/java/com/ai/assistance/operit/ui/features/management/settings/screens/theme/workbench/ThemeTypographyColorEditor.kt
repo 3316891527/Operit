@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.workbench
 
+import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,7 +47,7 @@ internal fun ThemeTypographyColorEditor(session: ThemeEditorSession) {
             bundle = withContext(Dispatchers.IO) {
                 if (reference == null) ThemeScriptBundle(
                     ThemeScriptManifest(1, "assets/main.js"), ThemeScriptDefaults.SOURCE, emptyMap(),
-                ) else ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, reference))
+                ) else ThemeScriptBundleStore.read(LocalThemeUpgrade.appliedFile(context.filesDir, reference))
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

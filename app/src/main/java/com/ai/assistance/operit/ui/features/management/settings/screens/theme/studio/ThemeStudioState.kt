@@ -1,11 +1,15 @@
 package com.ai.assistance.operit.ui.features.management.settings.screens.theme.studio
 
+import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraft
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioSourceBuffer
 import com.ai.assistance.operit.data.theme.studio.ThemeStudioDraftStore
 import com.ai.assistance.operit.data.theme.studio.StudioDraftAccess
+import com.ai.assistance.operit.data.theme.studio.StudioDocument
+import com.ai.assistance.operit.data.theme.studio.StudioRecovery
+import com.ai.assistance.operit.data.resources.theme.ThemeScriptArchive
 import com.ai.assistance.operit.core.theme.studio.StudioSources
 import com.ai.assistance.operit.data.theme.script.followChatBackgrounds
 import com.ai.assistance.operit.data.theme.script.actionButtonSurface
@@ -134,6 +138,19 @@ internal class ThemeStudioState(
     private var sourceCheck by mutableStateOf(CompletableDeferred<ThemeSourceDiagnostic?>())
     val currentSourceCheck: Deferred<ThemeSourceDiagnostic?> get() = sourceCheck
     private var baseline: ThemeScriptBundle? = null
+    // 未通过校验的原始工程只在源码页持有，绝不当作设计或脚本执行的输入。
+    private var recovery by mutableStateOf<StudioRecovery?>(null)
+    private var checkedDocument: Revision? = null
+    private var nextProblem: ThemeSourceDiagnostic? = null
+    private val recoveryTexts = mutableStateMapOf<String, String>()
+    private var savedTexts by mutableStateOf<Map<String, String>>(emptyMap())
+    val sourceOnly get() = recovery != null
+    val sourceAssets get() = project?.manifest?.assets.orEmpty()
+    var revealProblem by mutableStateOf<ThemeSourceDiagnostic?>(null)
+        private set
+    fun didRevealProblem(problem: ThemeSourceDiagnostic) {
+        if (revealProblem === problem) revealProblem = null
+    }
     private val sourceBuffers = mutableStateMapOf<String, ThemeStudioSourceBuffer>()
     private var savedSources by mutableStateOf<Map<String, ThemeStudioSourceBuffer>>(emptyMap())
     private var gesture = false
@@ -149,9 +166,9 @@ internal class ThemeStudioState(
     private val locationStore = ThemeStudioLocationStore(context, draftId)
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
-    val hasChanges get() = project != baseline || snapshotSources() != savedSources
+    val hasChanges get() = if (sourceOnly) recoveryTexts.toMap() != savedTexts else project != baseline || snapshotSources() != savedSources
     val bundle get() = requireNotNull(project) { "Theme studio has not loaded" }
-    private val sourceFiles get() = setOf("theme.json", "manifest.json", bundle.manifest.entry)
+    val sourceFiles get() = recovery?.files ?: setOf("theme.json", "manifest.json", bundle.manifest.entry)
     private val otherPendingSource get() = sourceFiles.firstOrNull { it != sourceFile && sourceBuffers[it]?.pending == true }
     val appearance get() = bundle.manifest.appearance.forMode(mode)
     val imageAssets get() = bundle.manifest.assets.filterValues { !ThemeAssetFormats.isFont(it) }
@@ -171,34 +188,115 @@ internal class ThemeStudioState(
         task {
             val initialLocation = location()
             val savedLocation = withContext(Dispatchers.IO) { locationStore.read(initialLocation) }
-            val (revision, stored) = StudioDraftAccess.load(draftFile)
-            val loaded = withContext(Dispatchers.IO) {
-                when {
-                    stored != null -> stored
-                    session.currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY) != null -> {
-                        val ref = requireNotNull(session.currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY))
-                        ThemeStudioDraft(ThemeScriptBundleStore.read(ThemeScriptBundleStore.fileForReference(context.filesDir, ref)))
-                    }
-                    else -> ThemeStudioDraft(ThemeScriptBundle(
-                        ThemeScriptManifest(1, "assets/main.js", studio = ThemeStudioMetadata(name = targetName, id = "theme_" + UUID.randomUUID().toString().replace("-", ""), folders = listOf("assets/images", "assets/icons", "assets/fonts"))),
-                        ThemeScriptDefaults.SOURCE, emptyMap(),
-                    ))
+            val (revision, stored) = StudioDraftAccess.loadDocument(draftFile)
+            val reference = session.currentValues.string(ThemePreferenceValues.SCRIPT_URI_KEY)
+            val local = when {
+                stored != null -> stored
+                reference != null -> withContext(Dispatchers.IO) {
+                    val file = LocalThemeUpgrade.appliedFile(context.filesDir, reference)
+                    StudioDocument(ThemeScriptBundleStore.readForEditing(file))
                 }
+                else -> null
             }
-            val prepared = withContext(Dispatchers.IO) { ThemeScriptAssets.prepare(loaded.bundle, fontDirectory).also { ThemeScriptAssets.validateAppearance(loaded.bundle.manifest.appearance, it) } }
-            restoreLocation(savedLocation)
-            project = loaded.bundle
-            images = prepared
             draftVersion = revision
-            baseline = loaded.bundle
-            sourceBuffers.clear()
-            sourceBuffers.putAll(loaded.sources)
-            sourceFile = loaded.sourceFile
-            refreshSource()
-            savedSources = snapshotSources()
+            restoreLocation(savedLocation)
+            if (local == null) {
+                val manifest = ThemeScriptManifest(1, "assets/main.js", studio = ThemeStudioMetadata(
+                    name = targetName, id = "theme_" + UUID.randomUUID().toString().replace("-", ""),
+                    folders = listOf("assets/images", "assets/icons", "assets/fonts")))
+                install(ThemeStudioDraft(ThemeScriptBundle(manifest, ThemeScriptDefaults.SOURCE, emptyMap())), emptyMap())
+                return@task
+            }
+            val ready = try {
+                withContext(Dispatchers.IO) { prepareDocument(local.archive) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                openDocument(local, failure)
+                return@task
+            }
+            val loaded = ThemeStudioDraft(ready.bundle, local.sourceFile, local.sources)
+            val issue = withContext(Dispatchers.Default) { firstSourceProblem(loaded, ready.images) }
+            install(loaded, ready.images)
+            if (issue != null) openProblem(issue)
         }
     }
 
+    private fun prepareDocument(archive: ThemeScriptArchive): Revision {
+        val next = archive.checkedBundle()
+        val prepared = ThemeScriptAssets.prepare(next, fontDirectory)
+        ThemeScriptAssets.validateAppearance(next.manifest.appearance, prepared, listOf("appearance"))
+        return Revision(next, prepared)
+    }
+
+    private fun install(loaded: ThemeStudioDraft, prepared: Map<String, ThemeScriptImage>) {
+        project = loaded.bundle
+        images = prepared
+        baseline = loaded.bundle
+        sourceBuffers.clear()
+        sourceBuffers.putAll(loaded.sources)
+        sourceFile = loaded.sourceFile
+        refreshSource()
+        savedSources = snapshotSources()
+    }
+
+    private fun firstSourceProblem(draft: ThemeStudioDraft, prepared: Map<String, ThemeScriptImage>): ThemeSourceDiagnostic? {
+        // 优先处理刚才编辑的文件；不要因为上次停在设计页就遗漏其他文件保存的错误原文。
+        val pending = StudioSources.pending(draft)
+        val script = draft.bundle.manifest.entry
+        for (file in linkedSetOf(draft.sourceFile, "theme.json", "manifest.json", script)) {
+            if (file !in pending && file != script) continue
+            val text = StudioSources.text(draft, file)
+            val problem = diagnose(file, text, draft.bundle, prepared)
+            if (problem != null) return problem
+        }
+        return null
+    }
+
+    private fun openProblem(issue: ThemeSourceDiagnostic) {
+        val file = issue.file.substringBefore(" → ")
+        if (file !in sourceFiles) return
+        if (file != sourceFile) {
+            // 打开时切换到错误文件不触发同步，避免把另一个文件的未提交原文写入模型。
+            sourceFile = file
+            if (sourceOnly) {
+                sourceText = recoveryTexts.getValue(file)
+                resetSourceCheck()
+            } else refreshSource()
+        }
+        workspace = StudioWorkspace.Source
+        clearError()
+        finishSourceCheck(issue)
+        reportedSourceDiagnostic = true
+        revealProblem = issue
+    }
+
+    fun previewFailed(failure: ThemeScriptState.Failed) {
+        if (workspace != StudioWorkspace.Design || busy || project == null || sourceDirty || otherPendingSource != null) return
+        val issue = failure.diagnostic ?: ThemeSourceDiagnostic(bundle.manifest.entry, failure.message)
+        openProblem(issue)
+    }
+
+    private suspend fun openDocument(raw: StudioDocument, failure: Exception) {
+        AppLogger.e("ThemeStudio", "工程尚不能用于设计，保留原文并定位到源码", failure)
+        val repair = StudioRecovery(raw)
+        recoveryTexts.clear()
+        recoveryTexts.putAll(repair.files.associateWith(repair::text))
+        savedTexts = recoveryTexts.toMap()
+        workspace = StudioWorkspace.Source
+        recovery = repair
+        sourceFile = if (raw.archive.source.isBlank()) raw.archive.entry else "manifest.json"
+        sourceText = recoveryTexts.getValue(sourceFile)
+        sourceDirty = true
+        resetSourceCheck()
+        checkSource()
+        sourceDiagnostic?.let { openProblem(it) }
+    }
+
+    private fun documentDiagnostic(text: String, error: Exception): ThemeSourceDiagnostic = when (error) {
+        is ThemeScriptFailure -> error.diagnostic
+        else -> ThemeJsonDocument.parse(text).diagnostic("manifest.json", error)
+    }
     fun location() = StudioLocation(mode, target.id, workspace, scene, property, previewState, previewInputStyle, previewCollapsed, textTarget)
 
     fun rememberLocation(location: StudioLocation = location()) = locationStore.write(location)
@@ -235,7 +333,7 @@ internal class ThemeStudioState(
     fun report(failure: Exception) {
         AppLogger.e("ThemeStudio", "主题工作室操作失败", failure)
         blockedSourceFile = null
-        error = themeResourceErrorMessage(failure).take(4096)
+        error = themeResourceErrorMessage(failure).substringBefore(". Allowed: ").take(4096)
         if (failure is ThemeScriptFailure) { finishSourceCheck(failure.diagnostic); reportedSourceDiagnostic = true }
         else if (workspace == StudioWorkspace.Source && (failure is ThemeContractException || failure is ThemeJsonSyntaxException)) {
             finishSourceCheck(ThemeJsonDocument.parse(sourceText).diagnostic(sourceFile, failure))
@@ -254,6 +352,7 @@ internal class ThemeStudioState(
     }
 
     fun checkSourceReady(): Boolean {
+        if (sourceOnly) return false
         val pending = if (sourceDirty) sourceFile else otherPendingSource
         if (pending == null) return true
         warnSourceBlocked(pending)
@@ -266,6 +365,10 @@ internal class ThemeStudioState(
     }
 
     fun showSourceDiagnostic() {
+        if (sourceOnly) {
+            sourceDiagnostic?.let { openProblem(it) }
+            return
+        }
         blockedSourceFile?.let { file ->
             if (selectFile(file)) {
                 workspace = StudioWorkspace.Source
@@ -282,9 +385,7 @@ internal class ThemeStudioState(
             else -> return
         }
         if (file != sourceFile && !selectFile(file)) return
-        workspace = StudioWorkspace.Source
-        finishSourceCheck(diagnostic)
-        reportedSourceDiagnostic = true
+        openProblem(diagnostic)
     }
     private suspend fun task(action: suspend () -> Unit): Boolean {
         busy = true
@@ -297,6 +398,7 @@ internal class ThemeStudioState(
         } catch (failure: Exception) {
             report(failure)
             if (failure is ThemeScriptFailure) {
+                if (project != null) showSourceDiagnostic()
                 onSourceBlocked(context.getString(R.string.studio_source_fix_to_continue, failure.diagnostic.file.substringBefore(" → ")))
             }
             false
@@ -540,6 +642,9 @@ internal class ThemeStudioState(
     }
     private fun resetSourceCheck() {
         // 旧稿被替换后，等待该稿的保存提示只确认落盘，不能借用下一稿的诊断。
+        checkedDocument = null
+        nextProblem = null
+        revealProblem = null
         sourceCheck.complete(null)
         sourceCheck = CompletableDeferred()
         sourceDiagnostic = null
@@ -557,6 +662,12 @@ internal class ThemeStudioState(
         // 原生视图可能在切换文件后回调，文件身份以创建编辑器时为准。
         if (file != sourceFile || value == sourceText) return
         sourceText = value
+        if (sourceOnly) {
+            recoveryTexts[file] = value
+            clearError()
+            resetSourceCheck()
+            return
+        }
         val canonical = canonicalSource(file)
         fun matchesSynchronized(buffer: ThemeStudioSourceBuffer?) =
             buffer != null && !buffer.pending && buffer.canonical == canonical && buffer.text == value
@@ -566,35 +677,65 @@ internal class ThemeStudioState(
         resetSourceCheck()
     }
 
+    private fun diagnose(file: String, text: String, original: ThemeScriptBundle,
+        prepared: Map<String, ThemeScriptImage>): ThemeSourceDiagnostic? {
+        return try {
+            when (file) {
+                "theme.json" -> ThemeScriptAssets.validateAppearance(ThemeScriptContract.decodeResult(text, original.manifest), prepared)
+                "manifest.json" -> {
+                    val next = ThemeScriptContract.decodeManifest(text)
+                    next.assets.keys.forEach { id -> if (id !in original.manifest.assets) throw ThemeContractException(listOf("assets", id), "Import the resource before declaring its ID") }
+                    ThemeScriptAssets.validateAppearance(next.appearance, prepared, listOf("appearance"))
+                }
+                else -> ThemeScriptResolver.checkSyntax(text, file)
+            }
+            null
+        } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) {
+            if (failure is ThemeScriptFailure) failure.diagnostic
+            else if (file.endsWith(".json")) ThemeJsonDocument.parse(text).diagnostic(file, failure)
+            else ThemeSourceDiagnostic(file, themeResourceErrorMessage(failure))
+        }
+    }
+
     suspend fun checkSource() {
         if (reportedSourceDiagnostic) return
         val check = sourceCheck
         val file = sourceFile
         val text = sourceText
+        val repair = recovery
+        if (repair != null) {
+            val edits = recoveryTexts.toMap()
+            val candidate = repair.candidate(edits)
+            val draft = repair.draft(file, edits)
+            var ready: Revision? = null
+            var remaining: ThemeSourceDiagnostic? = null
+            val problem = withContext(Dispatchers.IO) {
+                try {
+                    if (candidate.entry in repair.inputs()) ThemeScriptResolver.checkSyntax(candidate.source, candidate.entry)
+                    val validated = prepareDocument(candidate)
+                    // 其他文件的待同步原文仍属于草稿。恢复设计前先定位其中的错误，不代替用户同步。
+                    remaining = firstSourceProblem(ThemeStudioDraft(validated.bundle, file, draft.sources - repair.inputs()), validated.images)
+                    ready = validated
+                    null
+                } catch (cancel: CancellationException) { throw cancel } catch (failure: Exception) {
+                    documentDiagnostic(candidate.manifestText, failure)
+                }
+            }
+            if (!reportedSourceDiagnostic && check === sourceCheck && recovery === repair && sourceFile == file && sourceText == text) {
+                checkedDocument = ready
+                nextProblem = remaining
+                finishSourceCheck(problem)
+            }
+            return
+        }
         val original = bundle
         val prepared = images
-        val diagnostic = withContext(Dispatchers.Default) {
-            try {
-                when (file) {
-                    "theme.json" -> ThemeScriptAssets.validateAppearance(ThemeScriptContract.decodeResult(text, original.manifest), prepared)
-                    "manifest.json" -> {
-                        val next = ThemeScriptContract.decodeManifest(text)
-                        next.assets.keys.forEach { id -> if (id !in original.manifest.assets) throw ThemeContractException(listOf("assets", id), "Import the resource before declaring its asset ID") }
-                        ThemeScriptAssets.validateAppearance(next.appearance, prepared, listOf("appearance"))
-                    }
-                    else -> ThemeScriptResolver.checkSyntax(text, file)
-                }
-                null
-            } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) {
-                if (failure is ThemeScriptFailure) failure.diagnostic
-                else if (file.endsWith(".json")) ThemeJsonDocument.parse(text).diagnostic(file, failure)
-                else ThemeSourceDiagnostic(file, themeResourceErrorMessage(failure))
-            }
-        }
+        val diagnostic = withContext(Dispatchers.Default) { diagnose(file, text, original, prepared) }
         if (check === sourceCheck && !reportedSourceDiagnostic && file == sourceFile && text == sourceText && original == project && prepared == images) {
             finishSourceCheck(diagnostic)
         }
     }
+
     private fun canonicalSource(file: String = sourceFile): String = StudioSources.canonical(bundle, file)
 
     fun refreshSource() {
@@ -616,6 +757,13 @@ internal class ThemeStudioState(
     fun selectFile(value: String): Boolean {
         if (value !in sourceFiles) return false
         if (value == sourceFile) return true
+        if (sourceOnly) {
+            sourceFile = value
+            sourceText = recoveryTexts.getValue(value)
+            clearError()
+            resetSourceCheck()
+            return true
+        }
         val selectingEntry = value == bundle.manifest.entry
         leaveSourceFile()
         sourceFile = if (selectingEntry) bundle.manifest.entry else value
@@ -625,6 +773,31 @@ internal class ThemeStudioState(
     }
 
     fun synchronizeSource(warnOnFailure: Boolean = true): Boolean {
+        val repair = recovery
+        if (repair != null) {
+            val ready = checkedDocument
+            if (ready == null) {
+                if (warnOnFailure) warnSourceBlocked(sourceFile)
+                return false
+            }
+            // 只采用与编辑版本一致、在后台完整校验过的工程；同步不等于保存或应用。
+            val draft = repair.draft(sourceFile, recoveryTexts)
+            val remaining = nextProblem
+            project = ready.bundle
+            images = ready.images
+            sourceBuffers.clear()
+            sourceBuffers.putAll(draft.sources)
+            recovery = null
+            for (file in repair.inputs()) {
+                sourceBuffers[file] = ThemeStudioSourceBuffer(canonicalSource(file), recoveryTexts.getValue(file))
+            }
+            recoveryTexts.clear()
+            savedTexts = emptyMap()
+            clearError()
+            refreshSource()
+            if (remaining != null) openProblem(remaining)
+            return true
+        }
         val accepted = edit(allowSource = true) { current ->
             val updated = StudioSources.synchronize(current, sourceFile, sourceText, manual = true)
             if (sourceFile.endsWith(".json")) {
@@ -647,6 +820,9 @@ internal class ThemeStudioState(
 
     fun enterWorkspace(next: StudioWorkspace) {
         if (next == workspace) return
+        if (sourceOnly) {
+            if (!synchronizeSource() || sourceDiagnostic != null) return
+        }
         if (workspace == StudioWorkspace.Source) leaveSourceFile()
         workspace = next
         if (next == StudioWorkspace.Source) {
@@ -679,6 +855,24 @@ internal class ThemeStudioState(
         return buffers.filterValues { it.pending || it.text != it.canonical }
     }
     private suspend fun writeProjectDraft(): ThemeStudioDraftSaveResult {
+        val repair = recovery
+        if (repair != null) {
+            // 保存只记录原文；与正常工程一样，必须显式同步或进入设计页才会改变权威清单。
+            val texts = recoveryTexts.toMap()
+            val snapshot = repair.draft(sourceFile, texts)
+            val issue = sourceChecked && (checkedDocument == null || nextProblem != null)
+            return draftWrites.withLock {
+                val saved = task {
+                    draftVersion = StudioDraftAccess.saveDocument(draftFile, checkNotNull(draftVersion), snapshot)
+                    savedTexts = texts
+                }
+                when {
+                    !saved -> ThemeStudioDraftSaveResult.WriteFailed(requireNotNull(error))
+                    issue -> ThemeStudioDraftSaveResult.SavedWithSourceIssue
+                    else -> ThemeStudioDraftSaveResult.Saved
+                }
+            }
+        }
         // 点击时固定内容，再按请求顺序写盘并更新同一份基线。
         val draft = ThemeStudioDraft(bundle, sourceFile, snapshotSources())
         return draftWrites.withLock {
@@ -692,20 +886,21 @@ internal class ThemeStudioState(
         }
     }
 
-    suspend fun saveProjectDraft(): Boolean = writeProjectDraft() == ThemeStudioDraftSaveResult.Saved
+    suspend fun saveProjectDraft(): Boolean = writeProjectDraft() !is ThemeStudioDraftSaveResult.WriteFailed
 
     suspend fun saveProjectDraftWithFeedback(): ThemeStudioDraftSaveResult {
         val file = sourceFile
         val hasInactiveIssue = otherPendingSource != null
         val knownIssue = sourceDiagnostic.takeIf { sourceDirty }
         val check = currentSourceCheck.takeIf { sourceDirty && !sourceChecked }
+        val repairing = sourceOnly
         val write = writeProjectDraft()
-        if (write is ThemeStudioDraftSaveResult.WriteFailed) return write
+        if (write != ThemeStudioDraftSaveResult.Saved) return write
         if (hasInactiveIssue) return ThemeStudioDraftSaveResult.SavedWithSourceIssue
 
         // 先完成原文写入。只等待点击保存时那一稿的编辑器检查，保存本身不发起解析。
         val diagnostic = knownIssue ?: check?.await()
-        return if (diagnostic?.file == file) ThemeStudioDraftSaveResult.SavedWithSourceIssue
+        return if (diagnostic != null && (repairing || diagnostic.file == file)) ThemeStudioDraftSaveResult.SavedWithSourceIssue
         else ThemeStudioDraftSaveResult.Saved
     }
 

@@ -53,6 +53,18 @@ internal object StudioDraftAccess {
         val revision = version(file)
         revision to if (revision == "absent") null else ThemeStudioDraftStore.read(file)
     }
+    suspend fun loadDocument(file: File): Pair<String, StudioDocument?> = locked(file) {
+        val revision = version(file)
+        if (revision == "absent") revision to null
+        else LocalThemeUpgrade.draft(file, revision, ThemeStudioDraftStore.readDocument(file))
+    }
+
+    suspend fun saveDocument(file: File, expected: String, document: StudioDocument): String =
+        writeVerified(file, expected, { temporary ->
+            ThemeStudioDraftStore.writeDocument(temporary, document)
+            document.sameContent(ThemeStudioDraftStore.readDocument(temporary))
+        }) { replace -> replace() }
+
     // 手动保存仅核对文件版本；不能为未使用的默认参数初始化在线编辑器。
     suspend fun save(file: File, expected: String, draft: ThemeStudioDraft): String =
         write(file, expected, draft) { replace -> replace() }
@@ -62,15 +74,18 @@ internal object StudioDraftAccess {
         write(file, expected, draft) { replace -> editors.publish(key, replace) }
 
     private suspend fun write(file: File, expected: String, draft: ThemeStudioDraft,
+        commit: suspend (() -> Unit) -> Unit): String = writeVerified(file, expected, { temporary ->
+            ThemeStudioDraftStore.write(temporary, draft)
+            val copy = ThemeStudioDraftStore.read(temporary)
+            copy.sources == draft.sources && copy.sourceFile == draft.sourceFile && draft.bundle.sameContent(copy.bundle)
+        }, commit)
+
+    private suspend fun writeVerified(file: File, expected: String, prepare: (File) -> Boolean,
         commit: suspend (() -> Unit) -> Unit): String = locked(file) {
         compare(file, expected)
         val temporary = File.createTempFile("candidate-", ".zip", requireNotNull(file.parentFile))
         try {
-            ThemeStudioDraftStore.write(temporary, draft)
-            val copy = ThemeStudioDraftStore.read(temporary)
-            if (copy.sources != draft.sources || copy.sourceFile != draft.sourceFile || !draft.bundle.sameContent(copy.bundle)) {
-                reject("VERIFY_FAILED", "Draft failed readback")
-            }
+            if (!prepare(temporary)) reject("VERIFY_FAILED", "Draft failed readback")
             val revision = version(temporary)
             commit {
                 Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

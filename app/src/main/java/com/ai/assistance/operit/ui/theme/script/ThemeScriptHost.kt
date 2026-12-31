@@ -1,20 +1,17 @@
 package com.ai.assistance.operit.ui.theme.script
 
+import com.ai.assistance.operit.data.theme.studio.LocalThemeUpgrade
 import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
 import com.ai.assistance.operit.core.theme.studio.ThemeScriptResolver
 import com.ai.assistance.operit.data.preferences.scriptSettings
 import com.ai.assistance.operit.ui.theme.script.text.LocalThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.text.resolved
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,11 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContext
 import com.ai.assistance.operit.data.theme.script.ThemeScriptViewport
@@ -36,7 +29,6 @@ import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.ThemePreferenceValues
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundle
 import com.ai.assistance.operit.data.resources.theme.ThemeScriptBundleStore
-import com.ai.assistance.operit.ui.theme.LocalIsolatedThemeCapture
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
@@ -135,19 +127,7 @@ fun ThemeScriptHost(
         LocalTextStyle provides (if (textColor == null) LocalTextStyle.current else LocalTextStyle.current.copy(color = textColor)),
     ) {
         MaterialTheme(colorScheme = activeColors, typography = typography) {
-        Box {
-            content()
-            val failure = state as? ThemeScriptState.Failed
-            if (failure != null && !LocalIsolatedThemeCapture.current) {
-                Text(
-                    stringResource(R.string.theme_script_error, failure.message),
-                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(8.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 3,
-                )
-            }
-        }
+            Box { content() }
         }
     }
 }
@@ -183,7 +163,7 @@ private class ScriptPreparation {
     @Synchronized
     fun load(filesDir: File, previewRoot: File, reference: String): PreparedScript {
         loaded?.let { return it }
-        val file = ThemeScriptBundleStore.fileForReference(filesDir, reference, previewRoot)
+        val file = LocalThemeUpgrade.appliedFile(filesDir, reference, previewRoot)
         val bundle = ThemeScriptBundleStore.read(file)
         return PreparedScript(bundle, ThemeScriptAssets.prepare(bundle, File(previewRoot.parentFile, "theme-fonts"))).also { loaded = it }
     }
