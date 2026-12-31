@@ -8,8 +8,8 @@ import com.ai.assistance.operit.ui.theme.script.*
 
 @Composable
 internal fun themeTextTarget(style: TextStyle, target: String?): List<ThemeAppearanceText> {
-    val appearance = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.appearance ?: return emptyList()
-    if (appearance.textStyles.isEmpty()) return emptyList()
+    val targets = LocalThemeScriptState.targets ?: return emptyList()
+    if (!targets.hasTextStyles) return emptyList()
     val t = MaterialTheme.typography
     val role = when (style) {
         t.displayLarge -> "displayLarge"
@@ -29,12 +29,13 @@ internal fun themeTextTarget(style: TextStyle, target: String?): List<ThemeAppea
         t.labelSmall -> "labelSmall"
         else -> null
     }
-    return listOfNotNull(role?.let(appearance.textStyles::get), target?.let(appearance.textStyles::get))
+    return listOfNotNull(role?.let(targets::textStyle), target?.let(targets::textStyle))
 }
 
 @Composable
 internal fun applyTextTargets(style: TextStyle, targets: List<ThemeAppearanceText>): TextStyle {
-    val images = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.images.orEmpty()
+    if (targets.isEmpty()) return style
+    val images = if (targets.any { it.family?.startsWith("asset:") == true }) LocalThemeScriptState.targets?.fonts.orEmpty() else emptyMap()
     return targets.fold(style) { current, text -> applyThemeText(current, text, images) }
 }
 

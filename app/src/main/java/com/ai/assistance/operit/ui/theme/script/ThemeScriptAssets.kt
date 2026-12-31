@@ -32,13 +32,18 @@ internal object ThemeScriptAssets {
         fontDirectory: File? = null,
         previous: ThemeScriptBundle? = null,
         images: Map<String, ThemeScriptImage> = emptyMap(),
+        requested: Set<String> = bundle.manifest.assets.keys,
     ): Map<String, ThemeScriptImage> {
+        if (requested.isEmpty()) return emptyMap()
+        val paths = requested.associateWith { bundle.manifest.assets.getValue(it) }
         // 连续编辑与撤销保留已解码对象，导入新素材不重复分配整套位图。
         val cached = if (previous == null) emptyMap() else previous.manifest.assets.mapNotNull { (id, path) ->
             images[id]?.let { path to (previous.assets.getValue(path) to it) }
         }.toMap()
         var bitmapPixels = 0L
-        val decoded = bundle.assets.mapValues { (path, bytes) ->
+        // 整包大小、格式和像素上限已由资源仓库校验；这里只解码此次外观引用的唯一路径。
+        val decoded = paths.values.toSet().associateWith { path ->
+            val bytes = bundle.assets.getValue(path)
             val former = cached[path]
             val image = if (former != null && former.first.contentEquals(bytes)) former.second else when (ThemeAssetFormats.extension(path)) {
                 "ttf", "otf" -> {
@@ -77,7 +82,7 @@ internal object ThemeScriptAssets {
             }
             image
         }
-        return bundle.manifest.assets.mapValues { (_, path) -> decoded.getValue(path) }
+        return paths.mapValues { (_, path) -> decoded.getValue(path) }
     }
 
     fun validateAppearance(appearance: ThemeScriptAppearance, images: Map<String, ThemeScriptImage>, prefix: List<String> = emptyList()) {
