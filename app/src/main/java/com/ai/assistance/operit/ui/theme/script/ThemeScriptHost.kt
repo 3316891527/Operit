@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import com.ai.assistance.operit.data.theme.script.ThemeScriptAppearance
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContext
@@ -34,7 +35,9 @@ import com.ai.assistance.operit.util.logging.AppLogger
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 internal sealed interface ThemeScriptState {
@@ -66,52 +69,74 @@ fun ThemeScriptHost(
     viewport: ThemeScriptViewport,
     content: @Composable () -> Unit,
 ) {
+    ThemeScriptSession(snapshot, draft, remember(viewport) { { viewport } }, content)
+}
+
+@Composable
+internal fun ThemeScriptSession(
+    snapshot: ThemePreferenceSnapshot,
+    draft: ThemeScriptBundle?,
+    readViewport: () -> ThemeScriptViewport,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val dark = if (snapshot.useSystemTheme) isSystemInDarkTheme() else snapshot.themeMode == "dark"
-    // 合成场景隐藏外部媒体，脚本仍按目标设置求值，与 resolve 使用相同的只读输入。
-    val scriptValues = LocalCaptureScriptValues.current ?: snapshot.values
-    val input = remember(scriptValues, colors, dark, viewport) { themeScriptContext(scriptValues, colors, dark, viewport) }
     val uri = snapshot.values.string(ThemePreferenceValues.SCRIPT_URI_KEY)
     val preview = draft != null
-    val prepared = remember(uri, preview) { ScriptPreparation() }
     // 展示状态属于宿主会话；视口或草稿变化只提交新外观，不能移除正在编辑的输入节点。
     var state by remember(uri, preview) {
         mutableStateOf<ThemeScriptState>(if (uri == null && draft == null) ThemeScriptState.Disabled else ThemeScriptState.Loading)
     }
-    val captureTime = LocalCaptureGifTime.current
-    LaunchedEffect(uri, input, draft, captureTime) {
-        if (uri == null && draft == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(75)
-        try {
-            val loaded = withContext(Dispatchers.IO) {
-                if (draft == null) prepared.load(context.filesDir, File(context.cacheDir, "theme-transfer"), requireNotNull(uri))
-                else {
-                    ThemeScriptBundleStore.validate(draft)
-                    prepared.loadDraft(draft, File(context.cacheDir, "theme-fonts"))
+    // 禁用脚本时不订阅视口、不创建设置快照和求值任务。下方内容始终留在同一组合位置。
+    if (uri != null || draft != null) {
+        val scriptValues = LocalCaptureScriptValues.current ?: snapshot.values
+        val settings = remember(scriptValues) { scriptValues.scriptSettings() }
+        val prepared = remember(uri, preview) { ScriptPreparation() }
+        val captureTime = LocalCaptureGifTime.current
+        LaunchedEffect(uri, settings, colors, dark, draft, captureTime, readViewport) {
+            var colorTokens: Map<String, String>? = null
+            snapshotFlow(readViewport).collectLatest { viewport ->
+                // 继续使用真实安全区，尺寸再变化时立即取消过期求值，仅处理稳定的视口。
+                kotlinx.coroutines.delay(75)
+                try {
+                    val loaded = withContext(Dispatchers.IO) {
+                        if (draft == null) prepared.load(context.filesDir, File(context.cacheDir, "theme-transfer"), requireNotNull(uri))
+                        else {
+                            ThemeScriptBundleStore.validate(draft)
+                            prepared.loadDraft(draft, File(context.cacheDir, "theme-fonts"))
+                        }
+                    }
+                    if (captureTime != null) withContext(Dispatchers.Default) {
+                        loaded.images.values.filterIsInstance<ThemeGif>().distinct().forEach { it.freezeAt(captureTime) }
+                    }
+                    val base = loaded.bundle.manifest.appearance
+                    // 单个会话中只有视口变化时，无须反复格式化整张色表。
+                    val tokens = colorTokens ?: themeColorTokens(applyThemePalette(colors, base.palette, dark)).also { colorTokens = it }
+                    val input = ThemeScriptContext(
+                        mode = if (dark) "dark" else "light",
+                        appearance = base,
+                        colors = tokens,
+                        settings = settings,
+                        viewport = viewport,
+                    )
+                    val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input)
+                    ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
+                    // 把路径解析留在后台线程，长路径不会在滚动或切换状态时重新创建。
+                    val ready = withContext(Dispatchers.Default) {
+                        ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    state = ready
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    AppLogger.e("ThemeScript", "主题脚本求值失败", error)
+                    state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
+                        (error as? com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure)?.diagnostic)
                 }
             }
-            if (captureTime != null) withContext(Dispatchers.Default) {
-                loaded.images.values.filterIsInstance<ThemeGif>().distinct().forEach { it.freezeAt(captureTime) }
-            }
-            val base = loaded.bundle.manifest.appearance
-            val evaluated = ThemeScriptResolver.resolve(loaded.bundle, input.copy(
-                appearance = base,
-                colors = themeColorTokens(applyThemePalette(colors, base.palette, dark)),
-            ))
-            ThemeScriptAssets.validateAppearance(evaluated.appearance, loaded.images)
-            // 把路径解析留在后台线程，长路径不会在滚动或切换状态时重新创建。
-            val ready = withContext(Dispatchers.Default) {
-                ThemeScriptState.Ready(evaluated.appearance, loaded.images, evaluated.textDecorators, evaluated.adornments)
-            }
-            ensureActive()
-            state = ready
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            AppLogger.e("ThemeScript", "主题脚本求值失败", error)
-            state = ThemeScriptState.Failed(themeResourceErrorMessage(error).take(4096),
-                (error as? com.ai.assistance.operit.core.theme.studio.ThemeScriptFailure)?.diagnostic)
         }
     }
     val ready = state as? ThemeScriptState.Ready

@@ -118,4 +118,57 @@ class ThemeScriptViewportLayoutAndroidTest {
         compose.waitUntil(10000) { (observed.get() as? ThemeScriptState.Ready)?.appearance?.surfaces?.get("input")?.placeholder?.startsWith("260:") == true }
         assertNotEquals(token, (observed.get() as ThemeScriptState.Ready).appearance.surfaces.getValue("input").placeholder)
     }
+
+    @Test fun disabledSessionNeverReadsInsetsAndDraftTracksOnlyTheActiveViewport() {
+        val snapshot = ThemePreferenceSnapshot(source = "ime-test", values = ThemePreferenceValues.defaultVisual())
+        val draft = mutableStateOf<ThemeScriptBundle?>(null)
+        val height = mutableIntStateOf(640)
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val identity = AtomicReference<Any>()
+        val observed = AtomicReference<ThemeScriptState>()
+        val readViewport = {
+            reads.incrementAndGet()
+            ThemeScriptViewport.fromPixels(360, height.intValue, 1f, 1f)
+        }
+        compose.setContent {
+            MaterialTheme {
+                ThemeScriptSession(snapshot, draft.value, readViewport) {
+                    val token = remember { Any() }
+                    val state = LocalThemeScriptState.current
+                    SideEffect { identity.set(token); observed.set(state) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val first = requireNotNull(identity.get())
+        fun resize(next: Int) {
+            compose.runOnIdle { height.intValue = next }
+            compose.waitForIdle()
+        }
+        fun waitForHeight(expected: Int) = compose.waitUntil(10000) {
+            (observed.get() as? ThemeScriptState.Ready)?.appearance?.surfaces?.get("input")?.placeholder == expected.toString()
+        }
+        resize(500)
+        resize(400)
+        assertSame(ThemeScriptState.Disabled, observed.get())
+        assertEquals(0, reads.get())
+        val project = ThemeScriptBundle(ThemeScriptManifest(1, "assets/main.js"), """
+            module.exports={apiVersion:1,render(context){return {apiVersion:1,surfaces:{input:{
+              placeholder:String(context.viewport.heightDp)
+            }}}}};
+        """.trimIndent(), emptyMap())
+        compose.runOnIdle { draft.value = project }
+        waitForHeight(400)
+        resize(540)
+        resize(640)
+        waitForHeight(640)
+        assertSame(first, identity.get())
+        compose.runOnIdle { draft.value = null }
+        compose.waitForIdle()
+        val stopped = reads.get()
+        resize(480)
+        assertEquals(stopped, reads.get())
+        assertSame(ThemeScriptState.Disabled, observed.get())
+        assertSame(first, identity.get())
+    }
 }

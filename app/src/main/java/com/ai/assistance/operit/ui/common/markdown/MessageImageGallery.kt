@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -124,7 +124,7 @@ private fun MessagePhotoDialog(sequence: PhotoSequence, chat: String?, onDismiss
     val scope = rememberCoroutineScope()
     val saving = remember { mutableStateMapOf<Int, Boolean>() }
     val saved = remember { mutableStateMapOf<Int, Boolean>() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    AppFullscreenDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             ImagePages(pager, { it.toString() }) { page, gestures ->
                 MessagePhotoPage(sequence.pages[page], chat, gestures)

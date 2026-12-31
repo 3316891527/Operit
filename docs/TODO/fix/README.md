@@ -1,5 +1,7 @@
 # 缺陷、崩溃与性能修复
 
+- [键盘动画性能和应用内帧率显示](chat-ime-frame-monitor/index.md)
+
 - [主题工作室源码与选区修复](theme-source-and-selection/index.md)
 
 - [印尼语资源加载](indonesian-resources/index.md)

@@ -3,8 +3,8 @@ package com.ai.assistance.operit.ui.theme
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.voice.VoiceRecordingOverlayHost
 import com.ai.assistance.operit.ui.theme.script.themeScriptDecoration
 
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptHost
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptViewportBox
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptSession
+import com.ai.assistance.operit.ui.theme.script.ThemeScriptViewportSource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import com.ai.assistance.operit.ui.theme.script.ThemeSystemStatusBarLayout
@@ -249,8 +249,8 @@ fun OperitTheme(content: @Composable () -> Unit) {
 
     // 应用主题和自定义背景
     MaterialTheme(colorScheme = colorScheme, typography = customTypography) {
-    ThemeScriptViewportBox(Modifier.fillMaxSize(), insets = WindowInsets.safeDrawing) { viewport ->
-    ThemeScriptHost(snapshot = themeSnapshot, viewport = viewport) {
+    ThemeScriptViewportSource(Modifier.fillMaxSize(), insets = WindowInsets.safeDrawing) { readViewport ->
+    ThemeScriptSession(snapshot = themeSnapshot, draft = null, readViewport = readViewport) {
     val renderedColors = MaterialTheme.colorScheme
     val renderedTypography = MaterialTheme.typography
     ThemeRevealHost(darkTheme = darkTheme) {

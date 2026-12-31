@@ -16,15 +16,29 @@ internal fun ThemeScriptViewportBox(
     insets: WindowInsets = WindowInsets(0, 0, 0, 0),
     content: @Composable (ThemeScriptViewport) -> Unit,
 ) {
+    ThemeScriptViewportSource(modifier, insets) { readViewport -> content(readViewport()) }
+}
+
+/** 主窗口在脚本的快照流中读取安全区，不让 IME 的中间高度使整个主题根重组。 */
+@Composable
+internal fun ThemeScriptViewportSource(
+    modifier: Modifier,
+    insets: WindowInsets,
+    content: @Composable (() -> ThemeScriptViewport) -> Unit,
+) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     BoxWithConstraints(modifier, propagateMinConstraints = true) {
         require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) { "Theme viewport requires a bounded host container" }
-        val width = (constraints.maxWidth - insets.getLeft(density, direction) - insets.getRight(density, direction)).coerceAtLeast(0)
-        val height = (constraints.maxHeight - insets.getTop(density) - insets.getBottom(density)).coerceAtLeast(0)
-        val viewport = remember(width, height, density.density, density.fontScale) {
-            ThemeScriptViewport.fromPixels(width, height, density.density, density.fontScale)
+        val hostWidth = constraints.maxWidth
+        val hostHeight = constraints.maxHeight
+        val readViewport = remember(hostWidth, hostHeight, insets, density, direction) {
+            {
+                val width = (hostWidth - insets.getLeft(density, direction) - insets.getRight(density, direction)).coerceAtLeast(0)
+                val height = (hostHeight - insets.getTop(density) - insets.getBottom(density)).coerceAtLeast(0)
+                ThemeScriptViewport.fromPixels(width, height, density.density, density.fontScale)
+            }
         }
-        content(viewport)
+        content(readViewport)
     }
 }

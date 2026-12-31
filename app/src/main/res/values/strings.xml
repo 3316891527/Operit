@@ -8795,7 +8795,9 @@
     <string name="display_behavior_orientation_desc">选择横竖屏切换后的处理方式。</string>
     <string name="display_behavior_display_aids">显示辅助</string>
     <string name="display_behavior_fps">显示帧率</string>
-    <string name="display_behavior_fps_desc">在屏幕上显示实时帧率指标。</string>
+    <string name="display_behavior_fps_desc">在应用内跨页面显示根据主线程帧回调估算的帧率。</string>
+    <string name="display_behavior_frame_timings">显示帧耗时详情</string>
+    <string name="display_behavior_frame_timings_desc">显示刷新率、P95 帧耗时和超时帧数 / 采样帧数。</string>
     <string name="display_behavior_identity">软件标识</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">灵枢 AI</string>

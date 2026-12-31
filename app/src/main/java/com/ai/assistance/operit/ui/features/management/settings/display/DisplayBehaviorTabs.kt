@@ -222,6 +222,15 @@ internal fun DisplayInterfaceTab(
             R.string.display_behavior_fps,
             R.string.display_behavior_fps_desc,
         )
+        if (controller.values[DisplayToggle.FPS]) {
+            DisplayDivider()
+            DisplayToggleSetting(
+                controller,
+                DisplayToggle.FRAME_TIMINGS,
+                R.string.display_behavior_frame_timings,
+                R.string.display_behavior_frame_timings_desc,
+            )
+        }
         DisplayDivider()
         Column(Modifier.padding(horizontal = 17.dp, vertical = 15.dp)) {
             Text(

@@ -63,7 +63,6 @@ import androidx.navigation.NavController
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.ui.common.NavItem
-import com.ai.assistance.operit.ui.common.displays.FpsCounter
 import com.ai.assistance.operit.ui.main.NavigationTransitionSource
 import com.ai.assistance.operit.ui.main.TopBarTitleContent
 import com.ai.assistance.operit.ui.main.navigation.RouteEntry
@@ -86,7 +85,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -103,7 +101,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.tween
@@ -162,7 +159,8 @@ private fun ImeWakeListeningEffect(
     context: Context,
     density: androidx.compose.ui.unit.Density,
 ) {
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val ime = WindowInsets.ime
+    val imeVisible by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
 
     LaunchedEffect(context, imeVisible) {
         AIForegroundService.setWakeListeningSuspendedForIme(context, imeVisible)
@@ -188,7 +186,6 @@ fun AppContent(
         navController: NavController,
         scope: CoroutineScope,
         drawerState: androidx.compose.material3.DrawerState,
-        showFpsCounter: Boolean,
         enableNavigationAnimation: Boolean,
         navigationTransitionSource: NavigationTransitionSource,
         onScreenChange: (Screen) -> Unit,
@@ -268,7 +265,7 @@ fun AppContent(
             ?: manifestSoftInputMode
             ?: WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
 
-    SideEffect {
+    LaunchedEffect(hostActivity, effectiveSoftInputMode) {
         hostActivity?.window?.setSoftInputMode(effectiveSoftInputMode)
     }
 
@@ -703,15 +700,7 @@ fun AppContent(
                                     modifier =
                                         Modifier.fillMaxSize()
                                             .clipToBounds()
-                                            // 保留页面组合状态，但隐藏页不放置，也不参与触摸命中。
-                                            .layout { measurable, constraints ->
-                                                val placeable = measurable.measure(constraints)
-                                                layout(placeable.width, placeable.height) {
-                                                    if (isCurrentScreen || screenKey == effectivePreviousKey) {
-                                                        placeable.placeRelative(0, 0)
-                                                    }
-                                                }
-                                            }
+                                            .retainedPageLayout(isCurrentScreen || screenKey == effectivePreviousKey)
                                             .then(
                                                 if (isCurrentScreen) Modifier else Modifier
                                                     .clearAndSetSemantics {}
@@ -763,16 +752,6 @@ fun AppContent(
                         if (currentScreen is Screen.AiChat) {
                             MainChatControls(
                                 modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 6.dp, vertical = 4.dp).zIndex(3f)
-                            )
-                        }
-
-                        // 帧率计数器 - 放在所有屏幕之上
-                        if (showFpsCounter) {
-                            FpsCounter(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 80.dp, end = 16.dp)
-                                    .zIndex(2f)
                             )
                         }
                     }

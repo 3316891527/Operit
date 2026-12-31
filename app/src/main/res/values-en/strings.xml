@@ -8801,7 +8801,9 @@
     <string name="display_behavior_orientation_desc">Choose what happens after switching between portrait and landscape.</string>
     <string name="display_behavior_display_aids">Display aids</string>
     <string name="display_behavior_fps">Show frame rate</string>
-    <string name="display_behavior_fps_desc">Show the live frame rate on screen.</string>
+    <string name="display_behavior_fps_desc">Show the frame rate estimated from main-thread callbacks across app screens.</string>
+    <string name="display_behavior_frame_timings">Show frame timings</string>
+    <string name="display_behavior_frame_timings_desc">Show refresh rate, P95 frame time and late frames / sampled frames.</string>
     <string name="display_behavior_identity">App name</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>

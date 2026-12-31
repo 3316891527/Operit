@@ -8426,7 +8426,9 @@
     <string name="display_behavior_orientation_desc">Alege ce se întâmplă după comutarea între portret și peisaj.</string>
     <string name="display_behavior_display_aids">Ajutoare de afișare</string>
     <string name="display_behavior_fps">Afișează rata cadrelor</string>
-    <string name="display_behavior_fps_desc">Afișează pe ecran rata cadrelor în timp real.</string>
+    <string name="display_behavior_fps_desc">Afișează pe ecranele aplicației rata cadrelor estimată din apelurile de cadru ale firului principal.</string>
+    <string name="display_behavior_frame_timings">Afișează durata cadrelor</string>
+    <string name="display_behavior_frame_timings_desc">Afișează rata de reîmprospătare, durata P95 și numărul de cadre întârziate / măsurate.</string>
     <string name="display_behavior_identity">Numele aplicației</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>
