@@ -18,4 +18,6 @@ fork: https://github.com/3316891527/Operit
 
 归档和状态回归覆盖单层及嵌套草稿、冲突、备份失败、并发版本、反复打开、保存与放弃、跨文件定位及修复后恢复设计。设备用例覆盖错误弹窗和仅发送一次移动事件后的连续扩选。隔离 JVM 检查不等于 Android 构建或真机验收。
 
+`LocalThemeUpgradeTest` 在每个 JVM 用例内临时关闭系统与文件日志，结束后恢复原值。损坏备份、过期修订和无关字段错误仍通过实际迁移入口验证原件未被改写。隔离验证应使用项目的 `AppLogger`，否则无法发现 Android 日志桩异常。
+
 [2.0.0+18 更新说明](../../../../ci/distribution/updates/releases/2.0.0+18.md) · [发行流程](../../../../ci/distribution/updates/README.md)。版本码 106，增量基线 `v2.0.0+17`，不重发旧版。
