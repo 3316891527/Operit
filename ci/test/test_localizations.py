@@ -219,6 +219,21 @@ class LocalizationAttributionTest(unittest.TestCase):
         )
 
 
+class IndonesianResourceTest(unittest.TestCase):
+    def test_indonesian_uses_android_resource_qualifier_and_bcp47_tag(self) -> None:
+        # 语言标签与 Android 资源限定符不同，分文件译文也不能放回 values-id。
+        res = REPO_ROOT / "app/src/main/res"
+        tags = parse_locale_config((res / "xml/locales_config.xml").read_bytes())
+        self.assertIn("id", tags)
+        self.assertNotIn("in", tags)
+        self.assertTrue((res / "values-in/strings.xml").is_file())
+        misplaced = [
+            path.name for path in res.iterdir()
+            if path.name == "values-id" or path.name.startswith("values-id-")
+        ]
+        self.assertEqual([], misplaced)
+
+
 class LocaleConfigParserTest(unittest.TestCase):
     def test_wrong_root_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "root element"):

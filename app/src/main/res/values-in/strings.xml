@@ -1914,7 +1914,7 @@
     <string name="logcat_filter_exclude_system">Exclude system logs</string>
     <string name="logcat_filter_exclude_system_desc">Drop noisy system tags such as WebView and OkHttp</string>
     <string name="logcat_filter_error_context">Error context only</string>
-    <string name="logcat_filter_error_context_desc">Keep the last error and the 10% of records above it</string>
+    <string name="logcat_filter_error_context_desc">Simpan kesalahan terakhir beserta catatan log sebelumnya sebanyak 10%.</string>
     <string name="logcat_filter_hide_sensitive">Hide sensitive content</string>
     <string name="logcat_filter_hide_sensitive_desc">Redact prompts and request-body dumps</string>
     <string name="logcat_filter_strip_timestamp">Omit timestamps</string>
@@ -7519,7 +7519,7 @@
     <string name="glass_highlight">Sorotan tepi</string>
     <string name="glass_shadow">Radius bayangan</string>
     <string name="glass_opacity">Opasitas permukaan</string>
-    <string name="glass_opacity_description" formatted="false">Warna tembus cahaya menyatu dengan latar belakang. Atur opasitas ke 100% untuk mempertahankan warna permukaan yang dipilih.</string>
+    <string name="glass_opacity_description" formatted="false">Warna tembus cahaya menyatu dengan latar belakang. Untuk mempertahankan warna permukaan yang dipilih, atur opasitas ke 100%.</string>
     <string name="glass_reset_parameters">Reset parameter kaca</string>
     <string name="glass_conversation_list">Kaca buram pada daftar percakapan</string>
     <string name="glass_settings_cards">Kaca buram pada grup dan kartu pengaturan</string>

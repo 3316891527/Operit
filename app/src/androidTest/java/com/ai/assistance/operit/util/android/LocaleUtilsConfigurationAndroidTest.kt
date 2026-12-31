@@ -43,6 +43,19 @@ class LocaleUtilsConfigurationAndroidTest {
         )
     }
 
+    @Test fun indonesianOverride_loadsSettingsAndSeparateResourceFiles() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        for (code in listOf("id", "id-ID", "in")) {
+            val locale = LocaleUtils.getLocaleForLanguageCode(code, context)
+            val localized = context.createConfigurationContext(
+                LocaleUtils.createLocaleOverrideConfiguration(locale)
+            )
+            assertEquals(code, "Pengaturan", localized.getString(R.string.settings_title))
+            assertEquals(code, "Pengaturan Bahasa", localized.getString(R.string.language_settings))
+            assertEquals(code, "Warna teks", localized.getString(R.string.studio_text_color))
+        }
+    }
+
     @Test fun japaneseOverride_usesEnglishAfterJapanese() {
         val override = LocaleUtils.createLocaleOverrideConfiguration(Locale.JAPANESE)
 

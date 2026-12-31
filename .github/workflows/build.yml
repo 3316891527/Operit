@@ -319,12 +319,18 @@ jobs:
             *) echo "Unsupported workflow event: $EVENT_NAME" >&2; exit 2 ;;
           esac
           chmod +x ./gradlew
-          ./gradlew "$gradle_task" --stacktrace --no-daemon
+          case "$gradle_task" in
+            :app:verifyCiPreviewRelease|:app:bundleRelease)
+              bash ci/distribution/run_release_gradle.sh "$gradle_task" ;;
+            *) ./gradlew "$gradle_task" --stacktrace --no-daemon ;;
+          esac
 
       # 正式发布前先通过同份源码的回归与仪器测试编译，避免紧急包绕过验证。
       - name: Verify release regressions
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        run: ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:compileDebugAndroidTestJavaWithJavac --stacktrace --no-daemon
+        run: |
+          bash ci/distribution/run_release_gradle.sh \
+            :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:compileDebugAndroidTestJavaWithJavac
 
       - name: Verify packaged terminal command
         if: github.event_name == 'push' || inputs.gradle_task != ':app:bundleRelease'
