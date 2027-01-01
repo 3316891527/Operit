@@ -70,7 +70,7 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.ui.common.displays.RainbowBorderOverlay
-import com.ai.assistance.operit.ui.common.oktoast.OKToast
+import com.ai.assistance.operit.ui.common.oktoast.OKToast.registerWindow
 import com.ai.assistance.operit.ui.floating.FloatingChatWindow
 import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.ui.floating.FloatingWindowTheme
@@ -106,7 +106,7 @@ class FloatingWindowManager(
     private val TAG = "FloatingWindowManager"
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var composeView: ComposeView? = null
-    private val toastHost = FloatingToastHost { OKToast.registerWindow(checkNotNull(composeView)) }
+    private val toastHost = FloatingToastHost { registerWindow(checkNotNull(composeView)) }
     private val toastLayoutListener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
         syncToastHost(view)
     }
