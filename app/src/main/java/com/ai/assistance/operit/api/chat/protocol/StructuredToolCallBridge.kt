@@ -15,6 +15,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object StructuredToolCallBridge {
+    private const val PLAIN_TOOL_RESULT = "operit.plainToolResult"
+
+    /** 工具结果在文本工具模式也使用 user 角色，但其中的文件正文不属于用户的附件说明。 */
+    fun carriesUserAttachments(turn: PromptTurn): Boolean =
+        (turn.kind == PromptTurnKind.USER || turn.kind == PromptTurnKind.SUMMARY) &&
+            turn.metadata[PLAIN_TOOL_RESULT] != true
+
     private const val PACKAGE_PROXY_TOOL_NAME = "package_proxy"
     private const val CLI_PROXY_TOOL_NAME = "proxy"
     private const val PROXY_TARGET_TOOL_NAME_PARAM = "tool_name"
@@ -202,7 +209,9 @@ internal object StructuredToolCallBridge {
                                 if (useToolCall) PromptTurnKind.TOOL_RESULT else PromptTurnKind.USER
                         },
                     content = currentContent.toString().trim(),
-                    metadata = currentMetadata
+                    metadata = if (!useToolCall && blockType == ProviderHistoryBlockType.TOOL_RESULT) {
+                        currentMetadata + (PLAIN_TOOL_RESULT to true)
+                    } else currentMetadata
                 )
             )
             currentBlockType = null

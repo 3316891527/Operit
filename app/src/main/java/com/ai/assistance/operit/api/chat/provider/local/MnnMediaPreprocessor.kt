@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.provider.local
 
 import android.content.Context
+import com.ai.assistance.operit.R
 import android.util.Base64
 import com.ai.assistance.operit.core.chat.media.MediaLinkParser
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -131,7 +132,8 @@ internal class MnnMediaPreprocessor(
 
     fun preprocessMultimodalText(
         raw: String,
-        modelDir: String
+        modelDir: String,
+        userAttachments: Boolean,
     ): MultimodalPreprocessResult {
         if (raw.isBlank()) return MultimodalPreprocessResult(raw, emptyList())
 
@@ -165,17 +167,14 @@ internal class MnnMediaPreprocessor(
             return file.absolutePath to data.mimeType
         }
 
-        var text = raw
-
-        text = MediaLinkParser.replaceImageLinks(text) { id ->
-            if (!allowVision) {
-                ""
-            } else {
-                val path = imagePathFor(id)
-                if (path == null) "" else "<img>$path</img>"
+        val notice = if (allowVision && userAttachments && raw.contains("<attachment ")) {
+            context.getString(R.string.ai_message_image_attached_multimodal_notice)
+        } else null
+        var text = if (MediaLinkParser.hasImageLinks(raw)) {
+            MediaLinkParser.renderImageInput(raw, notice) { id ->
+                if (allowVision) imagePathFor(id)?.let { "<img>$it</img>" } else null
             }
-        }
-
+        } else raw
         text = MediaLinkParser.replaceMediaLinks(text) { type, id ->
             if (type == "audio") {
                 if (!allowAudio) return@replaceMediaLinks ""

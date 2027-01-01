@@ -7,20 +7,17 @@ import org.json.JSONObject
 /**
  * 构建包含文本和图片的parts数组
  */
-internal fun buildPartsArray(text: String): JSONArray {
+internal fun buildPartsArray(text: String, imageNotice: (() -> String)? = null): JSONArray {
     val partsArray = JSONArray()
 
     val hasImages = MediaLinkParser.hasImageLinks(text)
     val hasMedia = MediaLinkParser.hasMediaLinks(text)
 
     if (hasImages || hasMedia) {
-        val imageLinks = if (hasImages) MediaLinkParser.extractImageLinks(text) else emptyList()
+        val imageInput = if (hasImages) MediaLinkParser.imageInput(text, imageNotice) else null
         val mediaLinks = if (hasMedia) MediaLinkParser.extractMediaLinks(text) else emptyList()
 
-        var textWithoutLinks = text
-        if (hasImages) {
-            textWithoutLinks = MediaLinkParser.removeImageLinks(textWithoutLinks)
-        }
+        var textWithoutLinks = imageInput?.text ?: text
         if (hasMedia) {
             textWithoutLinks = MediaLinkParser.removeMediaLinks(textWithoutLinks)
         }
@@ -37,7 +34,7 @@ internal fun buildPartsArray(text: String): JSONArray {
         }
 
         // 添加图片
-        imageLinks.forEach { link ->
+        imageInput?.images?.forEach { link ->
             partsArray.put(JSONObject().apply {
                 put("inline_data", JSONObject().apply {
                     put("mime_type", link.mimeType)

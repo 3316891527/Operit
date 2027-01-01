@@ -32,6 +32,8 @@ import com.ai.assistance.operit.core.tools.MemoryQueryResultData
 import com.ai.assistance.operit.core.tools.packTool.runtime.PackageManager
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
+import com.ai.assistance.operit.core.chat.attachment.ChatAttachmentCatalog
+import com.ai.assistance.operit.util.files.OperitPaths
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.config.model.ConversationSummaryConfig
 import com.ai.assistance.operit.core.chat.message.ChatMessageTimestampAllocator
@@ -299,7 +301,10 @@ object AIMessageManager {
                         mediaAttachmentMarkup(attachment)
                     }
                 } else {
-                    // 非图片或未启用直接图片处理，使用普通附件格式
+                    // 登记实际选取的普通附件。持久化、预览与其他协议仍使用原标签。
+                    if (attachment.content.isEmpty()) {
+                        ChatAttachmentCatalog.shared.register(chatId, OperitPaths.cleanOnExitDir(), attachment)
+                    }
                     mediaAttachmentMarkup(attachment)
                 }
             }

@@ -354,7 +354,7 @@ internal class OpenAIMessageSerializer(
                                     messagesArray.put(
                                         JSONObject().apply {
                                             put("role", "user")
-                                            put("content", media.buildContentField(context, textContent))
+                                            put("content", media.buildContentField(context, textContent, userAttachments = false))
                                         }
                                     )
                                 }
@@ -364,7 +364,7 @@ internal class OpenAIMessageSerializer(
                                     messagesArray.put(
                                         JSONObject().apply {
                                             put("role", "user")
-                                            put("content", media.buildContentField(context, textContent))
+                                            put("content", media.buildContentField(context, textContent, userAttachments = false))
                                         }
                                     )
                                 }
@@ -385,7 +385,10 @@ internal class OpenAIMessageSerializer(
                     } else {
                         content
                     }
-                    historyMessage.put("content", media.buildContentField(context, effectiveContent, role = role))
+                    historyMessage.put(
+                    "content",
+                    media.buildContentField(context, effectiveContent, role, StructuredToolCallBridge.carriesUserAttachments(turn))
+                )
                     messagesArray.put(historyMessage)
                     if (role == "assistant") {
                         media.appendReadableImageMessageIfNeeded(

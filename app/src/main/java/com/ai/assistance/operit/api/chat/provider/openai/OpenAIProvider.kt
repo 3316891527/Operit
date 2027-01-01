@@ -435,6 +435,9 @@ open class OpenAIProvider(
     fun buildContentField(context: Context, text: String, role: String = "user"): Any =
         media.buildContentField(context, text, role)
 
+    internal fun buildUserContentField(context: Context, text: String, turn: PromptTurn): Any =
+        media.buildContentField(context, text, userAttachments = StructuredToolCallBridge.carriesUserAttachments(turn))
+
     /**
      * 构建单张图片的内容块（OpenAI兼容格式：image_url + base64 data URL）。
      * 子类可覆写以改用其他传输方式（例如 DeepSeek Files API 的 file_id 引用）。
