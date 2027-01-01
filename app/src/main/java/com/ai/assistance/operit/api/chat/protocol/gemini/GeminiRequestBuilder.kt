@@ -68,7 +68,9 @@ internal class GeminiRequestBuilder(
             null
         }
 
-        val (contentsResult, _) = history.buildContentsAndCountTokens(chatHistory, toolsJson, preserveThinkInHistory)
+        val (contentsResult, _) = history.buildContentsAndCountTokens(chatHistory, toolsJson, preserveThinkInHistory) {
+            context.getString(R.string.ai_message_image_attached_multimodal_notice)
+        }
         val (contentsArray, systemInstruction) = contentsResult
 
         // 过滤后必须保留至少一条有效消息；全空请求直接说明原因，不发送并重复重试。

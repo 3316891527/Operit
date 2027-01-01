@@ -134,7 +134,12 @@ internal class OpenAIMediaEncoder(
      * @param role API消息角色；user/summary允许注入多媒体内容，Responses的tool输出可携带结构化图片
      * @return 纯文本字符串或包含图片和文本的JSONArray
      */
-    fun buildContentField(context: Context, text: String, role: String = "user"): Any {
+    fun buildContentField(
+        context: Context,
+        text: String,
+        role: String = "user",
+        userAttachments: Boolean = true,
+    ): Any {
         val contentText = inputContentText(text)
         val allowUserRichContent = canCarryUserRichContent(role)
         val allowResponsesToolImages = canCarryResponsesToolImages(role)
@@ -142,7 +147,13 @@ internal class OpenAIMediaEncoder(
         val hasMedia = MediaLinkParser.hasMediaLinks(contentText)
 
         val mediaLinks = if (hasMedia) MediaLinkParser.extractMediaLinks(contentText) else emptyList()
-        val imageLinks = if (hasImages) MediaLinkParser.extractImageLinks(contentText) else emptyList()
+        val imageInput = if (hasImages) {
+            val notice = if (supportsVision && allowUserRichContent && userAttachments) {
+                { context.getString(R.string.ai_message_image_attached_multimodal_notice) }
+            } else null
+            MediaLinkParser.imageInput(contentText, notice)
+        } else null
+        val imageLinks = imageInput?.images.orEmpty()
 
         val audioLinks = mediaLinks.filter { it.type == "audio" }
         val videoLinks = mediaLinks.filter { it.type == "video" }
@@ -154,20 +165,9 @@ internal class OpenAIMediaEncoder(
                 (supportsFiles && fileLinks.isNotEmpty())
 
         // 仅调整发往 Responses 的副本，原消息继续为预览和原件绑定提供路径。
-        var textWithoutLinks = if (useResponsesApi && allowUserRichContent && supportsVision && imageLinks.isNotEmpty()) {
-            MediaLinkParser.withoutDirectImageMetadata(
-                contentText,
-                imageLinks.mapTo(mutableSetOf()) { it.id },
-                context.getString(R.string.ai_message_image_attached_multimodal_notice),
-            )
-        } else {
-            contentText
-        }
+        var textWithoutLinks = imageInput?.text ?: contentText
         if (hasMedia) {
             textWithoutLinks = MediaLinkParser.removeMediaLinks(textWithoutLinks)
-        }
-        if (hasImages) {
-            textWithoutLinks = MediaLinkParser.removeImageLinks(textWithoutLinks)
         }
         textWithoutLinks = textWithoutLinks.trim()
 

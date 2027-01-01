@@ -2,7 +2,7 @@ package com.ai.assistance.operit.core.chat.tools
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.attachment.ChatAttachmentReferences
-import com.ai.assistance.operit.core.chat.attachment.attachmentInputField
+import com.ai.assistance.operit.core.chat.attachment.FILE_TOOLS_PACKAGE
 
 import com.ai.assistance.operit.core.agent.isActive
 import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
@@ -634,11 +634,14 @@ object ToolExecutionManager {
         val permittedInvocations = mutableListOf<IndexedValue<ToolInvocation>>()
         for ((index, original) in roleCardPermittedInvocations) {
             // 角色准入后、拦截和权限检查前解析。审批看到的路径必须与执行器实际使用的一致。
-            val invocation = if (attachmentReferences == null || attachmentInputField(original.tool.name) == null) {
+            val invocation = if (attachmentReferences == null || !AttachmentToolPaths.accepts(original.tool)) {
                 original
             } else try {
                 val resolved = withContext(Dispatchers.IO) {
-                    AttachmentToolPaths.resolve(original.tool, attachmentReferences)
+                    AttachmentToolPaths.resolve(original.tool, attachmentReferences) {
+                        packageManager.isPackageEnabled(FILE_TOOLS_PACKAGE) &&
+                            packageManager.getPackageTools(FILE_TOOLS_PACKAGE)?.isBuiltIn == true
+                    }
                 }
                 if (resolved === original.tool) original else original.copy(tool = resolved)
             } catch (e: IllegalArgumentException) {

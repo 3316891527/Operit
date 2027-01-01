@@ -153,7 +153,8 @@ internal class GeminiContentSerializer(
     fun buildContentsAndCountTokens(
             chatHistory: List<PromptTurn>,
             toolsJson: String? = null,
-            preserveThinkInHistory: Boolean = false
+            preserveThinkInHistory: Boolean = false,
+        imageNotice: (() -> String)? = null,
     ): Pair<Pair<JSONArray, JSONObject?>, Long> {
         val contentsArray = JSONArray()
         var systemInstruction: JSONObject? = null
@@ -363,7 +364,7 @@ internal class GeminiContentSerializer(
                     PromptTurnKind.SUMMARY -> {
                         val partsArray = JSONArray()
                         appendUnmatchedOpenFunctionResponses(partsArray, "user_boundary")
-                        appendParts(partsArray, buildPartsArray(contentWithoutGeminiMeta))
+                        appendParts(partsArray, buildPartsArray(contentWithoutGeminiMeta, imageNotice))
                         putContent("user", partsArray)
                     }
 
@@ -424,7 +425,8 @@ internal class GeminiContentSerializer(
                         PromptTurnKind.TOOL_CALL -> "model"
                         else -> "user"
                     }
-                putContent(geminiRole, buildPartsArray(contentWithoutGeminiMeta))
+                val notice = if (StructuredToolCallBridge.carriesUserAttachments(turn)) imageNotice else null
+                putContent(geminiRole, buildPartsArray(contentWithoutGeminiMeta, notice))
             }
         }
 

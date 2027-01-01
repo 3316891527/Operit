@@ -11,9 +11,7 @@ class DirectImageMarkupTest {
     private val pair = "$link ${mediaAttachmentMarkup(image, notice)}"
 
     private fun text(message: String, ids: Set<String> = setOf("a")): String =
-        MediaLinkParser.removeImageLinks(
-            MediaLinkParser.withoutDirectImageMetadata(message, ids, notice)
-        ).trim()
+        MediaLinkParser.renderImageInput(message, notice) { id -> if (id in ids) "" else null }.trim()
 
     @Test fun imageOnlyKeepsLocalBindingWithoutSendingMetadata() {
         assertEquals("", text(pair))
@@ -43,5 +41,14 @@ class DirectImageMarkupTest {
         assertEquals("正文 $separate", text("$link 正文 $separate"))
         val custom = mediaAttachmentMarkup(image, "附件原文")
         assertEquals(custom, text("$link $custom"))
+    }
+
+    @Test fun inPlaceImagesRequireSuccessfulDeliveryAndKeepCaptions() {
+        val input = "$link ${mediaAttachmentMarkup(image, notice + "\n说明")}"
+        val embedded = MediaLinkParser.renderImageInput(input, notice) { "<img>/cache/a</img>" }
+        assertEquals("<img>/cache/a</img> 说明", embedded)
+        assertEquals(input.removePrefix(link), MediaLinkParser.renderImageInput(input, notice) { null })
+        assertEquals(input.removePrefix(link), MediaLinkParser.renderImageInput(input, "Other") { "" })
+        assertEquals(input.removePrefix(link), MediaLinkParser.renderImageInput(input, null) { "" })
     }
 }

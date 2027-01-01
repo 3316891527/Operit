@@ -136,7 +136,8 @@ internal class ClaudeMessageSerializer(
 
     fun buildSerializedHistory(
         chatHistory: List<PromptTurn>,
-        preserveThinkInHistory: Boolean
+        preserveThinkInHistory: Boolean,
+        imageNotice: (() -> String)? = null,
     ): ClaudeSerializedHistory {
         val messagesArray = JSONArray()
         val effectiveHistory =
@@ -331,7 +332,8 @@ internal class ClaudeMessageSerializer(
                             contentArray,
                             buildContentArray(
                                 content,
-                                allowEmptyArray = contentArray.length() > 0
+                                allowEmptyArray = contentArray.length() > 0,
+                                imageNotice = imageNotice,
                             )
                         )
                         messagesArray.put(
@@ -415,7 +417,10 @@ internal class ClaudeMessageSerializer(
                         PromptTurnKind.TOOL_CALL -> "assistant"
                         else -> "user"
                     }
-                val contentArray = buildContentArray(content)
+                val contentArray = buildContentArray(
+                    content,
+                    imageNotice = if (StructuredToolCallBridge.carriesUserAttachments(turn)) imageNotice else null,
+                )
                 val messageObject = JSONObject()
                 messageObject.put("role", claudeRole)
                 messageObject.put("content", contentArray)
@@ -437,9 +442,10 @@ internal class ClaudeMessageSerializer(
     fun buildMessagesAndCountTokens(
             chatHistory: List<PromptTurn>,
             preserveThinkInHistory: Boolean,
-            tools: JSONArray? = null
+            tools: JSONArray? = null,
+            imageNotice: (() -> String)? = null,
     ): Triple<JSONArray, JSONArray?, Long> {
-        val serializedHistory = buildSerializedHistory(chatHistory, preserveThinkInHistory)
+        val serializedHistory = buildSerializedHistory(chatHistory, preserveThinkInHistory, imageNotice)
         val breakpointsApplied =
             applyStableCacheBreakpoints(
                 tools = tools,

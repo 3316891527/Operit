@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.protocol.anthropic
 
 import android.content.Context
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.chat.model.ThinkingConfigurationApplier
 import com.ai.assistance.operit.api.chat.protocol.anthropic.message.ClaudeMessageSerializer
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
@@ -74,7 +75,9 @@ internal class ClaudeRequestBuilder(
         }
 
         val (messagesArray, systemBlocks, _) =
-            history.buildMessagesAndCountTokens(chatHistory, preserveThinkInHistory, tools)
+            history.buildMessagesAndCountTokens(chatHistory, preserveThinkInHistory, tools) {
+                context.getString(R.string.ai_message_image_attached_multimodal_notice)
+            }
 
         jsonObject.put("messages", messagesArray)
 

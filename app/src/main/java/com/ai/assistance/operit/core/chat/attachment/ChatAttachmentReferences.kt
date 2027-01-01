@@ -60,11 +60,12 @@ internal class ChatAttachmentCatalog(private val limit: Int = 512) {
     }
 }
 
-/** 每次执行单独持有，首次采样和工具续聊使用同一份映射。不从全局按文件名查找。 */
+/** 每轮依据实际交付能力从原始历史生成映射。引用标识来自会话登记，不从全局按文件名查找。 */
 internal class ChatAttachmentReferences(
     private val chatId: String,
     private val hasWorkspace: Boolean,
     private val catalog: ChatAttachmentCatalog = ChatAttachmentCatalog.shared,
+    val delivery: AttachmentDelivery = AttachmentDelivery.READ,
 ) {
     private val byReference = linkedMapOf<String, ChatAttachmentCatalog.Entry>()
     private val byPath = linkedMapOf<String, String>()
@@ -87,8 +88,7 @@ internal class ChatAttachmentReferences(
             }
             val hint = if (introduced) "" else {
                 introduced = true
-                "Attachments: use the exact reference as the Android file tool path or source. " +
-                    "For shell or scripts, use copy_file to a workspace first.\n"
+                "Attachments: use each exact reference as the Android file tool path or source. ${delivery.guidance}\n"
             }
             return "\n${hint}Attachment: $ref\n"
         }
@@ -109,7 +109,9 @@ internal class ChatAttachmentReferences(
         if (byPath.isEmpty() || !text.contains("/cleanOnExit/")) return text
         return ChatMarkupRegex.toolResultTagWithAttrs.replace(text) { tag ->
             val name = ChatMarkupRegex.nameAttr.find(tag.groupValues[2])?.groupValues?.get(1)
-            if (attachmentInputField(name) == null) return@replace tag.value
+            if (attachmentInputField(name) == null &&
+                (delivery != AttachmentDelivery.FILE_PACKAGE || packagedFileInput(name) == null)
+            ) return@replace tag.value
             // 文件内容可能恰好包含同一路径。仅读取结果的首行携带来源，正文不能被替换。
             val header = tag.value.substringBefore('\n')
             var visible = header
@@ -127,5 +129,13 @@ internal class ChatAttachmentReferences(
 internal fun attachmentInputField(tool: String?): String? = when (tool) {
     "read_file", "read_file_part", "read_file_full", "file_info", "file_exists", "grep_code", "grep_context" -> "path"
     "copy_file", "unzip_files", "zip_files" -> "source"
+    else -> null
+}
+
+/** 仅识别随应用提供的增强文件工具，不能通过同名后缀匹配任意扩展。 */
+internal fun packagedFileInput(name: String?): String? = when (name) {
+    "$FILE_TOOLS_PACKAGE:file_info", "$FILE_TOOLS_PACKAGE:file_exists",
+    "$FILE_TOOLS_PACKAGE:copy_file", "$FILE_TOOLS_PACKAGE:zip_files", "$FILE_TOOLS_PACKAGE:unzip_files" ->
+        name.substringAfter(':')
     else -> null
 }
