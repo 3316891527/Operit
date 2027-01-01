@@ -367,6 +367,9 @@ class ChatHistoryDelegate(
             upToTimestampInclusive = upToTimestampInclusive,
         )
 
+    internal suspend fun loadLocatorPosition(chatId: String, firstTimestamp: Long) =
+        chatHistoryManager.loadLocatorPosition(chatId, firstTimestamp)
+
     suspend fun loadChatMessageLocatorPreviews(
         chatId: String,
         query: String = "",

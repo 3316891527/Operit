@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.chat.media
 
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.XmlEscaper
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
@@ -138,6 +139,52 @@ object MediaLinkParser {
                 ))
             }
         }
+    }
+
+    internal data class ImageInput(val images: List<ImageLink>, val text: String)
+
+    /** 图片内容和附文来自同一次解析。没有原生图片交付能力或不是用户输入时，不消费附件描述。 */
+    internal fun imageInput(message: String, notice: (() -> String)?): ImageInput {
+        val images = extractImageLinks(message).filter { it.base64Data.isNotBlank() }
+        if (notice == null || images.isEmpty() || !message.contains("<attachment ")) {
+            return ImageInput(images, removeImageLinks(message))
+        }
+        val sent = images.mapTo(hashSetOf()) { it.id }
+        val text = renderImageInput(message, notice()) { id -> if (id in sent) "" else null }
+        return ImageInput(images, text)
+    }
+
+    /** 返回空串表示图片已单独编码，非空表示就地嵌入；返回 null 时仅按原规则移除链接，保留文件信息。 */
+    internal fun renderImageInput(
+        message: String,
+        notice: String?,
+        render: (String) -> String?,
+    ): String = buildString {
+        var cursor = 0
+        for (link in matchesForType(message, "image")) {
+            if (link.range.first < cursor) continue
+            append(message, cursor, link.range.first)
+            cursor = link.range.last + 1
+            val id = link.groupValues[2]
+            if (id == "error") continue
+            val embedded = render(id) ?: continue
+            append(embedded)
+            if (notice.isNullOrEmpty()) continue
+            var start = cursor
+            while (start < message.length && message[start].isWhitespace()) start++
+            val tag = ChatMarkupRegex.attachmentDataTag.matchAt(message, start) ?: continue
+            if (!tag.groupValues[3].startsWith("image/", ignoreCase = true)) continue
+            val body = tag.groupValues[5]
+            val caption = when {
+                body == notice -> ""
+                body.startsWith("$notice\n") -> body.substring(notice.length + 1)
+                else -> continue
+            }
+            if (embedded.isNotEmpty() && caption.isNotEmpty()) append(' ')
+            append(caption)
+            cursor = tag.range.last + 1
+        }
+        append(message, cursor, message.length)
     }
 
     fun removeImageLinks(message: String): String =

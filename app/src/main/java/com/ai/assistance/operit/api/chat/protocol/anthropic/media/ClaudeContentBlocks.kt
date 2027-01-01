@@ -26,40 +26,32 @@ internal object ClaudeContentBlocks {
         return if (text.isBlank()) EMPTY_MESSAGE_TEXT else text
     }
 
-    fun buildContentArray(text: String, allowEmptyArray: Boolean = false): JSONArray {
+    fun buildContentArray(
+        text: String,
+        allowEmptyArray: Boolean = false,
+        imageNotice: (() -> String)? = null,
+    ): JSONArray {
         val contentArray = JSONArray()
 
-        val textAfterMediaRemoval = if (MediaLinkParser.hasMediaLinks(text)) {
+        val imageInput = if (MediaLinkParser.hasImageLinks(text)) MediaLinkParser.imageInput(text, imageNotice) else null
+        val remaining = imageInput?.text ?: text
+        val textWithoutLinks = if (MediaLinkParser.hasMediaLinks(remaining)) {
             AppLogger.w("AIService", "检测到音视频链接，但Claude格式当前仅支持图片，多媒体链接将被移除")
-            MediaLinkParser.removeMediaLinks(text).trim()
-        } else {
-            text
-        }
-
-        // 检查是否包含图片链接
-        if (MediaLinkParser.hasImageLinks(textAfterMediaRemoval)) {
-            val imageLinks = MediaLinkParser.extractImageLinks(textAfterMediaRemoval)
-            val textWithoutLinks = MediaLinkParser.removeImageLinks(textAfterMediaRemoval).trim()
-
-            // 添加图片
-            imageLinks.forEach { link ->
-                contentArray.put(JSONObject().apply {
-                    put("type", "image")
-                    put("source", JSONObject().apply {
-                        put("type", "base64")
-                        put("media_type", link.mimeType)
-                        put("data", link.base64Data)
-                    })
+            MediaLinkParser.removeMediaLinks(remaining).trim()
+        } else if (imageInput != null) remaining.trim() else remaining
+        imageInput?.images?.forEach { link ->
+            contentArray.put(JSONObject().apply {
+                put("type", "image")
+                put("source", JSONObject().apply {
+                    put("type", "base64")
+                    put("media_type", link.mimeType)
+                    put("data", link.base64Data)
                 })
-            }
-
-            // 添加文本（如果有）
-            appendTextContentBlock(contentArray, textWithoutLinks)
-        } else {
-            // 纯文本消息
-            appendTextContentBlock(contentArray, textAfterMediaRemoval)
+            })
         }
 
+
+        appendTextContentBlock(contentArray, textWithoutLinks)
         if (!allowEmptyArray && contentArray.length() == 0) {
             AppLogger.d("AIService", "发现空的Claude消息，填充为[空消息]")
             appendTextContentBlock(contentArray, EMPTY_MESSAGE_TEXT)

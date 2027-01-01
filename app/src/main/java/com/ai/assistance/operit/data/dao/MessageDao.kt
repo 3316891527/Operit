@@ -5,7 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
+import com.ai.assistance.operit.data.model.ChatLocatorPosition
+import com.ai.assistance.operit.data.model.LocatorPreviewRow
 import com.ai.assistance.operit.data.model.ChatMessagePageMetadata
 import com.ai.assistance.operit.data.model.MessageEntity
 
@@ -89,68 +90,44 @@ interface MessageDao {
         upToTimestampInclusive: Long?,
     ): Int
 
+    /** 拖动时只按联合索引读取窗口起点和总数，不访问消息正文。 */
     @Query(
         """
-        SELECT
-            (
-                SELECT COUNT(*)
-                FROM messages AS earlier
-                WHERE earlier.chatId = messages.chatId
-                    AND earlier.timestamp < messages.timestamp
-            ) AS messageIndex,
-            timestamp AS timestamp,
-            sender AS sender,
+        SELECT (SELECT COUNT(*) FROM messages WHERE chatId = :chatId AND timestamp < :firstTimestamp) AS windowStart,
+               (SELECT COUNT(*) FROM messages WHERE chatId = :chatId) AS total
+        """
+    )
+    suspend fun getLocatorPosition(chatId: String, firstTimestamp: Long): ChatLocatorPosition
+
+    /**
+     * 一次有序扫描保留全局位置。未命中的行只占位，不将原文传出数据库。
+     * 隐藏用户消息和未命中的行不能提前用 WHERE 过滤，否则搜索序号会偏移。
+     */
+    @Query(
+        """
+        SELECT timestamp, sender, displayMode, isFavorite,
             CASE
-                WHEN sender = 'user' AND displayMode = 'HIDDEN_PLACEHOLDER' THEN ''
-                ELSE SUBSTR(searchText, 1, :previewCharCount)
+                WHEN sender = 'user' AND displayMode = 'HIDDEN_PLACEHOLDER'
+                    THEN CASE WHEN :query = '' THEN '' ELSE NULL END
+                WHEN :query = '' THEN SUBSTR(searchText, 1, :previewCharCount)
+                WHEN INSTR(LOWER(searchText), LOWER(:query)) > 0 THEN
+                    SUBSTR(searchText, MAX(1, INSTR(LOWER(searchText), LOWER(:query)) - (:previewCharCount / 2)), :previewCharCount)
+                ELSE NULL
             END AS previewContent,
             CASE
                 WHEN sender = 'user' AND displayMode = 'HIDDEN_PLACEHOLDER' THEN 0
                 ELSE LENGTH(searchText)
-            END AS contentLength,
-            displayMode AS displayMode,
-            isFavorite AS isFavorite
+            END AS contentLength
         FROM messages
         WHERE chatId = :chatId
-        ORDER BY timestamp ASC
+        ORDER BY timestamp ASC, messageId ASC
         """
     )
     suspend fun getLocatorPreviewsForChat(
         chatId: String,
-        previewCharCount: Int,
-    ): List<ChatMessageLocatorPreview>
-
-    @Query(
-        """
-        SELECT
-            (
-                SELECT COUNT(*)
-                FROM messages AS earlier
-                WHERE earlier.chatId = messages.chatId
-                    AND earlier.timestamp < messages.timestamp
-            ) AS messageIndex,
-            timestamp AS timestamp,
-            sender AS sender,
-            SUBSTR(
-                searchText,
-                MAX(1, INSTR(LOWER(searchText), LOWER(:query)) - (:previewCharCount / 2)),
-                :previewCharCount
-            ) AS previewContent,
-            LENGTH(searchText) AS contentLength,
-            displayMode AS displayMode,
-            isFavorite AS isFavorite
-        FROM messages
-        WHERE chatId = :chatId
-            AND NOT (sender = 'user' AND displayMode = 'HIDDEN_PLACEHOLDER')
-            AND INSTR(LOWER(searchText), LOWER(:query)) > 0
-        ORDER BY timestamp ASC
-        """
-    )
-    suspend fun searchLocatorPreviewsForChat(
-        chatId: String,
         query: String,
         previewCharCount: Int,
-    ): List<ChatMessageLocatorPreview>
+    ): List<LocatorPreviewRow>
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM messages WHERE chatId = :chatId AND timestamp < :beforeTimestampExclusive LIMIT 1)"

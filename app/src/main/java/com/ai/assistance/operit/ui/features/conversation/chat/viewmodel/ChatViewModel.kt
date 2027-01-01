@@ -868,6 +868,9 @@ class ChatViewModel(context: Context) : ViewModel() {
         }
     }
 
+    internal suspend fun loadLocatorPosition(chatId: String, firstTimestamp: Long) =
+        chatHistoryDelegate.loadLocatorPosition(chatId, firstTimestamp)
+
     suspend fun loadChatMessageLocatorPreviews(
         chatId: String,
         query: String = "",

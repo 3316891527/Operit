@@ -64,6 +64,10 @@ import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolInvocation
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.data.config.model.ModelConfigData
+import com.ai.assistance.operit.core.chat.attachment.AttachmentToolAccess
+import com.ai.assistance.operit.core.chat.attachment.ChatAttachmentReferences
+import com.ai.assistance.operit.core.chat.attachment.FILE_TOOLS_PACKAGE
+import com.ai.assistance.operit.core.extensions.toolpkg.ToolPkgAiProviderRegistry
 import com.ai.assistance.operit.data.config.model.ModelParameter
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.data.config.model.ConversationSummaryConfig
@@ -488,6 +492,8 @@ class EnhancedAIService private constructor(context: Context) {
         val roundManager: ConversationRoundManager = ConversationRoundManager(),
         val isConversationActive: AtomicBoolean = AtomicBoolean(true),
         val conversationHistory: MutableList<PromptTurn>,
+        val attachmentTools: AttachmentToolAccess = AttachmentToolAccess(),
+        var attachmentReferences: ChatAttachmentReferences? = null,
         // 在模型请求边界发布不可变背景，工具并行派发时不直接读取正在修改的列表。
         @Volatile var subagentHistorySnapshot: List<PromptTurn> = emptyList(),
         val eventChannel: MutableSharedStream<TextStreamEvent>,
@@ -519,6 +525,30 @@ class EnhancedAIService private constructor(context: Context) {
         var emittedLength: Int = 0,
 
     )
+
+    private data class RequestTools(
+        val native: List<ToolPrompt>? = null,
+        val directFilesAllowed: Boolean = false,
+        val filePackageAllowed: Boolean = false,
+    )
+
+    private fun attachmentReferencesFor(
+        function: FunctionType,
+        chatId: String?,
+        workspace: String?,
+        history: List<PromptTurn>,
+        tools: RequestTools,
+        access: AttachmentToolAccess,
+    ): ChatAttachmentReferences? {
+        if (function != FunctionType.CHAT || chatId.isNullOrBlank()) return null
+        if (history.none { it.kind == PromptTurnKind.USER && "<attachment " in it.content }) return null
+        val delivery = access.delivery(tools.directFilesAllowed, tools.native, history) {
+            tools.filePackageAllowed && packageManager.getPackageTools(FILE_TOOLS_PACKAGE)?.let { pkg ->
+                pkg.isBuiltIn && pkg.tools.any { it.name == "copy_file" }
+            } == true
+        } ?: return null
+        return ChatAttachmentReferences(chatId, !workspace.isNullOrBlank(), delivery = delivery)
+    }
 
     private val activeExecutionContexts = ConcurrentHashMap<Int, MessageExecutionContext>()
     private val nextExecutionContextId = AtomicInteger(0)
@@ -904,8 +934,10 @@ class EnhancedAIService private constructor(context: Context) {
                 chatModelIndexOverride = chatModelIndexOverride,
                 chatModelIdOverride = chatModelIdOverride,
             )
+        val attachmentTools = AttachmentToolAccess()
         val preparedHistory =
             prepareConversationHistory(
+                attachmentTools = attachmentTools,
                 chatHistory = chatHistory,
                 processedInput = message,
                 chatId = chatId,
@@ -939,7 +971,7 @@ class EnhancedAIService private constructor(context: Context) {
                 chatModelIndexOverride = chatModelIndexOverride,
                 chatModelIdOverride = chatModelIdOverride,
             )
-        val availableTools =
+        val requestTools =
             getAvailableToolsForFunction(
                 functionType = functionType,
                 chatId = chatId,
@@ -948,6 +980,7 @@ class EnhancedAIService private constructor(context: Context) {
                 modelConfig = modelConfig
             )
 
+        val availableTools = requestTools.native
         var finalProcessedInput = message
         var finalPreparedHistory = preparedHistory
         val beforeFinalizeContext =
@@ -1003,9 +1036,12 @@ class EnhancedAIService private constructor(context: Context) {
 
         val voiceEstimate = VoiceAudioRequest(context, multiServiceManager) { _, _ -> }
         try {
-            val estimatedHistory = requestHistory.map { turn ->
+            val formattedHistory = requestHistory.map { turn ->
                 turn.copy(content = voiceEstimate.formatForEstimate(turn.content, modelConfig.enableDirectAudioProcessing))
             }
+            val estimatedHistory = attachmentReferencesFor(
+                functionType, chatId, workspacePath, formattedHistory, requestTools, attachmentTools,
+            )?.project(formattedHistory) ?: formattedHistory
             val windowSize = estimatePreparedRequestWindow(
                 serviceForFunction = serviceForFunction,
                 preparedHistory = estimatedHistory,
@@ -1256,6 +1292,7 @@ class EnhancedAIService private constructor(context: Context) {
                                     functionType,
                                     modelSnapshot.config,
                                     memorySpaceIdOverride,
+                                    attachmentTools = execContext.attachmentTools,
                                     allowTools = !execContext.subagentReportOnly
                             )
                     val tAfterPrepareHistory = messageTimingNow()
@@ -1300,13 +1337,14 @@ class EnhancedAIService private constructor(context: Context) {
                     currentRequestCachedInputTokenCount = 0L
 
                     // 获取工具列表（如果启用Tool Call）
-                    val availableTools = if (execContext.subagentReportOnly) emptyList() else getAvailableToolsForFunction(
+                    val requestTools = if (execContext.subagentReportOnly) RequestTools(emptyList()) else getAvailableToolsForFunction(
                         functionType = functionType,
                         chatId = chatId,
                         promptFunctionType = promptFunctionType,
                         roleCardId = roleCardId,
                         modelConfig = modelSnapshot.config
                     )
+                    val availableTools = requestTools.native
                     val tAfterGetTools = messageTimingNow()
                     AppLogger.d(TAG, "sendMessage本地耗时: getAvailableToolsForFunction=${tAfterGetTools - tAfterGetService}ms")
 
@@ -1351,7 +1389,7 @@ class EnhancedAIService private constructor(context: Context) {
                         finalProcessedInput = ChatUtils.stripGeminiThoughtSignatureMeta(finalProcessedInput)
                         finalPreparedHistory = ChatUtils.stripGeminiThoughtSignatureMetaTurns(finalPreparedHistory)
                     }
-                    val requestHistory =
+                    val formattedHistory =
                         applyFinalizedCurrentUserTurn(
                             preparedHistory = finalPreparedHistory,
                             originalCurrentMessage = message,
@@ -1362,8 +1400,13 @@ class EnhancedAIService private constructor(context: Context) {
                         }.map { turn ->
                             turn.copy(content = voiceAudioRequest.format(turn.content, modelSnapshot.config.enableDirectAudioProcessing))
                         }
+                    execContext.attachmentReferences = attachmentReferencesFor(
+                        functionType, chatId, workspacePath, formattedHistory, requestTools, execContext.attachmentTools,
+                    )
+                    val requestHistory = execContext.attachmentReferences?.project(formattedHistory) ?: formattedHistory
                     execContext.conversationHistory.clear()
-                    execContext.conversationHistory.addAll(requestHistory)
+                    // 保留原始轮次，工具续聊按该轮可用入口重新生成模型输入，不反向解析已经展示的引用。
+                    execContext.conversationHistory.addAll(formattedHistory)
                     execContext.subagentHistorySnapshot = requestHistory.toList()
                     AppLogger.d(
                         TAG,
@@ -1394,9 +1437,12 @@ class EnhancedAIService private constructor(context: Context) {
                         execContext.turnInputInbox, { execContext.samplingReplayMetadata = it },
                     ) {
                         val responseStream = voiceAudioRequest.send(
-                            history = requestHistory,
+                            history = formattedHistory,
                             onNonFatalError = onNonFatalError,
-                            request = { voiceRequestHistory, attemptNotice ->
+                            request = { sourceHistory, attemptNotice ->
+                                val voiceRequestHistory = if (sourceHistory === formattedHistory) requestHistory else {
+                                    execContext.attachmentReferences?.project(sourceHistory) ?: sourceHistory
+                                }
                                 usageRequestHistory = voiceRequestHistory
                                 val usage = contextInputRequest?.startProviderCall()
 
@@ -1430,8 +1476,9 @@ class EnhancedAIService private constructor(context: Context) {
                             onHistoryResolved = { textHistory ->
                                 execContext.conversationHistory.clear()
                                 execContext.conversationHistory.addAll(textHistory)
-                                execContext.subagentHistorySnapshot = textHistory.toList()
-                                estimatePreparedRequestWindow(serviceForFunction, textHistory, availableTools, publishEstimate = true)
+                                val projected = execContext.attachmentReferences?.project(textHistory) ?: textHistory
+                                execContext.subagentHistorySnapshot = projected.toList()
+                                estimatePreparedRequestWindow(serviceForFunction, projected, availableTools, publishEstimate = true)
                             },
                         )
                         var isFirstChunk = true
@@ -2129,6 +2176,7 @@ class EnhancedAIService private constructor(context: Context) {
             val callOffset = context.toolCallCount.getAndAdd(toolInvocations.size)
             ToolExecutionManager.executeInvocations(
                 invocations = toolInvocations,
+                attachmentReferences = context.attachmentReferences?.takeUnless { it.isEmpty },
                 context = this@EnhancedAIService.context,
                 toolHandler = toolHandler,
                 packageManager = packageManager,
@@ -2292,15 +2340,9 @@ class EnhancedAIService private constructor(context: Context) {
             }
         }
 
-        val normalizedChatHistory =
-            conversationService.normalizeConversationHistoryForModel(context.conversationHistory)
+        val normalized = conversationService.normalizeConversationHistoryForModel(context.conversationHistory)
         context.conversationHistory.clear()
-        context.conversationHistory.addAll(normalizedChatHistory)
-        context.subagentHistorySnapshot = normalizedChatHistory.toList()
-
-        // Get current conversation history is now just the normalized context history
-        val currentChatHistory = context.conversationHistory
-
+        context.conversationHistory.addAll(normalized)
         // executeInvocations 已按调用顺序输出最终 XML；这里复用同一份文本，不能再次输出。
         // 单独格式化或输出分段结果会让保存的历史与当前模型请求产生不同的工具结果。
 
@@ -2329,7 +2371,7 @@ class EnhancedAIService private constructor(context: Context) {
         val serviceForFunction = modelSnapshot.service
         
         // 获取工具列表（如果启用Tool Call）- 提前获取，以便在token计算中使用
-        val availableTools = if (context.subagentReportOnly) emptyList() else getAvailableToolsForFunction(
+        val requestTools = if (context.subagentReportOnly) RequestTools(emptyList()) else getAvailableToolsForFunction(
             functionType = functionType,
             chatId = chatId,
             promptFunctionType = promptFunctionType,
@@ -2337,6 +2379,13 @@ class EnhancedAIService private constructor(context: Context) {
             modelConfig = modelSnapshot.config
         )
  
+        val availableTools = requestTools.native
+        // 工具钩子和开关允许在轮次之间变化，不能把上一轮的投影继续发给没有对应工具的请求。
+        context.attachmentReferences = attachmentReferencesFor(
+            functionType, chatId, context.workspacePath, normalized, requestTools, context.attachmentTools,
+        )
+        val currentChatHistory = context.attachmentReferences?.project(normalized) ?: normalized
+        context.subagentHistorySnapshot = currentChatHistory.toList()
         val currentTokens = estimatePreparedRequestWindow(
             serviceForFunction = serviceForFunction,
             preparedHistory = currentChatHistory,
@@ -2705,6 +2754,7 @@ class EnhancedAIService private constructor(context: Context) {
                 PromptHookRegistry::dispatchSystemPromptComposeHooks,
             dispatchToolPromptComposeHooks: (PromptHookContext) -> PromptHookContext =
                 PromptHookRegistry::dispatchToolPromptComposeHooks,
+            attachmentTools: AttachmentToolAccess,
             allowTools: Boolean = true
     ): List<PromptTurn> {
         // Check if backend image recognition service is configured (for intent-based vision)
@@ -2748,7 +2798,16 @@ class EnhancedAIService private constructor(context: Context) {
                 memorySpaceIdOverride,
                 dispatchHistoryHooks,
                 dispatchSystemPromptComposeHooks,
-                dispatchToolPromptComposeHooks,
+                { input ->
+                    val result = dispatchToolPromptComposeHooks(input)
+                    if (allowTools && !useToolCallApi && input.stage == "after_compose_tool_prompt") {
+                        val files = result.availableTools.filter {
+                            it["name"] == "read_file" || it["name"] == "copy_file" || it["name"] == "use_package"
+                        }
+                        attachmentTools.recordTextTools(deserializePromptHookToolPrompts(files))
+                    }
+                    result
+                },
                 allowTools = allowTools
         )
     }
@@ -2932,8 +2991,8 @@ class EnhancedAIService private constructor(context: Context) {
     }
 
     /**
-     * 获取可用工具列表（用于Tool Call API）
-     * 如果模型配置启用了Tool Call，返回工具列表；否则返回null
+     * 原生工具列表与文件工具准入使用同一份开关和角色配置。
+     * 文本工具模式没有原生列表，附件还需核实系统提示词中的实际声明。
      */
     private suspend fun getAvailableToolsForFunction(
         functionType: FunctionType,
@@ -2941,7 +3000,7 @@ class EnhancedAIService private constructor(context: Context) {
         promptFunctionType: PromptFunctionType? = null,
         roleCardId: String? = null,
         modelConfig: ModelConfigData
-    ): List<ToolPrompt>? {
+    ): RequestTools {
         return try {
             AppLogger.d(
                 TAG,
@@ -2960,19 +3019,23 @@ class EnhancedAIService private constructor(context: Context) {
 
             if (!enableTools) {
                 AppLogger.d(TAG, "全局设置已禁用工具，本次调用不提供任何Tool Call工具")
-                return null
+                return RequestTools()
             }
 
             // 获取对应功能类型的模型配置
             val config = modelConfig
             
-            // 检查是否启用Tool Call
-            if (!config.enableToolCall) {
-                return null
-            }
-
             val toolExposureMode = ToolExposureMode.resolve(config.apiProviderType)
-
+            // 自定义提供方自行解释原始附件，CLI 只提供代理参数，二者都不使用内置路径引用契约。
+            val directFilesAllowed = functionType == FunctionType.CHAT && !chatId.isNullOrBlank() &&
+                toolExposureMode == ToolExposureMode.FULL &&
+                roleCardToolAccess.isBuiltinToolAllowed("read_file") &&
+                ToolPkgAiProviderRegistry.get(config.apiProviderTypeId.trim()) == null
+            val filePackageAllowed = directFilesAllowed && roleCardToolAccess.isBuiltinToolAllowed("use_package") &&
+                FILE_TOOLS_PACKAGE in roleCardToolAccess.allowedPackageNames
+            if (!config.enableToolCall) {
+                return RequestTools(directFilesAllowed = directFilesAllowed, filePackageAllowed = filePackageAllowed)
+            }
             // 获取所有工具分类
             val isEnglish = !LocaleUtils.usesChineseContent(context)
 
@@ -3064,17 +3127,17 @@ class EnhancedAIService private constructor(context: Context) {
 
             if (hookedTools.isEmpty()) {
                 AppLogger.d(TAG, "根据当前工具开关，未选择任何Tool Call工具")
-                return null
+                return RequestTools()
             }
 
             AppLogger.d(
                 TAG,
                 "Tool Call已启用，提供 ${hookedTools.size} 个工具 (base=${selectedTools.size}, enableTools=$enableTools, visibleToolOverrides=${toolPromptVisibility.size}, roleCardCustomTools=${roleCardToolAccess.customEnabled})"
             )
-            hookedTools
+            RequestTools(hookedTools, directFilesAllowed, filePackageAllowed)
         } catch (e: Exception) {
             AppLogger.e(TAG, "获取工具列表失败", e)
-            null
+            RequestTools()
         }
     }
 

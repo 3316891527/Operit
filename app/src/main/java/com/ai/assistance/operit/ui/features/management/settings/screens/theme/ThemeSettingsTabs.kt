@@ -36,7 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.preferences.glass.GlassRegion
@@ -203,7 +203,7 @@ internal fun InlineThemeSettings(
             }
             val close = { panel = null }
             when (panel) {
-                Panel.PREVIEW -> Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Panel.PREVIEW -> AppFullscreenDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     ThemeReview(editor, Modifier.fillMaxSize().systemBarsPadding(), false, true, scene, close)
                 }
                 Panel.TRIAL -> PairTrial(session, close)

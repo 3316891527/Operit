@@ -7903,7 +7903,9 @@
     <string name="display_behavior_orientation_desc">Elige qué sucede tras cambiar entre vertical y horizontal.</string>
     <string name="display_behavior_display_aids">Ayudas de visualización</string>
     <string name="display_behavior_fps">Mostrar fotogramas por segundo</string>
-    <string name="display_behavior_fps_desc">Muestra en pantalla la tasa de fotogramas en tiempo real.</string>
+    <string name="display_behavior_fps_desc">Muestra en las pantallas de la aplicación los FPS estimados a partir de las llamadas de fotograma del hilo principal.</string>
+    <string name="display_behavior_frame_timings">Mostrar tiempos de fotograma</string>
+    <string name="display_behavior_frame_timings_desc">Muestra la frecuencia de actualización, el tiempo P95 y los fotogramas fuera de plazo / muestreados.</string>
     <string name="display_behavior_identity">Nombre de la aplicación</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>

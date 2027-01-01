@@ -476,7 +476,9 @@ class MNNProvider(
             val maxAllTokens = cachedModelMaxAllTokens ?: readModelMaxAllTokens(modelDir).also { cachedModelMaxAllTokens = it }
 
             val multimodalTurns = chatHistory.map { turn ->
-                val processed = media.preprocessMultimodalText(turn.content, modelDir)
+                val processed = media.preprocessMultimodalText(
+                    turn.content, modelDir, StructuredToolCallBridge.carriesUserAttachments(turn),
+                )
                 requestTempFiles.addAll(processed.tempFiles)
                 turn.copy(content = processed.text)
             }

@@ -66,6 +66,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.ChatMessageDisplayMode
+import com.ai.assistance.operit.data.model.ChatLocatorPosition
 import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
 import com.ai.assistance.operit.ui.features.conversation.chat.foundation.lazy.LazyListState as ChatLazyListState
 import com.ai.assistance.operit.util.logging.AppLogger
@@ -100,6 +101,7 @@ internal fun ChatScrollNavigator(
     minVisibleIndex: Int,
     visibleMessageCount: Int,
     loadLocatorEntries: (suspend (String, String) -> List<ChatMessageLocatorPreview>)? = null,
+    loadLocatorPosition: (suspend (String, Long) -> ChatLocatorPosition)? = null,
     onJumpToMessageTimestamp: ((Long) -> Unit)? = null,
     onJumpToMessage: (Int) -> Unit,
     onToggleFavoriteMessage: ((Long, Boolean) -> Unit)? = null,
@@ -113,7 +115,7 @@ internal fun ChatScrollNavigator(
     val currentIsDragged by rememberUpdatedState(isDragged)
     var showNavigatorChip by remember { mutableStateOf(false) }
     var userScrollSessionActive by remember { mutableStateOf(false) }
-    var showLocatorDialog by remember { mutableStateOf(false) }
+    var showLocatorDialog by remember(currentChatId) { mutableStateOf(false) }
     var currentMessageIndex by remember(chatHistory) {
         mutableStateOf(chatHistory.lastIndex.takeIf { it >= 0 })
     }
@@ -156,43 +158,6 @@ internal fun ChatScrollNavigator(
 
     val activeMessageIndex = currentMessageIndex
     val activeMessageTimestamp = activeMessageIndex?.let { chatHistory.getOrNull(it)?.timestamp }
-    var locatorEntries by remember(currentChatId) { mutableStateOf<List<ChatMessageLocatorPreview>>(emptyList()) }
-    var isLoadingLocatorEntries by remember(currentChatId) { mutableStateOf(false) }
-    var locatorLoadFailed by remember(currentChatId) { mutableStateOf(false) }
-
-    LaunchedEffect(
-        currentChatId,
-        chatHistory.size,
-        chatHistory.firstOrNull()?.timestamp,
-        chatHistory.lastOrNull()?.timestamp,
-    ) {
-        if (currentChatId.isNullOrBlank() || loadLocatorEntries == null) {
-            locatorEntries = chatHistory.map(::toLocatorPreview)
-            isLoadingLocatorEntries = false
-            locatorLoadFailed = false
-            return@LaunchedEffect
-        }
-
-        isLoadingLocatorEntries = true
-        locatorLoadFailed = false
-        try {
-            locatorEntries = loadLocatorEntries(currentChatId, "")
-            locatorLoadFailed = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "加载聊天定位预览失败", e)
-            locatorEntries = emptyList()
-            locatorLoadFailed = true
-        }
-        isLoadingLocatorEntries = false
-    }
-
-    val activeGlobalMessageIndex =
-        activeMessageTimestamp?.let { timestamp ->
-            locatorEntries.indexOfFirst { it.timestamp == timestamp }.takeIf { it >= 0 }
-        }
-
     AnimatedVisibility(
         visible = showNavigatorChip && activeMessageIndex != null,
         modifier = modifier,
@@ -210,16 +175,7 @@ internal fun ChatScrollNavigator(
                 topEnd = 10.dp,
                 bottomEnd = 10.dp,
             )
-        val progressTotalCount =
-            locatorEntries.size.takeIf { it > 0 } ?: chatHistory.size
-        val progressIndex =
-            activeGlobalMessageIndex ?: activeMessageIndex ?: 0
-        val progress =
-            if (progressTotalCount <= 1) {
-                1f
-            } else {
-                (progressIndex.toFloat() / (progressTotalCount - 1).toFloat()).coerceIn(0f, 1f)
-            }
+        val progress = navigatorProgress(currentChatId, chatHistory, activeMessageIndex, loadLocatorPosition)
 
         Row(
             modifier =
@@ -285,10 +241,8 @@ internal fun ChatScrollNavigator(
 
     if (showLocatorDialog && activeMessageTimestamp != null) {
         ChatMessageLocatorDialog(
-            locatorEntries = locatorEntries,
+            chatHistory = chatHistory,
             currentMessageTimestamp = activeMessageTimestamp,
-            isLoading = isLoadingLocatorEntries,
-            loadFailed = locatorLoadFailed,
             currentChatId = currentChatId,
             loadLocatorEntries = loadLocatorEntries,
             onDismiss = { showLocatorDialog = false },
@@ -317,6 +271,7 @@ internal fun ChatScrollNavigator(
     loadLocatorEntries: (suspend (String, String) -> List<ChatMessageLocatorPreview>)? = null,
     onRequestLatestMessages: (() -> Unit)? = null,
     onAutoScrollToBottomChange: ((Boolean) -> Unit)? = null,
+    loadLocatorPosition: (suspend (String, Long) -> ChatLocatorPosition)? = null,
     onJumpToMessageTimestamp: ((Long) -> Unit)? = null,
     onJumpToMessage: (Int) -> Unit,
     onToggleFavoriteMessage: ((Long, Boolean) -> Unit)? = null,
@@ -331,7 +286,7 @@ internal fun ChatScrollNavigator(
     val coroutineScope = rememberCoroutineScope()
     var showNavigatorChip by remember { mutableStateOf(false) }
     var userScrollSessionActive by remember { mutableStateOf(false) }
-    var showLocatorDialog by remember { mutableStateOf(false) }
+    var showLocatorDialog by remember(currentChatId) { mutableStateOf(false) }
     var currentMessageIndex by remember(chatHistory) {
         mutableStateOf(chatHistory.lastIndex.takeIf { it >= 0 })
     }
@@ -354,21 +309,16 @@ internal fun ChatScrollNavigator(
         chatHistory.firstOrNull()?.timestamp,
         chatHistory.lastOrNull()?.timestamp,
     ) {
+        // 定位器未显示时不订阅 layoutInfo。开始拖动会立即读取最新视口，无须在键盘动画中逐帧扫描。
         snapshotFlow {
-            ChatScrollNavigatorSnapshot(
-                centeredMessageIndex =
-                    resolveCenteredMessageIndex(
-                        scrollState = scrollState,
-                        itemMessageIndices = itemMessageIndices,
-                    ),
-                isScrollInProgress = scrollState.isScrollInProgress,
+            if (!userScrollSessionActive) null else ChatScrollNavigatorSnapshot(
+                centeredMessageIndex = resolveCenteredMessageIndex(scrollState, itemMessageIndices),
+                isScrollInProgress = scrollState.isScrollInProgress || currentIsDragged,
             )
         }.collectLatest { snapshot ->
+            if (snapshot == null) return@collectLatest
             snapshot.centeredMessageIndex?.let { currentMessageIndex = it }
-            if (!userScrollSessionActive) {
-                return@collectLatest
-            }
-            if (snapshot.isScrollInProgress || currentIsDragged) {
+            if (snapshot.isScrollInProgress) {
                 showNavigatorChip = true
                 return@collectLatest
             }
@@ -407,42 +357,6 @@ internal fun ChatScrollNavigator(
 
     val activeMessageIndex = currentMessageIndex
     val activeMessageTimestamp = activeMessageIndex?.let { chatHistory.getOrNull(it)?.timestamp }
-    var locatorEntries by remember(currentChatId) { mutableStateOf<List<ChatMessageLocatorPreview>>(emptyList()) }
-    var isLoadingLocatorEntries by remember(currentChatId) { mutableStateOf(false) }
-    var locatorLoadFailed by remember(currentChatId) { mutableStateOf(false) }
-
-    LaunchedEffect(
-        currentChatId,
-        chatHistory.size,
-        chatHistory.firstOrNull()?.timestamp,
-        chatHistory.lastOrNull()?.timestamp,
-    ) {
-        if (currentChatId.isNullOrBlank() || loadLocatorEntries == null) {
-            locatorEntries = chatHistory.map(::toLocatorPreview)
-            isLoadingLocatorEntries = false
-            locatorLoadFailed = false
-            return@LaunchedEffect
-        }
-
-        isLoadingLocatorEntries = true
-        locatorLoadFailed = false
-        try {
-            locatorEntries = loadLocatorEntries(currentChatId, "")
-            locatorLoadFailed = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "加载聊天定位预览失败", e)
-            locatorEntries = emptyList()
-            locatorLoadFailed = true
-        }
-        isLoadingLocatorEntries = false
-    }
-
-    val activeGlobalMessageIndex =
-        activeMessageTimestamp?.let { timestamp ->
-            locatorEntries.indexOfFirst { it.timestamp == timestamp }.takeIf { it >= 0 }
-        }
     val shouldShowNavigatorControl = activeMessageIndex != null && showNavigatorChip
 
     AnimatedVisibility(
@@ -462,16 +376,7 @@ internal fun ChatScrollNavigator(
                 topEnd = 10.dp,
                 bottomEnd = 10.dp,
             )
-        val progressTotalCount =
-            locatorEntries.size.takeIf { it > 0 } ?: chatHistory.size
-        val progressIndex =
-            activeGlobalMessageIndex ?: activeMessageIndex ?: 0
-        val progress =
-            if (progressTotalCount <= 1) {
-                1f
-            } else {
-                (progressIndex.toFloat() / (progressTotalCount - 1).toFloat()).coerceIn(0f, 1f)
-            }
+        val progress = navigatorProgress(currentChatId, chatHistory, activeMessageIndex, loadLocatorPosition)
 
         Box(modifier = Modifier.size(width = 34.dp, height = 114.dp)) {
             Row(
@@ -574,10 +479,8 @@ internal fun ChatScrollNavigator(
 
     if (showLocatorDialog && activeMessageTimestamp != null) {
         ChatMessageLocatorDialog(
-            locatorEntries = locatorEntries,
+            chatHistory = chatHistory,
             currentMessageTimestamp = activeMessageTimestamp,
-            isLoading = isLoadingLocatorEntries,
-            loadFailed = locatorLoadFailed,
             currentChatId = currentChatId,
             loadLocatorEntries = loadLocatorEntries,
             onDismiss = { showLocatorDialog = false },
@@ -595,19 +498,68 @@ internal fun ChatScrollNavigator(
     }
 }
 
+/** 仅在拖动控件显示时读取窗口偏移。同一窗口内移动不重复访问数据库。 */
+@Composable
+private fun navigatorProgress(
+    chatId: String?,
+    chatHistory: List<ChatMessage>,
+    activeIndex: Int?,
+    loadPosition: (suspend (String, Long) -> ChatLocatorPosition)?,
+): Float {
+    val first = chatHistory.first().timestamp
+    val last = chatHistory.last().timestamp
+    var position by remember(chatId, first, last, chatHistory.size, loadPosition != null) { mutableStateOf<ChatLocatorPosition?>(null) }
+    if (!chatId.isNullOrBlank() && loadPosition != null) {
+        LaunchedEffect(chatId, first, last, chatHistory.size) {
+            try {
+                position = loadPosition(chatId, first)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "加载定位窗口位置失败", e)
+            }
+        }
+    }
+    val total = position?.total ?: chatHistory.size
+    val index = (position?.windowStart ?: 0) + (activeIndex ?: 0)
+    return if (total <= 1) 1f else (index.toFloat() / (total - 1)).coerceIn(0f, 1f)
+}
+
 @Composable
 private fun ChatMessageLocatorDialog(
-    locatorEntries: List<ChatMessageLocatorPreview>,
+    chatHistory: List<ChatMessage>,
     currentMessageTimestamp: Long,
-    isLoading: Boolean,
-    loadFailed: Boolean,
     currentChatId: String?,
     loadLocatorEntries: (suspend (String, String) -> List<ChatMessageLocatorPreview>)?,
     onDismiss: () -> Unit,
     onToggleFavoriteMessage: ((Long, Boolean) -> Unit)?,
     onJumpToMessage: (Long) -> Unit,
 ) {
-    val currentMessageIndex = locatorEntries.indexOfFirst { it.timestamp == currentMessageTimestamp }
+    // 面板拥有预览的生命周期。关闭时释放列表、取消读取，不因普通聊天更新预热全会话。
+    var locatorEntries by remember { mutableStateOf<List<ChatMessageLocatorPreview>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var loadFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(currentChatId, chatHistory.size, chatHistory.first().timestamp, chatHistory.last().timestamp) {
+        isLoading = true
+        loadFailed = false
+        try {
+            locatorEntries = if (currentChatId.isNullOrBlank() || loadLocatorEntries == null) {
+                chatHistory.map(::toLocatorPreview)
+            } else {
+                loadLocatorEntries(currentChatId, "")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "加载聊天定位预览失败", e)
+            locatorEntries = emptyList()
+            loadFailed = true
+        }
+        isLoading = false
+    }
+    val currentMessageIndex = remember(locatorEntries, currentMessageTimestamp) {
+        locatorEntries.indexOfFirst { it.timestamp == currentMessageTimestamp }
+    }
     val initialIndex =
         currentMessageIndex
             .takeIf { it >= 0 }
@@ -615,13 +567,13 @@ private fun ChatMessageLocatorDialog(
             ?: 0
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     var searchQuery by remember { mutableStateOf("") }
-    var searchEntries by remember { mutableStateOf<List<ChatMessageLocatorPreview>>(emptyList()) }
-    var isLoadingSearchEntries by remember { mutableStateOf(false) }
-    var searchLoadFailed by remember { mutableStateOf(false) }
+    val normalizedSearchQuery = normalizeMessageSearchText(searchQuery)
+    var searchEntries by remember(normalizedSearchQuery) { mutableStateOf<List<ChatMessageLocatorPreview>>(emptyList()) }
+    var isLoadingSearchEntries by remember(normalizedSearchQuery) { mutableStateOf(normalizedSearchQuery.isNotBlank()) }
+    var searchLoadFailed by remember(normalizedSearchQuery) { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var favoriteOverrides by remember(locatorEntries) { mutableStateOf<Map<Long, Boolean>>(emptyMap()) }
     val hiddenPlaceholderText = stringResource(R.string.chat_hidden_user_message_placeholder)
-    val normalizedSearchQuery = normalizeMessageSearchText(searchQuery)
     val activeLocatorEntries =
         if (normalizedSearchQuery.isBlank()) {
             locatorEntries
@@ -635,28 +587,23 @@ private fun ChatMessageLocatorDialog(
         } else {
             searchLoadFailed
         }
-    val indexedEntries =
+    val indexedEntries = remember(activeLocatorEntries) {
         activeLocatorEntries.mapIndexed { index, preview ->
             ChatMessageLocatorEntry(index = preview.messageIndex ?: index, preview = preview)
         }
-    val filteredEntries =
-        if (dialogIsLoading) {
-            indexedEntries
-        } else {
-            indexedEntries.filter { entry ->
-                val isFavorite =
-                    favoriteOverrides[entry.preview.timestamp] ?: entry.preview.isFavorite
-                val matchesFavorite = !favoritesOnly || isFavorite
-                matchesFavorite
-            }
+    }
+    val filteredEntries = remember(indexedEntries, favoritesOnly, favoriteOverrides) {
+        if (!favoritesOnly) indexedEntries else indexedEntries.filter { entry ->
+            favoriteOverrides[entry.preview.timestamp] ?: entry.preview.isFavorite
         }
+    }
     val maxMessageLength =
         remember(activeLocatorEntries) {
             activeLocatorEntries.maxOfOrNull { messageContentLength(it, hiddenPlaceholderText) }
                 ?.coerceAtLeast(1) ?: 1
         }
 
-    LaunchedEffect(normalizedSearchQuery, currentChatId, loadLocatorEntries) {
+    LaunchedEffect(normalizedSearchQuery, currentChatId) {
         if (normalizedSearchQuery.isBlank()) {
             searchEntries = emptyList()
             isLoadingSearchEntries = false
@@ -1145,10 +1092,18 @@ private fun resolveCenteredMessageIndex(
 ): Int? {
     val layout = scrollState.layoutInfo
     val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-    val item = layout.visibleItemsInfo
-        .filter { itemMessageIndices.getOrNull(it.index)?.let { index -> index >= 0 } == true }
-        .minByOrNull { abs(it.offset + it.size / 2f - center) } ?: return null
-    return itemMessageIndices[item.index]
+    var nearest: Int? = null
+    var distance = Float.POSITIVE_INFINITY
+    for (item in layout.visibleItemsInfo) {
+        val index = itemMessageIndices.getOrNull(item.index) ?: continue
+        if (index < 0) continue
+        val delta = abs(item.offset + item.size / 2f - center)
+        if (delta < distance) {
+            nearest = index
+            distance = delta
+        }
+    }
+    return nearest
 }
 
 private fun senderLabelRes(sender: String): Int =

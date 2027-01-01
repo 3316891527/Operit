@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.services.core
 
-import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.ChatMessagePageMetadata
 
@@ -33,17 +32,6 @@ internal fun splitDisplayPages(
 }
 
 internal fun countDisplayPages(messages: List<ChatMessage>): Int = splitDisplayPages(messages).size
-
-internal fun resolveDisplayPageRanges(
-    messages: List<ChatMessageLocatorPreview>,
-    triggerMessagesPerPage: Int = DISPLAY_PAGE_TRIGGER_COUNT,
-): List<DisplayPageRange> =
-    resolveDisplayPageRanges(
-        messages = messages,
-        senderOf = ChatMessageLocatorPreview::sender,
-        timestampOf = ChatMessageLocatorPreview::timestamp,
-        triggerMessagesPerPage = triggerMessagesPerPage,
-    )
 
 internal fun resolveDisplayPageRangesFromMetadata(
     messages: List<ChatMessagePageMetadata>,

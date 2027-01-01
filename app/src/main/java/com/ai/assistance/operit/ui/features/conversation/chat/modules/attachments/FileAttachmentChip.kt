@@ -32,7 +32,6 @@ import com.ai.assistance.operit.ui.theme.script.LocalThemeHandledOpacity
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText
 import com.ai.assistance.operit.ui.theme.script.text.ThemeTextStrokeScope
 import com.ai.assistance.operit.ui.theme.script.themeScriptBorder
@@ -55,8 +54,7 @@ internal fun FileAttachmentChip(
     val style = themeSurface(id)
     val colors = MaterialTheme.colorScheme
     val shape = themeScriptShape(id, RoundedCornerShape(13.dp))
-    val assets = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.appearance?.icons
-    val iconSize = assets?.get(ATTACHMENT_FILE_ICON_ID)?.size ?: 14f
+    val iconSize = LocalThemeScriptState.targets?.icon(ATTACHMENT_FILE_ICON_ID)?.size ?: 14f
     // 素材作底时不再透出原生卡片边缘；显式填充与描边仍由主题控制。
     val imageBacked = style?.layers?.any { it.type == "image" || it.type == "nineSlice" } == true
     val nativeFill = if (imageBacked) Color.Transparent else colors.surfaceVariant.copy(alpha = 0.7f)

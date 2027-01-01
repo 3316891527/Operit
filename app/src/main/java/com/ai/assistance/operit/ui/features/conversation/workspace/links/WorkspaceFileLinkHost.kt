@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.FileExistsData
@@ -151,7 +151,7 @@ internal fun WorkspaceFileLinkDialog(
         return
     }
 
-    Dialog(
+    AppFullscreenDialog(
         onDismissRequest = onDismiss,
         // 编辑器通过关闭标签处理未保存内容，系统返回不能直接销毁文件窗口。
         properties = DialogProperties(usePlatformDefaultWidth = false,

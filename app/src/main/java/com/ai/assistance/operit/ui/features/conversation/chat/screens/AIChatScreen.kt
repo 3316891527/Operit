@@ -58,7 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -438,7 +438,6 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
     var autoScrollToBottom by remember { mutableStateOf(true) }
     val onAutoScrollToBottomChange = remember { { it: Boolean -> autoScrollToBottom = it } }
     val requestAutoScrollToBottom = remember { { autoScrollToBottom = true } }
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
 
     // 移除原有的 snackbar 错误处理
     val snackbarHostState = remember { SnackbarHostState() }
@@ -525,13 +524,9 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
 
     var bottomBarHeightPx by remember { mutableStateOf(0) }
     val bottomBarHeightDp = with(density) { bottomBarHeightPx.toDp() }
-    val inputBarTranslationYPx =
-        if (shouldUseChatLocalImeHandling && imeBottomPx > 0) {
-            imeBottomPx.toFloat()
-        } else {
-            0f
-        }
-    val chatViewportTranslationYPx = inputBarTranslationYPx
+    // 普通聊天由宿主在布局阶段避让。只有局部模式在图层阶段读取系统动画的实时高度。
+    val localIme = if (shouldUseChatLocalImeHandling) WindowInsets.ime else null
+
     ChatScreenShell(
         embedded = embedded, viewModel = actualViewModel, sidebarState = historySidebarState,
         onOpenCharacterSettings = onNavigateToModelPrompts,
@@ -551,7 +546,7 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .graphicsLayer { translationY = -chatViewportTranslationYPx }
+                            .followLocalIme(localIme)
                 ) {
                     ChatScreenContent(
                             modifier = Modifier.fillMaxSize(),
@@ -677,10 +672,8 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
                     modifier =
                         Modifier
                             .align(Alignment.BottomCenter)
-                            .onGloballyPositioned {
-                                bottomBarHeightPx = it.size.height
-                            }
-                            .graphicsLayer { translationY = -inputBarTranslationYPx }
+                            .onSizeChanged { bottomBarHeightPx = it.height }
+                            .followLocalIme(localIme)
                 ) {
                     Column {
                         com.ai.assistance.operit.ui.features.conversation.chat.subagent.SubagentTaskPanel(currentChatId)
@@ -743,7 +736,7 @@ val actualViewModel: ChatViewModel = viewModel ?: viewModel { ChatViewModel(cont
         MentionSuggestionOverlay(
             actualViewModel = actualViewModel,
             bottomBarHeightPx = bottomBarHeightPx,
-            inputBarTranslationYPx = inputBarTranslationYPx,
+            localIme = localIme,
             panelStyle =
                 MentionSuggestionPanelStyle(
                     hasBackgroundImage = effectiveHasBackgroundImage,
@@ -1606,7 +1599,7 @@ private fun ChatInputBottomBar(
 private fun MentionSuggestionOverlay(
     actualViewModel: ChatViewModel,
     bottomBarHeightPx: Int,
-    inputBarTranslationYPx: Float,
+    localIme: WindowInsets?,
     panelStyle: MentionSuggestionPanelStyle,
 ) {
     val density = LocalDensity.current
@@ -1636,7 +1629,7 @@ private fun MentionSuggestionOverlay(
                 modifier =
                     Modifier
                         .padding(start = 12.dp, end = 12.dp, bottom = bottomPaddingForSelector + 8.dp)
-                        .graphicsLayer { translationY = -inputBarTranslationYPx }
+                        .followLocalIme(localIme)
                         .animateEnterExit(
                             enter = slideInVertically(
                                 animationSpec = tween(durationMillis = 240),
@@ -1654,4 +1647,9 @@ private fun MentionSuggestionOverlay(
             )
         }
     }
+}
+
+/** 保留原有独立图层，文字和候选面板使用同一个位移，避免二次补间追赶系统键盘。 */
+private fun Modifier.followLocalIme(ime: WindowInsets?): Modifier = graphicsLayer {
+    translationY = if (ime == null) 0f else -ime.getBottom(this).toFloat()
 }

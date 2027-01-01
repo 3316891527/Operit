@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.features.conversation.workspace.changes.WorkspaceDiffOptions
@@ -49,7 +49,7 @@ internal fun WorkspaceGitBlameDialog(
 ) {
     var showDiff by remember(request) { mutableStateOf(false) }
     val latestLoad by rememberUpdatedState(load)
-    Dialog(onDismissRequest = { if (showDiff) showDiff = false else onDismiss() },
+    AppFullscreenDialog(onDismissRequest = { if (showDiff) showDiff = false else onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {

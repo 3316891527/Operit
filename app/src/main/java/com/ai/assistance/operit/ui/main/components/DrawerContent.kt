@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -151,8 +153,10 @@ fun DrawerContent(
                 } else {
                         context.getString(R.string.software_identity_option_operit)
                 }
-        val bottomInset =
-                WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+        // 平板展开栏常驻，手机关闭的抽屉只保留导航栏边距。实际像素延迟到测量时读取。
+        val visible = onCollapseSidebar != null || drawerState.currentValue == DrawerValue.Open ||
+                drawerState.targetValue == DrawerValue.Open
+        val bottomInsets = if (visible) WindowInsets.navigationBars.union(WindowInsets.ime) else WindowInsets.navigationBars
         val resolvedTopContentPadding =
                 topContentPadding ?:
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -217,7 +221,8 @@ fun DrawerContent(
             }
         }
         ChatSidebarContent(
-            modifier = Modifier.fillMaxHeight().padding(top = resolvedTopContentPadding, bottom = bottomInset),
+            modifier = Modifier.fillMaxHeight().padding(top = resolvedTopContentPadding)
+                .padding(bottomInsets.only(WindowInsetsSides.Bottom).asPaddingValues()),
             brandName = drawerBrandName,
             appearance = appearance,
             pluginEntries = pluginEntries,

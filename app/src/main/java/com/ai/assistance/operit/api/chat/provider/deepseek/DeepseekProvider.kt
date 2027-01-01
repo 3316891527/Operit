@@ -354,7 +354,7 @@ class DeepseekProvider(
                             messagesArray.put(
                                 JSONObject().apply {
                                     put("role", "user")
-                                    put("content", buildContentField(context, originalContent))
+                                    put("content", buildUserContentField(context, originalContent, turn))
                                 }
                             )
                         }
@@ -465,7 +465,7 @@ class DeepseekProvider(
                                     messagesArray.put(
                                         JSONObject().apply {
                                             put("role", "user")
-                                            put("content", buildContentField(context, textContent))
+                                            put("content", buildUserContentField(context, textContent, turn))
                                         }
                                     )
                                 }
@@ -475,7 +475,7 @@ class DeepseekProvider(
                                     messagesArray.put(
                                         JSONObject().apply {
                                             put("role", "user")
-                                            put("content", buildContentField(context, textContent))
+                                            put("content", buildUserContentField(context, textContent, turn))
                                         }
                                     )
                                 }
@@ -498,7 +498,7 @@ class DeepseekProvider(
                             messagesArray.put(
                                 JSONObject().apply {
                                     put("role", "user")
-                                    put("content", buildContentField(context, originalContent))
+                                    put("content", buildUserContentField(context, originalContent, turn))
                                 }
                             )
                         }
@@ -507,7 +507,7 @@ class DeepseekProvider(
                             messagesArray.put(
                                 JSONObject().apply {
                                     put("role", "user")
-                                    put("content", buildContentField(context, originalContent))
+                                    put("content", buildUserContentField(context, originalContent, turn))
                                 }
                             )
                         }

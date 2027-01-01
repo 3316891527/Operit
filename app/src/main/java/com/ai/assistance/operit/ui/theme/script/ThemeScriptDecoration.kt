@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,8 +46,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.data.theme.script.ThemeScriptLayer
-import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
-import com.ai.assistance.operit.data.theme.script.actionButtonSurface
 import com.ai.assistance.operit.data.theme.script.forState
 import kotlin.math.ceil
 import kotlin.math.max
@@ -68,29 +66,30 @@ fun ThemeScriptSurface(
     drawElevation: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    var pressed by remember(surfaceId) { mutableStateOf(false) }
-    var focused by remember(surfaceId) { mutableStateOf(false) }
+    val tracking = baseThemeSurface(surfaceId)?.observesInput() == true
+    val pressed = if (tracking) remember(surfaceId) { mutableStateOf(false) } else null
+    val focused = if (tracking) remember(surfaceId) { mutableStateOf(false) } else null
     val states = LocalThemeSurfaceStates.current
-    val active = states[surfaceId] ?: themeStateName(pressed, focused, selected, enabled, error)
+    val active = states[surfaceId] ?: themeStateName(pressed?.value == true, focused?.value == true, selected, enabled, error)
     CompositionLocalProvider(LocalThemeSurfaceStates provides (states + (surfaceId to active))) {
         val style = themeSurface(surfaceId)
-        val images = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.images.orEmpty()
-        val typography = applyThemeTypography(MaterialTheme.typography, surfaceTypography(style), images)
+        val text = surfaceTypography(style)
+        val typography = applyThemeTypography(MaterialTheme.typography, text, themeFontsFor(text))
         MaterialTheme(typography = typography) {
             CompositionLocalProvider(
                 LocalThemeTextStroke provides themeTextStroke(surfaceId),
                 LocalContentColor provides themeScriptContentColor(surfaceId, LocalContentColor.current),
                 LocalTextStyle provides themeScriptTextStyle(surfaceId, LocalTextStyle.current),
             ) {
+                val interaction = if (pressed == null || focused == null) Modifier else Modifier.pointerInput(surfaceId) {
+                    try {
+                        awaitPointerEventScope {
+                            while (true) pressed.value = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                        }
+                    } finally { pressed.value = false }
+                }.onFocusChanged { focused.value = it.hasFocus }
                 Box(
-                    Modifier.pointerInput(surfaceId) {
-                        try {
-                            awaitPointerEventScope {
-                                while (true) pressed = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
-                            }
-                        } finally { pressed = false }
-                    }.onFocusChanged { focused = it.hasFocus }
-                        .themeScriptDecoration(surfaceId, backgroundOpacity, selected, enabled, error, drawFill, drawStroke, originalShape, drawElevation),
+                    interaction.themeScriptDecoration(surfaceId, backgroundOpacity, selected, enabled, error, drawFill, drawStroke, originalShape, drawElevation),
                     propagateMinConstraints = true,
                 ) { content() }
             }
@@ -111,13 +110,13 @@ fun Modifier.themeScriptDecoration(
     originalShape: Shape = RectangleShape,
     drawElevation: Boolean = true,
 ): Modifier {
-    val state = LocalThemeScriptState.current
-    if (state !is ThemeScriptState.Ready) return this
-    val base = (if (surfaceId in ThemeScriptContract.actionButtonIds) state.appearance.actionButtonSurface(surfaceId)
-        else state.appearance.surfaces[surfaceId]) ?: return this
+    val targets = LocalThemeScriptState.targets ?: return this
+    val base = targets.surface(surfaceId) ?: return this
+    val images = if (base.layers.isEmpty()) emptyMap() else targets.imagesForLayers(surfaceId)
     val fragment = LocalThemeSurfaceFragments.current.getOrDefault(surfaceId, ThemeSurfaceFragment.Whole)
-    var pressed by remember(surfaceId) { mutableStateOf(false) }
-    var focused by remember(surfaceId) { mutableStateOf(false) }
+    val tracking = base.observesInput()
+    var pressed by remember(surfaceId, tracking) { mutableStateOf(false) }
+    var focused by remember(surfaceId, tracking) { mutableStateOf(false) }
     val active = LocalThemeSurfaceStates.current[surfaceId] ?: themeStateName(pressed, focused, selected, enabled, error)
     val surface = LocalThemeAnimatedSurfaces.current[surfaceId] ?: base.forState(active)
     fun visible(layer: ThemeScriptLayer) = when (layer.state) {
@@ -130,15 +129,18 @@ fun Modifier.themeScriptDecoration(
         else -> false
     }
     val animations = if (surface.layers.isEmpty()) emptyList() else surface.layers.mapNotNull { layer ->
-        (state.images[layer.asset] as? ThemeGif)?.takeIf { visible(layer) }
+        (images[layer.asset] as? ThemeGif)?.takeIf { visible(layer) }
     }.distinct()
-    val recordingLayers = surface.layers.mapIndexed { index, layer ->
-        key(layer.id, index) {
-            val node = remember { if (Build.VERSION.SDK_INT >= 31) ThemeBlurRecording() else null }
-            DisposableEffect(node) { onDispose { if (Build.VERSION.SDK_INT >= 31) node?.release() } }
-            node
+    // 普通图层不需要 RenderNode，只有启用单层模糊时才分配与回收录制对象。
+    val recordingLayers = if (Build.VERSION.SDK_INT >= 31 && surface.layers.any { it.blur > 0f }) {
+        surface.layers.mapIndexed { index, layer ->
+            if (layer.blur <= 0f) null else key(layer.id, index) {
+                val node = remember { ThemeBlurRecording() }
+                DisposableEffect(node) { onDispose { node.release() } }
+                node
+            }
         }
-    }
+    } else emptyList()
     val opacity = if (surfaceId in LocalThemeHandledOpacity.current) 1f else surface.opacity
     val shape = fragment.shape(if (surface.shape == null) originalShape else appearanceShape(surface.shape))
     // 背景透明度只控制填充和装饰图层；描边保留自身颜色透明度及组件不透明度。
@@ -153,25 +155,30 @@ fun Modifier.themeScriptDecoration(
         .then(if (surface.backgroundBlur > 0f) Modifier.blur(surface.backgroundBlur.dp) else Modifier)
         .then(if (!drawElevation || surface.elevation == null || !fragment.whole) Modifier else Modifier.shadow(surface.elevation.dp, shape, clip = false))
         .clip(shape)
-        .then(pointer).onFocusChanged { focused = it.hasFocus }
+        .then(pointer)
+        .then(if (tracking) Modifier.onFocusChanged { focused = it.hasFocus } else Modifier)
         // border 在形状内侧绘制，避免居中描边被裁掉半宽；原生边框由宿主选择单独绘制。
         .then(if (border == null) Modifier else Modifier.themeFragmentBorder(border, shape, fragment))
-        .drawWithContent {
-            fun drawPlacement(placement: String) {
-                surface.layers.forEachIndexed { index, layer ->
-                    if (visible(layer) && layer.placement == placement) {
-                        if (layer.blur > 0f && Build.VERSION.SDK_INT >= 31) {
-                            clipRect { requireNotNull(recordingLayers[index]).draw(this, layer, state.images, backgroundOpacity.coerceIn(0f, 1f), fragment) }
-                        } else clipRect { drawThemeLayer(layer, state.images, backgroundOpacity.coerceIn(0f, 1f), fragment = fragment) }
+        .drawWithCache {
+            val fillAlpha = backgroundOpacity.coerceIn(0f, 1f)
+            val fill = if (drawFill) surface.fillColor?.let(::themeColor) else null
+            val gradient = if (size.minDimension > 0f) surface.fillGradient?.brush(size) else null
+            onDrawWithContent {
+                fun drawPlacement(placement: String) {
+                    surface.layers.forEachIndexed { index, layer ->
+                        if (visible(layer) && layer.placement == placement) {
+                            if (layer.blur > 0f && Build.VERSION.SDK_INT >= 31) {
+                                clipRect { requireNotNull(recordingLayers[index]).draw(this, layer, images, fillAlpha, fragment) }
+                            } else clipRect { drawThemeLayer(layer, images, fillAlpha, fragment = fragment) }
+                        }
                     }
                 }
+                fill?.let { drawRect(it, alpha = fillAlpha) }
+                gradient?.let { drawRect(it, alpha = fillAlpha) }
+                drawPlacement("background")
+                drawContent()
+                drawPlacement("foreground")
             }
-            if (drawFill) surface.fillColor?.let { drawRect(themeColor(it), alpha = backgroundOpacity.coerceIn(0f, 1f)) }
-            // Native containers use transparent fill when a gradient owns the surface paint.
-            surface.fillGradient?.let { if (size.minDimension > 0f) drawRect(it.brush(size), alpha = backgroundOpacity.coerceIn(0f, 1f)) }
-            drawPlacement("background")
-            drawContent()
-            drawPlacement("foreground")
         }.padding(
             start = surface.padding.start.dp,
             top = if (fragment.first) surface.padding.top.dp else 0.dp,

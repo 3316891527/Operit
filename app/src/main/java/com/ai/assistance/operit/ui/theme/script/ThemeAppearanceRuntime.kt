@@ -32,12 +32,15 @@ import com.ai.assistance.operit.data.theme.script.ThemeAppearanceText
 import com.ai.assistance.operit.data.theme.script.ThemeScriptLayer
 import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.data.theme.script.ThemeScriptContract
-import com.ai.assistance.operit.data.theme.script.actionButtonSurface
+private val emptyThemeText = ThemeAppearanceText()
+private val emptyThemeSurface = ThemeScriptSurface()
+
 internal fun themeColor(value: String): Color = Color(android.graphics.Color.parseColor(value))
 
 /** 显式声明的 token 覆盖原配色，其余角色沿用当前角色主题。 */
 internal fun applyThemePalette(base: ColorScheme, palette: ThemeAppearancePalette, dark: Boolean): ColorScheme {
     val values = if (dark) palette.dark else palette.light
+    if (values.isEmpty()) return base
     fun value(id: String, current: Color): Color = if (id in values) themeColor(values.getValue(id)) else current
     return base.copy(
         primary = value("primary", base.primary),
@@ -127,7 +130,7 @@ internal fun themeColorTokens(colors: ColorScheme): Map<String, String> {
 }
 
 internal fun applyThemeText(style: TextStyle, text: ThemeAppearanceText, images: Map<String, ThemeScriptImage> = emptyMap()): TextStyle {
-    if (text == ThemeAppearanceText()) return style
+    if (text == emptyThemeText) return style
     val family = if (text.family?.startsWith("asset:") == true) {
         (images.getValue(text.family.removePrefix("asset:")) as ThemeScriptImage.Font).family
     } else when (text.family) {
@@ -149,33 +152,39 @@ internal fun applyThemeText(style: TextStyle, text: ThemeAppearanceText, images:
     )
 }
 
-internal fun applyThemeTypography(base: Typography, text: ThemeAppearanceText, images: Map<String, ThemeScriptImage> = emptyMap()): Typography = base.copy(
-    displayLarge = applyThemeText(base.displayLarge, text, images),
-    displayMedium = applyThemeText(base.displayMedium, text, images),
-    displaySmall = applyThemeText(base.displaySmall, text, images),
-    headlineLarge = applyThemeText(base.headlineLarge, text, images),
-    headlineMedium = applyThemeText(base.headlineMedium, text, images),
-    headlineSmall = applyThemeText(base.headlineSmall, text, images),
-    titleLarge = applyThemeText(base.titleLarge, text, images),
-    titleMedium = applyThemeText(base.titleMedium, text, images),
-    titleSmall = applyThemeText(base.titleSmall, text, images),
-    bodyLarge = applyThemeText(base.bodyLarge, text, images),
-    bodyMedium = applyThemeText(base.bodyMedium, text, images),
-    bodySmall = applyThemeText(base.bodySmall, text, images),
-    labelLarge = applyThemeText(base.labelLarge, text, images),
-    labelMedium = applyThemeText(base.labelMedium, text, images),
-    labelSmall = applyThemeText(base.labelSmall, text, images),
-)
+internal fun applyThemeTypography(base: Typography, text: ThemeAppearanceText, images: Map<String, ThemeScriptImage> = emptyMap()): Typography =
+    if (text == emptyThemeText) base else base.copy(
+        displayLarge = applyThemeText(base.displayLarge, text, images),
+        displayMedium = applyThemeText(base.displayMedium, text, images),
+        displaySmall = applyThemeText(base.displaySmall, text, images),
+        headlineLarge = applyThemeText(base.headlineLarge, text, images),
+        headlineMedium = applyThemeText(base.headlineMedium, text, images),
+        headlineSmall = applyThemeText(base.headlineSmall, text, images),
+        titleLarge = applyThemeText(base.titleLarge, text, images),
+        titleMedium = applyThemeText(base.titleMedium, text, images),
+        titleSmall = applyThemeText(base.titleSmall, text, images),
+        bodyLarge = applyThemeText(base.bodyLarge, text, images),
+        bodyMedium = applyThemeText(base.bodyMedium, text, images),
+        bodySmall = applyThemeText(base.bodySmall, text, images),
+        labelLarge = applyThemeText(base.labelLarge, text, images),
+        labelMedium = applyThemeText(base.labelMedium, text, images),
+        labelSmall = applyThemeText(base.labelSmall, text, images),
+    )
 
 /** 区域正文色也进入排版，避免全局 TextStyle.color 压住区域的内容色。 */
 internal fun surfaceTypography(surface: ThemeScriptSurface?): ThemeAppearanceText =
-    if (surface == null) ThemeAppearanceText() else surface.textStyle.copy(color = surface.contentColor ?: surface.textStyle.color)
+    when {
+        surface == null -> emptyThemeText
+        surface.contentColor == null -> surface.textStyle
+        else -> surface.textStyle.copy(color = surface.contentColor)
+    }
 @Composable
-internal fun baseThemeSurface(id: String): ThemeScriptSurface? {
-    val appearance = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.appearance ?: return null
-    val surface = if (id in ThemeScriptContract.actionButtonIds) appearance.actionButtonSurface(id) else appearance.surfaces[id]
-    return surface?.takeUnless { it == ThemeScriptSurface() }
-}
+internal fun themeFontsFor(text: ThemeAppearanceText): Map<String, ThemeScriptImage> =
+    if (text.family?.startsWith("asset:") == true) LocalThemeScriptState.targets?.fonts.orEmpty() else emptyMap()
+
+@Composable
+internal fun baseThemeSurface(id: String): ThemeScriptSurface? =
+    LocalThemeScriptState.targets?.surface(id)?.takeUnless { it == emptyThemeSurface }
 
 @Composable
 internal fun themeSurface(id: String): ThemeScriptSurface? =
@@ -222,9 +231,8 @@ fun themeScriptFill(id: String, original: Color, backgroundOpacity: Float? = nul
 @Composable
 fun themeScriptContentColor(id: String, original: Color): Color {
     val surface = themeSurface(id)
-    val global = (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.appearance?.typography?.color
     // 状态或区域正文色优先，随后是区域排版色、全局排版色和业务默认色。
-    val color = surface?.contentColor ?: surface?.textStyle?.color ?: global
+    val color = surface?.contentColor ?: surface?.textStyle?.color ?: LocalThemeScriptState.targets?.textColor
     return if (color == null) original else themeColor(color)
 }
 
@@ -238,8 +246,10 @@ fun themeScriptAvatarSize(id: String, original: Dp): Dp {
 fun themeScriptMessageFraction(id: String): Float = themeSurface(id)?.messageWidth ?: 1f
 
 @Composable
-fun themeScriptTypography(id: String, original: Typography): Typography =
-    applyThemeTypography(original, surfaceTypography(themeSurface(id)), (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.images.orEmpty())
+fun themeScriptTypography(id: String, original: Typography): Typography {
+    val style = surfaceTypography(themeSurface(id) ?: return original)
+    return applyThemeTypography(original, style, themeFontsFor(style))
+}
 
 @Composable
 fun themeScriptMessageWidth(id: String, original: Dp): Dp = original * (themeSurface(id)?.messageWidth ?: 1f)
@@ -262,8 +272,10 @@ internal fun appearanceBorder(style: ThemeScriptSurface?, original: BorderStroke
 }
 
 @Composable
-fun themeScriptTextStyle(id: String, original: TextStyle): TextStyle =
-    applyThemeText(original, surfaceTypography(themeSurface(id)), (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.images.orEmpty())
+fun themeScriptTextStyle(id: String, original: TextStyle): TextStyle {
+    val style = surfaceTypography(themeSurface(id) ?: return original)
+    return applyThemeText(original, style, themeFontsFor(style))
+}
 
 /** 素材只替换图像，外层原生按钮继续持有点击、长按和无障碍语义。 */
 @Composable
@@ -276,12 +288,12 @@ fun ThemeScriptIcon(
 ) {
     val buttonColor = if (id in ThemeScriptContract.actionButtonIds) themeSurface(id)?.contentColor else null
     val resolvedTint = buttonColor?.let(::themeColor) ?: tint
-    val state = LocalThemeScriptState.current
-    val icon = (state as? ThemeScriptState.Ready)?.appearance?.icons?.get(id)
+    val targets = LocalThemeScriptState.targets
+    val icon = targets?.icon(id)
     if (icon == null) {
         Icon(imageVector, contentDescription, modifier, resolvedTint)
     } else {
-        val images = (state as ThemeScriptState.Ready).images
+        val images = targets.imagesForIcon(id)
         val gif = images[icon.asset] as? ThemeGif
         Canvas(modifier.requiredSize(icon.size.dp).playThemeGifs(listOfNotNull(gif)).then(
             if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription }

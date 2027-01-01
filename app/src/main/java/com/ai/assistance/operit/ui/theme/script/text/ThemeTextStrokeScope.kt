@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.toArgb
 import com.ai.assistance.operit.data.theme.script.ThemeTextStroke
 import com.ai.assistance.operit.data.theme.script.resolveThemeTextStroke
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 
 /** 已解析的文字轮廓只参与绘制，不改变文字测量、点击和选择语义。 */
 data class ResolvedThemeTextStroke(val color: Color, val widthDp: Float) {
@@ -31,9 +30,9 @@ internal fun ThemeTextStroke.resolved(): ResolvedThemeTextStroke =
 
 @Composable
 fun themeTextStroke(surfaceId: String, parentSurfaceId: String? = null): ResolvedThemeTextStroke? {
-    val ready = LocalThemeScriptState.current as? ThemeScriptState.Ready ?: return null
-    val declared = ready.appearance.surfaces[surfaceId]?.textStyle?.stroke
-        ?: parentSurfaceId?.let { ready.appearance.surfaces[it]?.textStyle?.stroke }
+    val targets = LocalThemeScriptState.targets ?: return null
+    val declared = targets.stroke(surfaceId)
+        ?: parentSurfaceId?.let { targets.stroke(it) }
     if (declared == null) return LocalThemeTextStroke.current
     return resolveThemeTextStroke(null, declared)?.resolved()
 }
