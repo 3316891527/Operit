@@ -136,6 +136,7 @@ import com.ai.assistance.operit.ui.features.conversation.chat.modules.messages.d
 import com.ai.assistance.operit.core.chat.protocol.MessageSectionCodec
 import com.ai.assistance.operit.data.model.MessageSection
 import com.ai.assistance.operit.data.model.ChatMessageDisplayMode
+import com.ai.assistance.operit.data.model.ChatLocatorPosition
 import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
 
 import androidx.compose.ui.window.PopupProperties
@@ -300,6 +301,7 @@ fun ChatArea(
     bubbleAiContentPaddingLeft: Float = 12f,
     bubbleAiContentPaddingRight: Float = 12f,
     showChatFloatingDotsAnimation: Boolean = true,
+    loadLocatorPosition: (suspend (String, Long) -> ChatLocatorPosition)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -603,6 +605,7 @@ fun ChatArea(
             autoScrollToBottom = autoScrollToBottom,
             hasNewerDisplayHistory = hasNewerDisplayHistory,
             loadLocatorEntries = loadMessageLocatorEntries,
+            loadLocatorPosition = if (hasOlderDisplayHistory || hasNewerDisplayHistory) loadLocatorPosition else null,
             onRequestLatestMessages = onShowLatestDisplayWindow,
             onAutoScrollToBottomChange = onAutoScrollToBottomChange,
             onToggleFavoriteMessage = onToggleFavoriteMessage,

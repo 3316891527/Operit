@@ -59,7 +59,8 @@ export function ChatArea({
   onJumpToLatest: () => Promise<void>;
   onLoadMessageLocatorEntries: (
     chatId: string,
-    query?: string
+    query?: string,
+    signal?: AbortSignal
   ) => Promise<WebChatMessageLocatorPreview[]>;
   onRevealMessageForLocator: (targetTimestamp: number) => Promise<boolean>;
   onToggleFavoriteMessage: (timestamp: number, isFavorite: boolean) => Promise<void>;
@@ -299,6 +300,7 @@ export function ChatArea({
       </div>
 
       <ChatScrollNavigator
+        key={currentChatId}
         autoScrollToBottom={autoScrollToBottom}
         chatHistory={chatHistory}
         currentChatId={currentChatId}

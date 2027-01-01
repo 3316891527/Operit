@@ -314,6 +314,7 @@ fun ChatScreenContent(
                     onShowLatestDisplayWindow = {
                         actualViewModel.showLatestMessagesForCurrentChat()
                     },
+                    loadLocatorPosition = actualViewModel::loadLocatorPosition,
                     loadMessageLocatorEntries = { chatId, query ->
                         actualViewModel.loadChatMessageLocatorPreviews(chatId, query)
                     },

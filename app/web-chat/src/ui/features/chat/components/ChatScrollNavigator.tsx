@@ -159,7 +159,7 @@ function ChatMessageLocatorDialog({
   isLoading: boolean;
   loadFailed: boolean;
   currentChatId: string | null;
-  loadLocatorEntries?: ((chatId: string, query?: string) => Promise<WebChatMessageLocatorPreview[]>) | null;
+  loadLocatorEntries?: ((chatId: string, query?: string, signal?: AbortSignal) => Promise<WebChatMessageLocatorPreview[]>) | null;
   onDismiss: () => void;
   onToggleFavoriteMessage?: ((timestamp: number, isFavorite: boolean) => Promise<void>) | null;
   onJumpToMessage: (timestamp: number) => void;
@@ -176,7 +176,14 @@ function ChatMessageLocatorDialog({
   const activeLocatorEntries = normalizedSearchQuery ? searchEntries : locatorEntries;
   const combinedLoading = isLoading || isLoadingSearchEntries;
   const combinedLoadFailed = normalizedSearchQuery ? searchLoadFailed : loadFailed;
-  const currentMessageIndex = locatorEntries.findIndex((entry) => entry.timestamp === currentMessageTimestamp);
+  const currentMessageIndex = useMemo(
+    () => locatorEntries.findIndex((entry) => entry.timestamp === currentMessageTimestamp),
+    [locatorEntries, currentMessageTimestamp]
+  );
+  const searchLoader = useRef(loadLocatorEntries);
+  useEffect(() => {
+    searchLoader.current = loadLocatorEntries;
+  }, [loadLocatorEntries]);
   const indexedEntries = useMemo<ChatMessageLocatorEntry[]>(
     () =>
       activeLocatorEntries.map((preview, index) => ({
@@ -196,17 +203,19 @@ function ChatMessageLocatorDialog({
       return;
     }
 
-    if (!currentChatId || !loadLocatorEntries) {
+    const search = searchLoader.current;
+    if (!currentChatId || !search) {
       setSearchEntries([]);
       setLoadingSearchEntries(false);
       setSearchLoadFailed(true);
       return;
     }
 
+    const controller = new AbortController();
     setLoadingSearchEntries(true);
     setSearchLoadFailed(false);
     timeoutId = window.setTimeout(() => {
-      void loadLocatorEntries(currentChatId, normalizedSearchQuery)
+      void search(currentChatId, normalizedSearchQuery, controller.signal)
         .then((entries) => {
           if (!cancelled) {
             setSearchEntries(entries);
@@ -229,11 +238,12 @@ function ChatMessageLocatorDialog({
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [currentChatId, loadLocatorEntries, normalizedSearchQuery]);
+  }, [currentChatId, normalizedSearchQuery]);
   const filteredEntries = useMemo(() => {
-    if (combinedLoading) {
+    if (combinedLoading || !favoritesOnly) {
       return indexedEntries;
     }
 
@@ -436,7 +446,7 @@ export function ChatScrollNavigator({
   scrollElement: HTMLDivElement | null;
   messageAnchors: Map<number, ChatScrollMessageAnchor>;
   viewportHeightPx: number;
-  loadLocatorEntries?: ((chatId: string, query?: string) => Promise<WebChatMessageLocatorPreview[]>) | null;
+  loadLocatorEntries?: ((chatId: string, query?: string, signal?: AbortSignal) => Promise<WebChatMessageLocatorPreview[]>) | null;
   onRequestLatestMessages?: (() => void) | null;
   onAutoScrollToBottomChange: (value: boolean) => void;
   onJumpToMessageTimestamp?: ((timestamp: number) => Promise<boolean>) | null;
@@ -657,6 +667,13 @@ export function ChatScrollNavigator({
 
   useEffect(() => {
     let cancelled = false;
+    // 普通聊天不取整段会话的文本预览，关闭面板即释放本次列表。
+    if (!showLocatorDialog || !shouldRenderNavigator) {
+      setLocatorEntries([]);
+      setLoadingLocatorEntries(false);
+      setLocatorLoadFailed(false);
+      return;
+    }
     const currentLoadLocatorEntries = loadLocatorEntriesRef.current;
 
     if (!currentChatId || !currentLoadLocatorEntries) {
@@ -669,7 +686,8 @@ export function ChatScrollNavigator({
     setLoadingLocatorEntries(true);
     setLocatorLoadFailed(false);
 
-    void currentLoadLocatorEntries(currentChatId)
+    const controller = new AbortController();
+    void currentLoadLocatorEntries(currentChatId, '', controller.signal)
       .then((entries) => {
         if (!cancelled) {
           setLocatorEntries(entries);
@@ -691,8 +709,9 @@ export function ChatScrollNavigator({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [chatHistory.length, currentChatId, firstMessageTimestamp, lastMessageTimestamp]);
+  }, [showLocatorDialog, shouldRenderNavigator, chatHistory.length, currentChatId, firstMessageTimestamp, lastMessageTimestamp]);
 
   if (!shouldRenderNavigator) {
     return null;
@@ -700,13 +719,9 @@ export function ChatScrollNavigator({
 
   const activeMessageTimestamp =
     currentMessageIndex != null ? chatHistory[currentMessageIndex]?.timestamp ?? null : null;
-  const activeGlobalMessageIndex =
-    activeMessageTimestamp == null
-      ? -1
-      : locatorEntries.findIndex((entry) => entry.timestamp === activeMessageTimestamp);
-  const progressTotalCount = locatorEntries.length > 0 ? locatorEntries.length : chatHistory.length;
-  const progressIndex =
-    activeGlobalMessageIndex >= 0 ? activeGlobalMessageIndex : currentMessageIndex ?? 0;
+  // 拖动指示点对应当前已加载的滚动窗口；定位面板中的序号仍是全会话序号。
+  const progressTotalCount = chatHistory.length;
+  const progressIndex = currentMessageIndex ?? 0;
   const progress =
     progressTotalCount <= 1 ? 1 : Math.min(1, Math.max(0, progressIndex / (progressTotalCount - 1)));
   const shouldShowNavigatorControl = currentMessageIndex != null && showNavigatorChip;

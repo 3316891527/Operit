@@ -43,7 +43,7 @@ import com.ai.assistance.operit.api.http.bridge.WebChatMemorySelectorBridge
 import com.ai.assistance.operit.api.http.bridge.WebChatManagementBridge
 import com.ai.assistance.operit.api.externalchat.ExternalChatResponseSanitizer
 import com.ai.assistance.operit.services.core.MAX_DISPLAY_PAGE_COUNT
-import com.ai.assistance.operit.services.core.resolveDisplayPageRanges
+import com.ai.assistance.operit.services.core.resolveDisplayPageRangesFromMetadata
 import com.ai.assistance.operit.util.logging.AppLogger
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.StructuredAssistantContentParser
@@ -846,9 +846,14 @@ class WebChatHttpBridge(
         }
 
         val query = session.parameters["query"]?.firstOrNull().orEmpty()
-        val previews = runBlocking {
-            chatHistoryManager.loadChatMessageLocatorPreviews(chatId, query)
+        val previews = try {
+            runBlocking { chatHistoryManager.loadChatMessageLocatorPreviews(chatId, query) }
                 .map(::buildWebMessageLocatorPreview)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "加载网页聊天定位预览失败", e)
+            return jsonResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, WebErrorResponse("Locator query failed"))
         }
         return jsonResponse(NanoHTTPD.Response.Status.OK, previews)
     }
@@ -876,8 +881,8 @@ class WebChatHttpBridge(
             )
 
         val page = runBlocking {
-            val locatorEntries = chatHistoryManager.loadChatMessageLocatorPreviews(chatId)
-            val pageRanges = resolveDisplayPageRanges(locatorEntries)
+            val metadata = chatHistoryManager.loadLocatorPageMetadata(chatId)
+            val pageRanges = resolveDisplayPageRangesFromMetadata(metadata)
             val targetPageIndex =
                 pageRanges.indexOfFirst { range ->
                     targetTimestamp in range.startTimestampInclusive..range.endTimestampInclusive
