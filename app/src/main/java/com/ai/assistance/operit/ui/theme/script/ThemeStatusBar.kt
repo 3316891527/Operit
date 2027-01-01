@@ -37,8 +37,7 @@ internal fun ThemeSystemStatusBarLayout(darkTheme: Boolean, content: @Composable
         content()
         return
     }
-    val state = LocalThemeScriptState.current
-    val surface = (state as? ThemeScriptState.Ready)?.appearance?.surfaces?.get("statusBar")
+    val surface = LocalThemeScriptState.targets?.surface("statusBar")
     val darkIcons = themeStatusBarDarkIcons(surface?.contentColor?.let(::themeColor), darkTheme)
     val view = LocalView.current
     if (!view.isInEditMode) {

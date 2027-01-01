@@ -21,6 +21,8 @@ class DisplayBehaviorResetTest {
                 avatar to "content://avatars/custom-avatar",
                 name to "已设置的用户名",
                 unrelated to "原值",
+                booleanPreferencesKey("show_fps_counter") to true,
+                booleanPreferencesKey("show_frame_timings") to true,
                 booleanPreferencesKey("enable_reply_notification") to false,
                 booleanPreferencesKey("enable_enter_to_send") to true,
                 booleanPreferencesKey("enable_background_keep_alive") to true,
@@ -33,6 +35,8 @@ class DisplayBehaviorResetTest {
         assertEquals("content://avatars/custom-avatar", preferences[avatar])
         assertEquals("已设置的用户名", preferences[name])
         assertEquals("原值", preferences[unrelated])
+        assertFalse(preferences[booleanPreferencesKey("show_fps_counter")]!!)
+        assertNull(preferences[booleanPreferencesKey("show_frame_timings")])
         assertTrue(preferences[booleanPreferencesKey("enable_reply_notification")]!!)
         assertFalse(preferences[booleanPreferencesKey("enable_enter_to_send")]!!)
         assertFalse(preferences[booleanPreferencesKey("enable_background_keep_alive")]!!)

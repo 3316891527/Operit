@@ -108,6 +108,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -985,26 +986,30 @@ internal fun AgentChatInputContent(
                 } else {
                     MaterialTheme.colorScheme.surface
                 }
-            val inputContainerEffectModifier =
+            // 装饰参数稳定时复用缓存节点，输入文字和光标刷新不应反复构造轮廓。
+            val composerShape = themeScriptShape("composer", inputCardShape)
+            val edgeColor = MaterialTheme.colorScheme.onSurface
+            val inputContainerEffectModifier = remember(isDarkTheme, chatInputFloating, composerShape, edgeColor) {
                 if (isDarkTheme) {
                     Modifier.topEdgeHighlight(
-                        shape = themeScriptShape("composer", inputCardShape),
+                        shape = composerShape,
                         lineColor =
-                            MaterialTheme.colorScheme.onSurface.copy(
+                            edgeColor.copy(
                                 alpha = if (chatInputFloating) 0.03f else 0.05f,
                             ),
                         glowColor =
-                            MaterialTheme.colorScheme.onSurface.copy(
+                            edgeColor.copy(
                                 alpha = if (chatInputFloating) 0.008f else 0.015f,
                             ),
                         glowHeight = if (chatInputFloating) 1.dp else 2.dp,
                     )
                 } else {
                     Modifier.outerDiffuseShadow(
-                        shape = themeScriptShape("composer", inputCardShape),
+                        shape = composerShape,
                         spread = if (chatInputFloating) 3.dp else 6.dp,
                     )
                 }
+            }
 
             if (hasTransparentBackground) {
                 // 透明模式：暗色顶部高光，亮色保持原阴影
@@ -1013,24 +1018,26 @@ internal fun AgentChatInputContent(
                         Modifier
                             .fillMaxWidth()
                             .padding(top = if (chatInputFloating) 2.dp else 4.dp)
+                            // 仅普通材质隔离内容绘制，玻璃材质保留对实时背景的采样。
+                            .then(if (inputLiquidGlassEnabled || inputWaterGlassEnabled) Modifier else Modifier.graphicsLayer {})
                             .then(if (chatInputOpacity == 0f) Modifier else inputContainerEffectModifier)
                             .waterGlass(
                                 enabled = inputWaterGlassEnabled,
-                                shape = themeScriptShape("composer", inputCardShape),
+                                shape = composerShape,
                                 containerColor = inputLiquidGlassTint,
                                 backgroundOpacity = chatInputOpacity,
                                 region = GlassRegion.INPUT,
                             )
                             .liquidGlass(
                                 enabled = inputLiquidGlassEnabled,
-                                shape = themeScriptShape("composer", inputCardShape),
+                                shape = composerShape,
                                 containerColor = inputLiquidGlassTint,
                                 backgroundOpacity = chatInputOpacity,
                                 // 保留输入框原有透镜，避免共享默认值变化移除折射。
                                 enableLens = true,
                                 region = GlassRegion.INPUT,
                             )
-                            .clip(themeScriptShape("composer", inputCardShape))
+                            .clip(composerShape)
                             .background(
                                 if (inputLiquidGlassEnabled || inputWaterGlassEnabled) {
                                     Color.Transparent
@@ -1293,22 +1300,24 @@ internal fun AgentChatInputContent(
                         Modifier
                             .fillMaxWidth()
                             .padding(top = if (chatInputFloating) 2.dp else 4.dp)
+                            // 仅普通材质隔离内容绘制，玻璃材质保留对实时背景的采样。
+                            .then(if (inputLiquidGlassEnabled || inputWaterGlassEnabled) Modifier else Modifier.graphicsLayer {})
                             .then(if (chatInputOpacity == 0f) Modifier else inputContainerEffectModifier)
                             .waterGlass(
                                 enabled = inputWaterGlassEnabled,
-                                shape = themeScriptShape("composer", inputCardShape),
+                                shape = composerShape,
                                 containerColor = inputLiquidGlassTint,
                                 region = GlassRegion.INPUT,
                             )
                             .liquidGlass(
                                 enabled = inputLiquidGlassEnabled,
-                                shape = themeScriptShape("composer", inputCardShape),
+                                shape = composerShape,
                                 containerColor = inputLiquidGlassTint,
                                 // 保留输入框原有透镜，避免共享默认值变化移除折射。
                                 enableLens = true,
                                 region = GlassRegion.INPUT,
                             )
-                            .clip(themeScriptShape("composer", inputCardShape))
+                            .clip(composerShape)
                             .background(
                                 if (inputLiquidGlassEnabled || inputWaterGlassEnabled) {
                                     Color.Transparent
@@ -2902,47 +2911,33 @@ private fun Modifier.outerDiffuseShadow(
     this.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val innerPath = outlineToPath(outline)
-        val layerCount = layers.coerceAtLeast(1)
+        val count = layers.coerceAtLeast(1)
         val spreadPx = spread.toPx().coerceAtLeast(0f)
-
+        // 只在尺寸、形状或阴影参数改变时展开路径，绘制时不再创建 Path 和 Stroke。
+        val shadows = (1..count).mapNotNull { layer ->
+            val ratio = layer.toFloat() / count
+            val expansion = spreadPx * ratio
+            val alpha = color.alpha * (1f - ratio)
+            if (expansion <= 0f || alpha <= 0f) return@mapNotNull null
+            if (outline is Outline.Generic) {
+                ShadowLayer(outline.path, color.copy(alpha = alpha), Stroke(width = expansion * 2f))
+            } else {
+                ShadowLayer(expandedOutlinePath(outline, expansion), color.copy(alpha = alpha), androidx.compose.ui.graphics.drawscope.Fill)
+            }
+        }
         onDrawWithContent {
             drawContent()
-            if (spreadPx <= 0f || color.alpha <= 0f) return@onDrawWithContent
-
-            clipPath(innerPath, clipOp = ClipOp.Difference) {
-                when (outline) {
-                    is Outline.Generic -> {
-                        repeat(layerCount) { index ->
-                            val ratio = (index + 1) / layerCount.toFloat()
-                            val strokeWidth = spreadPx * ratio * 2f
-                            val alpha = color.alpha * (1f - ratio).coerceAtLeast(0f)
-                            if (strokeWidth > 0f && alpha > 0f) {
-                                drawPath(
-                                    path = outline.path,
-                                    color = color.copy(alpha = alpha),
-                                    style = Stroke(width = strokeWidth),
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        repeat(layerCount) { index ->
-                            val ratio = (index + 1) / layerCount.toFloat()
-                            val expansion = spreadPx * ratio
-                            val alpha = color.alpha * (1f - ratio).coerceAtLeast(0f)
-                            if (alpha > 0f) {
-                                drawPath(
-                                    path = expandedOutlinePath(outline, expansion),
-                                    color = color.copy(alpha = alpha),
-                                )
-                            }
-                        }
-                    }
-                }
+            if (shadows.isNotEmpty()) clipPath(innerPath, clipOp = ClipOp.Difference) {
+                for (shadow in shadows) drawPath(shadow.path, shadow.color, style = shadow.style)
             }
         }
     }
+
+private class ShadowLayer(
+    val path: Path,
+    val color: Color,
+    val style: androidx.compose.ui.graphics.drawscope.DrawStyle,
+)
 
 private fun Modifier.topEdgeHighlight(
     shape: Shape,
@@ -2956,61 +2951,22 @@ private fun Modifier.topEdgeHighlight(
         val innerPath = outlineToPath(outline)
         val lineWidthPx = lineWidth.toPx().coerceAtLeast(0f)
         val glowHeightPx = glowHeight.toPx().coerceAtLeast(0f)
-
+        val strokes = buildList {
+            if (glowHeightPx > 0f) {
+                for (layer in 1..3) {
+                    val ratio = layer / 4f
+                    val alpha = glowColor.alpha * (1f - ratio)
+                    if (alpha > 0f) add(glowColor.copy(alpha = alpha) to Stroke(lineWidthPx + glowHeightPx * ratio * 2f))
+                }
+            }
+            if (lineColor.alpha > 0f && lineWidthPx > 0f) add(lineColor to Stroke(lineWidthPx))
+        }
         onDrawWithContent {
             drawContent()
-            if ((lineColor.alpha <= 0f && glowColor.alpha <= 0f) || size.width <= 0f || size.height <= 0f) {
-                return@onDrawWithContent
-            }
-
-            clipPath(innerPath) {
-                if (glowColor.alpha > 0f && glowHeightPx > 0f) {
-                    val glowLayers = 4
-                    repeat(glowLayers) { index ->
-                        val ratio = (index + 1) / glowLayers.toFloat()
-                        val strokeWidth = lineWidthPx + glowHeightPx * ratio * 2f
-                        val alpha = glowColor.alpha * (1f - ratio).coerceAtLeast(0f)
-                        if (alpha <= 0f || strokeWidth <= 0f) return@repeat
-
-                        when (outline) {
-                            is Outline.Rounded -> {
-                                drawRoundedTopEdge(
-                                    roundRect = outline.roundRect,
-                                    color = glowColor.copy(alpha = alpha),
-                                    strokeWidth = strokeWidth,
-                                )
-                            }
-
-                            else -> {
-                                drawLine(
-                                    color = glowColor.copy(alpha = alpha),
-                                    start = Offset(0f, 0f),
-                                    end = Offset(size.width, 0f),
-                                    strokeWidth = strokeWidth,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (lineColor.alpha > 0f && lineWidthPx > 0f) {
-                    when (outline) {
-                        is Outline.Rounded -> {
-                            drawRoundedTopEdge(
-                                roundRect = outline.roundRect,
-                                color = lineColor,
-                                strokeWidth = lineWidthPx,
-                            )
-                        }
-
-                        else -> {
-                            drawLine(
-                                color = lineColor,
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, 0f),
-                                strokeWidth = lineWidthPx,
-                            )
-                        }
-                    }
+            if (strokes.isNotEmpty() && size.width > 0f && size.height > 0f) clipPath(innerPath) {
+                for ((color, stroke) in strokes) {
+                    if (outline is Outline.Rounded) drawRoundedTopEdge(outline.roundRect, color, stroke)
+                    else drawLine(color, Offset.Zero, Offset(size.width, 0f), stroke.width)
                 }
             }
         }
@@ -3019,7 +2975,7 @@ private fun Modifier.topEdgeHighlight(
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundedTopEdge(
     roundRect: RoundRect,
     color: Color,
-    strokeWidth: Float,
+    stroke: Stroke,
 ) {
     val leftRadius = roundRect.topLeftCornerRadius.x.coerceAtLeast(0f)
     val rightRadius = roundRect.topRightCornerRadius.x.coerceAtLeast(0f)
@@ -3032,7 +2988,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundedTopEdge(
             color = color,
             start = Offset(startX, y),
             end = Offset(endX, y),
-            strokeWidth = strokeWidth,
+            strokeWidth = stroke.width,
         )
     }
 
@@ -3044,7 +3000,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundedTopEdge(
             useCenter = false,
             topLeft = Offset(roundRect.left, roundRect.top),
             size = Size(leftRadius * 2f, leftRadius * 2f),
-            style = Stroke(width = strokeWidth),
+            style = stroke,
         )
     }
 
@@ -3056,7 +3012,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundedTopEdge(
             useCenter = false,
             topLeft = Offset(roundRect.right - rightRadius * 2f, roundRect.top),
             size = Size(rightRadius * 2f, rightRadius * 2f),
-            style = Stroke(width = strokeWidth),
+            style = stroke,
         )
     }
 }

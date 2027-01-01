@@ -7679,7 +7679,9 @@
     <string name="display_behavior_orientation_desc">가로와 세로 화면을 전환한 후의 동작을 선택합니다.</string>
     <string name="display_behavior_display_aids">표시 보조</string>
     <string name="display_behavior_fps">프레임 속도 표시</string>
-    <string name="display_behavior_fps_desc">화면에 실시간 프레임 속도를 표시합니다.</string>
+    <string name="display_behavior_fps_desc">메인 스레드의 프레임 콜백을 기반으로 추정한 프레임 속도를 앱의 여러 화면에 표시합니다.</string>
+    <string name="display_behavior_frame_timings">프레임 시간 세부 정보 표시</string>
+    <string name="display_behavior_frame_timings_desc">화면 주사율, P95 프레임 시간, 지연 프레임 수 / 측정 프레임 수를 표시합니다.</string>
     <string name="display_behavior_identity">앱 이름</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">링슈 AI</string>

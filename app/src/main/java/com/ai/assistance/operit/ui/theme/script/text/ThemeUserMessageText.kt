@@ -35,7 +35,6 @@ import com.ai.assistance.operit.data.theme.script.MessageTextType
 import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptImage
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.themeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -70,14 +69,15 @@ internal fun rememberMessageTextDecorations(
 
 @Composable
 internal fun ThemeUserMessageText(text: String, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
-    val theme = LocalThemeScriptState.current as? ThemeScriptState.Ready
-    if (theme == null || !theme.textDecorators.hasRules(MessageTextType.User)) {
+    val theme = LocalThemeScriptState.targets
+    val decorators = theme?.textDecorators
+    if (decorators == null || !decorators.hasRules(MessageTextType.User)) {
         ThemeText(text, modifier = modifier, color = color, style = style)
         return
     }
     val paragraphs = remember(text) { userMessageBlocks(text) }
     val blocks = remember(paragraphs) { paragraphs.map { it.second } }
-    val localRanges = rememberMessageTextDecorations(theme.textDecorators, MessageTextType.User, blocks)
+    val localRanges = rememberMessageTextDecorations(decorators, MessageTextType.User, blocks)
     val ranges = remember(paragraphs, localRanges) {
         paragraphs.flatMapIndexed { index, (offset, _) ->
             localRanges[index].map { range -> range.copy(start = range.start + offset, end = range.end + offset) }
@@ -96,7 +96,8 @@ internal fun ThemeUserMessageText(text: String, color: Color, style: TextStyle, 
     val hasOutline = hasLocalStroke || inheritedStroke != null
     val layerBackground = hasBackground && hasOutline
     val gradients = remember(ranges) { ranges.gradientRanges() }
-    val fill = remember(text, ranges, resolvedStyle.fontSize, resolvedStyle.textDecoration, layerBackground, theme.images) {
+    val fonts = if (decorators.fontAssets.isEmpty()) emptyMap() else theme.fonts
+    val fill = remember(text, ranges, resolvedStyle.fontSize, resolvedStyle.textDecoration, layerBackground, fonts) {
         buildAnnotatedString {
             append(text)
             for ((start, end, decoration) in ranges) {
@@ -104,7 +105,7 @@ internal fun ThemeUserMessageText(text: String, color: Color, style: TextStyle, 
                     color = if (decoration.colorGradient != null) Color.Transparent else decoration.color?.let(::themeColor) ?: Color.Unspecified,
                     background = if (layerBackground) Color.Unspecified else decoration.backgroundColor?.let(::themeColor) ?: Color.Unspecified,
                     textDecoration = messageTextLines(resolvedStyle.textDecoration, decoration.underline, decoration.strikethrough),
-                    fontFamily = decoration.family?.let { composeFontFamily(it, theme.images) },
+                    fontFamily = decoration.family?.let { composeFontFamily(it, fonts) },
                     fontWeight = decoration.weight?.let(::FontWeight),
                     fontStyle = decoration.fontStyle?.let { if (it == "italic") FontStyle.Italic else FontStyle.Normal },
                     fontSize = if (decoration.scale != null && resolvedStyle.fontSize.isSpecified) {
