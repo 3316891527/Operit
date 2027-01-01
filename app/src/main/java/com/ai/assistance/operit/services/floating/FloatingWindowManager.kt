@@ -70,6 +70,7 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.ui.common.displays.RainbowBorderOverlay
+import com.ai.assistance.operit.ui.common.oktoast.OKToast.registerWindow
 import com.ai.assistance.operit.ui.floating.FloatingChatWindow
 import com.ai.assistance.operit.core.navigation.FloatingMode
 import com.ai.assistance.operit.ui.floating.FloatingWindowTheme
@@ -105,7 +106,11 @@ class FloatingWindowManager(
     private val TAG = "FloatingWindowManager"
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var composeView: ComposeView? = null
-    private var unregisterToastWindow: (() -> Unit)? = null
+    private val toastHost = FloatingToastHost { registerWindow(checkNotNull(composeView)) }
+    private val toastLayoutListener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+        syncToastHost(view)
+    }
+    private var pendingServiceMode: FloatingMode? = null
     private var statusIndicatorView: ComposeView? = null
     private var focusDismissView: View? = null
     private var isViewAdded = false
@@ -118,6 +123,17 @@ class FloatingWindowManager(
     private var windowPersistentHidden: Boolean = false
     private var indicatorDisplayEnabled: Boolean = true
     private var indicatorPersistentEnabled: Boolean = false
+
+    private fun syncToastHost(view: View) {
+        if (view !== composeView || !isViewAdded) return
+        toastHost.update(
+            mode = state.currentMode.value,
+            visible = windowDisplayEnabled && !windowPersistentHidden && view.isShown,
+            width = view.width,
+            height = view.height,
+            ballSizePx = (state.ballSize.value.value * view.resources.displayMetrics.density).toInt(),
+        )
+    }
 
     private fun cancelFocusBeforeExit() {
         val view = composeView ?: return
@@ -185,9 +201,11 @@ class FloatingWindowManager(
                     }
 
             val params = createLayoutParams()
-            windowManager.addView(composeView, params)
-            unregisterToastWindow = com.ai.assistance.operit.ui.common.oktoast.OKToast.registerWindow(requireNotNull(composeView))
+            val view = requireNotNull(composeView)
+            windowManager.addView(view, params)
             isViewAdded = true
+            view.addOnLayoutChangeListener(toastLayoutListener)
+            syncToastHost(view)
             AppLogger.d(TAG, "Floating view added at (${params.x}, ${params.y})")
             return true
         } catch (e: Exception) {
@@ -197,8 +215,9 @@ class FloatingWindowManager(
     }
 
     fun destroy() {
-        unregisterToastWindow?.invoke()
-        unregisterToastWindow = null
+        composeView?.removeOnLayoutChangeListener(toastLayoutListener)
+        toastHost.clear()
+        pendingServiceMode = null
         hideStatusIndicator()
         if (isViewAdded) {
             composeView?.let {
@@ -344,6 +363,7 @@ class FloatingWindowManager(
 
         view?.let { v ->
             v.visibility = if (windowVisible) View.VISIBLE else View.GONE
+            syncToastHost(v)
             if (windowVisible) {
                 updateViewLayout { params ->
                     params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -685,6 +705,15 @@ class FloatingWindowManager(
         return Pair(newX, newY)
     }
 
+    // 已运行的服务也必须切换物理窗口，不能只改 Compose 模式而沿用球的尺寸。
+    internal fun requestMode(mode: FloatingMode) {
+        when {
+            !isViewAdded -> state.currentMode.value = mode
+            state.isTransitioning -> pendingServiceMode = mode
+            else -> switchMode(mode)
+        }
+    }
+
     private fun switchMode(newMode: FloatingMode) {
         if (state.isTransitioning || state.currentMode.value == newMode) return
         state.isTransitioning = true
@@ -743,6 +772,8 @@ class FloatingWindowManager(
         }
 
         state.currentMode.value = newMode
+        // 收起时立即交还宿主；展开时由实际布局变化触发登记。
+        syncToastHost(view)
         if (newMode != FloatingMode.WINDOW) {
             pendingImeFocusRunnable?.let { mainHandler.removeCallbacks(it) }
             pendingImeFocusRunnable = null
@@ -979,8 +1010,12 @@ class FloatingWindowManager(
             }
             
             // 延迟标记过渡完成，与 AnimatedContent 动画时长匹配
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            mainHandler.postDelayed({
+                if (composeView !== view) return@postDelayed
                 state.isTransitioning = false
+                val requested = pendingServiceMode
+                pendingServiceMode = null
+                if (requested != null) switchMode(requested)
             }, 500) // 匹配 AnimatedContent 的最长动画时长
         } else {
             // 非球模式切换（如窗口↔全屏）：立即改变窗口尺寸
