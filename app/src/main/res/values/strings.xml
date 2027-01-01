@@ -7110,6 +7110,7 @@
     <string name="ai_message_tool_start">[工具: %1$s]</string>
     <string name="ai_message_success">成功</string>
     <string name="ai_message_failure">失败</string>
+    <string name="ai_message_image_attached_multimodal_notice">图片内容已作为多模态输入随本消息附着，勿调用文件读取工具读取该路径。</string>
     <string name="ai_message_result_prefix">[结果: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_result_omitted">[结果: %1$s 已省略]</string>

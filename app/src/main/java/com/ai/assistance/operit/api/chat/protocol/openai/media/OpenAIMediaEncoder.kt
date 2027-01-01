@@ -153,7 +153,16 @@ internal class OpenAIMediaEncoder(
                 (supportsVideo && videoLinks.isNotEmpty()) ||
                 (supportsFiles && fileLinks.isNotEmpty())
 
-        var textWithoutLinks = contentText
+        // 仅调整发往 Responses 的副本，原消息继续为预览和原件绑定提供路径。
+        var textWithoutLinks = if (useResponsesApi && allowUserRichContent && supportsVision && imageLinks.isNotEmpty()) {
+            MediaLinkParser.withoutDirectImageMetadata(
+                contentText,
+                imageLinks.mapTo(mutableSetOf()) { it.id },
+                context.getString(R.string.ai_message_image_attached_multimodal_notice),
+            )
+        } else {
+            contentText
+        }
         if (hasMedia) {
             textWithoutLinks = MediaLinkParser.removeMediaLinks(textWithoutLinks)
         }

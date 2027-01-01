@@ -6718,6 +6718,7 @@
     <string name="skill_publish_name_empty">Nama Skill tidak boleh kosong.</string>
     <string name="skill_publish_check_name_conflict_failed">Gagal menyemak pertindihan nama Skill: %1$s</string>
     <string name="skill_publish_name_taken_message">Pasaran Skill sudah mempunyai pemalam dengan nama «%1$s», sila guna nama lain.</string>
+    <string name="ai_message_image_attached_multimodal_notice">Kandungan gambar telah dilampirkan sebagai input multimodal bersama mesej ini, jangan panggil alat baca fail untuk membaca laluan ini.</string>
     <string name="ai_message_result_prefix">[Hasil: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_package_warmup_title">【Pemanasan Kit Alat】</string>

@@ -6,19 +6,42 @@ import org.junit.Test
 
 class DirectImageMarkupTest {
     private val image = AttachmentInfo("/local/a.jpg", "a.jpg", "image/jpeg", 42)
-    private val notice = "Image content has been attached as multimodal input with this message. Do not call file reading tools to read this path."
+    private val notice = "图片已附加"
+    private val link = """<link type="image" id="a">图片</link>"""
+    private val pair = "$link ${mediaAttachmentMarkup(image, notice)}"
 
-    @Test fun onlyDirectImageGetsNotice() {
-        val plain = mediaAttachmentMarkup(image)
-        assertEquals(plain.replace("></attachment>", ">$notice</attachment>"), directImageMarkup(image))
-        assertEquals(directImageMarkup(image), directImageMarkup(image.copy(content = "  ")))
+    private fun text(message: String, ids: Set<String> = setOf("a")): String =
+        MediaLinkParser.removeImageLinks(
+            MediaLinkParser.withoutDirectImageMetadata(message, ids, notice)
+        ).trim()
+
+    @Test fun imageOnlyKeepsLocalBindingWithoutSendingMetadata() {
+        assertEquals("", text(pair))
+        assertEquals(mapOf(image.filePath to "a"), MediaLinkParser.extractImageAttachmentBindings(pair))
     }
 
-    @Test fun preservesOriginalCaptionAndMetadata() {
-        val caption = " 原始说明 & 备注 "
-        assertEquals(
-            mediaAttachmentMarkup(image, "$notice\n$caption"),
-            directImageMarkup(image.copy(content = caption))
-        )
+    @Test fun questionAndMultipleImages() {
+        val second = pair.replace("id=\"a\"", "id=\"b\"")
+        assertEquals("图中有什么？", text("图中有什么？ $pair $second", setOf("a", "b")))
+    }
+
+    @Test fun preservesCaptionAndFollowingFile() {
+        val file = mediaAttachmentMarkup(AttachmentInfo("/f.txt", "f.txt", "text/plain", 10))
+        val caption = "第一行\n第二行"
+        val message = "$link ${mediaAttachmentMarkup(image, notice + "\n" + caption)} $file"
+        assertEquals("$caption $file", text(message))
+    }
+
+    @Test fun unresolvedImageKeepsItsDescription() {
+        assertEquals(mediaAttachmentMarkup(image, notice), text(pair, emptySet()))
+    }
+
+    @Test fun unrelatedMarkupAndOrdinaryFilesRemain() {
+        val zip = mediaAttachmentMarkup(AttachmentInfo("/f.zip", "f.zip", "application/zip", 10), notice)
+        assertEquals(zip, text("$link $zip"))
+        val separate = mediaAttachmentMarkup(image, notice)
+        assertEquals("正文 $separate", text("$link 正文 $separate"))
+        val custom = mediaAttachmentMarkup(image, "附件原文")
+        assertEquals(custom, text("$link $custom"))
     }
 }

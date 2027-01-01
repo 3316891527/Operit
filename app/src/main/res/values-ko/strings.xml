@@ -6567,6 +6567,7 @@
     <string name="skill_publish_name_empty">Skill 이름은 비워둘 수 없습니다.</string>
     <string name="skill_publish_check_name_conflict_failed">Skill 이름 중복 확인 실패: %1$s</string>
     <string name="skill_publish_name_taken_message">Skill 마켓에 이미 동일한 이름의 플러그인「%1$s」이(가) 있습니다. 다른 이름을 사용하세요.</string>
+    <string name="ai_message_image_attached_multimodal_notice">이미지 내용이 멀티모달 입력으로 이 메시지에 첨부되었습니다. 파일 읽기 도구를 호출하여 이 경로를 읽지 마세요.</string>
     <string name="ai_message_result_prefix">[결과: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_package_warmup_title">【툴킷 워밍업】</string>

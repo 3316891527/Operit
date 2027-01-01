@@ -6560,6 +6560,7 @@
     <string name="skill_publish_name_empty">O nome da Skill não pode estar vazio.</string>
     <string name="skill_publish_check_name_conflict_failed">Falha ao verificar conflito de nome da Skill: %1$s</string>
     <string name="skill_publish_name_taken_message">Já existe um plugin com o mesmo nome «%1$s» no mercado de Skills. Escolha outro nome.</string>
+    <string name="ai_message_image_attached_multimodal_notice">O conteúdo da imagem foi anexado como entrada multimodal a esta mensagem. Não use a ferramenta de leitura de arquivos para ler este caminho.</string>
     <string name="ai_message_result_prefix">[Resultado: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_package_warmup_title">【Pré-aquecimento do pacote】</string>

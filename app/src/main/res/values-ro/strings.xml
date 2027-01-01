@@ -6665,6 +6665,7 @@
     <string name="ai_message_tool_start">[Instrumente: %1$s]</string>
     <string name="ai_message_success">Succes</string>
     <string name="ai_message_failure">Eșec</string>
+    <string name="ai_message_image_attached_multimodal_notice">Conținutul imaginii a fost atașat la acest mesaj ca intrare multimodală; vă rugăm să nu utilizați instrumente de citire a fișierelor pentru a accesa această cale.</string>
     <string name="ai_message_result_prefix">[Rezultate: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_result_omitted">[Rezultate: %1$s A fost omis]</string>

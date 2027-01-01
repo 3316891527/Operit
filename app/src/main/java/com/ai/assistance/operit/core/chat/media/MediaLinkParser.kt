@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.chat.media
 
+import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
 import com.ai.assistance.operit.core.chat.protocol.XmlEscaper
 import com.ai.assistance.operit.util.media.ImagePoolManager
 import com.ai.assistance.operit.core.chat.attachment.AttachmentInfo
@@ -138,6 +139,32 @@ object MediaLinkParser {
                 ))
             }
         }
+    }
+
+    /** 只为实际发送的图片剥离紧邻的本地描述，保留附文和无法解析的附件。 */
+    internal fun withoutDirectImageMetadata(
+        message: String,
+        sentImageIds: Set<String>,
+        notice: String,
+    ): String = buildString {
+        var cursor = 0
+        for (link in matchesForType(message, "image")) {
+            if (link.range.first < cursor || link.groupValues[2] !in sentImageIds) continue
+            var start = link.range.last + 1
+            while (start < message.length && message[start].isWhitespace()) start++
+            val tag = ChatMarkupRegex.attachmentDataTag.matchAt(message, start) ?: continue
+            if (!tag.groupValues[3].startsWith("image/", ignoreCase = true)) continue
+            val body = tag.groupValues[5]
+            val caption = when {
+                body == notice -> ""
+                body.startsWith("$notice\n") -> body.substring(notice.length + 1)
+                else -> continue
+            }
+            append(message, cursor, link.range.first)
+            append(caption)
+            cursor = tag.range.last + 1
+        }
+        append(message, cursor, message.length)
     }
 
     fun removeImageLinks(message: String): String =

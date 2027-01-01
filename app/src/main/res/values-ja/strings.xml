@@ -7412,6 +7412,7 @@
     <string name="ai_message_tool_result_omitted_short">[ツールの結果は省略]</string>
     <string name="ai_message_omitted_segment">[...%1$s ブロックを省略...]</string>
     <string name="ai_message_tool_start">[ツール：%1$s]</string>
+    <string name="ai_message_image_attached_multimodal_notice">画像の内容は、このメッセージにマルチモーダル入力として添付済みです。このパスをファイル読み取りツールで読み込まないでください。</string>
     <string name="ai_message_result_prefix">[結果：</string>
     <string name="ai_message_result_omitted">[結果：%1$s は省略]</string>
     <string name="ai_message_result_omitted_with_status">[結果：%1$s %2$s は省略]</string>
