@@ -3184,28 +3184,18 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    private val locatorQueries = LocatorQueries { chatId, query ->
+        val rows = messageDao.getLocatorPreviewsForChat(chatId, query, LOCATOR_PREVIEW_CHAR_COUNT)
+        indexLocatorRows(rows)
+    }
+
+    internal suspend fun loadLocatorPosition(chatId: String, firstTimestamp: Long) =
+        messageDao.getLocatorPosition(chatId, firstTimestamp)
+
     suspend fun loadChatMessageLocatorPreviews(
         chatId: String,
         query: String = "",
-    ): List<ChatMessageLocatorPreview> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val normalizedQuery = query.trim()
-                if (normalizedQuery.isBlank()) {
-                    messageDao.getLocatorPreviewsForChat(chatId, LOCATOR_PREVIEW_CHAR_COUNT)
-                } else {
-                    messageDao.searchLocatorPreviewsForChat(
-                        chatId = chatId,
-                        query = normalizedQuery,
-                        previewCharCount = LOCATOR_PREVIEW_CHAR_COUNT,
-                    )
-                }
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "加载聊天定位轻量预览失败", e)
-                emptyList()
-            }
-        }
-    }
+    ): List<ChatMessageLocatorPreview> = locatorQueries.load(chatId, query)
 
     suspend fun loadChatMessagesFromTimestamp(
         chatId: String,

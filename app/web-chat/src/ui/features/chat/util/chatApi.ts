@@ -227,7 +227,8 @@ export async function getMessages(
 export async function getMessageLocatorEntries(
   token: string,
   chatId: string,
-  query = ''
+  query = '',
+  signal?: AbortSignal
 ): Promise<WebChatMessageLocatorPreview[]> {
   const params = new URLSearchParams();
   const normalizedQuery = query.trim();
@@ -237,7 +238,8 @@ export async function getMessageLocatorEntries(
   const queryString = params.toString();
   return requestJson<WebChatMessageLocatorPreview[]>(
     `/api/web/chats/${encodeURIComponent(chatId)}/message-locator${queryString ? `?${queryString}` : ''}`,
-    token
+    token,
+    { signal }
   );
 }
 

@@ -572,7 +572,8 @@ export interface ChatViewModelActions {
   runManualConversationSummary: () => Promise<void>;
   loadMessageLocatorEntries: (
     chatId: string,
-    query?: string
+    query?: string,
+    signal?: AbortSignal
   ) => Promise<WebChatMessageLocatorPreview[]>;
   revealMessageForCurrentChat: (targetTimestamp: number) => Promise<boolean>;
   toggleMessageFavorite: (timestamp: number, isFavorite: boolean) => Promise<void>;
@@ -1585,14 +1586,15 @@ export function useChatViewModel(): ChatViewModel {
     }
   }
 
-  async function loadMessageLocatorEntries(chatId: string, query = '') {
+  async function loadMessageLocatorEntries(chatId: string, query = '', signal?: AbortSignal) {
     if (!token) {
       return [];
     }
 
     try {
-      return await getMessageLocatorEntries(token, chatId, query);
+      return await getMessageLocatorEntries(token, chatId, query, signal);
     } catch (actionError: unknown) {
+      if (signal?.aborted) throw actionError;
       console.error('加载消息定位列表失败', actionError);
       handleApiFailure(actionError);
       throw actionError;
