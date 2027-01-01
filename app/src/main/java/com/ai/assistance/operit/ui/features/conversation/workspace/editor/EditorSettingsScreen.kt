@@ -14,7 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.common.oktoast.OKToast
@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 /** 设置独占页面，返回后继续使用同一个编辑会话。 */
 @Composable
 internal fun EditorSettingsScreen(settings: EditorSettings, change: ((EditorSettings) -> EditorSettings) -> Unit, onBack: () -> Unit) {
-    Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    AppFullscreenDialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         DisposableEffect(view) {
             val unregister = OKToast.registerWindow(view)

@@ -31,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.ui.components.CustomScaffold
 import com.ai.assistance.operit.ui.common.webview.WebViewConfig
@@ -126,7 +126,7 @@ fun BrowserCallbackDialog(
         }
     }
 
-    Dialog(
+    AppFullscreenDialog(
         onDismissRequest = {
             if (!isCompleting) {
                 onCancelled()

@@ -25,7 +25,6 @@ import com.ai.assistance.operit.data.theme.script.AdornmentGeometry
 import com.ai.assistance.operit.data.theme.script.AdornmentGraphic
 import com.ai.assistance.operit.data.theme.script.AdornmentPaint
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.brush
 import com.ai.assistance.operit.ui.theme.script.themeColor
 
@@ -67,8 +66,7 @@ internal fun AdornmentFigure(item: AdornmentGraphic) {
     val modifier = if (vector == null) {
         Modifier.adornmentPaint(paint, oval = item.geometry != AdornmentGeometry.Rect)
     } else {
-        val state = LocalThemeScriptState.current as ThemeScriptState.Ready
-        val path = state.adornmentPaths.getValue(vector.data)
+        val path = requireNotNull(LocalThemeScriptState.targets).adornmentPaths.getValue(vector.data)
         Modifier.clipToBounds().alpha(paint.opacity).drawWithCache {
             val viewport = Size(vector.viewportWidth, vector.viewportHeight)
             val factor = minOf(size.width / viewport.width, size.height / viewport.height)

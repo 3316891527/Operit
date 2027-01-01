@@ -120,7 +120,7 @@ private fun StudioLivePageContent(
             AppContent(
                 currentRouteEntry = entry, currentScreen = screen, selectedItem = screen.navItem,
                 useTabletLayout = tablet, isTabletSidebarExpanded = false, isLoading = false,
-                navController = nav, scope = scope, drawerState = drawer, showFpsCounter = false,
+                navController = nav, scope = scope, drawerState = drawer,
                 enableNavigationAnimation = false, navigationTransitionSource = NavigationTransitionSource.DEFAULT,
                 onScreenChange = { next ->
                     if (!readOnly) scope.launch {

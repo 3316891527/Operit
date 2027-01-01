@@ -4,7 +4,6 @@ import com.ai.assistance.operit.data.theme.script.MarkdownTextKind
 import com.ai.assistance.operit.data.theme.script.MessageTextType
 import com.ai.assistance.operit.data.theme.script.ThemeTextDecorators
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.text.LocalAiMessageTextDecorators
 import com.ai.assistance.operit.ui.theme.script.text.decorateNativeMessageText
 import com.ai.assistance.operit.ui.theme.script.text.rememberMessageTextDecorations
@@ -853,7 +852,7 @@ private fun UnifiedCanvasRenderer(
             ?: android.graphics.Typeface.DEFAULT_BOLD
     }
 
-    val theme = if (LocalAiMessageTextDecorators.current) LocalThemeScriptState.current as? ThemeScriptState.Ready else null
+    val theme = if (LocalAiMessageTextDecorators.current) LocalThemeScriptState.targets else null
     val decorator = theme?.textDecorators?.takeIf { it.hasRules(MessageTextType.Ai) }
     val preparedBlocks = if (decorator != null) {
         val headerSize = headerTextSize(node.content, bodyMediumSize, headlineMediumSize, headlineSmallSize,
@@ -876,8 +875,9 @@ private fun UnifiedCanvasRenderer(
             }
         }
         val ranges = rememberMessageTextDecorations(decorator, MessageTextType.Ai, blocks)
-        remember(preparedBlocks, ranges, theme.images, density) {
-            preparedBlocks.mapIndexed { index, text -> decorateNativeMessageText(text, ranges[index], theme.images, density) }
+        val fonts = if (decorator.fontAssets.isEmpty()) emptyMap() else theme.fonts
+        remember(preparedBlocks, ranges, fonts, density) {
+            preparedBlocks.mapIndexed { index, text -> decorateNativeMessageText(text, ranges[index], fonts, density) }
         }
     } else null
 

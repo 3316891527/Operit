@@ -498,9 +498,7 @@ fun OperitApp(
         }
     }
 
-    // Get FPS counter display setting
     val displayPreferencesManager = remember { DisplayPreferencesManager.getInstance(context) }
-    val showFpsCounter = displayPreferencesManager.showFpsCounter.collectAsState(initial = false).value
     val enableNavigationAnimation =
         displayPreferencesManager.enableNavigationAnimation
             .collectAsState(initial = true)
@@ -623,7 +621,6 @@ fun OperitApp(
                     navController = navController,
                     scope = scope,
                     drawerState = drawerState,
-                    showFpsCounter = showFpsCounter,
                     enableNavigationAnimation = enableNavigationAnimation,
                     navigationTransitionSource = navigationTransitionSource,
                     tabletSidebarWidth = tabletSidebarWidth,
@@ -659,7 +656,6 @@ fun OperitApp(
                     navController = navController,
                     scope = scope,
                     drawerState = drawerState,
-                    showFpsCounter = showFpsCounter,
                     enableNavigationAnimation = enableNavigationAnimation,
                     navigationTransitionSource = navigationTransitionSource,
                     onScreenChange = { screen -> navigateTo(screen) },

@@ -7672,7 +7672,9 @@
     <string name="display_behavior_orientation_desc">Escolha o que acontece após alternar entre retrato e paisagem.</string>
     <string name="display_behavior_display_aids">Auxílios de exibição</string>
     <string name="display_behavior_fps">Mostrar taxa de quadros</string>
-    <string name="display_behavior_fps_desc">Mostre na tela a taxa de quadros em tempo real.</string>
+    <string name="display_behavior_fps_desc">Mostra nas telas do app a taxa de quadros estimada pelas chamadas de quadro da thread principal.</string>
+    <string name="display_behavior_frame_timings">Mostrar tempos de quadro</string>
+    <string name="display_behavior_frame_timings_desc">Exibe a taxa de atualização, o tempo P95 e os quadros atrasados / amostrados.</string>
     <string name="display_behavior_identity">Nome do aplicativo</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>

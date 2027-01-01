@@ -42,6 +42,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.api.speech.stt.SttServiceFactory.SpeechServiceType
 import com.ai.assistance.operit.api.speech.tts.TtsServiceFactory.VoiceServiceType
+import com.ai.assistance.operit.ui.common.displays.FrameCounterDialogWindow
 
 internal data class SpeechChoice(val id: String, val title: String, val description: String = "")
 
@@ -169,6 +170,8 @@ internal fun SpeechWorkbenchSheet(
     val canDismiss by rememberUpdatedState(dismissEnabled)
     val dismiss = { if (canDismiss) onDismiss() }
     val body: @Composable () -> Unit = {
+        // 离线资源面板在手机和宽屏上都使用独立窗口；语音设置的小对话框不接管统计。
+        if (!LocalSpeechDialogs.current) FrameCounterDialogWindow()
         Column(
             Modifier.fillMaxWidth().heightIn(max = (configuration.screenHeightDp * 0.8f).dp).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

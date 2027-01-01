@@ -96,6 +96,14 @@ internal class ThemeTextDecorators private constructor(private val byType: Map<M
     private val cache = LinkedHashMap<CacheKey, List<MessageTextDecoration>>(16, 0.75f, true)
     private var cacheCost = 0
 
+    // 装饰规则可以独立于清单排版引用字体，必须纳入展示会话的资源集合。
+    val fontAssets: Set<String> = buildSet {
+        for (rules in byType.values) for (rule in rules) {
+            val family = rule.style.family ?: continue
+            if (family.startsWith("asset:")) add(family.removePrefix("asset:"))
+        }
+    }
+
     fun hasRules(type: MessageTextType): Boolean = type in byType
     fun cached(type: MessageTextType, block: MessageTextBlock): List<MessageTextDecoration>? =
         synchronized(cache) { cache[CacheKey(type, block)] }

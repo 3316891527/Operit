@@ -309,21 +309,16 @@ internal fun ChatScrollNavigator(
         chatHistory.firstOrNull()?.timestamp,
         chatHistory.lastOrNull()?.timestamp,
     ) {
+        // 定位器未显示时不订阅 layoutInfo。开始拖动会立即读取最新视口，无须在键盘动画中逐帧扫描。
         snapshotFlow {
-            ChatScrollNavigatorSnapshot(
-                centeredMessageIndex =
-                    resolveCenteredMessageIndex(
-                        scrollState = scrollState,
-                        itemMessageIndices = itemMessageIndices,
-                    ),
-                isScrollInProgress = scrollState.isScrollInProgress,
+            if (!userScrollSessionActive) null else ChatScrollNavigatorSnapshot(
+                centeredMessageIndex = resolveCenteredMessageIndex(scrollState, itemMessageIndices),
+                isScrollInProgress = scrollState.isScrollInProgress || currentIsDragged,
             )
         }.collectLatest { snapshot ->
+            if (snapshot == null) return@collectLatest
             snapshot.centeredMessageIndex?.let { currentMessageIndex = it }
-            if (!userScrollSessionActive) {
-                return@collectLatest
-            }
-            if (snapshot.isScrollInProgress || currentIsDragged) {
+            if (snapshot.isScrollInProgress) {
                 showNavigatorChip = true
                 return@collectLatest
             }
@@ -1097,10 +1092,18 @@ private fun resolveCenteredMessageIndex(
 ): Int? {
     val layout = scrollState.layoutInfo
     val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-    val item = layout.visibleItemsInfo
-        .filter { itemMessageIndices.getOrNull(it.index)?.let { index -> index >= 0 } == true }
-        .minByOrNull { abs(it.offset + it.size / 2f - center) } ?: return null
-    return itemMessageIndices[item.index]
+    var nearest: Int? = null
+    var distance = Float.POSITIVE_INFINITY
+    for (item in layout.visibleItemsInfo) {
+        val index = itemMessageIndices.getOrNull(item.index) ?: continue
+        if (index < 0) continue
+        val delta = abs(item.offset + item.size / 2f - center)
+        if (delta < distance) {
+            nearest = index
+            distance = delta
+        }
+    }
+    return nearest
 }
 
 private fun senderLabelRes(sender: String): Int =
