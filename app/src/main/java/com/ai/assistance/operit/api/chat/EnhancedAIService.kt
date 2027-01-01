@@ -64,6 +64,8 @@ import com.ai.assistance.operit.core.config.PromptFunctionType
 import com.ai.assistance.operit.core.tools.protocol.ToolInvocation
 import com.ai.assistance.operit.core.tools.protocol.ToolResult
 import com.ai.assistance.operit.data.config.model.ModelConfigData
+import com.ai.assistance.operit.data.config.model.ApiProviderType
+import com.ai.assistance.operit.core.chat.attachment.ChatAttachmentReferences
 import com.ai.assistance.operit.data.config.model.ModelParameter
 import com.ai.assistance.operit.core.tools.protocol.AITool
 import com.ai.assistance.operit.data.config.model.ConversationSummaryConfig
@@ -488,6 +490,7 @@ class EnhancedAIService private constructor(context: Context) {
         val roundManager: ConversationRoundManager = ConversationRoundManager(),
         val isConversationActive: AtomicBoolean = AtomicBoolean(true),
         val conversationHistory: MutableList<PromptTurn>,
+        var attachmentReferences: ChatAttachmentReferences? = null,
         // 在模型请求边界发布不可变背景，工具并行派发时不直接读取正在修改的列表。
         @Volatile var subagentHistorySnapshot: List<PromptTurn> = emptyList(),
         val eventChannel: MutableSharedStream<TextStreamEvent>,
@@ -519,6 +522,21 @@ class EnhancedAIService private constructor(context: Context) {
         var emittedLength: Int = 0,
 
     )
+
+    // 只在聊天的 Responses 请求中投影。估算和实际发送使用一致的协议边界。
+    private fun attachmentReferencesFor(
+        config: ModelConfigData,
+        function: FunctionType,
+        chatId: String?,
+        workspace: String?,
+    ): ChatAttachmentReferences? {
+        if (function != FunctionType.CHAT || chatId.isNullOrBlank()) return null
+        return when (config.apiProviderType) {
+            ApiProviderType.OPENAI_RESPONSES, ApiProviderType.OPENAI_RESPONSES_GENERIC ->
+                ChatAttachmentReferences(chatId, !workspace.isNullOrBlank())
+            else -> null
+        }
+    }
 
     private val activeExecutionContexts = ConcurrentHashMap<Int, MessageExecutionContext>()
     private val nextExecutionContextId = AtomicInteger(0)
@@ -1003,9 +1021,11 @@ class EnhancedAIService private constructor(context: Context) {
 
         val voiceEstimate = VoiceAudioRequest(context, multiServiceManager) { _, _ -> }
         try {
-            val estimatedHistory = requestHistory.map { turn ->
+            val formattedHistory = requestHistory.map { turn ->
                 turn.copy(content = voiceEstimate.formatForEstimate(turn.content, modelConfig.enableDirectAudioProcessing))
             }
+            val estimatedHistory = attachmentReferencesFor(modelConfig, functionType, chatId, workspacePath)
+                ?.project(formattedHistory) ?: formattedHistory
             val windowSize = estimatePreparedRequestWindow(
                 serviceForFunction = serviceForFunction,
                 preparedHistory = estimatedHistory,
@@ -1351,7 +1371,7 @@ class EnhancedAIService private constructor(context: Context) {
                         finalProcessedInput = ChatUtils.stripGeminiThoughtSignatureMeta(finalProcessedInput)
                         finalPreparedHistory = ChatUtils.stripGeminiThoughtSignatureMetaTurns(finalPreparedHistory)
                     }
-                    val requestHistory =
+                    val formattedHistory =
                         applyFinalizedCurrentUserTurn(
                             preparedHistory = finalPreparedHistory,
                             originalCurrentMessage = message,
@@ -1362,6 +1382,10 @@ class EnhancedAIService private constructor(context: Context) {
                         }.map { turn ->
                             turn.copy(content = voiceAudioRequest.format(turn.content, modelSnapshot.config.enableDirectAudioProcessing))
                         }
+                    execContext.attachmentReferences = attachmentReferencesFor(
+                        modelSnapshot.config, functionType, chatId, workspacePath,
+                    )
+                    val requestHistory = execContext.attachmentReferences?.project(formattedHistory) ?: formattedHistory
                     execContext.conversationHistory.clear()
                     execContext.conversationHistory.addAll(requestHistory)
                     execContext.subagentHistorySnapshot = requestHistory.toList()
@@ -2129,6 +2153,7 @@ class EnhancedAIService private constructor(context: Context) {
             val callOffset = context.toolCallCount.getAndAdd(toolInvocations.size)
             ToolExecutionManager.executeInvocations(
                 invocations = toolInvocations,
+                attachmentReferences = context.attachmentReferences?.takeUnless { it.isEmpty },
                 context = this@EnhancedAIService.context,
                 toolHandler = toolHandler,
                 packageManager = packageManager,
@@ -2292,8 +2317,9 @@ class EnhancedAIService private constructor(context: Context) {
             }
         }
 
-        val normalizedChatHistory =
-            conversationService.normalizeConversationHistoryForModel(context.conversationHistory)
+        val normalized = conversationService.normalizeConversationHistoryForModel(context.conversationHistory)
+        // 工具返回和生成时插话都在此处进入模型续聊，本地消息及工具结果不改写。
+        val normalizedChatHistory = context.attachmentReferences?.project(normalized) ?: normalized
         context.conversationHistory.clear()
         context.conversationHistory.addAll(normalizedChatHistory)
         context.subagentHistorySnapshot = normalizedChatHistory.toList()

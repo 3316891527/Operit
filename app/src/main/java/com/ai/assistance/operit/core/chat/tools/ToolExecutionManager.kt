@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.core.chat.tools
 
 import com.ai.assistance.operit.core.chat.protocol.ChatMarkupRegex
+import com.ai.assistance.operit.core.chat.attachment.ChatAttachmentReferences
+import com.ai.assistance.operit.core.chat.attachment.attachmentInputField
 
 import com.ai.assistance.operit.core.agent.isActive
 import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
@@ -525,6 +527,7 @@ object ToolExecutionManager {
         onA2uiCard: (suspend (String) -> Unit)? = null,
         toolCallOffset: Int = 0,
         directImageInput: Boolean = false,
+        attachmentReferences: ChatAttachmentReferences? = null,
         onToolTiming: suspend (ToolCallExecution) -> Unit = {},
     ): ToolExecutionBatch = PermissionCapabilityResolver.withSession(permissionSession) {
         val outputMutex = Mutex()
@@ -629,7 +632,22 @@ object ToolExecutionManager {
 
         // 3. Hook 拦截与权限检查
         val permittedInvocations = mutableListOf<IndexedValue<ToolInvocation>>()
-        for ((index, invocation) in roleCardPermittedInvocations) {
+        for ((index, original) in roleCardPermittedInvocations) {
+            // 角色准入后、拦截和权限检查前解析。审批看到的路径必须与执行器实际使用的一致。
+            val invocation = if (attachmentReferences == null || attachmentInputField(original.tool.name) == null) {
+                original
+            } else try {
+                val resolved = withContext(Dispatchers.IO) {
+                    AttachmentToolPaths.resolve(original.tool, attachmentReferences)
+                }
+                if (resolved === original.tool) original else original.copy(tool = resolved)
+            } catch (e: IllegalArgumentException) {
+                val rejected = ToolResult(original.tool.name, false, StringResultData(""), e.message)
+                timing.completed(index)
+                toolHandler.notifyToolExecutionResult(original.tool, rejected)
+                orderedResults.complete(index, rejected)
+                continue
+            }
             toolHandler.notifyToolCallRequested(invocation.tool)
             val interceptionTool = resolveToolTarget(invocation.tool).tool
             when (val interception = toolHandler.checkToolInterception(interceptionTool)) {
