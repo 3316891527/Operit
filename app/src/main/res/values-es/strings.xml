@@ -6787,7 +6787,6 @@
     <string name="skill_publish_name_empty">El nombre del Skill no puede estar vacío.</string>
     <string name="skill_publish_check_name_conflict_failed">Error al verificar si el nombre del Skill ya existe: %1$s</string>
     <string name="skill_publish_name_taken_message">Ya existe un plugin con el nombre «%1$s» en el mercado de Skills. Elige otro nombre.</string>
-    <string name="ai_message_image_attached_multimodal_notice">El contenido de la imagen se adjunta como entrada multimodal con este mensaje. No llames a la herramienta de lectura de archivos para leer esta ruta.</string>
     <string name="ai_message_result_prefix">[Resultado: </string>
     <string name="ai_message_result_suffix">]</string>
     <string name="ai_message_package_warmup_title">【Precalentamiento del kit】</string>

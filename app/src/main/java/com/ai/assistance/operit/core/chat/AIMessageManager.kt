@@ -6,6 +6,7 @@ import com.ai.assistance.operit.core.chat.tools.timing.ToolCallExecution
 import com.ai.assistance.operit.core.chat.voice.VoiceAnalysis
 import com.ai.assistance.operit.core.chat.voice.VoiceMessageMarkup
 import com.ai.assistance.operit.core.chat.media.currentTurnMediaHistory
+import com.ai.assistance.operit.core.chat.media.directImageMarkup
 import com.ai.assistance.operit.core.chat.media.mediaAttachmentMarkup
 import com.ai.assistance.operit.core.chat.voice.VoiceMessageData
 import com.ai.assistance.operit.core.chat.voice.VoiceInputMode
@@ -254,14 +255,7 @@ object AIMessageManager {
                     try {
                         val imageId = ImagePoolManager.addImage(attachment.filePath)
                         com.ai.assistance.operit.core.theme.studio.StudioOriginals.bindImage(studioAttachment, imageId)
-                        val attachedContent = buildString {
-                            append(context.getString(R.string.ai_message_image_attached_multimodal_notice))
-                            if (attachment.content.isNotBlank()) {
-                                append("\n")
-                                append(attachment.content)
-                            }
-                        }
-                        "${MediaLinkBuilder.image(context, imageId)} ${mediaAttachmentMarkup(attachment, attachedContent)}"
+                        "${MediaLinkBuilder.image(context, imageId)} ${directImageMarkup(attachment)}"
                     } catch (e: Exception) {
                         AppLogger.e(TAG, "添加图片到池失败: ${attachment.filePath}", e)
                         // 失败时回退到普通附件格式
