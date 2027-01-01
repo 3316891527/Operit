@@ -1,5 +1,6 @@
 # 缺陷、崩溃与性能修复
 
+- [悬浮球常驻时的应用内提示](floating-toast-host/index.md)
 - [主题工作室源码与选区修复](theme-source-and-selection/index.md)
 
 - [印尼语资源加载](indonesian-resources/index.md)
