@@ -34,7 +34,6 @@ import com.ai.assistance.operit.data.theme.script.ATTACHMENT_FILE_ICON_ID
 import com.ai.assistance.operit.ui.features.conversation.chat.modules.attachments.preview.ChatAttachment
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptIcon
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText
 import com.ai.assistance.operit.ui.theme.script.themeSurface
 
@@ -96,8 +95,7 @@ private fun SentAttachmentTag(
         else -> file.filename
     }
     // 仅绑定文件图标时保留原生标签样式，允许大图标撑开原有的固定高度。
-    val state = LocalThemeScriptState.current as? ThemeScriptState.Ready
-    val fileIcon = if (screen || workspace) null else state?.appearance?.icons?.get(ATTACHMENT_FILE_ICON_ID)
+    val fileIcon = if (screen || workspace) null else LocalThemeScriptState.targets?.icon(ATTACHMENT_FILE_ICON_ID)
     val bounds = if (fileIcon == null) Modifier.height(24.dp) else Modifier.heightIn(min = 24.dp)
     Surface(
         modifier = bounds.padding(vertical = 2.dp).then(modifier),

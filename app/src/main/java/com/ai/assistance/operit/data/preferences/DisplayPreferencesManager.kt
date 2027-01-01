@@ -43,6 +43,7 @@ class DisplayPreferencesManager private constructor(private val context: Context
 
         // 显示相关设置的 Key
         private val KEY_SHOW_FPS_COUNTER = booleanPreferencesKey("show_fps_counter")
+        private val KEY_SHOW_FRAME_TIMINGS = booleanPreferencesKey("show_frame_timings")
         private val KEY_ENABLE_REPLY_NOTIFICATION = booleanPreferencesKey("enable_reply_notification")
         private val KEY_ENABLE_REPLY_NOTIFICATION_SOUND =
             booleanPreferencesKey("enable_reply_notification_sound")
@@ -82,6 +83,7 @@ class DisplayPreferencesManager private constructor(private val context: Context
         /** 恢复本页显示选项，保留用户资料及不属于本页的键。 */
         internal fun resetDisplaySettingsValues(preferences: MutablePreferences) {
             preferences[KEY_SHOW_FPS_COUNTER] = false
+            preferences.remove(KEY_SHOW_FRAME_TIMINGS)
             preferences[KEY_ENABLE_REPLY_NOTIFICATION] = true
             preferences[KEY_ENABLE_REPLY_NOTIFICATION_SOUND] = false
             preferences[KEY_ENABLE_REPLY_NOTIFICATION_VIBRATION] = false
@@ -101,6 +103,13 @@ class DisplayPreferencesManager private constructor(private val context: Context
             preferences.remove(KEY_COLLAPSE_COMPLETED_PROCESS)
             preferences.remove(KEY_TOOL_COLLAPSE_MODE)
         }
+    }
+
+    internal val showFrameTimings: Flow<Boolean> =
+        context.displayPreferencesDataStore.data.map { it[KEY_SHOW_FRAME_TIMINGS] ?: false }
+
+    internal suspend fun setShowFrameTimings(enabled: Boolean) {
+        editResourcePreferences { it[KEY_SHOW_FRAME_TIMINGS] = enabled }
     }
 
     /**

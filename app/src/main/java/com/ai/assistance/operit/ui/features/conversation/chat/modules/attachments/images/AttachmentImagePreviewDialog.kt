@@ -51,7 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.window.Dialog
+import com.ai.assistance.operit.ui.common.dialogs.AppFullscreenDialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -100,7 +100,7 @@ fun AttachmentImagePreviewDialog(
     var editing by remember { mutableStateOf<AttachmentPreviewImage?>(null) }
     var editTarget by remember { mutableStateOf<((File) -> Boolean)?>(null) }
 
-    Dialog(
+    AppFullscreenDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,

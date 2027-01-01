@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import com.ai.assistance.operit.ui.common.displays.FrameCounterHost
 import androidx.compose.foundation.layout.Box
 import com.ai.assistance.operit.ui.theme.script.ThemeScriptAlertDialog as AlertDialog
 import com.ai.assistance.operit.ui.theme.script.text.ThemeText as Text
@@ -589,8 +590,9 @@ class MainActivity : ComponentActivity() {
                             }
 
                             CompositionLocalProvider(LocalMcpLoadingState provides mcpLoadingState) {
-                                // 主应用界面 (始终存在于底层)
-                                OperitApp(
+                                FrameCounterHost(window) {
+                                    // 主应用界面 (始终存在于底层)
+                                    OperitApp(
                                         initialNavItem = initialNavItem,
                                         toolHandler = toolHandler,
                                         shortcutNavRequest = shortcutNavItem,
@@ -622,7 +624,8 @@ class MainActivity : ComponentActivity() {
                                                 pendingOpenChatRequestId = 0L
                                             }
                                         }
-                                )
+                                    )
+                                }
                             }
                         }
                     }

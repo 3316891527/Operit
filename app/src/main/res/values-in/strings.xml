@@ -7832,7 +7832,9 @@
     <string name="display_behavior_orientation_desc">Pilih tindakan setelah berpindah antara potret dan lanskap.</string>
     <string name="display_behavior_display_aids">Bantuan tampilan</string>
     <string name="display_behavior_fps">Tampilkan laju bingkai</string>
-    <string name="display_behavior_fps_desc">Tampilkan laju bingkai langsung di layar.</string>
+    <string name="display_behavior_fps_desc">Tampilkan perkiraan laju bingkai berdasarkan panggilan balik utas utama di berbagai layar aplikasi.</string>
+    <string name="display_behavior_frame_timings">Tampilkan waktu bingkai</string>
+    <string name="display_behavior_frame_timings_desc">Tampilkan laju penyegaran, waktu bingkai P95, dan jumlah bingkai terlambat / bingkai yang diukur.</string>
     <string name="display_behavior_identity">Nama aplikasi</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>

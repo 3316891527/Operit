@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModelProvider
 import com.ai.assistance.operit.terminal.TerminalManager
+import com.ai.assistance.operit.ui.common.displays.FrameCounterHost
 import com.ai.assistance.operit.ui.features.management.resources.hub.ResourceHubScreen
 import com.ai.assistance.operit.ui.features.management.resources.hub.ResourceHubViewModel
 import com.ai.assistance.operit.ui.theme.OperitTheme
@@ -28,7 +29,9 @@ class OfflineResourcesActivity : ComponentActivity() {
                 val resume by resumeEvents.collectAsState()
                 val maintenance by TerminalManager.environmentMaintenanceState.collectAsState()
                 LaunchedEffect(resume, maintenance) { model.onResume(maintenance) }
-                ResourceHubScreen(model, intent.getStringExtra(EXTRA_GROUP), maintenance, ::finish)
+                FrameCounterHost(window) {
+                    ResourceHubScreen(model, intent.getStringExtra(EXTRA_GROUP), maintenance, ::finish)
+                }
             }
         }
     }

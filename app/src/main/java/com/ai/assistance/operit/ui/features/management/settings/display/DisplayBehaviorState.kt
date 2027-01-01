@@ -38,6 +38,7 @@ internal enum class DisplayToggle(val default: Boolean) {
     KEEP_SCREEN(true),
     ANIMATION(true),
     FPS(false),
+    FRAME_TIMINGS(false),
     ACCESSIBILITY(false),
     KEEP_ALIVE(false),
     HIDE_TASK(false),
@@ -247,6 +248,7 @@ internal class DisplayBehaviorController(context: Context) {
             DisplayToggle.KEEP_SCREEN -> api.keepScreenOnFlow.first()
             DisplayToggle.ANIMATION -> display.enableNavigationAnimation.first()
             DisplayToggle.FPS -> display.showFpsCounter.first()
+            DisplayToggle.FRAME_TIMINGS -> display.showFrameTimings.first()
             DisplayToggle.ACCESSIBILITY -> user.uiAccessibilityMode.first()
             DisplayToggle.KEEP_ALIVE -> display.enableBackgroundKeepAlive.first()
             DisplayToggle.HIDE_TASK -> display.hideRuntimeTaskView.first()
@@ -291,6 +293,7 @@ internal class DisplayBehaviorController(context: Context) {
             DisplayToggle.ANIMATION ->
                 display.saveDisplaySettings(enableNavigationAnimation = value)
             DisplayToggle.FPS -> display.saveDisplaySettings(showFpsCounter = value)
+            DisplayToggle.FRAME_TIMINGS -> display.setShowFrameTimings(value)
             DisplayToggle.ACCESSIBILITY -> user.saveUiAccessibilityMode(value)
             DisplayToggle.KEEP_ALIVE -> {
                 display.saveDisplaySettings(enableBackgroundKeepAlive = value)

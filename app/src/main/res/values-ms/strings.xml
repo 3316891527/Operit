@@ -7834,7 +7834,9 @@
     <string name="display_behavior_orientation_desc">Pilih tindakan selepas bertukar antara potret dan landskap.</string>
     <string name="display_behavior_display_aids">Bantuan paparan</string>
     <string name="display_behavior_fps">Tunjukkan kadar bingkai</string>
-    <string name="display_behavior_fps_desc">Tunjukkan kadar bingkai masa nyata pada skrin.</string>
+    <string name="display_behavior_fps_desc">Paparkan anggaran kadar bingkai berdasarkan panggilan balik utas utama pada skrin aplikasi.</string>
+    <string name="display_behavior_frame_timings">Tunjukkan masa bingkai</string>
+    <string name="display_behavior_frame_timings_desc">Paparkan kadar segar semula, masa bingkai P95 dan bilangan bingkai lewat / bingkai yang diukur.</string>
     <string name="display_behavior_identity">Nama aplikasi</string>
     <string name="display_behavior_identity_operit">Operit AI</string>
     <string name="display_behavior_identity_lingshu">Lingshu AI</string>

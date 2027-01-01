@@ -6,7 +6,6 @@ import androidx.compose.runtime.remember
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.theme.script.ThemeMessageAdornments
 import com.ai.assistance.operit.ui.theme.script.LocalThemeScriptState
-import com.ai.assistance.operit.ui.theme.script.ThemeScriptState
 import com.ai.assistance.operit.util.markdown.MarkdownNodeStable
 
 internal val LocalAdornmentInput = compositionLocalOf { AdornmentInput() }
@@ -14,7 +13,7 @@ internal val LocalAdornmentStatus = compositionLocalOf<AdornmentStatus?> { null 
 
 @Composable
 internal fun messageTemplate(): ThemeMessageAdornments? =
-    (LocalThemeScriptState.current as? ThemeScriptState.Ready)?.adornments?.takeIf { it.nodes.isNotEmpty() }
+    LocalThemeScriptState.targets?.adornments?.takeIf { it.nodes.isNotEmpty() }
 
 /** 复用现有时间线的首包标记和解析节点，不二次消费消息流。 */
 @Composable

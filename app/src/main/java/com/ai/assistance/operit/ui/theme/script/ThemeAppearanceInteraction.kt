@@ -9,7 +9,6 @@ import androidx.compose.ui.UiComposable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.ai.assistance.operit.data.theme.script.ThemeScriptSurface
 import com.ai.assistance.operit.data.theme.script.forState
@@ -27,6 +26,10 @@ internal fun themeStateName(pressed: Boolean, focused: Boolean, selected: Boolea
     else -> "default"
 }
 
+/** 按压和焦点还会影响选中态等优先级；有状态或条件图层时保留完整交互。 */
+internal fun ThemeScriptSurface.observesInput(): Boolean =
+    states.isNotEmpty() || transition != null || layers.any { it.state != "always" }
+
 @Composable
 @UiComposable
 internal fun ThemeInteractionScope(
@@ -36,10 +39,11 @@ internal fun ThemeInteractionScope(
     selected: Boolean = false,
     content: @Composable @UiComposable (MutableInteractionSource) -> Unit,
 ) {
-    val ownSource = remember { MutableInteractionSource() }
-    val source = interactionSource ?: ownSource
-    val pressed by source.collectIsPressedAsState()
-    val focused by source.collectIsFocusedAsState()
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    // 原生按钮仍持有同一个事件源；静态外观无需再开两个收集任务。
+    val tracking = baseThemeSurface(id)?.observesInput() == true
+    val pressed = tracking && source.collectIsPressedAsState().value
+    val focused = tracking && source.collectIsFocusedAsState().value
     val state = LocalThemeSurfaceStates.current[id] ?: themeStateName(pressed, focused, selected = selected, enabled = enabled, error = false)
     CompositionLocalProvider(
         LocalThemeSurfaceStates provides (LocalThemeSurfaceStates.current + (id to state)),
