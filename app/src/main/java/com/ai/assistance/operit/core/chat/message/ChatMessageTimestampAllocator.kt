@@ -4,7 +4,9 @@ import java.util.TreeSet
 
 /** 历史时间戳同时是消息标识。读取记录只能占用该值，不能代表本进程已经发号到这一刻。 */
 object ChatMessageTimestampAllocator {
-    private val sequence = MessageTimestampSequence(System.currentTimeMillis() - 1L)
+    // 恢复历史时，早于本进程首个可分配值的时间戳永远无需占位。
+    internal val firstCandidate = System.currentTimeMillis()
+    private val sequence = MessageTimestampSequence(firstCandidate - 1L)
 
     fun next(baseTimestamp: Long = System.currentTimeMillis()): Long = sequence.next(baseTimestamp)
 

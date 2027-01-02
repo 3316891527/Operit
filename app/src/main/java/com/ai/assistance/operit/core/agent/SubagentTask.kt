@@ -77,9 +77,9 @@ data class SubagentTask(
     val executionInputBase: Long = 0L,
     val executionOutputBase: Long = 0L,
     val pendingInputs: List<SubagentMessage> = emptyList(),
-    @Transient val messages: List<SubagentMessage> = emptyList(),
     val events: List<SubagentEvent> = emptyList(),
     val reports: List<SubagentReport> = emptyList(),
+    // 应用级任务状态只保留正在输出的片段，封存历史只属于详情页或单次检查结果。
     @Transient val currentOutput: String = "",
     val error: String = "",
     val archived: Boolean = false,
@@ -96,6 +96,30 @@ data class SubagentTask(
     val letters: List<SubagentLetter> = emptyList(),
     val waitingFor: List<String> = emptyList(),
     val queuedAt: Long = createdAt,
+)
+
+/** 只有运行和等待中的最后一个助手片段尚未封存。 */
+internal val SubagentTask.liveTimestamp: Long?
+    get() = when (status) {
+        SubagentStatus.RUNNING, SubagentStatus.WAITING -> assistantTimestamp
+        else -> null
+    }
+
+/** 保存检查点时只更新当前片段。切段、换执行或终止后不保留上一个片段。 */
+internal fun SubagentTask.forTaskList(previous: SubagentTask? = null, changedOutput: String? = null): SubagentTask {
+    val timestamp = liveTimestamp
+    val output = when {
+        timestamp == null -> ""
+        changedOutput != null -> changedOutput
+        previous?.executionId == executionId && previous.liveTimestamp == timestamp -> currentOutput
+        else -> ""
+    }
+    return if (output === currentOutput) this else copy(currentOutput = output)
+}
+
+internal data class SubagentInspection(
+    val task: SubagentTask,
+    val recentMessages: List<SubagentMessage>,
 )
 
 data class SubagentState(

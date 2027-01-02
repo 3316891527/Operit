@@ -794,6 +794,18 @@ class SubagentCoordinator private constructor(private val context: Context) {
         }
     }
 
+    internal suspend fun inspect(chatId: String, id: String): SubagentInspection = withContext(Dispatchers.IO) {
+        ready.await()
+        store.inspect(visible(chatId, id))
+    }
+
+    internal suspend fun historyForPanel(task: SubagentTask): List<SubagentMessage> = withContext(Dispatchers.IO) {
+        ready.await()
+        val current = visible(task.rootChatId, task.id)
+        check(current.executionId == task.executionId) { "The stored execution identity changed" }
+        store.history(task)
+    }
+
     suspend fun list(chatId: String): List<SubagentTask> { ready.await(); return state.value.tasks.filter { it.rootChatId == SubagentTree.rootFor(state.value.tasks, chatId) } }
 
     /** 等待协作工作时让出名额，恢复采样前重新排队取得名额。 */

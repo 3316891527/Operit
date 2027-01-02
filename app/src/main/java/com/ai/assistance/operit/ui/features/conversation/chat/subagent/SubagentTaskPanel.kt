@@ -198,9 +198,34 @@ private fun TaskDetail(task: SubagentTask, siblings: List<SubagentTask>, coordin
         }
         val tabs = listOf(R.string.subagent_overview, R.string.subagent_process, R.string.subagent_conversation)
         SecondaryTabRow(selectedTabIndex = tab, contentColor = TabRowDefaults.primaryContentColor) { tabs.forEachIndexed { index, label -> Tab(tab == index, onClick = { tab = index }, text = { Text(stringResource(label)) }) } }
+        // 过程与会话共用本窗口的历史，返回概览即释放。检查点只更新 currentOutput。
+        val history = if (tab == 0) null else key(task.id, task.executionId, task.liveTimestamp) {
+            val result by produceState<Result<List<SubagentMessage>>?>(null) {
+                value = try {
+                    Result.success(coordinator.historyForPanel(task))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    AppLogger.e("SubagentTaskPanel", "读取子会话历史失败", failure)
+                    Result.failure(failure)
+                }
+            }
+            result
+        }
         key(task.id, tab) {
-            if (tab == 2) SubagentConversation(task, Modifier.weight(1f).fillMaxWidth())
-            else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val failure = history?.exceptionOrNull()
+            if (tab != 0 && history == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (failure != null) {
+                Text(
+                    stringResource(R.string.subagent_action_failed, failure.message ?: failure.javaClass.simpleName),
+                    modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error,
+                )
+            } else if (tab == 2) {
+                SubagentConversation(task, checkNotNull(history).getOrThrow(), Modifier.weight(1f).fillMaxWidth())
+            } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (tab) {
                     0 -> {
                         DetailText(stringResource(R.string.subagent_tree_path), task.path, markdown = false)
@@ -234,9 +259,10 @@ private fun TaskDetail(task: SubagentTask, siblings: List<SubagentTask>, coordin
                                 DetailText(sender + " → " + recipient + " · " + stringResource(if (letter.consumed) R.string.subagent_read_message else R.string.subagent_pending_message), letter.content)
                             }
                         }
-                        val toolLabels = remember(task.events, task.messages, task.currentOutput) {
+                        val messages = checkNotNull(history).getOrThrow()
+                        val toolLabels = remember(task.events, messages, task.currentOutput) {
                             subagentToolEventLabels(task.events.mapNotNull { it.toolName },
-                                task.messages.filter { it.role == "assistant" }.map { it.content } + task.currentOutput)
+                                messages.filter { it.role == "assistant" }.map { it.content } + task.currentOutput)
                         }
                         var toolIndex = 0
                         task.events.forEach { event ->

@@ -61,12 +61,12 @@ The work phase has ended. Write the final report now using only the existing tas
             "list_tasks" -> buildJsonArray { coordinator.list(chatId).forEach { add(describe(it)) } }.toString()
             "spawn_task" -> describe(coordinator.spawn(chatId, requireNotNull(runtime.invocationId), required("title"), required("goal"), required("preset_id"), required("model_id"), runtime.workspacePath, runtime.workspaceEnv, runtime.callerCardId, runtime.memorySpaceId, required("enable_thinking").toBooleanStrict(), parameters["thinking_option_id"], optionalBoolean("auto_archive"), parameters["fork_turns"] ?: "none", parameters["agent_name"], optionalTimeout())).toString()
             "inspect_task" -> {
-                val task = requireNotNull(coordinator.list(chatId).find { it.id == required("task_id") }) { "Task does not belong to this conversation" }
+                val (task, recentMessages) = coordinator.inspect(chatId, required("task_id"))
                 buildJsonObject {
                     put("task", describe(task)); put("goal", task.goal); put("current_output", task.currentOutput.takeLast(24000))
                     putJsonArray("reports") { task.reports.forEach { add(buildJsonObject { put("execution_id", it.executionId); put("status", it.status.name); put("content", it.content); put("delivered", it.delivered) }) } }
                     putJsonArray("recent_messages") {
-                        task.messages.takeLast(8).forEach { message -> add(buildJsonObject {
+                        recentMessages.forEach { message -> add(buildJsonObject {
                             put("role", message.role); put("content", message.content.takeLast(4000))
                             put("timestamp", message.createdAt); put("pending", message.pending)
                         }) }

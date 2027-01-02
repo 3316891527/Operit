@@ -3,6 +3,7 @@ package com.ai.assistance.operit.core.agent
 import android.content.Context
 import androidx.room.withTransaction
 import com.ai.assistance.operit.core.chat.context.TokenUsageBreakdown
+import com.ai.assistance.operit.core.chat.message.ChatMessageTimestampAllocator
 import com.ai.assistance.operit.data.chat.archive.OperitArchivedChat
 import com.ai.assistance.operit.data.chat.archive.OperitArchivedMessage
 import com.ai.assistance.operit.data.chat.archive.OperitArchivedMessageVariant
@@ -13,6 +14,8 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.SubagentRunEntity
 import com.ai.assistance.operit.data.chat.a2ui.A2uiStateStore
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -27,10 +30,17 @@ internal class SubagentTaskStore(private val context: Context, private val datab
     suspend fun load(): List<SubagentTask> = database.withTransaction {
         val stored = runs.getAll().map(::decode)
         SubagentTree.validate(stored)
-        stored.map { task ->
-            requireChild(task)
-            project(task)
+        if (stored.isEmpty()) return@withTransaction stored
+        // 树校验保证非根父节点本身也是子节点。批量核对每条父子关系以及所有根的实际类型。
+        val identities = runs.getChatIdentities().associateBy { it.id }
+        stored.forEach { task ->
+            val child = requireNotNull(identities[task.childChatId]) { "Child conversation no longer exists" }
+            check(child.chatKind == ChatKind.SUBAGENT && child.parentChatId == task.parentChatId) { "Invalid child conversation ownership" }
+            check(identities[task.rootChatId]?.chatKind == ChatKind.NORMAL) { "Invalid root conversation" }
         }
+        // 过去全量反序列化 ChatMessage 时会顺带占位；改为仅观察可能与新发号冲突的标识。
+        runs.getReservedTimestamps(ChatMessageTimestampAllocator.firstCandidate).forEach(ChatMessageTimestampAllocator::observe)
+        stored
     }
 
     suspend fun create(task: SubagentTask, inheritedContext: ChatMessage? = null): SubagentTask = database.withTransaction {
@@ -57,7 +67,7 @@ internal class SubagentTaskStore(private val context: Context, private val datab
             persistMessage(task.childChatId, inheritedContext)
         }
         persistMessage(task.childChatId, ChatMessage(sender = "user", content = task.goal, timestamp = task.requestTimestamp))
-        project(task)
+        task.forTaskList()
     }
 
     suspend fun save(
@@ -83,16 +93,69 @@ internal class SubagentTaskStore(private val context: Context, private val datab
         }
         chats.updateChatArchived(next.childChatId, next.archived)
         check(runs.update(entity(next)) == 1) { "Task disappeared while saving" }
-        project(next)
+        val live = next.liveTimestamp
+        next.forTaskList(previous, changedMessages.lastOrNull { it.timestamp == live }?.content)
+    }
+
+    private suspend fun requireStoredTask(task: SubagentTask): SubagentTask {
+        val stored = decode(requireNotNull(runs.getById(task.id)) { "Task no longer exists" })
+        check(stored.executionId == task.executionId) { "The stored execution identity changed" }
+        check(stored.rootChatId == task.rootChatId && stored.childChatId == task.childChatId &&
+            stored.parentChatId == task.parentChatId) { "Task ownership changed" }
+        requireChild(stored)
+        return stored
     }
 
     /** 继续执行严格读取真实子聊天，不能把读取失败解释成空历史。 */
     suspend fun transcript(task: SubagentTask): List<ChatMessage> = database.withTransaction {
-        val stored = decode(requireNotNull(runs.getById(task.id)) { "Task no longer exists" })
-        check(stored.executionId == task.executionId) { "The stored execution identity changed" }
-        requireChild(stored)
+        val stored = requireStoredTask(task)
         content.getMessagesForChat(stored.childChatId).map { it.toChatMessage() }
     }
+
+    /** 详情仅在页面打开时读取封存段。当前片段由检查点驱动，不随每个流式更新重查历史。 */
+    suspend fun history(task: SubagentTask): List<SubagentMessage> = database.withTransaction {
+        val stored = requireStoredTask(task)
+        val live = stored.liveTimestamp
+        check(live == task.liveTimestamp) { "The active message changed" }
+        // 在同一快照内按消息标识分批解码，避免整段历史的结构化正文和检索文本同时驻留。
+        val pageSize = 16
+        val result = mutableListOf<SubagentMessage>()
+        var after: Long? = null
+        while (true) {
+            val page = if (after == null) content.getMessagesForChatAsc(stored.childChatId, pageSize)
+                else content.getMessagesForChatAfterTimestampExclusiveAsc(stored.childChatId, after, pageSize)
+            for (row in page) {
+                currentCoroutineContext().ensureActive()
+                if (row.timestamp != live) result.add(row.forHistory(stored.executionId))
+            }
+            if (page.size < pageSize) break
+            after = page.last().timestamp
+        }
+        result
+    }
+
+    /** 近期消息与当前输出使用同一事务快照；未消费指令同样占用最近八条的名额。 */
+    suspend fun inspect(task: SubagentTask): SubagentInspection = database.withTransaction {
+        val stored = requireStoredTask(task)
+        val live = stored.liveTimestamp
+        val limit = 8
+        val pending = stored.pendingInputs.takeLast(limit)
+        val count = limit - pending.size
+        val rows = if (count == 0) emptyList() else content.getMessagesForChatDesc(
+            stored.childChatId, if (live == null) count else count + 1,
+        )
+        val active = live?.let { timestamp ->
+            rows.firstOrNull { it.timestamp == timestamp } ?: content.getMessageByTimestamp(stored.childChatId, timestamp)
+        }
+        val recent = rows.asSequence().filterNot { it.timestamp == live }.take(count)
+            .map { it.forHistory(stored.executionId) }.toList().asReversed()
+        SubagentInspection(stored.copy(currentOutput = active?.toChatMessage()?.content.orEmpty()), recent + pending)
+    }
+
+    private fun MessageEntity.forHistory(executionId: String) = SubagentMessage(
+        id = timestamp.toString(), role = if (sender == "ai") "assistant" else sender,
+        content = toChatMessage().content, executionId = executionId, createdAt = timestamp,
+    )
 
     suspend fun deleteForParent(chatId: String): List<String> = database.withTransaction {
         val children = SubagentTree.descendants(runs.getAll().map(::decode), chatId).sortedByDescending { it.depth }.map { task ->
@@ -147,7 +210,7 @@ internal class SubagentTaskStore(private val context: Context, private val datab
             }
         }
         graph.tasks.forEach { runs.insert(entity(it)) }
-        graph.tasks.map { project(it) }
+        graph.tasks.map { it.forTaskList() }
     }
 
     /** 多节点修改先在一个事务落盘，再由协调器一次发布，不能展示半组状态。 */
@@ -172,25 +235,13 @@ internal class SubagentTaskStore(private val context: Context, private val datab
     }
 
     private suspend fun persistMessage(chatId: String, message: ChatMessage) {
-        val saved = content.getMessageByTimestamp(chatId, message.timestamp)
+        val saved = messages.getMessageUpdateRow(chatId, message.timestamp)
         val row = MessageEntity.fromChatMessage(
             chatId, message.freezeToolTimings(),
             saved?.orderIndex ?: ((messages.getMaxOrderIndex(chatId) ?: -1) + 1),
             saved?.messageId ?: 0L,
         )
         if (saved == null) messages.insertMessage(row) else messages.updateMessage(row)
-    }
-
-    private suspend fun project(task: SubagentTask): SubagentTask {
-        val transcript = content.getMessagesForChat(task.childChatId).map { it.toChatMessage() }
-        val active = transcript.singleOrNull { (task.status == SubagentStatus.RUNNING || task.status == SubagentStatus.WAITING) && it.timestamp == task.assistantTimestamp }
-        return task.copy(
-            messages = transcript.filterNot { it === active }.map { message ->
-                SubagentMessage(id = message.timestamp.toString(), role = if (message.sender == "ai") "assistant" else message.sender,
-                    content = message.content, executionId = task.executionId, createdAt = message.timestamp)
-            } + task.pendingInputs,
-            currentOutput = active?.content.orEmpty(),
-        )
     }
 
     private fun entity(task: SubagentTask) = SubagentRunEntity(

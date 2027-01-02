@@ -1,5 +1,7 @@
 # 缺陷、崩溃与性能修复
 
+- [启动时不再常驻子会话历史](startup-memory/index.md)
+
 - [悬浮球常驻时的应用内提示](floating-toast-host/index.md)
 
 - [键盘动画性能和应用内帧率显示](chat-ime-frame-monitor/index.md)
