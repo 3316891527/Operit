@@ -49,12 +49,17 @@ import com.ai.assistance.operit.ui.theme.script.ThemeScriptIconButton as IconBut
 
 /** 子会话使用独立工具卡，不把主聊天的大卡片或原始 XML 嵌进任务窗口。 */
 @Composable
-internal fun SubagentConversation(task: SubagentTask, modifier: Modifier = Modifier) {
-    val messages = remember(task.messages, task.currentOutput, task.assistantTimestamp, task.executionId) {
-        task.messages + if (task.currentOutput.isBlank()) emptyList() else listOf(
-            SubagentMessage(id = task.assistantTimestamp.toString(), role = "assistant", content = task.currentOutput,
-                executionId = task.executionId, createdAt = task.assistantTimestamp),
-        )
+internal fun SubagentConversation(task: SubagentTask, history: List<SubagentMessage>, modifier: Modifier = Modifier) {
+    // 补充指令在消费前不属于封存历史。直接观察任务快照，无需重新查询数据库。
+    val messages = remember(history, task.pendingInputs, task.currentOutput, task.assistantTimestamp, task.executionId) {
+        buildList {
+            addAll(history)
+            addAll(task.pendingInputs)
+            if (task.currentOutput.isNotBlank()) {
+                add(SubagentMessage(id = task.assistantTimestamp.toString(), role = "assistant", content = task.currentOutput,
+                    executionId = task.executionId, createdAt = task.assistantTimestamp))
+            }
+        }
     }
     val blocks = messages.associate { message ->
         val running = task.status.isActive && message.id == task.assistantTimestamp.toString()

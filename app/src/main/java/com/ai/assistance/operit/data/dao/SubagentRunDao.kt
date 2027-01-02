@@ -23,6 +23,8 @@ data class SubagentRunRow(
     val snapshotBytes: ByteArray,
 )
 
+data class SubagentChatIdentity(val id: String, val chatKind: String, val parentChatId: String?)
+
 /** 长任务报告按字节分块读取，避免单条运行快照超出 Android CursorWindow。 */
 @Dao
 abstract class SubagentRunDao {
@@ -46,6 +48,21 @@ abstract class SubagentRunDao {
 
     @Transaction
     open suspend fun getForParent(chatId: String): List<SubagentRunEntity> = queryForParent(chatId).map { materialize(it) }
+
+    /** 任务树已包含全部直接父节点和根节点，只需批量验证归属，不加载聊天设置。 */
+    @Query("""
+        SELECT id, chatKind, parentChatId FROM chats WHERE id IN (
+            SELECT parentChatId FROM subagent_runs UNION SELECT childChatId FROM subagent_runs
+        )
+    """)
+    abstract suspend fun getChatIdentities(): List<SubagentChatIdentity>
+
+    /** 通过子会话和时间戳联合索引保留未来消息标识，不读取消息正文。 */
+    @Query("""
+        SELECT timestamp FROM messages
+        WHERE chatId IN (SELECT childChatId FROM subagent_runs) AND timestamp >= :fromInclusive
+    """)
+    abstract suspend fun getReservedTimestamps(fromInclusive: Long): List<Long>
 
     @Insert
     abstract suspend fun insert(run: SubagentRunEntity)
